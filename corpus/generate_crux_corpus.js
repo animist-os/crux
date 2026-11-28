@@ -1,6 +1,8 @@
 // Generate golden_crux_corpus.js from melodies_decomposed.yaml
-// Creates a Doh.Module with AVAILABLE_CRUX_PROGRAMS entries for each
-// non-literal decomposition of each corpus melody.
+// Creates a Doh.Module with one AVAILABLE_CRUX_PROGRAMS entry per corpus
+// melody: its highest-scoring non-literal decomposition. Melodies that the
+// Golden example library already has in full (COVERED_BY_LIBRARY) are left
+// out, so the program browser shows one version of each piece.
 //
 // Usage: node crux/corpus/generate_crux_corpus.js
 
@@ -27,11 +29,24 @@ const categoryToTag = {
     lup: 'lup',
 };
 
+// Melody ids whose full piece is in modules/golden/crux_examples/library.json.
+const COVERED_BY_LIBRARY = new Set([
+    'bach-invention1',   // "Invention 1 in C"
+    'dies-irae',         // "Dies Irae"
+]);
+
 const entries = [];
 
 for (const melody of data.melodies) {
     const tag = categoryToTag[melody.category] || 'research';
-    const nonLiteralDecomps = (melody.decompositions || []).filter(d => d.kind !== 'literal');
+    if (COVERED_BY_LIBRARY.has(melody.id)) {
+        console.log(`  SKIP ${melody.id} — in the example library`);
+        continue;
+    }
+    // The best decomposition only. Ties keep the first.
+    const nonLiteralDecomps = (melody.decompositions || [])
+        .filter(d => d.kind !== 'literal')
+        .reduce((best, d) => (!best.length || d.score > best[0].score) ? [d] : best, []);
 
     // Count decompositions per kind to detect duplicates
     const kindCounts = {};

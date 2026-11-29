@@ -10,6 +10,10 @@ import { foldModel } from '../src/fold/model.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const example = name => fs.readFileSync(path.join(here, '..', 'examples', name), 'utf8');
+// The fold tests for BWV 578 read a frozen copy of the example as it was
+// before its refactor (e3deaea): they need its #theme and #core directives
+// and its names (subject, CS). The example itself is free to change.
+const fixture = name => fs.readFileSync(path.join(here, 'fixtures', name), 'utf8');
 const fold = (src, options) => foldModel(golden.crux_trace(src), options);
 const at = (n, s) => `${n.pos[s].t}/${n.pos[s].step}`;
 
@@ -268,10 +272,10 @@ test('fold 6: a second partial copy still stacks on the same stated shape', () =
 // The cells stop (stop 9 when the program has no #core).
 
 const cellsOf = m => m.inward.levels[0].units.map(u => [u.kind, u.id, u.positions, u.notes]);
-// The BWV 578 example up to the line before `subject = ...`: its directives
+// The BWV 578 fixture up to the line before `subject = ...`: its directives
 // and the definitions the subject is made of.
 const subjectLines = () => {
-  const lines = example('bach-bwv578.keylane.crux').split('\n');
+  const lines = fixture('bach-bwv578.fold.crux').split('\n');
   return lines.slice(0, lines.findIndex(l => l.startsWith('subject =')));
 };
 
@@ -447,7 +451,7 @@ test('cells split: in the full BWV 578 subject br and nugc fold onto b and nug',
 });
 
 test('cells: BWV 578 positions fall from stop 8 to the cells stop, stops 0 to 8 unchanged', () => {
-  const m = fold(example('bach-bwv578.keylane.crux'), { core: [] });
+  const m = fold(fixture('bach-bwv578.fold.crux'), { core: [] });
   const p = m.counts.positions;
   assert.deepEqual(p.slice(0, 9), [1669, 1669, 1669, 1665, 1053, 829, 467, 379, 164]);
   assert.deepEqual(m.counts.shapes.slice(0, 9), [259, 259, 259, 259, 118, 73, 56, 52, 11]);
@@ -651,7 +655,7 @@ test('focus: a note hidden at one level is attached at the next', () => {
 });
 
 test('focus: BWV 578 with #core a nugb nugc nugd / nug has 11 stops', () => {
-  const src = example('bach-bwv578.keylane.crux');
+  const src = fixture('bach-bwv578.fold.crux');
   assert.ok(/^\/\/ #core a nugb nugc nugd \/ nug$/m.test(src));
   const m = fold(src), b = fold(src.replace(/^\/\/ #core .*\n/m, ''));
   assert.equal(b.stops.length, 10);
@@ -734,7 +738,7 @@ test('order: a focus level lays its shapes out in the order of the stop before',
 });
 
 test('order: BWV 578 without the core directive, the shapes right of CS keep their order', () => {
-  const m = fold(example('bach-bwv578.keylane.crux'), { core: [] });
+  const m = fold(fixture('bach-bwv578.fold.crux'), { core: [] });
   assert.equal(m.stops.length, 10);
   assert.equal(m.counts.shapes[9], 18);
   assert.equal(m.counts.positions[9], 134);
@@ -794,7 +798,7 @@ test('shown: the option replaces the rule; unknown numbers go, stop 0 is first',
 });
 
 test('shown: BWV 578 skips stops 5 and 8; no note passes through stop 8', () => {
-  const src = example('bach-bwv578.keylane.crux');
+  const src = fixture('bach-bwv578.fold.crux');
   const m = fold(src), b = fold(src, { core: [] });
   assert.deepEqual(m.shown, [0, 1, 2, 3, 4, 6, 7, 9, 10]);
   assert.deepEqual(b.shown, [0, 1, 2, 3, 4, 6, 7, 8, 9]);
@@ -905,7 +909,7 @@ test('ladder: the derived line, written out, gives the same model', () => {
 const a0 = (m, name) => (m.inward.ladder.ancestors.find(x => x.name === name) || {}).height ?? null;
 
 test('ladder: BWV 578 with #core nug', () => {
-  const src = example('bach-bwv578.keylane.crux').replace(/^\/\/ #core .*$/m, '// #core nug');
+  const src = fixture('bach-bwv578.fold.crux').replace(/^\/\/ #core .*$/m, '// #core nug');
   const m = fold(src);
   assert.equal(m.inward.ladder.line, 'subject nugp / a b d / nug');
   // s6, p1, p3, p5 and a4 are mostly the core, but each is used once: a

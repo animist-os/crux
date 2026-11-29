@@ -1918,3 +1918,12 @@ test('chained range: a merged point reports the note that sounds it', () => {
   const via = found.filter(e => e.rangeVia !== undefined);
   assert.deepEqual(via.map(e => [e.position, e.pip.step]), [[6, 2], [11, 2]]);
 });
+
+test('chained range: points report one realisation of random endpoints', () => {
+  for (let i = 0; i < 20; i++) {
+    const found = golden.findAllPipsWithPositions('[{0 -> 3} -> 5 -> {0 -> 3}]');
+    const steps = found.map(e => e.pip.step);
+    assert.equal(steps[1], 5);
+    assert.ok(steps[0] >= 0 && steps[0] <= 3 && steps[2] >= 0 && steps[2] <= 3);
+  }
+});

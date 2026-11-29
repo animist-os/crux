@@ -4255,6 +4255,21 @@ golden.findAllPipsWithPositions = function(source) {
       if (v instanceof Pip && typeof v.sourcePos === 'number') {
         const origPos = positionMap ? positionMap[v.sourcePos] : v.sourcePos;
         result.push({ pip: v, mot, motPath: pipPath, position: origPos, depth });
+      } else if (v instanceof Range && v.viaPos.length > 0) {
+        // Chained range [a -> b -> c]: expand once so every point reports
+        // the same realisation (random endpoints) and a huge chain is built
+        // only once. A merged point maps to the note that sounds it.
+        const { pips, points } = v.chainPips();
+        const all = [
+          { pos: v.startPos, tag: 'start', extra: { rangeStart: true } },
+          ...v.viaPos.map((pos, j) => ({ pos, tag: `via${j}`, extra: { rangeVia: j } })),
+          { pos: v.endPos, tag: 'end', extra: { rangeEnd: true } },
+        ];
+        all.forEach((pt, i) => {
+          if (typeof pt.pos !== 'number') return;
+          const origPos = positionMap ? positionMap[pt.pos] : pt.pos;
+          result.push({ pip: pips[points[i]], mot, motPath: `${pipPath}[${pt.tag}]`, position: origPos, depth, ...pt.extra });
+        });
       } else if (v instanceof Range) {
         // For ranges, include both start and end positions
         if (typeof v.startPos === 'number') {
@@ -4262,15 +4277,6 @@ golden.findAllPipsWithPositions = function(source) {
           const expanded = v.expandToPips();
           if (expanded.length > 0) {
             result.push({ pip: expanded[0], mot, motPath: `${pipPath}[start]`, position: origPos, depth, rangeStart: true });
-          }
-        }
-        // Middle points of a chained range [a -> b -> c]
-        if (v.viaPos.length > 0) {
-          const { pips, points } = v.chainPips();
-          for (let j = 0; j < v.viaPos.length; j++) {
-            if (typeof v.viaPos[j] !== 'number') continue;
-            const origPos = positionMap ? positionMap[v.viaPos[j]] : v.viaPos[j];
-            result.push({ pip: pips[points[j + 1]], mot, motPath: `${pipPath}[via${j}]`, position: origPos, depth, rangeVia: j });
           }
         }
         if (typeof v.endPos === 'number') {

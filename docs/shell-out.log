@@ -1,2 +1,4 @@
 2026-11-29T20:00:21Z	codex	review chained-range diff (src/grammar.js, src/index.js) - FAILED 401 invalid API key in .secrets/sandbox.env
 2026-11-29T20:00:21Z	sonnet-sub	review chained-range diff (fallback for codex 401)
+2026-11-29T20:24:49Z	codex	review chained-range diff (src/grammar.js, src/index.js), rerun after key replaced
+2026-11-29T20:27:42Z	codex	review chained-range commit 206118d (gpt-5.5; default gpt-6.2-sol not available to the key project)

@@ -505,7 +505,7 @@ and reused. Inflection is applied afterwards, like the tonic.
 | `modules/golden/golden_crux.js` | `golden.RenderMotToNotes`: pips to notes |
 | `modules/golden/golden_crux_ui.js` | The Crux panel: editor, directives, sections, playback |
 | `modules/golden/golden_crux_keylane.js` | Key lane logic (`golden.CruxKeyLane`) |
-| `modules/golden/golden_crux_examples.js` | `golden.AVAILABLE_CRUX_PROGRAMS`, the example library |
+| `modules/golden/golden_crux_library.js`, `golden_crux_programs_server.js`, `golden_crux_programs_store.js` | The Crux program library: the `crux_programs` table on unet.run, edited in the Crux panel (see `docs/plans/crux-programs-db.md`) |
 | `modules/golden/golden_crux_global.js` | Shared globals `golden.MomentaryTonic` and `golden.METRIC_STRONG_BEATS` |
 | `modules/golden/golden_graphic_crux_ui.js` | Graphic Crux panel |
 | `modules/golden/golden_crux_fold.js`, `golden_crux_fold_ui.js`, `golden_crux_fold_panel.js` | Fold panel: spawn `CruxFold`, or "Open in Fold Panel" in the Crux panel menu (`golden.CruxFold`, see 1.8) |
@@ -568,10 +568,11 @@ and reused. Inflection is applied afterwards, like the tonic.
 
 ### 3.5 Examples to read
 
-In the example library, tag `baroque`: "Bach Invention 14 (key lane)",
-"Bach Invention 5 (key lane)" and "Bach Invention 8 (key lane)". Two more use
-`~` keys and note marks: "Bach Invention 1 (key lane)" and "Bach Fugue
-BWV 578 (key lane)". The same programs are in `crux/examples/`.
+In the Crux program library, tag `baroque`: "Invention 14 in B-flat",
+"Invention 5 in E-flat" and "Invention 8 in F". Two more use `~` keys and
+note marks: "Invention 1 in C" and "Little Fugue in G minor". Copies are in
+`crux/examples/` for reading and sharing. No app reads those copies, so they
+can differ from the library.
 
 ## 4. Wad (macOS app, Swift)
 
@@ -582,8 +583,11 @@ Wad is a native DAW. The facts below are from its `DESIGN.md` and
 
 - The interpreter runs in a JavaScriptCore context on a serial queue
   (`Sources/Wad/CruxEngine.swift`).
-- The bundle is `Support/crux/crux-wad.js`: ohm-js, `crux/dist/crux.cjs`,
-  Golden's example programs and `wad-api.js`.
+- The bundle is `Support/crux/crux-wad.js`: ohm-js, `crux/dist/crux.cjs` and
+  `wad-api.js`.
+- The example programs are the Crux program library, read from
+  `https://unet.run/golden/crux_programs/list` and cached on disk
+  (`Sources/Wad/CruxExamples.swift`).
 - Rebuild: in the Crux repo run `node build.js --no-install`, then in Wad run
   `node Support/crux/build-wad-crux.mjs ~/Dev/disrupterbox`. For a change to
   `wad-api.js` alone, add `--api-only`.
@@ -603,7 +607,7 @@ Wad is a native DAW. The facts below are from its `DESIGN.md` and
   plays the same each time. `// #seed` overrides it.
 - Limits: 4 seconds of execution, 5,000 pips per voice.
 - Also: `wadCrux.definitions(source)`, `wadCrux.freezeRandoms(source, seed)`,
-  `wadCrux.examples()`, `wadCrux.version()`.
+  `wadCrux.version()`.
 
 ### 4.3 Behaviour
 

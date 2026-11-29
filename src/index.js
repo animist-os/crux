@@ -537,6 +537,18 @@ const s = g.createSemantics().addOperation('parse', {
   RefRange(start, _arrow, end) {
     return new Range(start.parse(), end.parse(), start.source.startIdx, end.source.startIdx);
   },
+  // [a -> b] or a chain [a -> b -> c ...]. Points between the first and the
+  // last go to Range.via, so a two-point range is built exactly as before.
+  MotRange(first, _arrows, rest) {
+    // Parse in source order: first, via..., last
+    const start = first.parse();
+    const parsed = rest.children.map(e => ({ value: e.parse(), pos: e.source.startIdx }));
+    const last = parsed.pop();
+    return new Range(
+      start, last.value, first.source.startIdx, last.pos,
+      parsed.map(e => e.value), parsed.map(e => e.pos),
+    );
+  },
   RefStep(expr) {
     return expr.parse();
   },
@@ -1063,6 +1075,7 @@ const tsSemantics = g.createSemantics().addOperation('collectTs', {
   Range_inclusive(_a, _dots, _b) { return []; },
   Pip_noTimeScale(_n) { return []; },
   RefRange(_a, _arrow, _b) { return []; },
+  MotRange(_a, _arrows, _rest) { return []; },
   MotNum_rangeWithTimeMulPipeImplicit(_range, _h1, _pipe, _h2, ts) { return ts.collectTs(); },
   MotNum_rangeWithTimeDivPipe(_range, _h1, _pipe, _h2, _slash, _h3, d) {
     const xs = d.collectTs();
@@ -2730,16 +2743,25 @@ class ArithNumber {
 }
 
 class Range {
-  constructor(start, end, startPos = null, endPos = null) {
+  constructor(start, end, startPos = null, endPos = null, via = [], viaPos = []) {
     this.start = start;
     this.end = end;
     // Source indices of numeric endpoints when available
     this.startPos = startPos;
     this.endPos = endPos;
+    // Points between start and end in a chained range [a -> b -> c]
+    this.via = via;
+    this.viaPos = viaPos;
+  }
+
+  // Source indices of every written point, in order: start, via..., end
+  pointPositions() {
+    return [this.startPos, ...this.viaPos, this.endPos].filter(p => typeof p === 'number');
   }
 
   // expands to a sequence of integer steps inclusive
   expandToPips(rng = Math.random, env = null) {
+    if (this.via.length > 0) return this.expandChainToPips(rng, env);
     const result = [];
     const start = resolveRandNumToNumber(this.start, rng, env);
     const end = resolveRandNumToNumber(this.end, rng, env);
@@ -2750,6 +2772,43 @@ class Range {
       result.push(new Pip(n, 1, null, pos));
     }
     return result;
+  }
+
+  // A chain plays every written point and fills the whole steps strictly
+  // between neighbours. A note equal to the one before it is not repeated,
+  // so [0 -> 0 -> 0] is [0] and [0 -> 2 -> 2 -> 0] is [0, 1, 2, 1, 0].
+  // A written point keeps its own source position; fill notes take the
+  // position of the point they leave.
+  expandChainToPips(rng = Math.random, env = null) {
+    return this.chainPips(rng, env).pips;
+  }
+
+  // Also returns, for each written point, the index of the pip that sounds
+  // it. A point merged into the note before it maps to that note.
+  chainPips(rng = Math.random, env = null) {
+    const values = [this.start, ...this.via, this.end].map(v => resolveRandNumToNumber(v, rng, env));
+    const positions = [this.startPos, ...this.viaPos, this.endPos];
+    const result = [];
+    const points = [];
+    const emit = (n, pos) => {
+      if (result.length > 0 && result[result.length - 1].step === n) return;
+      result.push(new Pip(n, 1, null, pos));
+    };
+    for (let i = 0; i < values.length - 1; i++) {
+      const a = values[i];
+      const b = values[i + 1];
+      const pos = positions[i];
+      emit(a, pos);
+      points.push(result.length - 1);
+      if (b > a) {
+        for (let n = Math.floor(a) + 1; n < b; n++) emit(n, pos);
+      } else if (b < a) {
+        for (let n = Math.ceil(a) - 1; n > b; n--) emit(n, pos);
+      }
+    }
+    emit(values[values.length - 1], positions[positions.length - 1]);
+    points.push(result.length - 1);
+    return { pips: result, points };
   }
 }
 
@@ -3850,14 +3909,11 @@ golden.findNumericValueIndicesAtDepth = function(source, targetDepth, options = 
       }
       // Include explicit range endpoint literals
       else if (v instanceof Range) {
-        if (typeof v.startPos === 'number') idxs.push(v.startPos);
-        if (typeof v.endPos === 'number') idxs.push(v.endPos);
+        idxs.push(...v.pointPositions());
       }
       // Include endpoints for deferred range with pipe scaling
       else if (v instanceof RangePipe && v.range) {
-        const r = v.range;
-        if (typeof r.startPos === 'number') idxs.push(r.startPos);
-        if (typeof r.endPos === 'number') idxs.push(r.endPos);
+        idxs.push(...v.range.pointPositions());
       }
       // Include curly-based random specs
       else if (v instanceof RandomRange) {
@@ -3904,14 +3960,11 @@ golden.findNumericValueIndicesAtDepthOrAbove = function(source, minDepth, option
       }
       // Include explicit range endpoints
       else if (v instanceof Range) {
-        if (typeof v.startPos === 'number') idxs.push(v.startPos);
-        if (typeof v.endPos === 'number') idxs.push(v.endPos);
+        idxs.push(...v.pointPositions());
       }
       // Include endpoints for deferred range with pipe scaling
       else if (v instanceof RangePipe && v.range) {
-        const r = v.range;
-        if (typeof r.startPos === 'number') idxs.push(r.startPos);
-        if (typeof r.endPos === 'number') idxs.push(r.endPos);
+        idxs.push(...v.range.pointPositions());
       }
       // Include curly-based random specs
       else if (v instanceof RandomRange) {
@@ -4209,6 +4262,15 @@ golden.findAllPipsWithPositions = function(source) {
           const expanded = v.expandToPips();
           if (expanded.length > 0) {
             result.push({ pip: expanded[0], mot, motPath: `${pipPath}[start]`, position: origPos, depth, rangeStart: true });
+          }
+        }
+        // Middle points of a chained range [a -> b -> c]
+        if (v.viaPos.length > 0) {
+          const { pips, points } = v.chainPips();
+          for (let j = 0; j < v.viaPos.length; j++) {
+            if (typeof v.viaPos[j] !== 'number') continue;
+            const origPos = positionMap ? positionMap[v.viaPos[j]] : v.viaPos[j];
+            result.push({ pip: pips[points[j + 1]], mot, motPath: `${pipPath}[via${j}]`, position: origPos, depth, rangeVia: j });
           }
         }
         if (typeof v.endPos === 'number') {

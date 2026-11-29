@@ -193,9 +193,9 @@ export const g = ohm.grammar(String.raw`
     // readings: arithmetic when every name is a single number, the mot
     // expression when a name holds a longer mot, so [(b1 * -2)] still works.
     MotNum
-      = RefRange hspaces? "|" hspaces? TimeScale             -- rangeWithTimeMulPipeImplicit
-      | RefRange hspaces? "|" hspaces? "/" hspaces? RandNum  -- rangeWithTimeDivPipe
-      | RefRange &valueEnd                                   -- rangeNoTimeScale
+      = MotRange hspaces? "|" hspaces? TimeScale             -- rangeWithTimeMulPipeImplicit
+      | MotRange hspaces? "|" hspaces? "/" hspaces? RandNum  -- rangeWithTimeDivPipe
+      | MotRange &valueEnd                                   -- rangeNoTimeScale
       | &(MulExpr valueEnd) RefStep &valueEnd                -- stepOrExpr
       | RefStep hspaces? "|" hspaces? TimeScale              -- withTimeMulPipeImplicit
       | RefStep hspaces? "|" hspaces? "*" hspaces? RandNum   -- withTimeMulPipe
@@ -208,6 +208,12 @@ export const g = ohm.grammar(String.raw`
 
     RefRange
       = RefRangeEnd "->" RefRangeEnd
+
+    // A range inside a mot may chain through more points: [0 -> 2 -> 0]
+    // is [0, 1, 2, 1, 0]. Each point is a target, not a distance. Curly
+    // braces keep the two-point RefRange, and outside a mot -> is steps.
+    MotRange
+      = RefRangeEnd ("->" RefRangeEnd)+
 
     RefRangeEnd
       = RefArithExpr

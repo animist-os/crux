@@ -1873,3 +1873,48 @@ test('binary zip: depth analysis counts it as one transform', () => {
   const leaves = golden.computeMotDepthsFromRoot('A z B z [5]');
   assert.deepEqual(leaves.map(l => l.depth), [1]);
 });
+
+// Chained ranges inside a mot: every point is a target
+test('chained range turns at each point', () => {
+  assert.equal(evalToString('[0 -> 2 -> 0]'), '[0, 1, 2, 1, 0]');
+  assert.equal(evalToString('[0 -> 3 -> 1 -> 4]'), '[0, 1, 2, 3, 2, 1, 2, 3, 4]');
+  assert.equal(evalToString('[5, 0 -> 2 -> 0, 7]'), '[5, 0, 1, 2, 1, 0, 7]');
+});
+
+test('chained range does not repeat a point', () => {
+  assert.equal(evalToString('[0 -> 0 -> 0]'), '[0]');
+  assert.equal(evalToString('[0 -> 2 -> 2 -> 0]'), '[0, 1, 2, 1, 0]');
+});
+
+test('chained range takes names, arithmetic and a time scale', () => {
+  assert.equal(evalToString('P = 3\n[0 -> P -> 0]'), '[0, 1, 2, 3, 2, 1, 0]');
+  assert.equal(evalToString('P = 3\n[P -> P * 2 -> 0]'), '[3, 4, 5, 6, 5, 4, 3, 2, 1, 0]');
+  assert.equal(evalToString('[0 -> 2 -> 0 | 2]'), '[0 | 2, 1 | 2, 2 | 2, 1 | 2, 0 | 2]');
+  assert.equal(evalToString('[0 -> 2 -> 0 | /2]'), '[0 | /2, 1 | /2, 2 | /2, 1 | /2, 0 | /2]');
+});
+
+test('chained range plays a fractional point and steps on whole numbers', () => {
+  assert.equal(evalToString('[0 -> 5/2 -> 0]'), '[0, 1, 2, 2.5, 2, 1, 0]');
+});
+
+test('chained range: multi-pip name is an error, curly chain does not parse', () => {
+  assert.throws(() => evalToString('A = [0, 1]\n[0 -> A -> 0]'), /single number/);
+  assert.throws(() => evalToString('[{0 -> 2 -> 0}]'));
+});
+
+test('chained range leaves -> outside a mot as steps', () => {
+  assert.equal(evalToString('[0, 1] -> -2'), '[0, 1, -1, 0, -2, -1]');
+  assert.equal(evalToString('[0] -> 2 -> -2'), '[0, 1, 2, 0, 1, 0, 0, -1, 0, -1, -2]');
+});
+
+test('chained range reports its middle points', () => {
+  const found = golden.findAllPipsWithPositions('[0 -> 2 -> 0]');
+  assert.deepEqual(found.map(e => [e.motPath.replace(/.*\]\[/, '['), e.position, e.pip.step]),
+    [['[start]', 1, 0], ['[via0]', 6, 2], ['[end]', 11, 0]]);
+});
+
+test('chained range: a merged point reports the note that sounds it', () => {
+  const found = golden.findAllPipsWithPositions('[0 -> 2 -> 2 -> 0]');
+  const via = found.filter(e => e.rangeVia !== undefined);
+  assert.deepEqual(via.map(e => [e.position, e.pip.step]), [[6, 2], [11, 2]]);
+});

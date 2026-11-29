@@ -9,6 +9,16 @@ Bump the version for any change a host can notice: grammar, evaluation, the
 `golden.*` API, or directives. Patch for fixes, minor for additions, major for
 changes that can break existing programs or hosts.
 
+## 2.3.0 (2026-11-29)
+
+- Chained ranges inside a mot: `[0 -> 2 -> 0]` is `[0, 1, 2, 1, 0]`. Each
+  point is a target. A note is not repeated where two segments meet, so
+  `[0 -> 0 -> 0]` is `[0]`. A fractional point is played, and the fill
+  between points uses whole steps. Names, arithmetic and `| ts` work as in a
+  two-point range. Curly braces and `->` outside a mot are unchanged.
+- `findAllPipsWithPositions` reports the middle points of a chain as
+  `[via0]`, `[via1]`, ... with `rangeVia` set.
+
 ## 2.2.0 (2026-11-24)
 
 - Binary zip: `A z B` is `(A, B)z`, and `A z B z C` is one three-way zip.

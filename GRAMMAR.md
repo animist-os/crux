@@ -98,6 +98,11 @@ Returns `[[2, 3, 3, 4]]` (same fan-add behavior as `*` — for each r in `[2,3]`
   - **Range**: `a->b` expands inclusively to integer steps. Examples:
     - `[0->3] -> [0, 1, 2, 3]`
     - `[3->1] -> [3, 2, 1]`
+  - **Chained range**: inside a mot, `a->b->c...` turns at each point. Each point is a target, not a distance. A note is not repeated where two segments meet. Examples:
+    - `[0->2->0] -> [0, 1, 2, 1, 0]`
+    - `[0->0->0] -> [0]`
+    - `[0->5/2->0] -> [0, 1, 2, 2.5, 2, 1, 0]` (a fractional point is played; the fill uses whole steps)
+    - Outside a mot, `->` is the steps operator: `[0,1] -> -2 -> [0, 1, -1, 0, -2, -1]`. Curly braces take two points only.
   - **Curly**: `{a, b, c, ...}` picks one option at evaluation time. Example: `[{0, 1, 2}] -> [0]` or `[1]` or `[2]`.
   - **Random Range**: `{a -> b}` picks a random integer between a and b (inclusive). Example: `[{-2 -> 2}] -> [-2]` to `[2]`.
   - **Seeded Random**: `{a -> b}$seed` provides deterministic randomness. Example: `[{1 -> 6}$c0de]`.

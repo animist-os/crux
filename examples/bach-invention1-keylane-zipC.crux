@@ -1,6 +1,7 @@
 // Bach, Invention No. 1 in C major, BWV 772
-// #pitchRegime Major
-// #quanta 16n
+// #pitchRegime Major 
+// #preset LOA_Piano, LOA_Piano, LOA_Piano  #octave -2 #reverb 0.6 
+// #bpm 72 #quanta 16n #loop 24m
 // #keyLane 1 I, 4:2 V, 9 I, 10:4 ii~, 12 vi~, 15 I, 15:4:3 #1, 18:3 IV, 20 I, 21 IV, 21:3 I
 
 // ---- core ----

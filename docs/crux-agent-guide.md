@@ -514,6 +514,10 @@ and reused. Inflection is applied afterwards, like the tonic.
 ### 3.3 Behaviour
 
 - The panel runs a program on Cmd+Enter. Typing does not re-run it.
+- Triple-click on a line solos it: the panel runs lines 1 to that line, plays
+  only the last section, and rewinds to 0. The line keeps a marker. A single
+  click does not change solo. Escape, Cmd+Enter, or a triple-click on the solo
+  line ends solo and runs the whole program.
 - A note's pitch is `48 + regime(step)`, with the tonic set by `#tonic`.
   A step of exactly `k + 1/2` plays as degree k raised a semitone
   (`golden.CruxKeyLane.halfStep`). Other fractional steps round to the nearest

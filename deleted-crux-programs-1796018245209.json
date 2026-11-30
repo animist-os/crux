@@ -1,0 +1,79 @@
+[
+  {
+    "id": "1dc2497b-dd59-47d7-9867-8ace7a2ee676",
+    "order": 290,
+    "name": "Generative Complex",
+    "tags": [
+      "research"
+    ],
+    "kind": "slice",
+    "error": "Line 3, col 10:",
+    "program": "A = [1, 0, -1, {-2, -3, -4, 2}] ~ [{1, -1, 2}]\nB = A . [0, 1] * A * A\n(B * B) _ 64"
+  },
+  {
+    "id": "c2fd86a0-9f50-404e-861c-316cd9579978",
+    "order": 440,
+    "name": "Scale Inversion Comma",
+    "tags": [
+      "minimal"
+    ],
+    "kind": "slice",
+    "error": "Line 1, col 15:",
+    "program": "s = [0 -> 11] {0 -> 5} _ 8 0 _ 4\nsi = s ^ [-1]\n(s, si) : 8"
+  },
+  {
+    "id": "71d59218-cbb8-47ab-9301-04ab4e082f5e",
+    "order": 450,
+    "name": "Window Choice Multi A",
+    "tags": [
+      "edm"
+    ],
+    "kind": "slice",
+    "error": "Line 1, col 10:",
+    "program": "[0 -> 8] {0 -> 4} _ {5, 6, 7} :8 0 _ 16"
+  },
+  {
+    "id": "b9fd7f2d-e44e-4c7b-9ba0-4f48c2ca776b",
+    "order": 460,
+    "name": "Window Choice Multi B",
+    "tags": [
+      "edm"
+    ],
+    "kind": "slice",
+    "error": "Line 1, col 11:",
+    "program": "([0 -> 8] {0 -> 4} _ {5, 6, 7} :2) ^{1,-1}:4 0 _ 16"
+  },
+  {
+    "id": "cd319f80-d267-45ab-8da4-00713d04e661",
+    "order": 730,
+    "name": "Polyphony Basic",
+    "tags": [
+      "tutorial"
+    ],
+    "kind": "poly",
+    "error": "Line 1, col 20:",
+    "program": "[0, 2, 4, 5, 4, 2] && [0, 0, 2, 2, 0, 0] * [-7]\n\n// #loop 2m"
+  },
+  {
+    "id": "77337dfc-2505-4a83-aeba-00e53c1a975b",
+    "order": 740,
+    "name": "Polyphony Canon",
+    "tags": [
+      "minimal"
+    ],
+    "kind": "poly",
+    "error": "Line 2, col 3:",
+    "program": "A = [0, 1, 2, 3, 4, 3, 2, 1]\nA && (A > [2]) && (A > [4])\n\n// #quanta 8n\n// #loop 4m"
+  },
+  {
+    "id": "66cf9fc5-7e55-4abe-9082-71c859dbde9c",
+    "order": 750,
+    "name": "Polyphony Broadcast",
+    "tags": [
+      "minimal"
+    ],
+    "kind": "poly",
+    "error": "Line 1, col 12:",
+    "program": "([0, 2, 4] && [7, 5, 3]) * [0, 1]\n\n// #loop 2m"
+  }
+]

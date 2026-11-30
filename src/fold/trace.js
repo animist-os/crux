@@ -210,6 +210,7 @@ function post(name, node, out, cap) {
       clonePip(p, { kind: 'op', op: '_', app, exact: true, copy: 0, index, arg: null, next: originOf(p) })));
   }
   if (name === 'AliasCall') return out; // the aliased operator wrote the frame
+  if (name === 'KeyOp') return out; // a key context keeps its pips (and their origins); its key mot is not traced
   if (name === 'NestedMot' || name === 'NestedMotExpr') {
     // Structural: the same pips, copied. Carry the origin across.
     const kids = motChildren(cap);
@@ -248,7 +249,7 @@ function install() {
       return out;
     };
   };
-  for (const name of ['Mot', 'NestedMot', 'NestedMotExpr', 'Ref', 'GlobalPlaceholder', 'AliasCall',
+  for (const name of ['Mot', 'NestedMot', 'NestedMotExpr', 'Ref', 'GlobalPlaceholder', 'AliasCall', 'KeyOp',
     ...Object.keys(EXACT), ...Object.keys(GENERIC)]) wrapEval(name);
   // Pips made by mul/expand/withDiad keep the left pip's origin.
   for (const m of ['mul', 'expand', 'withDiad']) {

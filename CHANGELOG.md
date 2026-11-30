@@ -9,6 +9,24 @@ Bump the version for any change a host can notice: grammar, evaluation, the
 `golden.*` API, or directives. Patch for fixes, minor for additions, major for
 changes that can break existing programs or hosts.
 
+## 2.4.0 (2026-11-30)
+
+- Key contexts: `X k K` gives the notes of `X` a key, written in X's own frame
+  and time. `K` is a mot of degrees (`k [0]`, the key lane's mot form), a path
+  of Roman numerals (`k [I | 4, V | 2, vi~]`) or `c`, the chromatic context.
+  The innermost context wins, and the global `// #keyLane` is the outermost
+  one, so programs without `k` give the same notes as before. The context moves
+  with its figure through every operator; under `X * [t]` its degree moves by
+  `t`. Steps do not change: each pip carries `key = { area, base, ctx }`, and a
+  host turns it into accidentals. `tools/key-lane.js` does; Golden does not yet.
+  See `docs/crux-key-lane.md`.
+- `k` between two operands is now the key context operator. A program that
+  aliased an operator to the name `k` (`k = *`) and wrote `X k Y` must rename it.
+  `k` as a name elsewhere (`k = [1]`, `[0] * k`) still works.
+- A tie (`t`, `.t`) does not merge two notes that sit under different keys.
+- Cost model: `k` is an operator letter (4 bits); a numeral in a key path is 5
+  bits, as a key in the lane.
+
 ## 2.3.0 (2026-11-29)
 
 - Chained ranges inside a mot: `[0 -> 2 -> 0]` is `[0, 1, 2, 1, 0]`. Each

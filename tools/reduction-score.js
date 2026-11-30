@@ -34,6 +34,7 @@ function countPips(tokens, defined) {
     const prev = tokens[k - 1], next = tokens[k + 1];
     const atStart = k === 0 || ['nl', 'bang'].includes(prev.type);
     if (t.type === 'num' && prev?.type !== 'pipe' && prev?.type !== 'at') pips++;
+    else if (t.type === 'numeral') pips++;
     else if (t.type === 'id' && t.text === 'r' && !defined.has('r')) pips++;
     else if (t.type === 'pipe' && prev?.type === 'struct' && (prev.text === '[' || prev.text === ',')) pips++;
     else if (t.type === 'id' && defined.has(t.text) && !(atStart && next?.text === '=')) refs++;

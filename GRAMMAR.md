@@ -308,6 +308,28 @@ A z B z C             -> [0, 1, 2, 0, 1, 2, 0, 1, 2]   (A, B, C as above)
 [0 -> 9] @ [@2 [1,0,-1], @5 -7]        -> [0, 1, 3, 2, 1, 3, 4, -2, 6, 7, 8, 9]  // @5 compensates for +2 length change at @2
 ```
 
+   - `k` key context (since 2.4.0): `X k K` gives the notes of `X` a key. The steps do not change; a host
+     (Golden, `tools/key-lane.js`) turns the key into accidentals. Full description: `docs/crux-key-lane.md`.
+     - `K` is a mot of degrees, `k [0]` or `k [0 | 4, 3 | 4]` (the key lane's mot form: major where the home
+       scale has a major third above the degree, harmonic minor elsewhere), a path of Roman numerals,
+       `k [I | 4, V | 2, vi~]`, or `c`, the chromatic context: inside `k c` steps are half steps above the
+       scale note on the figure's 0.
+     - Degrees count from the figure's own 0 and lengths are in its own time. A rest in `K` leaves that
+       stretch to the enclosing context. The last key holds to the end of `X`.
+     - The innermost context wins. A global `// #keyLane` is the outermost one.
+     - The context moves with its figure: under `X * [t]` its degree moves by `t` too. A degree takes the mode
+       rule where it lands; a numeral keeps its written mode.
+     - Inside `k [...]` the words `I` to `VII` and `i` to `vii` (with `b`, `#`, `+`, `-`, `~`) are keys, not
+       names. `k K` with a bare name reads the mot `K`. `k` followed by a letter, digit or `_` is a name.
+     - Examples:
+```text
+[0, 3, 6] k [V]                 -> F-sharp: G major on the figure's 0
+M = [1 | 3/2, 0 | 1/2, 0 | 2, -1] k [0]
+M * [1]                         -> on D: D harmonic minor, so the leading tone is C-sharp
+[0, 1, 2, 3] k c                -> C, C-sharp, D, D-sharp
+([0, 1] k [ii]), [2] k [V]      -> the first two notes stay in ii (innermost wins)
+```
+
 3) **Voice composition** (`!`, top-level):
    - `!` separates sections; each section becomes a voice in the arrangement.
    - Bare `!` introduces the next voice at t=0 (simultaneous with prior voices).
@@ -402,7 +424,7 @@ _ .j R
 
 From highest to lowest binding:
 1. Postfix operators: drop (`\`), subdivide (`/`), zip (`z`), tie (`t`), repeat (`:`)
-2. Binary operators: `.*`, `.^`, `.->`, `.j`, `.m`, `.l`, `.t`, `.c`, `.,`, `.g`, `.r`, `.~`, `->`, `z`, `j`, `m`, `l`, `c`, `g`, `r`, `p`, `f`, `*`, `^`, `.`, `~`, `@`, `>`, `||` (all left-associative)
+2. Binary operators: `.*`, `.^`, `.->`, `.j`, `.m`, `.l`, `.t`, `.c`, `.,`, `.g`, `.r`, `.~`, `->`, `z`, `j`, `m`, `l`, `c`, `g`, `r`, `p`, `f`, `*`, `^`, `.`, `~`, `k`, `@`, `>`, `||` (all left-associative)
 3. Concatenation: `,` (left-associative)
 4. Assignment: `=`, `:=`
 5. Section/voice separator: `!`, `!N` (top-level only)
@@ -632,6 +654,7 @@ Crux {
     | MulExpr "." PostfixExpr      -- dot
     | MulExpr "~" PostfixExpr      -- rotate
     | MulExpr ".~" PostfixExpr     -- dotRotate
+    | MulExpr kOp KeySpec          -- key
     | MulExpr ident PostfixExpr    -- aliasOp
     | MulExpr "@" PostfixExpr      -- atIndex
     | MulExpr ">" PostfixExpr      -- displace
@@ -845,6 +868,26 @@ Crux {
     = "r" ~alnum
 
   globalPlaceholder = "_" ~(alnum | "_")
+
+  // Key context: X k K (see the operator list above)
+  KeySpec
+    = keyChromatic                              -- chromatic
+    | "[" NonemptyListOf<KeyPathEntry, ","> "]" -- path
+    | PostfixExpr                               -- expr
+
+  KeyPathEntry
+    = keyNumeral hspaces? "|" hspaces? TimeScale            -- numeralTime
+    | keyNumeral hspaces? "|" hspaces? "/" hspaces? RandNum -- numeralDiv
+    | keyNumeral                                            -- numeral
+    | specialChar hspaces? "|" hspaces? TimeScale           -- restTime
+    | specialChar hspaces? "|" hspaces? "/" hspaces? RandNum -- restDiv
+    | specialChar                                           -- rest
+
+  kOp = "k" ~(alnum | "_")
+  keyChromatic = "c" ~(alnum | "_")
+  keyNumeral = ("b" | "#")? keyRoman ("+" | "-" | "~")? ~(alnum | "_")
+  keyRoman = "vii" | "iii" | "ii" | "iv" | "vi" | "v" | "i"
+           | "VII" | "III" | "II" | "IV" | "VI" | "V" | "I"
 
   ident = (letter | "_") (alnum | "_")+  -- withChars
         | letter                          -- single

@@ -88,6 +88,7 @@ export const g = ohm.grammar(String.raw`
       | MulExpr "." PostfixExpr  -- dot
       | MulExpr "~" PostfixExpr  -- rotate
       | MulExpr ".~" PostfixExpr  -- dotRotate
+      | MulExpr kOp KeySpec       -- key
       | MulExpr ident PostfixExpr -- aliasOp
       | MulExpr "@" PostfixExpr  -- atIndex
       | MulExpr ">" PostfixExpr  -- displace
@@ -331,6 +332,31 @@ export const g = ohm.grammar(String.raw`
       = "r" ~alnum
 
     globalPlaceholder = "_" ~(alnum | "_")
+
+    // Key context: X k K. K is c (chromatic), a path of Roman numerals in the
+    // figure's own frame and time, as in [I | 4, V | 2, r], or any mot of
+    // degrees, as in [0] or [0 | 4, 3 | 4]. A path holds only numerals and
+    // rests; anything else is read as a mot. Inside k [...] the numeral words
+    // I to VII and i to vii are keys, not names.
+    KeySpec
+      = keyChromatic                              -- chromatic
+      | "[" NonemptyListOf<KeyPathEntry, ","> "]" -- path
+      | PostfixExpr                               -- expr
+
+    KeyPathEntry
+      = keyNumeral hspaces? "|" hspaces? TimeScale            -- numeralTime
+      | keyNumeral hspaces? "|" hspaces? "/" hspaces? RandNum -- numeralDiv
+      | keyNumeral                                            -- numeral
+      | specialChar hspaces? "|" hspaces? TimeScale           -- restTime
+      | specialChar hspaces? "|" hspaces? "/" hspaces? RandNum -- restDiv
+      | specialChar                                           -- rest
+
+    // The key context operator letter. Lexical, so "key" stays a name.
+    kOp = "k" ~(alnum | "_")
+    keyChromatic = "c" ~(alnum | "_")
+    keyNumeral = ("b" | "#")? keyRoman ("+" | "-" | "~")? ~(alnum | "_")
+    keyRoman = "vii" | "iii" | "ii" | "iv" | "vi" | "v" | "i"
+             | "VII" | "III" | "II" | "IV" | "VI" | "V" | "I"
 
     // The zip operator letter. Lexical, so "zeta" stays a name.
     zipOp = "z" ~(alnum | "_")

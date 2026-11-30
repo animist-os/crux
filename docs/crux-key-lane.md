@@ -201,6 +201,106 @@ Crux operators work in it: `[0 | 2, 4 | 2] : 4`.
   The older scale deformation (`#scaleDeformation`) was removed in November
   2026.
 
+## Key contexts
+
+A key context gives one figure its own key: `X k K`. It is part of the
+program, not a directive, and the parser reads it (Crux 2.4.0). Use it where
+the lane cannot say what the music does:
+
+- two voices inflect the same degree differently at the same time (a
+  cross-relation)
+- a figure brings its accidentals with it wherever it is repeated or
+  transposed, such as a cadence with a raised leading tone
+- a chromatic run
+
+```
+// #keyLane 9 IV, 16 I, 27 IV
+M1 = [1 | 3/2, 0 | 1/2, 0 | 2, -1] k [0]
+```
+
+### The key
+
+`K` takes one of three forms.
+
+| Form | Example | Meaning |
+|---|---|---|
+| a mot of degrees | `k [0]`, `k [0 \| 4, 3 \| 4]` | the lane's first form: a key on each degree, major where the home scale has a major third above the degree, harmonic minor elsewhere, the home scale on degree 0 |
+| a path of numerals | `k [V]`, `k [I \| 4, ii~ \| 2, V]` | the lane's Roman numerals: `IV`, `ii`, `ii+`, `ii-`, `ii~`, `bVI` |
+| `c` | `k c` | chromatic: steps are half steps above the scale note on the figure's 0 |
+
+- Degrees count from the figure's own 0, as its pips do. `k [V]` is a major
+  key on the degree four steps above the figure's 0.
+- Lengths are in the figure's own time, as its pips are. They are not bar
+  addresses, so a context still fits when the figure is stretched, repeated or
+  shifted, and in a tuplet.
+- A key holds until the next one, and the last one holds to the end of `X`.
+- A rest in a path (`k [I | 2, r | 2, V]`) leaves that stretch to the
+  enclosing context.
+- A mot of degrees can be a name: `k K` with `K = [0 | 4, 3 | 4]`. Inside
+  `k [...]` the numeral words are keys, not names. A path holds numerals and
+  rests only. One with a number in it is read as a mot.
+
+### Which key a note is in
+
+- The innermost context wins. A note that already has a key when an outer
+  context reaches it keeps it.
+- The lane is the outermost context. A note in no context takes the lane's key
+  at its time, as before. A program without `k` sounds as before.
+- A program can have contexts and no lane. Notes outside them then take the
+  home scale.
+- Note marks in the lane bind only to notes outside contexts.
+- A `~` key in a context follows the line of the voice the note is in, as in
+  the lane.
+
+### Moving with the figure
+
+The context belongs to the figure. It moves with it through every operator:
+repeats, `,`, definitions and references, `||`, `>`, ties and the rest.
+
+When the figure is transposed, the key goes with it. Under `X * [t]` (and `.`,
+`->`, `@` and the other operators that add to steps) the key's degree moves by
+`t`.
+
+- A degree from a mot takes the mode rule where it lands. This is tonal
+  transposition: `M1 k [0]` above, moved to D, is in D harmonic minor and has
+  C-sharp. Moved to F, it is in F major and its leading tone is E natural.
+- A numeral keeps its written mode. `[2] k [I]` moved to D is in D major.
+- `k c` moves its anchor by scale steps: `([0, 1, 2, 3] k c) * [1]` is D,
+  D-sharp, E, F.
+- In `X * Y`, the key of `X` moves with `Y`'s steps. A key on `Y`, the
+  transposition path, stays where it is: `M * (T k [V])` puts every copy of
+  `M` in V.
+- Mirror and the other operators that do not add to steps leave the key where
+  it was.
+
+### How a host applies it
+
+The interpreter does not change any step. Each pip under a context carries
+`key = { area, base, ctx }`. `area` is the key as the context wrote it: a
+degree (`{ key, rule: true }`), a numeral (as `parseNumeral` gives it) or
+`{ chromatic: true }`. `base` is how far the figure has been transposed since
+the context was attached. `ctx` tells two applications apart.
+
+- The key area on the home scale is `area` with its `key` moved by `base`.
+  Give it to `areaInflections` and `inflectionAt` as a one-span lane.
+- In a chromatic context the pitch is `scale(base) + (step - base)` semitones,
+  where `scale(d)` is the home scale's pitch of degree `d`.
+
+`tools/key-lane.js` does this (`contextLane`, `applyKeyLane`). Golden does not
+yet: it plays a context's notes with the lane's inflection. Its key lane module
+needs the same few lines before Golden programs can use `k`.
+
+### Josquin, En l'ombre
+
+`crux/examples/survey/josquin/en-lombre.*.crux` has the section in three
+versions: half steps, the survey's lane (5 keys, 2 marks, 128 bits, 1 wrong
+note) and a context on the cadence figure (`k [0]` and one lane key, `1 IV`,
+15 bits, no wrong notes). The whole program goes from 921 bits to 808. The
+lane's wrong note is the Altus F in bar 16: the lane needs F-sharp there for
+the Superius' cadence on G, and the Altus has F at the same time. With the
+context, the F-sharp belongs to the cadence figure and the Altus stays in the
+lane's key.
+
 ## Wad
 
 Wad has the lane as a "Crux" track under Signature in Global Tracks. Each
@@ -252,7 +352,8 @@ the same block of text. Keep them the same. One test compares the two.
 ## Limits
 
 - One lane for all voices. A cross-relation, where two voices inflect the same
-  degree differently at the same time, cannot be written.
+  degree differently at the same time, cannot be written in the lane. Use a
+  key context on one of the voices.
 - `+` is one fixed scale. For a line that rises raised and falls lowered,
   use a `~` key. The `~` rule looks only at the note before and the two notes
   after, in the same voice. Where a composer raises the sixth or seventh after
@@ -269,5 +370,5 @@ the same block of text. Keep them the same. One test compares the two.
   time 0.
 - Triplet positions cannot be addressed.
 - Absolute addresses do not follow a voice that is stretched, repeated or
-  shifted. For looping material use the first form.
+  shifted. For looping material use the first form, or a key context.
 - The graphic Crux view shows steps and does not mark the inflection.

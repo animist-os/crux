@@ -35,3 +35,7 @@ Each piece has a `.halfstep.crux` and a `.keylane.crux` program. See [../README.
 | `sit-nomen-domini` | Sit nomen domini (JRP Jos1810, section A) | C major | 536 | 71.7% | 4.22 | 53.7% | -0.2 | 3.2% | 0 keys, 0 marks |
 | `o-dulcis-amica` | O dulcis amica (JRP Jos2609, section A) | C major | 306 | 66.2% | 2.89 | 56.9% | -0.2 | 0.0% | 0 keys, 0 marks |
 | `ave-virgo-sanctissima` | Ave virgo sanctissima (JRP Jos2312, section A) | C major | 824 | 65.9% | 3.10 | 30.2% | -0.1 | 2.4% | 0 keys, 0 marks |
+
+## Key context example
+
+`en-lombre.halfstep.crux`, `en-lombre.keylane.crux` and `en-lombre.keycontext.crux` are En l'ombre d'ung buissonnet (JRP Jos2813, section A) in three versions: half steps, the key lane the survey fitted (5 keys and 2 note marks, 128 bits, one wrong note: the Altus F in bar 16) and a key context on the cadence figure, `M1 = [...] k [0]`, with one lane key, `1 IV` (15 bits, no wrong notes). The whole program drops from 921 bits to 808, and the half-step version is 966. See "Key contexts" in `docs/crux-key-lane.md`.

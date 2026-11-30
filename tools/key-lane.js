@@ -4,6 +4,10 @@
 //   node tools/key-lane.js program.crux                      print each voice with inflections applied
 //   node tools/key-lane.js program.crux --compare other.crux check against a half-step program
 //   add --semitones to either: steps are semitones above the tonic (this can show a lowered note)
+//   add --keys to print the key each note is in, after the note: 4 {V}
+//
+// Key contexts (X k K, in the program itself) are applied too: a note under a context takes the
+// context's key instead of the lane's. A program may have contexts and no lane.
 //
 // The program holds integer scale steps only. One directive comment carries the key lane:
 //
@@ -295,17 +299,52 @@ export function readLane(code) {
   return lane;
 }
 
+// ---- key contexts (X k K) ----
+// A pip under a key context carries `key = { area, base }`: the key as the
+// context wrote it, in the figure's own frame, and how far the figure has been
+// transposed since. The context wins over the lane. Its area on the home scale
+// is the written one moved by `base` scale steps: a mot-form degree keeps the
+// lane's mode rule at its new degree (tonal transposition), a numeral keeps its
+// written mode. A chromatic context (k c) reads steps as half steps above its
+// anchor, the home-scale note on `base`.
+
+const contextLanes = new WeakMap(); // area -> Map(base -> one-span lane)
+/** A one-span lane for a context key, so the core's inflectionAt can read it. */
+export function contextLane(key) {
+  let byBase = contextLanes.get(key.area);
+  if (!byBase) contextLanes.set(key.area, (byBase = new Map()));
+  let lane = byBase.get(key.base);
+  if (!lane) {
+    const a = key.area;
+    const span = a.rule ? { key: a.key + key.base, rule: true, name: a.name } : { ...a, key: a.key + key.base };
+    lane = { spans: [{ ...span, start: 0, end: Infinity }], marks: [] };
+    byBase.set(key.base, lane);
+  }
+  return lane;
+}
+
+/** The name of the key a note is in: the context's, or the lane's at its time. */
+function keyName(key, lane, time) {
+  if (key) return key.area.chromatic ? 'c' : `${key.area.name}${key.base ? (key.base > 0 ? '+' : '') + key.base : ''}`;
+  return lane ? spanAt(lane, time).name ?? `[${spanAt(lane, time).key}]` : '(home)';
+}
+
 /**
- * Interpret the program and apply the lane to every voice. Home scale: from #pitchRegime
- * (see homeScale), or `home`. Note marks are bound to the notes of all voices first, and
- * "~" keys read each voice's following notes. Each pip gets `semitones` (the inflection)
- * and `pitch` (semitones above the tonic).
+ * Interpret the program and apply the lane and the key contexts to every voice.
+ * Home scale: from #pitchRegime (see homeScale), or `home`. A note under a key
+ * context takes the context's key; every other note takes the lane's (or the
+ * home scale's when there is no lane). Note marks are bound to the notes outside
+ * contexts only, and "~" keys read each voice's following notes. Each pip gets
+ * `semitones` (the inflection), `pitch` (semitones above the tonic) and `key`
+ * (the name of the key it is in). In a chromatic context `step` is the half-step
+ * code of the pitch, read up from the nearest scale note below it.
  */
 export function applyKeyLane(code, home = homeScale(code)) {
-  const lane = readLane(code);
-  const meter = lane.meter || parseMeter(directive(code, 'meter')) || { beats: 4, unit: 4 };
+  const lane = laneFromCode(code, interp);
+  if (lane && lane.err) throw new Error(lane.err);
+  const meter = (lane && lane.meter) || parseMeter(directive(code, 'meter')) || { beats: 4, unit: 4 };
   // Quarter notes per timeScale unit, for a lane addressed in bars.
-  const perUnit = lane.unit === 'quarter' ? (quantaQuarters(directive(code, 'quanta') || '8n', meter) ?? 0.5) : 1;
+  const perUnit = lane && lane.unit === 'quarter' ? (quantaQuarters(directive(code, 'quanta') || '8n', meter) ?? 0.5) : 1;
   const voices = interp(code).sections.map(section => {
     let t = 0;
     return section.values.map(p => {
@@ -313,19 +352,33 @@ export function applyKeyLane(code, home = homeScale(code)) {
       t += Math.abs(p.timeScale);
       if (p.tag === 'r') return { tag: 'r', timeScale: Math.abs(p.timeScale) };
       if (!Number.isInteger(p.step)) throw new Error(`Key-lane programs use integer steps, got ${p.step}.`);
-      return { at, step: p.step, diad: p.diad || [], timeScale: Math.abs(p.timeScale) };
+      return { at, step: p.step, diad: p.diad || [], timeScale: Math.abs(p.timeScale), key: p.key || null };
     });
   });
-  bindMarks(lane, voices.flat().filter(p => !p.tag).flatMap(p => [p.step, ...p.diad].map(step => ({ time: p.at, step }))));
+  if (!lane && !voices.some(v => v.some(p => p.key))) throw new Error('No "// #keyLane" directive or key context found.');
+  if (lane) bindMarks(lane, voices.flat().filter(p => !p.tag && !p.key).flatMap(p => [p.step, ...p.diad].map(step => ({ time: p.at, step }))));
   const scale = s => 12 * Math.floor(s / 7) + home[((s % 7) + 7) % 7];
+  // The scale degree at or just below a pitch, for the half-step code.
+  const degreeBelow = pitch => {
+    let d = Math.floor(pitch * 7 / 12) + 1;
+    while (scale(d) > pitch) d--;
+    return d;
+  };
   return voices.map(voice => {
     const notes = voice.filter(p => !p.tag);
     const ctx = lineContexts(notes.map(p => p.step));
     let k = 0;
     return voice.map(p => {
       if (p.tag) return { step: 0, timeScale: p.timeScale, tag: 'r' };
-      const inf = inflectionAt(lane, p.at, p.step, home, ctx[k++]);
-      return { step: p.step + inf / 2, timeScale: p.timeScale, semitones: inf, pitch: scale(p.step) + inf };
+      const c = ctx[k++];
+      const key = keyName(p.key, lane, p.at);
+      if (p.key && p.key.area.chromatic) {
+        const pitch = scale(p.key.base) + (p.step - p.key.base);
+        const d = degreeBelow(pitch), inf = pitch - scale(d);
+        return { step: d + inf / 2, timeScale: p.timeScale, semitones: inf, pitch, key };
+      }
+      const inf = p.key ? inflectionAt(contextLane(p.key), 0, p.step, home, c) : lane ? inflectionAt(lane, p.at, p.step, home, c) : 0;
+      return { step: p.step + inf / 2, timeScale: p.timeScale, semitones: inf, pitch: scale(p.step) + inf, key };
     });
   });
 }
@@ -342,8 +395,8 @@ function mergeRests(pips) {
 
 if (import.meta.url === `file://${process.argv[1]}`) {
   const args = process.argv.slice(2);
-  const semis = args.includes('--semitones');
-  const [file, flag, other] = args.filter(a => a !== '--semitones');
+  const semis = args.includes('--semitones'), keys = args.includes('--keys');
+  const [file, flag, other] = args.filter(a => a !== '--semitones' && a !== '--keys');
   const voices = applyKeyLane(fs.readFileSync(file, 'utf8')).map(v => semis ? v.map(p => p.tag ? p : { ...p, step: p.pitch }) : v);
   if (flag === '--compare') {
     const expected = interp(fs.readFileSync(other, 'utf8')).sections.map(s => mergeRests(s.values));
@@ -363,6 +416,6 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     console.log(bad ? `FAILED: ${bad} differences` : `MATCH: ${voices.length} voices, ${inflected} inflected notes`);
     process.exit(bad ? 1 : 0);
   }
-  const text = p => (p.tag === 'r' ? 'r' : String(p.step)) + (p.timeScale === 1 ? '' : ` | ${p.timeScale}`);
+  const text = p => (p.tag === 'r' ? 'r' : String(p.step) + (keys ? ` {${p.key}}` : '')) + (p.timeScale === 1 ? '' : ` | ${p.timeScale}`);
   console.log(voices.map(v => `[${v.map(text).join(', ')}]`).join('\n!\n'));
 }

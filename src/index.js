@@ -251,6 +251,38 @@ const s = g.createSemantics().addOperation('parse', {
     return new DotRotate(x.parse(), y.parse());
   },
 
+  MulExpr_key(x, _k, spec) {
+    return new KeyOp(x.parse(), spec.parse());
+  },
+
+  KeySpec_chromatic(_c) {
+    return { kind: 'chromatic' };
+  },
+  KeySpec_path(_open, entries, _close) {
+    return { kind: 'numerals', entries: entries.parse() };
+  },
+  KeySpec_expr(expr) {
+    return { kind: 'mot', expr: expr.parse() };
+  },
+  KeyPathEntry_numeralTime(n, _h1, _pipe, _h2, ts) {
+    return { area: parseKeyNumeral(n.sourceString), dur: keySpanDuration(resolveKeyTs(ts.parse())) };
+  },
+  KeyPathEntry_numeralDiv(n, _h1, _pipe, _h2, _slash, _h3, d) {
+    return { area: parseKeyNumeral(n.sourceString), dur: keySpanDuration(1 / resolveKeyTs(d.parse())) };
+  },
+  KeyPathEntry_numeral(n) {
+    return { area: parseKeyNumeral(n.sourceString), dur: 1 };
+  },
+  KeyPathEntry_restTime(_r, _h1, _pipe, _h2, ts) {
+    return { area: null, dur: keySpanDuration(resolveKeyTs(ts.parse())) };
+  },
+  KeyPathEntry_restDiv(_r, _h1, _pipe, _h2, _slash, _h3, d) {
+    return { area: null, dur: keySpanDuration(1 / resolveKeyTs(d.parse())) };
+  },
+  KeyPathEntry_rest(_r) {
+    return { area: null, dur: 1 };
+  },
+
   MulExpr_aliasOp(x, name, y) {
     return new AliasCall(name.sourceString, x.parse(), y.parse());
   },
@@ -918,6 +950,10 @@ const repeatRewriteSem = g.createSemantics().addOperation('collectRepeatSuffixRe
   MulExpr_paert(x, _op, y) { return [...x.collectRepeatSuffixRewrites(), ...y.collectRepeatSuffixRewrites()]; },
   MulExpr_fold(x, _op, y) { return [...x.collectRepeatSuffixRewrites(), ...y.collectRepeatSuffixRewrites()]; },
   MulExpr_aliasOp(x, _name, y) { return [...x.collectRepeatSuffixRewrites(), ...y.collectRepeatSuffixRewrites()]; },
+  MulExpr_key(x, _k, spec) { return [...x.collectRepeatSuffixRewrites(), ...spec.collectRepeatSuffixRewrites()]; },
+  KeySpec_chromatic(_c) { return []; },
+  KeySpec_path(_open, _entries, _close) { return []; },
+  KeySpec_expr(expr) { return expr.collectRepeatSuffixRewrites(); },
   MulExpr_atIndex(x, _op, y) { return [...x.collectRepeatSuffixRewrites(), ...y.collectRepeatSuffixRewrites()]; },
   PostfixExpr_subdivide(x, _slash) { return x.collectRepeatSuffixRewrites(); },
   PostfixExpr_zipColumns(x, _z) { return x.collectRepeatSuffixRewrites(); },
@@ -1031,6 +1067,10 @@ const tsSemantics = g.createSemantics().addOperation('collectTs', {
   MulExpr_paert(x, _op, y) { return [...x.collectTs(), ...y.collectTs()]; },
   MulExpr_fold(x, _op, y) { return [...x.collectTs(), ...y.collectTs()]; },
   MulExpr_aliasOp(x, _name, y) { return [...x.collectTs(), ...y.collectTs()]; },
+  MulExpr_key(x, _k, spec) { return [...x.collectTs(), ...spec.collectTs()]; },
+  KeySpec_chromatic(_c) { return []; },
+  KeySpec_path(_open, _entries, _close) { return []; },
+  KeySpec_expr(expr) { return expr.collectTs(); },
   MulExpr_atIndex(x, _op, y) { return [...x.collectTs(), ...y.collectTs()]; },
   PostfixExpr_subdivide(x, _slash) { return x.collectTs(); },
   PostfixExpr_zipColumns(x, _z) { return x.collectTs(); },
@@ -1447,7 +1487,7 @@ class Mul {
       const reverse = yi.timeScale < 0;
       let absYi = yi;
       if (reverse) {
-        absYi = new Pip(yi.step, Math.abs(yi.timeScale), yi.tag);
+        absYi = carryKey(new Pip(yi.step, Math.abs(yi.timeScale), yi.tag), yi);
       }
 
       const isZeroRepeat = absYi.step === 0 && absYi.timeScale === 1 && !absYi.tag;
@@ -1476,7 +1516,7 @@ class Expand {
       const reverse = yi.timeScale < 0;
       let absYi = yi;
       if (reverse) {
-        absYi = new Pip(yi.step, Math.abs(yi.timeScale), yi.tag);
+        absYi = carryKey(new Pip(yi.step, Math.abs(yi.timeScale), yi.tag), yi);
       }
 
       const source = reverse ? [...xv.values].reverse() : xv.values;
@@ -1615,7 +1655,7 @@ class Dot {
       if (mask && mask.kind === 'subdiv' && Array.isArray(mask.pairs) && mask.pairs.length > 0) {
         for (const p of mask.pairs) {
           const combinedTag = left.tag ?? p.tag ?? null;
-          const child = new Pip(left.step + p.d, left.timeScale * p.ts, combinedTag);
+          const child = carryKey(new Pip(left.step + p.d, left.timeScale * p.ts, combinedTag), left, p.d);
           // Associate child also with the RHS contributor if available in simple form
           values.push(child);
         }
@@ -1653,20 +1693,20 @@ class JamOp {
       if (passThrough) {
         if (r._jamPass === 'ts') {
           for (const a of left.values) {
-            out.push(new Pip(a.step, a.timeScale, a.tag));
+            out.push(carryKey(new Pip(a.step, a.timeScale, a.tag), a));
           }
         } else if (r._jamPass === 'step') {
           for (const a of left.values) {
-            out.push(new Pip(a.step, r.timeScale, a.tag));
+            out.push(carryKey(new Pip(a.step, r.timeScale, a.tag), a));
           }
         } else {
           for (const a of left.values) {
-            out.push(new Pip(a.step, a.timeScale, a.tag));
+            out.push(carryKey(new Pip(a.step, a.timeScale, a.tag), a));
           }
         }
       } else {
         for (const a of left.values) {
-          out.push(new Pip(r.step, r.timeScale, r.tag));
+          out.push(carryKey(new Pip(r.step, r.timeScale, r.tag), r));
         }
       }
     }
@@ -1690,14 +1730,14 @@ class DotJam {
       const r = right.values[i % m];
       if (r._pipeOnly === true) {
         if (r._jamPass === 'ts') {
-          out.push(new Pip(a.step, a.timeScale, a.tag));
+          out.push(carryKey(new Pip(a.step, a.timeScale, a.tag), a));
         } else if (r._jamPass === 'step') {
-          out.push(new Pip(a.step, r.timeScale, a.tag));
+          out.push(carryKey(new Pip(a.step, r.timeScale, a.tag), a));
         } else {
-          out.push(new Pip(a.step, a.timeScale, a.tag));
+          out.push(carryKey(new Pip(a.step, a.timeScale, a.tag), a));
         }
       } else {
-        out.push(new Pip(r.step, r.timeScale, r.tag));
+        out.push(carryKey(new Pip(r.step, r.timeScale, r.tag), r));
       }
     }
     return new Mot(out);
@@ -1849,7 +1889,7 @@ class Steps {
       for (let t = 0; t <= count; t++) {
         const delta = dir * t;
         for (const v of left.values) {
-          out.push(new Pip(v.step + delta, v.timeScale * r.timeScale, v.tag));
+          out.push(carryKey(new Pip(v.step + delta, v.timeScale * r.timeScale, v.tag), v, delta));
         }
       }
     }
@@ -1876,7 +1916,7 @@ class DotSteps {
       const count = Math.abs(k);
       for (let t = 0; t <= count; t++) {
         const delta = dir * t;
-        out.push(new Pip(li.step + delta, li.timeScale * ri.timeScale, li.tag));
+        out.push(carryKey(new Pip(li.step + delta, li.timeScale * ri.timeScale, li.tag), li, delta));
       }
     }
     return new Mot(out);
@@ -1901,7 +1941,7 @@ class Mirror {
 
         const combinedTag = a.tag ?? r.tag ?? null;
         const mirrored = 2 * anchor - a.step;
-        out.push(new Pip(mirrored, a.timeScale * r.timeScale, combinedTag));
+        out.push(carryKey(new Pip(mirrored, a.timeScale * r.timeScale, combinedTag), a));
       }
     }
     return new Mot(out);
@@ -1925,7 +1965,7 @@ class DotMirror {
 
       const combinedTag = a.tag ?? r.tag ?? null;
       const mirrored = 2 * r.step - a.step;
-      out.push(new Pip(mirrored, a.timeScale * r.timeScale, combinedTag));
+      out.push(carryKey(new Pip(mirrored, a.timeScale * r.timeScale, combinedTag), a));
     }
     return new Mot(out);
   }
@@ -1949,7 +1989,7 @@ class Lens {
       if (!Number.isFinite(size) || size <= 0) size = 1;
       if (size > n) size = n;
       if (size === n) {
-        for (const a of left.values) out.push(new Pip(a.step, a.timeScale * r.timeScale, a.tag));
+        for (const a of left.values) out.push(carryKey(new Pip(a.step, a.timeScale * r.timeScale, a.tag), a));
         continue;
       }
       if (rawK >= 0) {
@@ -1957,7 +1997,7 @@ class Lens {
         for (let s = 0; s <= n - size; s++) {
           for (let j = 0; j < size; j++) {
             const a = left.values[s + j];
-            out.push(new Pip(a.step, a.timeScale * r.timeScale, a.tag));
+            out.push(carryKey(new Pip(a.step, a.timeScale * r.timeScale, a.tag), a));
           }
         }
       } else {
@@ -1965,7 +2005,7 @@ class Lens {
         for (let s = n - size; s >= 0; s--) {
           for (let j = 0; j < size; j++) {
             const a = left.values[s + j];
-            out.push(new Pip(a.step, a.timeScale * r.timeScale, a.tag));
+            out.push(carryKey(new Pip(a.step, a.timeScale * r.timeScale, a.tag), a));
           }
         }
       }
@@ -1994,7 +2034,7 @@ class DotLens {
       if (k > n) k = n;
       for (let j = 0; j < k; j++) {
         const b = left.values[(i + j) % n];
-        out.push(new Pip(b.step, b.timeScale * r.timeScale, b.tag));
+        out.push(carryKey(new Pip(b.step, b.timeScale * r.timeScale, b.tag), b));
       }
     }
     return new Mot(out);
@@ -2092,10 +2132,10 @@ class GlassOp {
     // Interleave the two sets with different rhythmic patterns
     // left gets triplets (1/3), right gets duplets (1/2)
     for (const a of left.values) {
-      out.push(new Pip(a.step, a.timeScale / 3, a.tag));
+      out.push(carryKey(new Pip(a.step, a.timeScale / 3, a.tag), a));
     }
     for (const r of right.values) {
-      out.push(new Pip(r.step, r.timeScale / 2, r.tag));
+      out.push(carryKey(new Pip(r.step, r.timeScale / 2, r.tag), r));
     }
 
     return new Mot(out);
@@ -2120,11 +2160,11 @@ class DotGlass {
     for (let i = 0; i < maxLen; i++) {
       if (i < left.values.length) {
         const a = left.values[i];
-        out.push(new Pip(a.step, a.timeScale / 3, a.tag));
+        out.push(carryKey(new Pip(a.step, a.timeScale / 3, a.tag), a));
       }
       if (i < right.values.length) {
         const r = right.values[i % right.values.length];
-        out.push(new Pip(r.step, r.timeScale / 2, r.tag));
+        out.push(carryKey(new Pip(r.step, r.timeScale / 2, r.tag), r));
       }
     }
 
@@ -2148,10 +2188,10 @@ class ReichOp {
     // Cycle through both sets with 1/4 note subdivision
     // This creates a phasing pattern when the cycle lengths differ
     for (const a of left.values) {
-      out.push(new Pip(a.step, a.timeScale / 4, a.tag));
+      out.push(carryKey(new Pip(a.step, a.timeScale / 4, a.tag), a));
     }
     for (const r of right.values) {
-      out.push(new Pip(r.step, r.timeScale / 4, r.tag));
+      out.push(carryKey(new Pip(r.step, r.timeScale / 4, r.tag), r));
     }
 
     return new Mot(out);
@@ -2178,13 +2218,13 @@ class DotReich {
     for (let i = 0; i < left.values.length; i++) {
       const a = left.values[i];
       const dur = leftDurs[i % leftDurs.length];
-      out.push(new Pip(a.step, a.timeScale / dur, a.tag));
+      out.push(carryKey(new Pip(a.step, a.timeScale / dur, a.tag), a));
     }
 
     for (let i = 0; i < right.values.length; i++) {
       const r = right.values[i];
       const dur = rightDurs[i % rightDurs.length];
-      out.push(new Pip(r.step, r.timeScale / dur, r.tag));
+      out.push(carryKey(new Pip(r.step, r.timeScale / dur, r.tag), r));
     }
 
     return new Mot(out);
@@ -2259,17 +2299,17 @@ class PaertOp {
           nearestDegree = candidates[0].degree;
           // Apply octave offset for reconstruction
           const quantizedStep = (octave + candidates[0].octaveOffset) * 7 + nearestDegree;
-          out.push(new Pip(quantizedStep, pip.timeScale, pip.tag));
+          out.push(carryKey(new Pip(quantizedStep, pip.timeScale, pip.tag), pip));
           continue;
         }
         // Fallback: use original pitch if no alternatives found
-        out.push(new Pip(inputStep, pip.timeScale, pip.tag));
+        out.push(carryKey(new Pip(inputStep, pip.timeScale, pip.tag), pip));
         continue;
       }
 
       // Reconstruct quantized step with same octave
       const quantizedStep = octave * 7 + nearestDegree;
-      out.push(new Pip(quantizedStep, pip.timeScale, pip.tag));
+      out.push(carryKey(new Pip(quantizedStep, pip.timeScale, pip.tag), pip));
     }
 
     return new Mot(out);
@@ -2293,7 +2333,7 @@ class FoldOp {
     for (const r of right.values) {
       const reversed = [...left.values].reverse();
       for (const p of reversed) {
-        out.push(new Pip(p.step + r.step, p.timeScale * r.timeScale, p.tag));
+        out.push(carryKey(new Pip(p.step + r.step, p.timeScale * r.timeScale, p.tag), p, r.step));
       }
     }
 
@@ -2345,7 +2385,7 @@ class DisplaceOp {
         } else if (trimmed < trimAmount) {
           // Partial trim of this pip
           const remaining = pipDur - (trimAmount - trimmed);
-          const partialPip = new Pip(values[i].step, remaining, values[i].tag);
+          const partialPip = carryKey(new Pip(values[i].step, remaining, values[i].tag), values[i]);
           return new Mot([partialPip, ...values.slice(i + 1)]);
         } else {
           break;
@@ -2388,11 +2428,125 @@ class MotTimeScaleOp {
     if (factor === 1) return left;
 
     const out = left.values.map(pip =>
-      new Pip(pip.step, pip.timeScale * factor, pip.tag)
+      carryKey(new Pip(pip.step, pip.timeScale * factor, pip.tag), pip)
     );
     return new Mot(out);
   }
 }
+
+
+// ---- key contexts: X k K ----
+// A key context gives the notes of a figure their key. It lives on each pip as
+// `key = { area, base, ctx }`: `area` is the key as the context wrote it, in the
+// figure's own frame; `base` is how far the figure has been transposed since the
+// context was attached; `ctx` names the application (so ties do not merge two
+// notes that sit under different contexts). The interpreter only carries keys;
+// a host (Golden, tools/key-lane.js) turns them into inflections.
+
+// Give `out` the key of `src`, its frame moved by `delta` scale steps. Returns `out`.
+function carryKey(out, src, delta = 0) {
+  const k = src && src.key;
+  if (k) out.key = delta ? { ...k, base: k.base + delta } : k;
+  return out;
+}
+
+// True when two pips sound under the same key: neither has one, or both have
+// the same context area at the same transposition.
+function sameKey(a, b) {
+  const x = a.key, y = b.key;
+  if (x === y) return true;
+  return !!x && !!y && x.ctx === y.ctx && x.area === y.area && x.base === y.base;
+}
+
+const KEY_NUMERALS = ['i', 'ii', 'iii', 'iv', 'v', 'vi', 'vii'];
+const KEY_MAJOR = [0, 2, 4, 5, 7, 9, 11];
+const KEY_HARMONIC_MINOR = [0, 2, 3, 5, 7, 8, 11];
+const KEY_MELODIC_MINOR = [0, 2, 3, 5, 7, 9, 11];
+const KEY_NATURAL_MINOR = [0, 2, 3, 5, 7, 8, 10];
+
+// "V", "ii", "ii+", "ii-", "ii~", "bVI" -> a key area on that degree of the
+// figure's frame, the same areas as the key lane's numerals. Throws on a bad one.
+function parseKeyNumeral(text) {
+  const m = /^([b#]?)([IViv]+)([+~-]?)$/.exec(text);
+  const key = m ? KEY_NUMERALS.indexOf(m[2].toLowerCase()) : -1;
+  const upper = m && m[2] === m[2].toUpperCase(), lower = m && m[2] === m[2].toLowerCase();
+  if (!m || key < 0 || (!upper && !lower)) throw new Error(`Key context: "${text}" is not a key. Use Roman numerals: I, V, ii, ii+, ii-, ii~, bVI.`);
+  if (upper && m[3]) throw new Error(`Key context: "${text}": +, - and ~ go with lower case only.`);
+  const local = upper ? KEY_MAJOR : m[3] === '+' ? KEY_MELODIC_MINOR : m[3] === '-' ? KEY_NATURAL_MINOR : KEY_HARMONIC_MINOR;
+  return { key, local, alter: m[1] === 'b' ? -1 : m[1] === '#' ? 1 : 0, name: text, ...(m[3] === '~' ? { dir: true } : {}) };
+}
+
+// A key path length must be a plain number: no random choices or names.
+function resolveKeyTs(v) {
+  if (typeof v === 'number') return v;
+  if (v && typeof v === 'object' && v._frac && typeof v.num === 'number' && typeof v.den === 'number') return v.num / v.den;
+  throw new Error('Key context: key lengths must be plain numbers.');
+}
+
+function keySpanDuration(ts) {
+  const d = ts && typeof ts === 'object' && ts._frac ? ts.num / ts.den : Math.abs(ts);
+  if (!(d > 0)) throw new Error('Key context: every key needs a positive length.');
+  return d;
+}
+
+// X k K. K is `c` (chromatic), a path of Roman numerals, or a mot of degrees
+// (major where the home scale has a major third above the degree, harmonic
+// minor elsewhere, as in the key lane's mot form). Degrees count from the
+// figure's own 0 and lengths are in its own time. A rest leaves that stretch
+// to the enclosing context. The last key holds to the end of X. A note that
+// already has a key keeps it: the innermost context wins.
+class KeyOp {
+  constructor(x, spec) {
+    this.x = x;
+    this.spec = spec; // { kind: 'chromatic' } | { kind: 'numerals', entries } | { kind: 'mot', expr }
+  }
+
+  spans(env) {
+    if (this.spec.kind === 'chromatic') return [{ start: 0, area: { chromatic: true, name: 'c' } }];
+    let entries;
+    if (this.spec.kind === 'numerals') {
+      entries = this.spec.entries;
+    } else {
+      const k = requireMot(this.spec.expr.eval(env));
+      entries = k.values.map(p => {
+        if (!(p instanceof Pip)) throw new Error('Key context: the key must be a flat mot of degrees, as in [0 | 4, 3 | 4].');
+        if (p.tag === 'r') return { area: null, dur: keySpanDuration(p.timeScale) };
+        if (p.tag || p.diad || !Number.isInteger(p.step)) throw new Error('Key context: keys are integer degrees or rests, as in [0 | 4, 3 | 4].');
+        return { area: { key: p.step, rule: true, name: String(p.step) }, dur: keySpanDuration(p.timeScale) };
+      });
+    }
+    if (!entries.length) throw new Error('Key context: the key is empty.');
+    let t = 0;
+    return entries.map(e => { const s = { start: t, area: e.area }; t += e.dur; return s; });
+  }
+
+  eval(env) {
+    const mot = requireMot(this.x.eval(env));
+    const spans = this.spans(env);
+    const ctx = {};
+    let t = 0, si = 0;
+    const out = mot.values.map(p => {
+      if (!(p instanceof Pip)) return p;
+      const at = t;
+      t += keyTime(p.timeScale);
+      if (p.key || p.tag === 'r') return p;
+      while (si + 1 < spans.length && spans[si + 1].start <= at + 1e-9) si++;
+      const area = spans[si].area;
+      if (!area) return p;
+      const q = Object.assign(Object.create(Object.getPrototypeOf(p)), p);
+      q.key = { area, base: 0, ctx };
+      return q;
+    });
+    const res = new Mot(out, mot.rng_seed);
+    res._rng = mot._rng;
+    return res;
+  }
+}
+
+function keyTime(ts) {
+  return ts && typeof ts === 'object' && ts._frac ? Math.abs(ts.num / ts.den) : Math.abs(ts);
+}
+// ---- end key contexts ----
 
 // DiadOp: the & operator for pip-level chords within a mot
 // [0 & 4, 2 & 5] creates pips with multiple simultaneous steps
@@ -2419,7 +2573,7 @@ class Subdivide {
     const total = subdivideTotalDuration(mot.values);
     if (total === 0) return new Mot([]);
     const factor = 1 / total;
-    const out = mot.values.map(pip => new Pip(pip.step, pip.timeScale * factor, pip.tag));
+    const out = mot.values.map(pip => carryKey(new Pip(pip.step, pip.timeScale * factor, pip.tag), pip));
     return new Mot(out);
   }
 }
@@ -2440,7 +2594,7 @@ function subdivide(motOrNested) {
     const factor = 1 / total;
     const out = motOrNested.values.map(pip => {
       if (pip instanceof Pip) {
-        return new Pip(pip.step, pip.timeScale * factor, pip.tag);
+        return carryKey(new Pip(pip.step, pip.timeScale * factor, pip.tag), pip);
       }
       return pip;
     });
@@ -2453,7 +2607,7 @@ function subdivide(motOrNested) {
     const factor = 1 / total;
     const out = motOrNested.values.map(v => {
       if (v instanceof Pip) {
-        return new Pip(v.step, v.timeScale * factor, v.tag);
+        return carryKey(new Pip(v.step, v.timeScale * factor, v.tag), v);
       }
       return v;
     });
@@ -2475,9 +2629,9 @@ class TieOp {
     let acc = values[0];
     for (let i = 1; i < values.length; i++) {
       const cur = values[i];
-      if (acc.step === cur.step && acc.tag === cur.tag) {
+      if (acc.step === cur.step && acc.tag === cur.tag && sameKey(acc, cur)) {
         // merge durations (sum timeScales)
-        acc = new Pip(acc.step, acc.timeScale + cur.timeScale, acc.tag);
+        acc = carryKey(new Pip(acc.step, acc.timeScale + cur.timeScale, acc.tag), acc);
       } else {
         out.push(acc);
         acc = cur;
@@ -2508,8 +2662,8 @@ class DotTie {
       while (j + 1 < values.length) {
         const mask = right.values[j % right.values.length];
         const next = values[j + 1];
-        if (mask.step !== 0 && acc.step === next.step && acc.tag === next.tag) {
-          acc = new Pip(acc.step, acc.timeScale + next.timeScale, acc.tag);
+        if (mask.step !== 0 && acc.step === next.step && acc.tag === next.tag && sameKey(acc, next)) {
+          acc = carryKey(new Pip(acc.step, acc.timeScale + next.timeScale, acc.tag), acc);
           j++;
         } else {
           break;
@@ -2540,7 +2694,7 @@ class ConstraintOp {
       // keep when r.step != 0
       const omit = r.step === 0;
       if (!omit) {
-        out.push(new Pip(a.step, a.timeScale * r.timeScale, a.tag));
+        out.push(carryKey(new Pip(a.step, a.timeScale * r.timeScale, a.tag), a));
       }
     }
     return new Mot(out);
@@ -3036,7 +3190,7 @@ class Pip {
 
   // Create a clone of this pip with a new diad array
   withDiad(extraSteps) {
-    const p = new Pip(this.step, this.timeScale, this.tag, this.sourcePos);
+    const p = carryKey(new Pip(this.step, this.timeScale, this.tag, this.sourcePos), this);
     p.diad = extraSteps;
     return p;
   }
@@ -3050,6 +3204,9 @@ class Pip {
   mul(that) {
     const combinedTag = this.tag ?? that.tag ?? null;
     const out = new Pip(this.step + that.step, this.timeScale * that.timeScale, combinedTag, this.sourcePos);
+    // A key context moves with its figure (the left side): the right side's step
+    // transposes it. A context on the right side (a transposition path) stays put.
+    if (this.key) carryKey(out, this, that.step); else if (that.key) carryKey(out, that);
     // Propagate diad: add that.step to each diad voice independently
     if (this.diad || that.diad) {
       const leftSteps = this.allSteps();
@@ -3079,6 +3236,7 @@ class Pip {
   expand(that) {
     const combinedTag = this.tag ?? that.tag ?? null;
     const out = new Pip(this.step * that.step, this.timeScale * that.timeScale, combinedTag, this.sourcePos);
+    carryKey(out, this.key ? this : that);
     // Propagate diad: multiply each diad voice independently
     if (this.diad || that.diad) {
       const leftSteps = this.allSteps();
@@ -3219,7 +3377,7 @@ class AtIndexOp {
         for (const p of m.values) {
           if (p instanceof Pip) {
             const combinedTag = leftPip.tag ?? p.tag ?? null;
-            transformedPips.push(new Pip(leftPip.step + p.step, leftPip.timeScale * p.timeScale, combinedTag));
+            transformedPips.push(carryKey(new Pip(leftPip.step + p.step, leftPip.timeScale * p.timeScale, combinedTag), leftPip, p.step));
           }
         }
       } else if (transformValue instanceof Mot) {
@@ -3228,7 +3386,7 @@ class AtIndexOp {
         for (const p of m.values) {
           if (p instanceof Pip) {
             const combinedTag = leftPip.tag ?? p.tag ?? null;
-            transformedPips.push(new Pip(leftPip.step + p.step, leftPip.timeScale * p.timeScale, combinedTag));
+            transformedPips.push(carryKey(new Pip(leftPip.step + p.step, leftPip.timeScale * p.timeScale, combinedTag), leftPip, p.step));
           }
         }
       } else {
@@ -3241,17 +3399,17 @@ class AtIndexOp {
               const combinedTag = leftPip.tag ?? p.tag ?? null;
               if (p._jamPass === 'ts') {
                 // Preserve LHS step and timeScale
-                transformedPips.push(new Pip(leftPip.step, leftPip.timeScale, combinedTag));
+                transformedPips.push(carryKey(new Pip(leftPip.step, leftPip.timeScale, combinedTag), leftPip));
               } else if (p._jamPass === 'step') {
                 // Preserve LHS step, use RHS timeScale
-                transformedPips.push(new Pip(leftPip.step, p.timeScale, combinedTag));
+                transformedPips.push(carryKey(new Pip(leftPip.step, p.timeScale, combinedTag), leftPip));
               } else {
                 // Default: preserve LHS step and timeScale
-                transformedPips.push(new Pip(leftPip.step, leftPip.timeScale, combinedTag));
+                transformedPips.push(carryKey(new Pip(leftPip.step, leftPip.timeScale, combinedTag), leftPip));
               }
             } else {
               const combinedTag = leftPip.tag ?? p.tag ?? null;
-              transformedPips.push(new Pip(leftPip.step + p.step, leftPip.timeScale * p.timeScale, combinedTag));
+              transformedPips.push(carryKey(new Pip(leftPip.step + p.step, leftPip.timeScale * p.timeScale, combinedTag), leftPip, p.step));
             }
           }
         }
@@ -3322,11 +3480,11 @@ class Mot {
           step = resolveRandNumToNumber(step, rng, env);
         }
         if (step !== value.step) {
-          const np = new Pip(step, ts, value.tag, value.sourcePos);
+          const np = carryKey(new Pip(step, ts, value.tag, value.sourcePos), value);
           np.diad = value.diad;
           resolved.push(np);
         } else if (ts !== value.timeScale) {
-          const np = new Pip(value.step, ts, value.tag);
+          const np = carryKey(new Pip(value.step, ts, value.tag), value);
           resolved.push(np);
         } else {
           resolved.push(value);
@@ -3395,7 +3553,7 @@ class Mot {
               else if (extra.kind === 'div') ts = ts * (1 / rhsVal);
             }
           }
-          const np = new Pip(p.step, ts, p.tag);
+          const np = carryKey(new Pip(p.step, ts, p.tag), p);
           resolved.push(np);
         }
       } else if (value instanceof Ref) {
@@ -3498,7 +3656,7 @@ class NestedMot {
         pieceValues = new Mot([v]).eval(env).values;
       }
       // Clone pips to avoid mutating nested results downstream
-      pieces.push(pieceValues.map(p => new Pip(p.step, p.timeScale, p.tag)));
+      pieces.push(pieceValues.map(p => carryKey(new Pip(p.step, p.timeScale, p.tag), p)));
     }
 
     if (pieces.length === 0) return new Mot([]);
@@ -3552,7 +3710,7 @@ class NestedMotExpr {
     if (innerMot.values.length === 0) return new Mot([]);
 
     const preservedValues = innerMot.values.map(pip =>
-      new Pip(pip.step, pip.timeScale, pip.tag)
+      carryKey(new Pip(pip.step, pip.timeScale, pip.tag), pip)
     );
 
     return new Mot(preservedValues);
@@ -3696,6 +3854,12 @@ golden.collectMotLeavesWithDepth = function(root, env, { followRefs = true, excl
       return;
     }
 
+    if (node instanceof KeyOp) {
+      // A key context is transparent - it changes no step or time
+      visit(node.x, depth);
+      return;
+    }
+
     if (node instanceof Subdivide) {
       // Subdivide is transparent - doesn't affect depth
       visit(node.x, depth);
@@ -3758,6 +3922,12 @@ golden.computeExprHeight = function(root, env, { followRefs = true, excludeConca
 
     if (node instanceof RepeatByCount) {
       const h = height(node.expr);
+      memo.set(node, h);
+      return h;
+    }
+
+    if (node instanceof KeyOp) {
+      const h = height(node.x);
       memo.set(node, h);
       return h;
     }
@@ -4215,7 +4385,7 @@ golden._cruxInternals = {
   JamOp, DotJam, DotExpand, RotateOp, DotRotate, Steps, DotSteps, DotMirror,
   Lens, DotLens, DotZip, ZipColumns, ZipInfix, GlassOp, DotGlass, ReichOp, DotReich,
   PaertOp, FoldOp, DisplaceOp, Subdivide, TieOp, DotTie, ConstraintOp,
-  DotConstraint, AtIndexOp, DropTransform,
+  DotConstraint, AtIndexOp, DropTransform, KeyOp,
 };
 
 // Find the pip at a specific character position in the source code.
@@ -4336,6 +4506,8 @@ golden.findAllPipsWithPositions = function(source) {
     } else if (expr instanceof FollowedBy) {
       walkExpr(expr.x, `${path}.x`, depth);
       walkExpr(expr.y, `${path}.y`, depth);
+    } else if (expr instanceof KeyOp) {
+      walkExpr(expr.x, `${path}.x`, depth);
     }
   }
 

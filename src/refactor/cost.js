@@ -8,6 +8,8 @@
 //   defined name         log2(names + 1)
 //   operator symbol      4 bits  (* m . @ .j || : ~ > ^ f etc.)
 //   '|' and rest 'r'     1 bit   (a duration follows / a rest)
+//   key numeral          5 bits  (in a key context path, X k [I | 4, V]: 3 for the
+//                                 degree, 2 for the mode, as a key lane entry's key)
 //   [ ] ( ) , = &        1 bit   (structure, roughly a stop code per item)
 //   newline, '!'         0       (voices and statements are fixed overhead)
 
@@ -17,7 +19,9 @@ export const integerBits = n => (n === 0 ? 1 : 1 + gamma(Math.abs(n)));
 const MULTI = ['.->', '.*', '.^', '.j', '.m', '.l', '.t', '.c', '.,', '.g', '.r', '.~', '->', '||', ':='];
 const SINGLE_OPS = new Set(['*', '^', '.', '~', '@', '>', ':', '/', '\\', '{', '}', '$', '+', '-']);
 const STRUCTURE = new Set(['[', ']', '(', ')', ',', '=', '&']);
-const LETTER_OPS = new Set(['j', 'm', 'l', 'c', 'g', 'r', 'p', 'f', 't', 'z']);
+const LETTER_OPS = new Set(['j', 'm', 'l', 'c', 'g', 'r', 'p', 'f', 't', 'z', 'k']);
+// A Roman numeral key inside a key context path: k [I | 4, bVI, ii~].
+const KEY_NUMERAL = /^[b#]?(?:vii|iii|ii|iv|vi|v|i|VII|III|II|IV|VI|V|I)[+~-]?(?![A-Za-z0-9_])/;
 
 function stripComments(code) {
   return code.split('\n').map(line => {
@@ -30,8 +34,17 @@ export function tokenize(code) {
   const text = stripComments(code);
   const tokens = [];
   let i = 0;
+  let keyPath = 0; // bracket depth inside `k [ ... ]`, where Roman numerals are keys
   while (i < text.length) {
     const c = text[i];
+    if (keyPath > 0) {
+      const numeral = KEY_NUMERAL.exec(text.slice(i));
+      if (numeral) { tokens.push({ type: 'numeral', text: numeral[0] }); i += numeral[0].length; continue; }
+      if (c === '[') keyPath++;
+      else if (c === ']') keyPath--;
+    } else if (c === '[' && tokens.length && tokens[tokens.length - 1].type === 'id' && tokens[tokens.length - 1].text === 'k') {
+      keyPath = 1;
+    }
     if (c === ' ' || c === '\t' || c === '\r') { i++; continue; }
     if (c === '\n') { tokens.push({ type: 'nl' }); i++; continue; }
     const num = /^-?\d+(?:\.\d+)?(?:\/\d+)?/.exec(text.slice(i));
@@ -89,7 +102,7 @@ export function programBits(code, options = {}) {
     if (t.type === 'id' && atStart && next && ((next.type === 'struct' && next.text === '=') || next.text === ':=')) defined.add(t.text);
   });
   const nameBits = Math.log2(Math.max(2, defined.size + (options.extraNames ?? 0) + 1));
-  const breakdown = { numbers: 0, names: 0, operators: 0, structure: 0, durations: 0, rests: 0 };
+  const breakdown = { numbers: 0, names: 0, operators: 0, structure: 0, durations: 0, rests: 0, keys: 0 };
   for (const t of tokens) {
     if (t.type === 'num') breakdown.numbers += numberBits(t.text);
     else if (t.type === 'id') {
@@ -97,7 +110,8 @@ export function programBits(code, options = {}) {
       else if (t.text === 'r') breakdown.rests += 1;
       else if (LETTER_OPS.has(t.text)) breakdown.operators += 4;
       else throw new Error(`Cost tokenizer: undefined name '${t.text}'.`);
-    } else if (t.type === 'op' || t.type === 'at') breakdown.operators += 4;
+    } else if (t.type === 'numeral') breakdown.keys += 5;
+    else if (t.type === 'op' || t.type === 'at') breakdown.operators += 4;
     else if (t.type === 'pipe') breakdown.durations += 1;
     else if (t.type === 'struct') breakdown.structure += 1;
   }

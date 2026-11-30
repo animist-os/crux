@@ -526,6 +526,10 @@ and reused. Inflection is applied afterwards, like the tonic.
   `metricPattern`, `eval`, `keyLane`, and per
   section or sampler: `preset`, `octave`, `transposition`, `volume`, `reverb`,
   `delay`, `filterVerb`, `target`.
+- `preset`, `octave` and `reverb` also take a comma-separated list, one value
+  per sampler in order: `// #octave -1, 0, 1` is `#octave -1 1`,
+  `#octave 0 2`, `#octave 1 3`. An empty entry (`0.2, , 0.8`) leaves that
+  sampler alone. A sampler-scoped line for the same name wins over the list.
 - `// #loop 20m` sets the loop length in bars of the transport's meter. In
   4/4, a piece of 80 quarter notes with `#quanta 4n` needs `#loop 20m`.
 - A new Doh module, or a new dependency on one, needs a Doh server restart

@@ -35,7 +35,7 @@ nugp = nugc \2, [1,-3]
 
 // ---- the countersubject ----
 tail = nuge * [0,-1] * |/2
-crest = trill * 2 * |/2, [3 | 2], (nugf * 3, nugd * 1) * |/2
+crest = trill * 2 * |/2, [3 | 3/2, 2 | 1/4, 3 | 1/4], (nugf * 3, nugd * 1) * |/2
 hold = [0 : 4]
 ped1 = (nugb * -2 @[@0 4], hold * 4, hold * 3, hold * 4)z * |/2
 ped2 = (nugb * 2, hold, hold * -1, hold)z * |/2

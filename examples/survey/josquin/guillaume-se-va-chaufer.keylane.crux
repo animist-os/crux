@@ -1,0 +1,21 @@
+// Josquin, Guillaume se va chaufer (JRP Jos2817, section A)
+// Source: Josquin Research Project scores, CC BY-NC 4.0. See README.md in this folder.
+// Key-lane version: voices hold scale steps, and the key lane gives the accidentals.
+// #pitchRegime Major
+// #tonic 5
+// #meter 2/1
+// #quanta 1n
+// #keyLane 1 I
+M1 = [1, 0 | 1/2, 0 | 1/2, -1 | 1/2, -1 | 1/2, -2]
+M2 = [0, 4]
+M3 = M2:5
+M4 = M3, M3
+M5 = [0 | 1/2], M1
+M6 = [0], M1, [-1]
+((M4 * [-1, -1]), (M3 * [-1]), [-1 | 2]) * [-12]
+!
+[-2 | 52]
+!
+([r, 0], M1, [r], M6, [r | 1/2], M5, [r], M6, [r | 2, 0], M1, [r], M6, [r | 1/2], M5, [r, 0], M1, [-1 | 2]) * [2]
+!
+([r | 5, 0], M1, [r], M6, [r | 1/2], M5, [r], M6, [r | 2, 0], M1, [r], M6, [r | 1/2], M5, [r, 0, 1 | 2]) * [2]

@@ -551,6 +551,9 @@ and reused. Inflection is applied afterwards, like the tonic.
   `metricPattern`, `eval`, `keyLane`, and per
   section or sampler: `preset`, `octave`, `transposition`, `volume`, `reverb`,
   `delay`, `filterVerb`, `target`.
+- `// #noviz` (no value, on a line of its own) sets Golden's ambient
+  visualization to `Absolutely None`. Golden finds it in the source text; it
+  is not in `result.directives`, which needs a value.
 - `preset`, `octave` and `reverb` also take a comma-separated list, one value
   per sampler in order: `// #octave -1, 0, 1` is `#octave -1 1`,
   `#octave 0 2`, `#octave 1 3`. An empty entry (`0.2, , 0.8`) leaves that

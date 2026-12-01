@@ -9,6 +9,25 @@ Bump the version for any change a host can notice: grammar, evaluation, the
 `golden.*` API, or directives. Patch for fixes, minor for additions, major for
 changes that can break existing programs or hosts.
 
+## 2.5.0 (2026-12-01)
+
+- `$H` after a curly (long form `$heisenberg`) marks a choice that is never
+  pinned: `{0, 1}$H`. It is chosen again at each evaluation. Hosts that loop
+  can set `golden.CRUX_LOOP` (an integer) next to `golden.CRUX_SEED`: the `$H`
+  choices change with it and nothing else does. `crux_interp` returns
+  `heisenberg: true` for a program with a `$H` choice.
+- `H` and `heisenberg` are no longer seeds. A program that used `$H` or
+  `$heisenberg` as a plain seed now gets a choice that changes.
+- Fix: under `golden.CRUX_SEED`, each mot started its own generator from the
+  run seed, so separate mots (`[{0, 1}], [{0, 1}]`) picked alike. All choices
+  with no seed now share one generator for the run. A program with such choices
+  gives different notes for a given run seed (`// #seed` in Golden) than
+  before. Choices with their own seed (`$beef`) and runs with no run seed are
+  not changed.
+- `CruxRewriteCurlySeeds` leaves a curly alone when it has any seed or `$H`.
+  Before, it added a second seed after a seed that was not 4 hex digits.
+- See `docs/crux-agent-guide.md` section 1.7.
+
 ## 2.4.0 (2026-11-30)
 
 - Key contexts: `X k K` gives the notes of `X` a key, written in X's own frame

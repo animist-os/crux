@@ -63,6 +63,7 @@ the host sets.
 [7/2]                  fractional step 3.5 (see half steps, 2.3)
 [{0, 2, 5}]            random choice;  [{1 -> 6}] random integer
 [{0, 2, 5}$beef]       seeded choice, the same every run
+[{0, 2, 5}$H]          never pinned: chosen again at each use (also `$heisenberg`)
 [[0, 1, 2]]/           nested mot, subdivided: three pips of 1/3
 ```
 
@@ -171,6 +172,26 @@ const result = golden.crux_interp('A * [0, 7]', env); // A resolves from env
 returns the environment. `crux_interp(source, seedEnv)` copies `seedEnv`, so
 the program's own assignments win and the caller's map is not changed. With no
 `seedEnv`, `crux_interp` behaves as before. Lup's global Crux panel uses this.
+
+Random choices have three levels:
+
+| Written | Chosen again |
+|---|---|
+| `{0, 1}$beef` | never. Any name after `$` is a seed, except `H` and `heisenberg` |
+| `{0, 1}` | on each evaluation, from the run's generator |
+| `{0, 1}$H` | on each evaluation, and for each loop count from the host |
+
+An evaluation is one use of the choice: `A = [{0, 1}]` is a macro, so each `A`
+chooses again, with or without `$H`. `A := [{0, 1}$H]` chooses once.
+
+A host makes a run repeatable with `golden.CRUX_SEED` (any string or number)
+during `crux_interp`. All choices with no seed then draw from one generator
+for the run. `$H` choices draw from a second one, seeded by `CRUX_SEED` and
+`golden.CRUX_LOOP` (an integer, default 0). A host that loops can run the
+program again with the next `CRUX_LOOP`: only the `$H` choices change. With no
+`CRUX_SEED`, both draw from `Math.random`. `result.heisenberg` is true when the
+program has a `$H` choice. `CruxRewriteCurlySeeds` (freeze seeds) leaves `$H`
+alone, and the trace counts `$H` as a choice without a seed.
 
 ### 1.8 Trace and fold
 

@@ -16,8 +16,8 @@
 // the result back here. See docs/crux-rebuild.md in the disrupterbox repo.
 //
 // Source:    crux/src/{grammar,index,decompose}.js, crux/src/fold/{trace,thematic,model}.js
-// Version:   2.4.0 (source d06fa8d84130)
-// Generated: 2026-11-30T15:49:41.279Z
+// Version:   2.5.0 (source 6676e1b1120c)
+// Generated: 2026-12-01T18:15:46.408Z
 // =============================================================================
 Doh.Module('crux', [
   'ohm',
@@ -935,7 +935,13 @@ const s = g.createSemantics().addOperation('parse', {
   // Timescale collection skips at parse layer; this is for AST building only
 
   Seed(_sigil, chars) {
-    return stringToSeed(chars.sourceString);
+    const name = chars.sourceString;
+    // `$H` / `$heisenberg` is a marker, not a seed (see HEISENBERG).
+    if (HEISENBERG_NAMES.has(name)) {
+      _parsedHeisenberg = true;
+      return HEISENBERG;
+    }
+    return stringToSeed(name);
   },
 
   CurlyBody_list(entries) {
@@ -3134,6 +3140,50 @@ function requireMot(value) {
   return value;
 }
 
+// `$H` (long form `$heisenberg`) after a curly is a marker, not a seed: the
+// choice is never pinned. It is made again at every evaluation. It draws from
+// its own generator, apart from the one for choices with no seed, so a host
+// can make only the `$H` choices change (golden.CRUX_LOOP) and keep the rest.
+const HEISENBERG = 'heisenberg';
+const HEISENBERG_NAMES = new Set(['H', 'heisenberg']);
+let _parsedHeisenberg = false; // the last parse saw a `$H`
+
+// Generators for one run under a run seed (golden.CRUX_SEED). All choices
+// with no seed share one generator, so two mots do not start from the same
+// state and pick alike. `$H` choices share another, seeded by the run seed
+// and golden.CRUX_LOOP (a loop count from the host, default 0). With no run
+// seed both are Math.random. Made new at the start of each crux_interp and
+// crux_env, and when the seed or the loop count changes.
+let _run = { seed: undefined, loop: undefined, rng: null, hrng: null, hDraws: 0 };
+function resetRunRng() {
+  _run = { seed: golden.CRUX_SEED, loop: golden.CRUX_LOOP, rng: null, hrng: null, hDraws: 0 };
+}
+function runState() {
+  if (_run.seed !== golden.CRUX_SEED || _run.loop !== golden.CRUX_LOOP) resetRunRng();
+  return _run;
+}
+function runRng() {
+  if (golden.CRUX_SEED == null) return null;
+  const r = runState();
+  return r.rng || (r.rng = createSeededRng(golden.CRUX_SEED));
+}
+function heisenbergRng() {
+  const r = runState();
+  r.hDraws++;
+  if (golden.CRUX_SEED == null) return Math.random;
+  const loop = Number.isFinite(Number(golden.CRUX_LOOP)) ? Math.trunc(Number(golden.CRUX_LOOP)) : 0;
+  return r.hrng || (r.hrng = createSeededRng(String(golden.CRUX_SEED) + ':H:' + loop));
+}
+// The generator for one curly: `rng` with no seed, the `$H` generator, or a
+// new one from the curly's own seed (warm: stepped by the source position).
+function choiceRng(value, rng, warm) {
+  if (value.seed == null) return rng;
+  if (value.seed === HEISENBERG) return heisenbergRng();
+  const local = createSeededRng(value.seed);
+  if (warm) warmUpRng(local, computeWarmupStepsForRandNum(value));
+  return local;
+}
+
 // Deterministic RNG factory (xorshift32 over a hashed seed)
 function createSeededRng(seed) {
   let state = hashSeedTo32Bit(seed);
@@ -3511,10 +3561,7 @@ function resolveRandNumToNumber(value, rng, env = null) {
     return value.eval(env);
   }
   if (value instanceof RandomRange) {
-    const localRng = value.seed != null ? createSeededRng(value.seed) : rng;
-    if (value.seed != null) {
-      warmUpRng(localRng, computeWarmupStepsForRandNum(value));
-    }
+    const localRng = choiceRng(value, rng, true);
     const start = resolveRandNumToNumber(value.start, localRng, env);
     const end = resolveRandNumToNumber(value.end, localRng, env);
     const lo = Math.min(start, end);
@@ -3523,20 +3570,14 @@ function resolveRandNumToNumber(value, rng, env = null) {
   }
   if (value instanceof RandomChoice) {
     if (value.options.length === 0) throw new Error('empty random choice');
-    const localRng = value.seed != null ? createSeededRng(value.seed) : rng;
-    if (value.seed != null) {
-      warmUpRng(localRng, computeWarmupStepsForRandNum(value));
-    }
+    const localRng = choiceRng(value, rng, true);
     const idx = Math.floor(localRng() * value.options.length);
     return value.options[idx];
   }
   if (value instanceof RandomMemberChoice) {
     if (!env) throw new Error('Environment required to evaluate member choice');
     if (value.members.length === 0) throw new Error('empty member choice');
-    const localRng = value.seed != null ? createSeededRng(value.seed) : rng;
-    if (value.seed != null) {
-      warmUpRng(localRng, computeWarmupStepsForRandNum(value));
-    }
+    const localRng = choiceRng(value, rng, true);
     const idx = Math.floor(localRng() * value.members.length);
     return value.members[idx].eval(env);
   }
@@ -3566,7 +3607,7 @@ function collectCurlySeedsFromAst(root) {
     if (visited.has(node)) return;
     visited.add(node);
     if (node instanceof RandomRange || node instanceof RandomChoice || node instanceof RandomRefChoice || node instanceof RandomPipChoiceFromPips) {
-      if (node.seed != null) seeds.push(formatSeed4(node.seed));
+      if (node.seed != null && node.seed !== HEISENBERG) seeds.push(formatSeed4(node.seed));
     }
     if (Array.isArray(node)) {
       for (const item of node) visit(item);
@@ -3585,11 +3626,12 @@ function collectCurlySeedsFromSource(input) {
   return collectCurlySeedsFromAst(prog);
 }
 
-// Rewrite input by appending $hhhh (4 hex) after any `{...}` that lacks a seed
+// Rewrite input by appending $hhhh (4 hex) after any `{...}` that lacks a seed.
+// A curly with any seed or with the `$H` marker is left as it is.
 function rewriteCurlySeeds(input, seedProvider = generateSeed4) {
   const lines = input.split(/\r?\n/);
   const out = [];
-  const pattern = /\{[^{}]*\}(?!\$[0-9a-fA-F]{4})/g;
+  const pattern = /\{[^{}]*\}(?!\$[0-9A-Za-z_])/g;
   for (const line of lines) {
     const idx = line.indexOf('//');
     if (idx === -1) {
@@ -3862,13 +3904,12 @@ class Mot {
 
   eval(env) {
     const resolved = [];
-    // Determine RNG - use global seed if no local seed set
-    let seed = this.rng_seed;
-    if (seed == null && golden.CRUX_SEED != null) {
-      seed = golden.CRUX_SEED;
-    }
-    if (seed != null && this._rng == null) {
-      this._rng = createSeededRng(seed);
+    // Determine RNG: the mot's own seed, else the generator all mots share
+    // under the run seed (runRng), else Math.random.
+    if (this.rng_seed != null) {
+      if (this._rng == null) this._rng = createSeededRng(this.rng_seed);
+    } else {
+      this._rng = runRng();
     }
     const rng = this._rng || Math.random;
 
@@ -3956,7 +3997,7 @@ class Mot {
         resolved.push(np);
       } else if (value instanceof RandomPipChoiceFromPips) {
         // Choose an option using seed if present
-        const localRng = value.seed != null ? createSeededRng(value.seed) : rng;
+        const localRng = choiceRng(value, rng, false);
         const idx = Math.floor(localRng() * value.options.length);
         const chosen = value.options[idx];
         // Evaluate the chosen node in the same pipeline as other values
@@ -4010,7 +4051,7 @@ class Mot {
         if (!Array.isArray(value.refs) || value.refs.length === 0) {
           throw new Error('empty random mot choice');
         }
-        const localRng = value.seed != null ? createSeededRng(value.seed) : rng;
+        const localRng = choiceRng(value, rng, false);
         const idx = Math.floor(localRng() * value.refs.length);
         const ref = value.refs[idx];
         const chosen = requireMot(ref.eval(env));
@@ -4665,6 +4706,7 @@ function preprocessSource(input) {
 
 // Internal helper: parse with optional preprocessing
 function parseInternal(input, preprocess = true) {
+  _parsedHeisenberg = false;
   if (!preprocess) {
     const matchResult = g.match(input);
     if (matchResult.failed()) {
@@ -4777,7 +4819,12 @@ golden.CruxExtractDirectivesPoly = extractDirectives;
 
 golden.crux_interp = function (input, seedEnv) {
   const prog = parse(input);
+  const marked = _parsedHeisenberg;
+  resetRunRng();
   const value = prog.interp(seedEnv);
+  // heisenberg: the program has a `$H` choice (written, or met in a seedEnv
+  // binding). A host that plays loops can run it again for each loop.
+  value.heisenberg = marked || _run.hDraws > 0;
   const { routing, samplers, directives } = extractDirectives(input);
 
   // Fill in default routing for any section without an explicit #target.
@@ -4797,6 +4844,7 @@ golden.crux_interp = function (input, seedEnv) {
 // reference. Hosts use this to share definitions between programs.
 golden.crux_env = function (input, seedEnv) {
   const prog = parse(input);
+  resetRunRng();
   const env = seedEnv ? new Map(seedEnv) : new Map();
   for (const stmts of prog.sections) for (const stmt of stmts) stmt.eval(env);
   return env;
@@ -4964,9 +5012,9 @@ golden.findAllPipsWithPositions = function(source) {
 
 
 // === Version (stamped by crux/build.js from crux/package.json) ===
-golden.cruxVersion = "2.4.0";
-golden.cruxBuiltAt = "2026-11-30T15:49:41.279Z";
-golden.cruxSourceHash = "d06fa8d84130";
+golden.cruxVersion = "2.5.0";
+golden.cruxBuiltAt = "2026-12-01T18:15:46.408Z";
+golden.cruxSourceHash = "6676e1b1120c";
 
 // === Decomposition Engine ===
 // Crux Decomposition Engine

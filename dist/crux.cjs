@@ -1,7 +1,7 @@
 // Crux - Musical Motif DSL
 // Bundled Distribution
-// Version:   3.0.0 (source 1b21a35d1343)
-// Generated: 2026-12-01T20:14:18.192Z
+// Version:   4.0.0 (source 186437a487a7)
+// Generated: 2026-12-02T04:39:11.593Z
 //
 // NOTE: This bundle requires ohm-js as a peer dependency
 
@@ -128,6 +128,7 @@ const g = ohm.grammar(String.raw`
 
   PriExpr
       = globalPlaceholder             -- globalPlaceholder
+      | AtTarget                     -- atTarget
       | Pip                          -- pipAsMot
       | ident                          -- ref
       | "[[" NestedBody "]]"       -- nestedMot
@@ -142,8 +143,21 @@ const g = ohm.grammar(String.raw`
   
   atIndexSep = hspaces? "," hspaces?
 
+  // One entry of X @ [...]: @index or @first..last, then one or more
+  // operators with their arguments, read as an ordinary binary expression
+  // whose leftmost operand is the target: @1 * -3, @1..3 m 2, @1 * [3] || 2.
+  // The target may appear only there (checked in the parse action).
+  // The 3.x form with no operator (@3 -3) matches the bare case only to give a clear
+  // error.
   AtIndexEntry
-      = "@" hspaces? index hspaces? SingleValue
+      = &"@" MulExpr &(atIndexSep | "]")          -- chain
+      | "@" hspaces? index hspaces? SingleValue   -- bare
+
+  // The pips an entry works on: one index, or an inclusive range. A negative
+  // index counts from the end of the mot.
+  AtTarget
+      = "@" index ".." index  -- range
+      | "@" index             -- single
 
   NestedBody
       = ListOf<NestedElem, ",">       -- nestedAbsolute
@@ -404,7 +418,7 @@ const g = ohm.grammar(String.raw`
 
     sign = "+" | "-"
 
-    // Index for [@index value] notation (lexical rule - no space skipping)
+    // Index for [@index op value] and [@first..last op value] (lexical rule - no space skipping)
     index = sign? digit+
 
     // What may follow a value inside a mot
@@ -765,7 +779,7 @@ const s = g.createSemantics().addOperation('parse', {
   },
 
   PriExpr_atIndexMot(_openBracket, atIndexList, _closeBracket) {
-    // Returns an AtIndexMot containing the list of {index, value} entries
+    // Returns an AtIndexMot containing the list of entries
     const entries = atIndexList.parse();
     return new AtIndexMot(entries);
   },
@@ -774,24 +788,70 @@ const s = g.createSemantics().addOperation('parse', {
     return list.parse();
   },
 
-  AtIndexEntry(_at, _h1, indexNode, _h2, valueNode) {
-    const index = indexNode.parse();
-    const value = valueNode.parse();
-    
-    // Wrap nested deep like PriExpr_mot does to handle Mot literals as nested subdivisions
-    const wrapNestedDeep = (val) => {
-      if (val instanceof Mot) {
-        const inner = Array.isArray(val.values) ? val.values.map(wrapNestedDeep) : [];
-        return new NestedMot(inner);
+  // An entry: the target, then binary operators. The expression is parsed as
+  // any other; its leftmost operand is the AtTarget, read by AtIndexOp.
+  AtIndexEntry_chain(_at, expr, _end) {
+    const text = expr.sourceString.trim();
+    // Walk the leftmost spine: count binary operators down to the target.
+    let ops = 0;
+    let n = expr;
+    for (;;) {
+      if ((n.ctorName === 'MulExpr' || n.ctorName === 'PostfixExpr' || n.ctorName === 'PriExpr') && n.numChildren === 1) {
+        n = n.child(0);
+      } else if (n.ctorName.startsWith('MulExpr_')) {
+        ops++;
+        n = n.child(0);
+      } else {
+        break;
       }
-      if (val instanceof NestedMot) {
-        const inner = Array.isArray(val.values) ? val.values.map(wrapNestedDeep) : [];
-        return new NestedMot(inner);
-      }
-      return val;
-    };
-    
-    return { index, value: wrapNestedDeep(value) };
+    }
+    if (ops === 0 || n.ctorName !== 'PriExpr_atTarget') {
+      const at = n.ctorName === 'PriExpr_atTarget' ? n : expr;
+      const target = at.sourceString.trim().split(/\s/)[0];
+      throw atEntryError(this, `at-index entry "${text}" needs an operator after ${target}, as in "${target} * -3" or "${target} j 3".`);
+    }
+    // Two 3.x values read as operators in 4.0: "@3 r | 2" (a rest, now the
+    // reich operator) and "@3 .5" (a number, now the dot operator). Refused, so
+    // that an old entry does not change its meaning in silence.
+    const afterTarget = expr.sourceString.trim().slice(n.sourceString.trim().length);
+    const old = /^\s*r\s*\|/.test(afterTarget) ? 'r' : (/^\s*\.\d/.test(afterTarget) ? '.' : null);
+    if (old) {
+      const target = n.sourceString.trim();
+      const value = afterTarget.trim();
+      throw atEntryError(this, old === 'r'
+        ? `at-index entry "${text}" is ambiguous. For a rest write "${target} * [${value}]"; for the reich operator write "${target} r [${value.slice(1).trim()}]".`
+        : `at-index entry "${text}" is ambiguous. For the number write "${target} * ${value}"; for the dot operator write "${target} . ${value.slice(1)}".`);
+    }
+    const saved = _atEntryTargetStart;
+    _atEntryTargetStart = n.source.startIdx;
+    let ast;
+    try { ast = expr.parse(); } finally { _atEntryTargetStart = saved; }
+    const t = n.child(0).parse(); // the AtTarget, for its indices
+    return { first: t.first, last: t.last, expr: ast, text };
+  },
+
+  // The 3.x form, "@3 -3": no operator. Refused with the 4.0 spelling.
+  AtIndexEntry_bare(_at, _h1, indexNode, _h2, valueNode) {
+    const idx = indexNode.sourceString;
+    const value = valueNode.sourceString.trim();
+    throw atEntryError(this, `at-index entry "@${idx} ${value}" has no operator. Since Crux 4.0 an entry names one: write "@${idx} * ${value}". tools/migrate-at-entries.js rewrites old programs.`);
+  },
+
+  PriExpr_atTarget(t) {
+    if (this.source.startIdx !== _atEntryTargetStart) {
+      const text = this.sourceString.trim();
+      throw atEntryError(this, `"${text}" can only start an at-index entry, as in X @ [${text} * 2].`);
+    }
+    return t.parse();
+  },
+
+  AtTarget_range(_at, a, _dots, b) {
+    return new AtTarget(a.parse(), b.parse(), this.sourceString.trim());
+  },
+
+  AtTarget_single(_at, a) {
+    const i = a.parse();
+    return new AtTarget(i, i, this.sourceString.trim());
   },
 
   PriExpr_nestedMot(_openBrackets, body, _closeBrackets) {
@@ -1177,7 +1237,7 @@ const s = g.createSemantics().addOperation('parse', {
   Pip_withPipeNoTs(n, _h1, _pipe) {
     const p = new Pip(n.parse(), 1, null, _pipe.source.startIdx);
     p._pipeOnly = true;
-    p._jamPass = 'ts'; // override step with RHS, preserve LHS timeScale
+    p._jamPass = 'ts'; // jam: set the step from the RHS, keep the LHS timeScale
     return p;
   },
 
@@ -1519,7 +1579,9 @@ const tsSemantics = g.createSemantics().addOperation('collectTs', {
   PriExpr_mot(_ob, body, _cb) { return body.collectTs(); },
   PriExpr_atIndexMot(_ob, atIndexList, _cb) { return atIndexList.collectTs(); },
   AtIndexList(list) { return list.collectTs(); },
-  AtIndexEntry(_at, _h1, _idx, _h2, value) { return value.collectTs(); },
+  AtIndexEntry_chain(_at, expr, _end) { return expr.collectTs(); },
+  AtIndexEntry_bare(_at, _h1, _idx, _h2, value) { return value.collectTs(); },
+  PriExpr_atTarget(_t) { return []; },
   PriExpr_nestedMot(_ob, body, _cb) { return body.collectTs(); },
   NestedBody_nestedAbsolute(values) { return values.collectTs(); },
   PriExpr_parens(_op, e, _cp) { return e.collectTs(); },
@@ -2122,6 +2184,27 @@ class Dot {
   }
 }
 
+// Jam (4.0): a right-hand pip sets the step. Its timeScale sets the duration,
+// except a timeScale of 1, which keeps the left duration: X j [7] changes the
+// step only, X j [7 | 3] both. A rest tag on the right makes a rest by the same
+// rule. Pipe-only pips: `| 3` and `|` set the duration and keep the step, and
+// `7 |` sets the step and keeps the duration (the same as `7`).
+function isUnitTimeScale(ts) {
+  if (typeof ts === 'number') return ts === 1;
+  if (ts && typeof ts === 'object' && ts._frac && typeof ts.num === 'number' && typeof ts.den === 'number') return ts.num / ts.den === 1;
+  return false;
+}
+
+function jamPip(a, r) {
+  if (r._pipeOnly === true) {
+    if (r._jamPass === 'ts') return carryKey(new Pip(r.step, a.timeScale, r.tag), r);
+    if (r._jamPass === 'step') return carryKey(new Pip(a.step, r.timeScale, a.tag), a);
+    return carryKey(new Pip(a.step, a.timeScale, a.tag), a);
+  }
+  const ts = isUnitTimeScale(r.timeScale) ? a.timeScale : r.timeScale;
+  return carryKey(new Pip(r.step, ts, r.tag), r);
+}
+
 class JamOp {
   constructor(x, y) {
     this.x = x;
@@ -2133,26 +2216,7 @@ class JamOp {
     const right = requireMot(this.y.eval(env));
     const out = [];
     for (const r of right.values) {
-      const passThrough = (r._pipeOnly === true);
-      if (passThrough) {
-        if (r._jamPass === 'ts') {
-          for (const a of left.values) {
-            out.push(carryKey(new Pip(a.step, a.timeScale, a.tag), a));
-          }
-        } else if (r._jamPass === 'step') {
-          for (const a of left.values) {
-            out.push(carryKey(new Pip(a.step, r.timeScale, a.tag), a));
-          }
-        } else {
-          for (const a of left.values) {
-            out.push(carryKey(new Pip(a.step, a.timeScale, a.tag), a));
-          }
-        }
-      } else {
-        for (const a of left.values) {
-          out.push(carryKey(new Pip(r.step, r.timeScale, r.tag), r));
-        }
-      }
+      for (const a of left.values) out.push(jamPip(a, r));
     }
     return new Mot(out);
   }
@@ -2170,19 +2234,7 @@ class DotJam {
     const out = [];
     const m = right.values.length;
     for (let i = 0; i < left.values.length; i++) {
-      const a = left.values[i];
-      const r = right.values[i % m];
-      if (r._pipeOnly === true) {
-        if (r._jamPass === 'ts') {
-          out.push(carryKey(new Pip(a.step, a.timeScale, a.tag), a));
-        } else if (r._jamPass === 'step') {
-          out.push(carryKey(new Pip(a.step, r.timeScale, a.tag), a));
-        } else {
-          out.push(carryKey(new Pip(a.step, a.timeScale, a.tag), a));
-        }
-      } else {
-        out.push(carryKey(new Pip(r.step, r.timeScale, r.tag), r));
-      }
+      out.push(jamPip(left.values[i], right.values[i % m]));
     }
     return new Mot(out);
   }
@@ -3838,11 +3890,57 @@ class Pip {
 }
 
 
-// AtIndexMot: Represents a list of (index, value) entries for the @ operator
-// Used as the RHS of `mot @ [...]`
+// ---- At-index: X @ [@i op arg, @a..b op arg ...] ----
+// Each entry applies ordinary operators to a target: the pip at an index, or
+// the pips of an inclusive range, as one mot. The result takes the place of
+// the target. Indices are positions in the original mot.
+
+// Start offset of the AtTarget that the entry being parsed may hold; any other
+// AtTarget is refused at parse time.
+let _atEntryTargetStart = -1;
+
+// Targets of the entries being evaluated, innermost last.
+const _atTargets = [];
+
+// Errors found while parsing an entry, with the line and column, as Ohm gives them.
+function atEntryError(node, message) {
+  let where = '';
+  try {
+    const lc = node.source.getLineAndColumn();
+    where = `Line ${lc.lineNum}, col ${lc.colNum}: `;
+  } catch (e) { /* no position */ }
+  return new Error(where + message);
+}
+
+// Trace hook. Pips that come out of an entry are new pips to the trace
+// (src/fold/trace.js), as the pips of the 3.x `@` were: drop any trace origin
+// (pips made by Pip.mul keep the left pip's origin under trace), so that the
+// `@` frame is the only frame an entry adds. No effect outside a trace.
+function freshAtPip(p) {
+  if (!p || !p.origin) return p;
+  const q = Object.assign(Object.create(Object.getPrototypeOf(p)), p);
+  delete q.origin;
+  return q;
+}
+
+// The leftmost operand of an entry: evaluates to the target mot.
+class AtTarget {
+  constructor(first, last, text) {
+    this.first = first;
+    this.last = last;
+    this.text = text;
+  }
+
+  eval(env) {
+    const t = _atTargets[_atTargets.length - 1];
+    if (!t) throw new Error(`"${this.text}" can only start an at-index entry, as in X @ [${this.text} * 2].`);
+    return t;
+  }
+}
+
+// The right side of `X @ [...]`. Entries: { first, last, expr, text }.
 class AtIndexMot {
   constructor(entries) {
-    // entries is an array of { index: number, value: AST node }
     this.entries = entries;
   }
 
@@ -3853,116 +3951,56 @@ class AtIndexMot {
   }
 }
 
-// AtIndexOp: The `@` binary operator
-// Applies transformations at specific indices without cycling
-// Supports negative indices (from end) and compensates for length changes
+// AtIndexOp: the `@` binary operator.
+// - A negative end counts from the back of the original mot. A range is cut
+//   at the ends of the mot; an entry wholly outside it is skipped.
+// - first after last (after negative ends are resolved) is an error, and so
+//   are two entries that share a pip.
+// - Entries are evaluated from the highest index down, so that a change of
+//   length does not move the others, and random draws come in the 3.x order.
+// - An entry whose result is empty removes its target.
 class AtIndexOp {
   constructor(x, y) {
     this.x = x; // LHS mot
-    this.y = y; // RHS AtIndexMot or Mot containing at-index entries
+    this.y = y; // RHS AtIndexMot
   }
 
   eval(env) {
     const left = requireMot(this.x.eval(env));
-    const rhs = this.y;
-    
-    // Get the at-index entries from RHS
-    let entries = [];
-    if (rhs instanceof AtIndexMot) {
-      entries = rhs.entries;
-    } else {
-      throw new Error('@ operator requires [@index value, ...] on the right side');
+    if (!(this.y instanceof AtIndexMot)) {
+      throw new Error('@ operator requires [@index operator value, ...] on the right side, as in X @ [@1 * 2]');
     }
-    
-    if (entries.length === 0) {
-      return left;
+    const n = left.values.length;
+    const spans = [];
+    for (const e of this.y.entries) {
+      let a = e.first < 0 ? n + e.first : e.first;
+      let b = e.last < 0 ? n + e.last : e.last;
+      if (a > b) throw new Error(`at-index entry "${e.text}": the first index comes after the last (mot of ${n} pips).`);
+      a = Math.max(a, 0);
+      b = Math.min(b, n - 1);
+      if (a > b) continue;
+      spans.push({ a, b, e });
     }
-    
-    // Clone the left mot's values for mutation
-    let values = [...left.values];
-    const originalLength = values.length;
-    
-    // Process entries: resolve negative indices and sort by index descending
-    const resolvedEntries = entries.map(entry => {
-      let idx = entry.index;
-      // Handle negative indices (from end of original mot)
-      if (idx < 0) {
-        idx = originalLength + idx;
+    spans.sort((p, q) => p.a - q.a);
+    for (let i = 1; i < spans.length; i++) {
+      if (spans[i].a <= spans[i - 1].b) {
+        throw new Error(`at-index entries "${spans[i - 1].e.text}" and "${spans[i].e.text}" both change pip ${spans[i].a}.`);
       }
-      return { originalIndex: idx, value: entry.value };
-    });
-    
-    // Sort by index descending (highest first) so length changes don't affect lower indices
-    resolvedEntries.sort((a, b) => b.originalIndex - a.originalIndex);
-    
-    for (const entry of resolvedEntries) {
-      const targetIndex = entry.originalIndex;
-      
-      // Skip if index is out of bounds
-      if (targetIndex < 0 || targetIndex >= values.length) {
-        continue;
-      }
-      
-      // Get the left pip at this position
-      const leftPip = values[targetIndex];
-      
-      // Evaluate the transformation value
-      const transformValue = entry.value;
-      let transformedPips = [];
-      
-      if (transformValue instanceof NestedMot || transformValue instanceof NestedMotExpr) {
-        // Subdivision: expand the pip into multiple pips
-        const m = requireMot(transformValue.eval(env));
-        for (const p of m.values) {
-          if (p instanceof Pip) {
-            const combinedTag = leftPip.tag ?? p.tag ?? null;
-            transformedPips.push(carryKey(new Pip(leftPip.step + p.step, leftPip.timeScale * p.timeScale, combinedTag), leftPip, p.step));
-          }
-        }
-      } else if (transformValue instanceof Mot) {
-        // Mot literal: apply as subdivision (like the dot operator)
-        const m = requireMot(transformValue.eval(env));
-        for (const p of m.values) {
-          if (p instanceof Pip) {
-            const combinedTag = leftPip.tag ?? p.tag ?? null;
-            transformedPips.push(carryKey(new Pip(leftPip.step + p.step, leftPip.timeScale * p.timeScale, combinedTag), leftPip, p.step));
-          }
-        }
-      } else {
-        // Single value: apply transformation
-        const mv = new Mot([transformValue]).eval(env);
-        for (const p of mv.values) {
-          if (p instanceof Pip) {
-            // Check for pipe-only (pass-through with optional timescale)
-            if (p._pipeOnly) {
-              const combinedTag = leftPip.tag ?? p.tag ?? null;
-              if (p._jamPass === 'ts') {
-                // Preserve LHS step and timeScale
-                transformedPips.push(carryKey(new Pip(leftPip.step, leftPip.timeScale, combinedTag), leftPip));
-              } else if (p._jamPass === 'step') {
-                // Preserve LHS step, use RHS timeScale
-                transformedPips.push(carryKey(new Pip(leftPip.step, p.timeScale, combinedTag), leftPip));
-              } else {
-                // Default: preserve LHS step and timeScale
-                transformedPips.push(carryKey(new Pip(leftPip.step, leftPip.timeScale, combinedTag), leftPip));
-              }
-            } else {
-              const combinedTag = leftPip.tag ?? p.tag ?? null;
-              transformedPips.push(carryKey(new Pip(leftPip.step + p.step, leftPip.timeScale * p.timeScale, combinedTag), leftPip, p.step));
-            }
-          }
-        }
-      }
-      
-      // If no transformed pips, keep the original
-      if (transformedPips.length === 0) {
-        transformedPips = [leftPip];
-      }
-      
-      // Replace the pip(s) at the target index
-      values.splice(targetIndex, 1, ...transformedPips);
     }
-    
+    const values = [...left.values];
+    for (let i = spans.length - 1; i >= 0; i--) {
+      const { a, b, e } = spans[i];
+      const target = new Mot(left.values.slice(a, b + 1), left.rng_seed);
+      target._rng = left._rng;
+      _atTargets.push(target);
+      let out;
+      try {
+        out = requireMot(e.expr.eval(env));
+      } finally {
+        _atTargets.pop();
+      }
+      values.splice(a, b - a + 1, ...out.values.map(freshAtPip));
+    }
     return new Mot(values);
   }
 }
@@ -4921,6 +4959,8 @@ golden._cruxInternals = {
   Lens, DotLens, DotZip, ZipColumns, ZipInfix, GlassOp, DotGlass, ReichOp, DotReich,
   PaertOp, FoldOp, DisplaceOp, Subdivide, TieOp, DotTie, ConstraintOp,
   DotConstraint, AtIndexOp, DropTransform, KeyOp,
+  // Number of at-index entries being evaluated: inside one, the trace adds no frames.
+  atEntryDepth: () => _atTargets.length,
 };
 
 // Find the pip at a specific character position in the source code.
@@ -5075,9 +5115,9 @@ golden.findAllPipsWithPositions = function(source) {
 
 
 // === Version (stamped by crux/build.js from crux/package.json) ===
-golden.cruxVersion = "3.0.0";
-golden.cruxBuiltAt = "2026-12-01T20:14:18.192Z";
-golden.cruxSourceHash = "1b21a35d1343";
+golden.cruxVersion = "4.0.0";
+golden.cruxBuiltAt = "2026-12-02T04:39:11.593Z";
+golden.cruxSourceHash = "186437a487a7";
 
 // === Decomposition Engine ===
 // Crux Decomposition Engine
@@ -6318,7 +6358,8 @@ golden.decompose = function (input, options = {}) {
 // as given. Op frames can also carry `reverse` (fan copy played backwards),
 // `kept` (non-exact operator passed this pip through unchanged) and `out`
 // (non-exact operator: the pip's step and timeScale after the operator).
-// A new pip of `@` that took the place of one operand pip also has `from`:
+// The operators inside an `@` entry add no frames; the pips of an entry are new
+// pips to the `@` frame. A new pip of `@` that took the place of one operand pip also has `from`:
 // { origin, index, part, parts }, the operand pip's origin and index, and the
 // new pip's place in the run of pips that replaced it (see markReplaced).
 //
@@ -6537,6 +6578,9 @@ function install() {
     const orig = C.prototype.eval;
     saved.push([C.prototype, 'eval', orig]);
     C.prototype.eval = function (env) {
+      // Inside an at-index entry the operators add no frames: the `@` adds one
+      // frame per pip for the whole entry, as before 4.0 (AtIndexOp in index.js).
+      if (I.atEntryDepth() > 0) return orig.call(this, env);
       const parent = T.cap;
       const cap = [];
       T.cap = cap;

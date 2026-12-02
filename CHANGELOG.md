@@ -9,6 +9,47 @@ Bump the version for any change a host can notice: grammar, evaluation, the
 `golden.*` API, or directives. Patch for fixes, minor for additions, major for
 changes that can break existing programs or hosts.
 
+## 4.0.0 (2026-12-01)
+
+Breaking. Programs with `@` entries in the 3.x form no longer parse. Programs
+that jam a step onto pips with durations other than 1 play different
+durations. Convert old programs with `node tools/migrate-at-entries.js`.
+
+- `@` entries name an operator. `[@3 -3]` is now written `[@3 * -3]`; any
+  binary operator, dotted operator, `z`, `k`, operator alias or `@` may be
+  used, and several in a chain: `[@1 * [3] || 2]`. The target is a mot: the
+  pip at the index, or the pips of a range.
+- New: ranges, `@first..last`, both ends in the range. A negative end counts
+  from the back of the original mot. A range is cut at the ends of the mot.
+- `first` after `last`, and two entries that share a pip, are errors. Before,
+  two entries at one index both applied.
+- An entry without an operator is a parse error with the line and column and
+  the new spelling. `[@3 r | 2]` and `[@3 .5]` are refused too: 4.0 would read
+  `r` and `.` as operators. Write `[@3 * [r | 2]]` and `[@3 * .5]`.
+- An entry whose result is empty removes its target: `[@1 c [0]]`.
+- An entry now keeps the diads of its target and of its argument, as `*`
+  does. 3.x dropped them. A negative duration in the argument reverses, as
+  with `*`; 3.x wrote a negative timeScale.
+- Converting: `@3 -3` to `@3 * -3`, `@5 [4, 3]/` to `@5 * [4, 3]/`, other
+  values in brackets (`@3 r` to `@3 * [r]`, `@3 5 | 2` to `@3 * [5 | 2]`),
+  `@3 | 2` to `@3 j | 2`. `tools/migrate-at-entries.js` does this, keeps
+  comments and spacing, and changes nothing in text already in the 4.0 form.
+  `scripts/migrate_crux_at_entries.cjs` in disrupterbox converts the program
+  library.
+- Jam (`j`, `.j`): a right-hand pip with timeScale 1 keeps the left duration.
+  `[1 | 2] j [7]` is `[7 | 2]`; before, `[7]`. `[1 | 2] j [r]` is `[r | 2]`.
+  Any other timeScale sets the duration, as before. `7 |` now sets the step
+  and keeps the duration; before, it kept both. `| 3` and `|` are unchanged.
+  `7 | 1` is the same as `7`; to force a duration of 1, jam twice:
+  `X j [7] j [| 1]`.
+- Trace and fold: an `@` still writes one `@` frame per pip, and the
+  operators inside an entry add none. The fold model is unchanged.
+- A seeded curly (`{...}?name`, `{...}$name`) chooses from its place in the
+  text. Converting a program moves text, so such a curly after a converted
+  entry can choose differently.
+- Cost model (`src/refactor/cost.js`): `..` is one operator symbol. The
+  refactoring engine writes edits as `@i * d`.
+
 ## 3.0.0 (2026-12-01)
 
 Breaking. Programs that use a curly inside an `=` name that is used more than

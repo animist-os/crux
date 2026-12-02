@@ -1,5 +1,6 @@
 // Test fixture: examples/bach-bwv578.keylane.crux as of e3deaea~1, frozen for
 // test/fold-thematic.test.js. Do not edit. The live example is in examples/.
+// One edit since: the @ entries rewritten to the 4.0 form by tools/migrate-at-entries.js.
 // Bach, Fugue in G minor, BWV 578 ("Little")
 // #pitchRegime HarmonicMinor
 // #tonic 7
@@ -56,11 +57,11 @@
 nug = [0, 4, 2, 1]
 a = nug, ((nug \ 1) ^ [1/2]), [0], ((nug \ 1) * [-3 | -1])
 ar = a . [|2, |2, |3, |, |, |, |, |, |, |, |2]
-nugb = (nug * |-1) ~ -1 @[@3 -3]
+nugb = (nug * |-1) ~ -1 @[@3 * -3]
 b = nugb ., [-3]
-br = b @[@5 [4,3]/]
-nugc = (br @[@1 [0,3]/,@3 [0,4]/, @7[0,-4]/]) \1
-nugd = nugb * 1 ~ 2 @[@3 -2]
+br = b @[@5 * [4,3]/]
+nugc = (br @[@1 * [0,3]/,@3 * [0,4]/, @7 * [0,-4]/]) \1
+nugd = nugb * 1 ~ 2 @[@3 * -2]
 d = ([4], nugd, (nugd * [-1]), [1]) || [1/2]
 subject = ar, br, nugc, d
 // The link carries a voice from the end of the subject up to the countersubject.

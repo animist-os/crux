@@ -39,7 +39,7 @@ s3t = (tet ^ -1 * 5, fig * 3) .j [|1] . (fr, [|1/4], q)
 s3  = [2 | 1/2], s3t
 q4  = fr, [|3/4], q                                     // rhythm of bar 4
 A4  = (tet ^ 2, fig * |-1 * 6) .j [|1] . q4             // answer: tetrachord in thirds, then RI
-S4  = (tet ^ 2 @ [@-1 1], fig * |-1 * 7) .j [|1] . q4   // subject: the same, top raised to the octave
+S4  = (tet ^ 2 @ [@-1 * 1], fig * |-1 * 7) .j [|1] . q4   // subject: the same, top raised to the octave
 SJ  = HH, s3, S4                 // subject, four bars less the first eighth
 AN  = HH, s3, A4                 // answer: the last bar is a step lower
 

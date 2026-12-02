@@ -294,9 +294,9 @@ test('cells: a partial statement (A \\ 1) joins the full entry', () => {
   assert.ok(m.notes.every(n => n.cellBent === 0));
 });
 
-test('cells: an edited statement (A @ [@1 5]) is A with a bent note', () => {
+test('cells: an edited statement (A @ [@1 * 5]) is A with a bent note', () => {
   // The second copy is mirrored before the edit: the bend is taken back into A's frame.
-  const m = fold('A = [0, 4, 2, 1]\nT = A, (A @ [@1 5]), ((A m [0]) @ [@1 5])\nT, (T * [2]), (T * [4])');
+  const m = fold('A = [0, 4, 2, 1]\nT = A, (A @ [@1 * 5]), ((A m [0]) @ [@1 * 5])\nT, (T * [2]), (T * [4])');
   const [a, ed, mir] = [m.notes.slice(0, 4), m.notes.slice(4, 8), m.notes.slice(8, 12)];
   assert.deepEqual(ed.map(n => n.step), [0, 9, 2, 1]);
   // Stops 3 to 5 do not change: the changed note is edited and T owns it.
@@ -314,7 +314,7 @@ test('cells: an edited statement (A @ [@1 5]) is A with a bent note', () => {
 });
 
 test('cells: reverse and rotate between the cell and the edit', () => {
-  const m = fold('A = [0, 4, 2, 1]\nT = A, ((A * |-1) ~ -1 @[@3 -3])\nT, (T * [2]), (T * [4])');
+  const m = fold('A = [0, 4, 2, 1]\nT = A, ((A * |-1) ~ -1 @[@3 * -3])\nT, (T * [2]), (T * [4])');
   const ed = m.notes.slice(4, 8);
   // (A * |-1) ~ -1 is [0, 1, 2, 4]. The edit moves A's 4 (its note 1) down 3.
   assert.deepEqual(ed.map(n => n.step), [0, 1, 2, 1]);
@@ -325,7 +325,7 @@ test('cells: reverse and rotate between the cell and the edit', () => {
 });
 
 test('cells: an edit that changes a duration stays edited', () => {
-  const m = fold('A = [0, 4, 2, 1]\nT = A, (A @ [@1 5 | 2])\nT, (T * [2]), (T * [4])');
+  const m = fold('A = [0, 4, 2, 1]\nT = A, (A @ [@1 * [5 | 2]])\nT, (T * [2]), (T * [4])');
   const n = m.notes[5];
   assert.equal(n.cell, 'T');
   assert.equal(n.cellBent, 0);
@@ -336,8 +336,8 @@ test('cells: an edit that changes a duration stays edited', () => {
 // Splits: `@` puts two pips in the place of one.
 const splitOf = src => fold(`A = [0, 4, 2, 1]\nT = A, (${src})\nT, (T * [2]), (T * [4])`);
 
-test('cells split: A @[@1 [0, 2]/] puts two parts on one slot of A', () => {
-  const m = splitOf('A @ [@1 [0, 2]/]');
+test('cells split: A @[@1 * [0, 2]/] puts two parts on one slot of A', () => {
+  const m = splitOf('A @ [@1 * [0, 2]/]');
   const [a, ed] = [m.notes.slice(0, 4), m.notes.slice(4, 9)];
   assert.deepEqual(ed.map(n => n.step), [0, 4, 6, 2, 1]);
   const [p0, p1] = [ed[1], ed[2]];
@@ -359,7 +359,7 @@ test('cells split: A @[@1 [0, 2]/] puts two parts on one slot of A', () => {
 });
 
 test('cells split: a split seen through \\ 1 joins the full entry', () => {
-  const m = splitOf('(A @ [@1 [0, 2]/]) \\ 1');
+  const m = splitOf('(A @ [@1 * [0, 2]/]) \\ 1');
   const ed = m.notes.slice(4, 8);
   assert.deepEqual(ed.map(n => n.step), [0, 4, 6, 2]);
   assert.deepEqual(ed.map(n => n.cell), ['A', 'A', 'A', 'A']);
@@ -370,20 +370,20 @@ test('cells split: a split seen through \\ 1 joins the full entry', () => {
 });
 
 test('cells split: a split of a bent note adds the bend', () => {
-  const m = splitOf('(A @ [@1 5]) @ [@1 [0, 2]/]');
+  const m = splitOf('(A @ [@1 * 5]) @ [@1 * [0, 2]/]');
   const [p0, p1] = m.notes.slice(5, 7);
   assert.deepEqual([p0.step, p1.step], [9, 11]);
   assert.deepEqual([p0.cellBent, p1.cellBent], [5, 7]);
   assert.equal(at(p0, 9), at(m.notes[1], 9));
   assert.deepEqual(cellsOf(m), [['entry', 'A', 4, 27]]);
   // Through a mirror, the bend is taken back into A's frame.
-  const mir = splitOf('((A * [3]) m [1]) @ [@1 [0, 2]/]');
+  const mir = splitOf('((A * [3]) m [1]) @ [@1 * [0, 2]/]');
   assert.deepEqual(mir.notes.slice(5, 7).map(n => [n.step, n.cellBent]), [[-5, 0], [-3, -2]]);
   assert.deepEqual(cellsOf(mir), [['entry', 'A', 4, 27]]);
 });
 
 test('cells split: a split of a split stacks on the first replaced note', () => {
-  const m = splitOf('(A @ [@1 [0, 2]/]) @ [@2 [0, 1]/]');
+  const m = splitOf('(A @ [@1 * [0, 2]/]) @ [@2 * [0, 1]/]');
   const parts = m.notes.slice(5, 8);
   assert.deepEqual(parts.map(n => n.step), [4, 6, 7]);
   assert.deepEqual(parts.map(n => n.cellBent), [0, 2, 3]);
@@ -394,7 +394,7 @@ test('cells split: a split of a split stacks on the first replaced note', () => 
 });
 
 test('cells split: parts whose durations do not add up stay edited', () => {
-  const m = splitOf('A @ [@1 [0, 2]]');
+  const m = splitOf('A @ [@1 * [0, 2]]');
   const [p0, p1] = m.notes.slice(5, 7);
   assert.deepEqual([p0.step, p1.step], [4, 6]);
   assert.deepEqual([p0.cell, p1.cell], ['T', 'T']);
@@ -404,7 +404,7 @@ test('cells split: parts whose durations do not add up stay edited', () => {
 });
 
 test('cells split: stops 0 to 8 do not read from', () => {
-  for (const src of ['A @ [@1 [0, 2]/]', '(A @ [@1 5]) @ [@1 [0, 2]/]', '(A @ [@1 [0, 2]/]) @ [@2 [0, 1]/]']) {
+  for (const src of ['A @ [@1 * [0, 2]/]', '(A @ [@1 * 5]) @ [@1 * [0, 2]/]', '(A @ [@1 * [0, 2]/]) @ [@2 * [0, 1]/]']) {
     const code = `A = [0, 4, 2, 1]\nT = A, (${src})\nT, (T * [2]), (T * [4])`;
     const t = golden.crux_trace(code);
     const m = foldModel(t);
@@ -472,9 +472,9 @@ const kinds = (m, i) => m.notes.map(n => n.focus[i].kind);
 const CORE_SRC = [
   '// #core / A',
   'A = [0, 2, 1, 3]',
-  'B = (A * [1]) @[@1 5]',
+  'B = (A * [1]) @[@1 * 5]',
   'H = B, [7]',
-  'S = (A @[@2 [0, 1]/]), [9]',
+  'S = (A @[@2 * [0, 1]/]), [9]',
   'H, (H * [2]), S',
 ].join('\n');
 
@@ -592,9 +592,9 @@ test('focus: the directive changes no stop before 9', () => {
 const LEVELS_SRC = [
   '// #core H B / A',
   'A = [0, 2, 1, 3]',
-  'B = (A * [1]) @[@1 5]',
+  'B = (A * [1]) @[@1 * 5]',
   'H = B, [7]',
-  'S = (A @[@2 [0, 1]/]), [9]',
+  'S = (A @[@2 * [0, 1]/]), [9]',
   'H, (H * [2]), S, B, (H \\ 1), [5, 6]',
 ].join('\n');
 
@@ -717,7 +717,7 @@ test('order: a shape that does not change keeps its x at the cells stop', () => 
 test('order: a shape with edited notes stays between its neighbours', () => {
   // E's notes are all made by @, so it has no literal position. In source
   // order it would come last; at stop 8 it lies between c1 and c2.
-  const m = fold('c1 = [0, 2, 1]\nE = [0, 1] @ [@0 [5, 6, 7], @1 [8, 9, 4]]\nc2 = [4, 3, 5, 4]\nT = c1, E, c2\nT, (T * [2]), (T * [4])');
+  const m = fold('c1 = [0, 2, 1]\nE = [0, 1] @ [@0 * [5, 6, 7], @1 * [8, 9, 4]]\nc2 = [4, 3, 5, 4]\nT = c1, E, c2\nT, (T * [2]), (T * [4])');
   assert.equal(m.dictionary.find(e => e.id === 'E').litPos, null);
   assert.deepEqual(m.inward.levels[0].units.map(u => [u.id, u.x]), [['c1', 0], ['E', 3.5], ['c2', 10]]);
   // No note goes left of a note that was left of it at stop 8, in another shape.

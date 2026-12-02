@@ -309,6 +309,64 @@ test('jam can reset durations via pass-through with timeScale', () => {
   assert.equal(evalToString('[0, 1 | /3, 2 | 5] j [| /2]'), '[0 | /2, 1 | /2, 2 | /2]');
 });
 
+// Jam (4.0): a timeScale of 1 on the right keeps the left duration.
+test('jam: a step sets the step and keeps the duration', () => {
+  assert.equal(evalToString('[1 | 2, 2 | /2] j [7]'), '[7 | 2, 7 | /2]');
+  assert.equal(evalToString('[1 | 2, 2 | /2] .j [7]'), '[7 | 2, 7 | /2]');
+});
+
+test('jam: a step with a duration sets both', () => {
+  assert.equal(evalToString('[1 | 2, 2 | /2] j [7 | 3]'), '[7 | 3, 7 | 3]');
+  assert.equal(evalToString('[1 | 2, 2 | /2] .j [7 | 3]'), '[7 | 3, 7 | 3]');
+});
+
+test('jam: a pipe-only duration keeps the step and sets the duration', () => {
+  assert.equal(evalToString('[1 | 2, 2 | /2] j [| 3]'), '[1 | 3, 2 | 3]');
+  assert.equal(evalToString('[1 | 2, 2 | /2] .j [| 3]'), '[1 | 3, 2 | 3]');
+});
+
+test('jam: a bare pipe keeps the step and sets the duration to 1, as in 3.x', () => {
+  assert.equal(evalToString('[1 | 2, 2 | /2] j [|]'), '[1, 2]');
+  assert.equal(evalToString('[1 | 2, 2 | /2] .j [|]'), '[1, 2]');
+});
+
+test('jam: a step with a bare pipe sets the step and keeps the duration', () => {
+  assert.equal(evalToString('[1 | 2, 2 | /2] j [7 |]'), '[7 | 2, 7 | /2]');
+  assert.equal(evalToString('[1 | 2, 2 | /2] .j [7 |]'), '[7 | 2, 7 | /2]');
+});
+
+test('jam: a rest makes a rest and keeps the duration', () => {
+  assert.equal(evalToString('[1 | 2, 2 | /2] j [r]'), '[r | 2, r | /2]');
+  assert.equal(evalToString('[1 | 2, 2 | /2] .j [r]'), '[r | 2, r | /2]');
+});
+
+test('jam: a rest with a duration makes a rest and sets the duration', () => {
+  assert.equal(evalToString('[1 | 2, 2 | /2] j [r | 3]'), '[r | 3, r | 3]');
+  assert.equal(evalToString('[1 | 2, 2 | /2] .j [r | 3]'), '[r | 3, r | 3]');
+});
+
+test('jam: | 1 on the right cannot be told from no duration; jam twice to force 1', () => {
+  assert.equal(evalToString('[1 | 2] j [7 | 1]'), '[7 | 2]');
+  assert.equal(evalToString('[1 | 2] j [7] j [| 1]'), '[7]');
+});
+
+test('jam: a random duration that resolves to 1 keeps the left duration', () => {
+  assert.equal(evalToString('[1 | 2] j [7 | {1}]'), '[7 | 2]');
+  assert.equal(evalToString('[1 | 2] j [7 | {3}]'), '[7 | 3]');
+});
+
+test('jam: a cog mask mixes the rows', () => {
+  assert.equal(evalToString('[0 | 2, 1 | 2, 2 | 2, 3 | 2] .j [7, | /2, 5 | 3, r]'), '[7 | 2, 1 | /2, 5 | 3, r | 2]');
+});
+
+// A letter operator cannot be aliased today (`w = j` reads j as a name), so
+// only the dotted jam is aliased here.
+test('jam: an operator alias and a global jam follow the same rule', () => {
+  assert.equal(evalToString('wedges = .j\n[1 | 2, 2 | 3] wedges [7, 8 | 4]'), '[7 | 2, 8 | 4]');
+  const sections = evalAllSections('[0 | 2, 1 | 2]\n!\n[3 | /2, 4]\n!\n_ .j [7]');
+  assert.deepEqual(sections, ['[7 | 2, 7 | 2]', '[7 | /2, 7]']);
+});
+
 test('parens for grouping (expand then add identity)', () => {
   assert.equal(evalToString('([0, 1] ^ [2]) * [0]'), '[0, 2]');
 });
@@ -1250,67 +1308,162 @@ test('macro with pad value preserves pad semantics', () => {
 
 // @ operator tests
 test('@ operator: single target with positive value', () => {
-  assert.equal(evalToString('[0 -> 9] @ [@5 7]'), '[0, 1, 2, 3, 4, 12, 6, 7, 8, 9]');
+  assert.equal(evalToString('[0 -> 9] @ [@5 * 7]'), '[0, 1, 2, 3, 4, 12, 6, 7, 8, 9]');
 });
 
 test('@ operator: single target with negative value', () => {
-  assert.equal(evalToString('[0 -> 9] @ [@5 -7]'), '[0, 1, 2, 3, 4, -2, 6, 7, 8, 9]');
+  assert.equal(evalToString('[0 -> 9] @ [@5 * -7]'), '[0, 1, 2, 3, 4, -2, 6, 7, 8, 9]');
 });
 
 test('@ operator: negative index from end', () => {
-  assert.equal(evalToString('[0 -> 9] @ [@-1 -7]'), '[0, 1, 2, 3, 4, 5, 6, 7, 8, 2]');
+  assert.equal(evalToString('[0 -> 9] @ [@-1 * -7]'), '[0, 1, 2, 3, 4, 5, 6, 7, 8, 2]');
 });
 
 test('@ operator: negative index second from end', () => {
-  assert.equal(evalToString('[0 -> 4] @ [@-2 10]'), '[0, 1, 2, 13, 4]');
+  assert.equal(evalToString('[0 -> 4] @ [@-2 * 10]'), '[0, 1, 2, 13, 4]');
 });
 
 test('@ operator: multiple targets without length change', () => {
-  assert.equal(evalToString('[0 -> 9] @ [@2 -7, @4 7]'), '[0, 1, -5, 3, 11, 5, 6, 7, 8, 9]');
+  assert.equal(evalToString('[0 -> 9] @ [@2 * -7, @4 * 7]'), '[0, 1, -5, 3, 11, 5, 6, 7, 8, 9]');
 });
 
 test('@ operator: single target with subdivision', () => {
-  assert.equal(evalToString('[0 -> 9] @ [@5 [1,0,-1]/]'), '[0, 1, 2, 3, 4, 6 | /3, 5 | /3, 4 | /3, 6, 7, 8, 9]');
+  assert.equal(evalToString('[0 -> 9] @ [@5 * [1,0,-1]/]'), '[0, 1, 2, 3, 4, 6 | /3, 5 | /3, 4 | /3, 6, 7, 8, 9]');
 });
 
 test('@ operator: multiple targets with length compensation', () => {
   // @2 transforms index 2 (value 2) with [1,0,-1] -> becomes 3 pips: 3, 2, 1
   // @5 now targets original index 5, which shifted to index 7 after the +2 length change
   // Original value at index 5 was 5, so 5 + (-7) = -2
-  assert.equal(evalToString('[0 -> 9] @ [@2 [1,0,-1], @5 -7]'), '[0, 1, 3, 2, 1, 3, 4, -2, 6, 7, 8, 9]');
+  assert.equal(evalToString('[0 -> 9] @ [@2 * [1,0,-1], @5 * -7]'), '[0, 1, 3, 2, 1, 3, 4, -2, 6, 7, 8, 9]');
 });
 
 test('@ operator: with assignment', () => {
-  assert.equal(evalToString('a = [0 -> 9]\na @ [@5 -7]'), '[0, 1, 2, 3, 4, -2, 6, 7, 8, 9]');
+  assert.equal(evalToString('a = [0 -> 9]\na @ [@5 * -7]'), '[0, 1, 2, 3, 4, -2, 6, 7, 8, 9]');
 });
 
 test('@ operator: mot literal on RHS transforms to multiple pips', () => {
   // [1, 0, -1] without / still creates 3 pips but with original timescale
-  assert.equal(evalToString('[0 -> 4] @ [@2 [1, 0, -1]]'), '[0, 1, 3, 2, 1, 3, 4]');
+  assert.equal(evalToString('[0 -> 4] @ [@2 * [1, 0, -1]]'), '[0, 1, 3, 2, 1, 3, 4]');
 });
 
 test('@ operator: index 0', () => {
-  assert.equal(evalToString('[0, 1, 2] @ [@0 10]'), '[10, 1, 2]');
+  assert.equal(evalToString('[0, 1, 2] @ [@0 * 10]'), '[10, 1, 2]');
 });
 
 test('@ operator: chained with other operators', () => {
   // First create a mot, then apply @ transformation
-  assert.equal(evalToString('([0 -> 4] * [0]) @ [@2 100]'), '[0, 1, 102, 3, 4]');
+  assert.equal(evalToString('([0 -> 4] * [0]) @ [@2 * 100]'), '[0, 1, 102, 3, 4]');
 });
 
 test('@ operator: pipe-only timescale |N preserves step', () => {
   // |4 should preserve the step but apply timescale 4
-  assert.equal(evalToString('[0 -> 4] @ [@2 |4]'), '[0, 1, 2 | 4, 3, 4]');
+  assert.equal(evalToString('[0 -> 4] @ [@2 j |4]'), '[0, 1, 2 | 4, 3, 4]');
 });
 
 test('@ operator: pipe-only divide |/N preserves step', () => {
   // |/2 should preserve the step but divide timescale by 2
-  assert.equal(evalToString('[0 -> 4] @ [@2 |/2]'), '[0, 1, 2 | /2, 3, 4]');
+  assert.equal(evalToString('[0 -> 4] @ [@2 j |/2]'), '[0, 1, 2 | /2, 3, 4]');
 });
 
-test('@ operator: bare pipe | preserves step and timescale', () => {
-  // Bare | should preserve both step and timescale (no change)
-  assert.equal(evalToString('[0 -> 4] @ [@2 |]'), '[0, 1, 2, 3, 4]');
+test('@ operator: jam with a bare pipe sets the duration to 1', () => {
+  assert.equal(evalToString('[0 -> 4] @ [@2 j |]'), '[0, 1, 2, 3, 4]');
+});
+
+// @ in 4.0: each entry names an operator; a range is one mot.
+const atErr = (src, re) => assert.throws(() => evalToString(src), re);
+
+test('@ 4.0: the examples of the plan', () => {
+  const X = '[0 | 2, 1, 2 | /2, 3, 4, 5, 6]';
+  assert.equal(evalToString(`${X} @ [@1 * -3]`), '[0 | 2, -2, 2 | /2, 3, 4, 5, 6]');
+  assert.equal(evalToString(`${X} @ [@0 j 3]`), '[3 | 2, 1, 2 | /2, 3, 4, 5, 6]');
+  assert.equal(evalToString(`${X} @ [@1 * | 2]`), '[0 | 2, 1 | 2, 2 | /2, 3, 4, 5, 6]');
+  assert.equal(evalToString(`${X} @ [@5 * [4, 3]/]`), '[0 | 2, 1, 2 | /2, 3, 4, 9 | /2, 8 | /2, 6]');
+  assert.equal(evalToString(`${X} @ [@1..3 m 2]`), '[0 | 2, 3, 2 | /2, 1, 4, 5, 6]');
+  assert.equal(evalToString(`${X} @ [@1..3 * | -1]`), '[0 | 2, 3, 2 | /2, 1, 4, 5, 6]');
+  // An argument with more than one value needs brackets, as outside @: [3] || 2.
+  assert.equal(evalToString(`${X} @ [@1 * [3] || 2, @-1 j r]`), '[0 | 2, 4 | 2, 2 | /2, 3, 4, 5, r]');
+});
+
+test('@ 4.0: a range is one mot; the operator applies to it once', () => {
+  assert.equal(evalToString('[0, 1, 2, 3, 4] @ [@1..3 ~ 1]'), '[0, 2, 3, 1, 4]');
+  assert.equal(evalToString('[0, 1, 2, 3, 4] @ [@1..3 * [0, 7]]'), '[0, 1, 2, 3, 8, 9, 10, 4]');
+  assert.equal(evalToString('[0, 1, 2, 3, 4] @ [@1..2 || 2]'), '[0, 1 | 2, 2 | 2, 3, 4]');
+});
+
+test('@ 4.0: ranges with negative ends, cut at the end, out of range', () => {
+  assert.equal(evalToString('[0, 1, 2, 3, 4] @ [@2..-1 * 10]'), '[0, 1, 12, 13, 14]');
+  assert.equal(evalToString('[0, 1, 2, 3, 4] @ [@-2..-1 * 10]'), '[0, 1, 2, 13, 14]');
+  assert.equal(evalToString('[0, 1, 2, 3, 4] @ [@3..9 * 10]'), '[0, 1, 2, 13, 14]');
+  assert.equal(evalToString('[0, 1, 2, 3, 4] @ [@7 * 10, @-9 * 10, @6..8 * 10]'), '[0, 1, 2, 3, 4]');
+  assert.equal(evalToString('[0, 1, 2] @ [@1..1 * 10]'), '[0, 11, 2]');
+});
+
+test('@ 4.0: indices are original positions when an entry changes the length', () => {
+  assert.equal(evalToString('[0, 1, 2, 3, 4] @ [@0 f [0], @2 * [0, 1], @4 * 10]'), '[0, 0, 1, 2, 3, 3, 14]');
+  assert.equal(evalToString('[0, 1, 2, 3, 4] @ [@4 * 10, @0..1 c [0]]'), '[2, 3, 14]');
+  assert.equal(evalToString('[0, 1, 2, 3, 4] @ [@1 c [0], @2 * 10]'), '[0, 12, 3, 4]');
+});
+
+test('@ 4.0: chains run left to right; aliases and dotted operators work', () => {
+  assert.equal(evalToString('[0, 1, 2] @ [@1 * 3 m 0]'), '[0, -4, 2]');
+  assert.equal(evalToString('[0, 1, 2] @ [@1 m 0 * 3]'), '[0, 2, 2]');
+  assert.equal(evalToString('add = *\n[0, 1, 2] @ [@1 add 5]'), '[0, 6, 2]');
+  assert.equal(evalToString('[0, 1, 2, 3] @ [@0..3 .j [7, |]]'), '[7, 1, 7, 3]');
+  assert.equal(evalToString('[0, 1, 2] @ [@1 z [7]]'), '[0, 1, 7, 2]');
+});
+
+test('@ 4.0: jam in an entry keeps the duration', () => {
+  assert.equal(evalToString('[0 | 2, 1 | /2] @ [@0 j 7, @1 j r]'), '[7 | 2, r | /2]');
+  assert.equal(evalToString('[0 | 2, 1] @ [@0 j 7 | 3]'), '[7 | 3, 1]');
+});
+
+test('@ 4.0: @ and k inside an entry', () => {
+  assert.equal(evalToString('[0, 1, 2, 3] @ [@1..2 @ [@0 * 5]]'), '[0, 6, 2, 3]');
+  const v = golden.crux_interp('[0, 1, 2] @ [@1..2 k [2]]').sections[0].values;
+  assert.equal(v[0].key, undefined);
+  assert.ok(v[1].key && v[2].key && v[1].key.area.key === 2);
+});
+
+test('@ 4.0: a diad on the target is kept, as with *', () => {
+  assert.equal(evalToString('[0 & 2, 1] @ [@0 * 1]'), '[1 & 3, 1]');
+});
+
+test('@ 4.0: key contexts move with the target, as the operators carry them', () => {
+  const v = golden.crux_interp('([0, 1, 2] k [0]) @ [@1 * 3, @2 j 5]').sections[0].values;
+  assert.equal(v[1].key.base, 3);
+  assert.equal(v[2].key, undefined);
+});
+
+test('@ 4.0: the 3.x form without an operator is a parse error that shows the new form', () => {
+  atErr('[0, 1, 2] @ [@1 -3]', /^Error: Line 1, col 14: at-index entry "@1 -3" has no operator\. .*write "@1 \* -3"/);
+  atErr('[0, 1, 2] @ [@1 * 2, @2 [4, 3]/]', /Line 1, col 22: at-index entry "@2 \[4, 3\]\/" has no operator.*"@2 \* \[4, 3\]\/"/);
+  atErr('[0, 1, 2] @ [@1 r]', /"@1 \* r"/);
+  atErr('[0, 1, 2] @ [@1 | 2]', /no operator/);
+  atErr('A = [0]\n[0, 1, 2] @ [@1 5 | 2]', /^Error: Line 2, col 14:/);
+});
+
+test('@ 4.0: an entry needs an operator; the target only starts an entry', () => {
+  atErr('[0, 1, 2] @ [@1]', /Line 1, col 14: at-index entry "@1" needs an operator after @1, as in "@1 \* -3"/);
+  atErr('[0, 1, 2] @ [@1 t * 2]', /needs an operator/);
+  atErr('@1 * 2', /Line 1, col 1: "@1" can only start an at-index entry/);
+  atErr('[0, 1, 2] @ [@1 * (@2 * 1)]', /"@2" can only start an at-index entry/);
+});
+
+test('@ 4.0: 3.x values that read as operators are refused', () => {
+  atErr('[0, 1, 2] @ [@1 r | 2]', /ambiguous\. For a rest write "@1 \* \[r \| 2\]"; for the reich operator write "@1 r \[\| 2\]"/);
+  atErr('[0, 1, 2] @ [@1 .5]', /ambiguous\. For the number write "@1 \* \.5"/);
+  assert.equal(evalToString('[0, 1, 2] @ [@1 * .5]'), '[0, 1.5, 2]');
+  assert.equal(evalToString('[0, 1, 2] @ [@1 . 5]'), '[0, 6, 2]');
+});
+
+test('@ 4.0: first after last and overlapping entries are errors', () => {
+  atErr('[0, 1, 2, 3] @ [@3..1 * 1]', /"@3\.\.1 \* 1": the first index comes after the last/);
+  atErr('[0, 1, 2, 3] @ [@-1..1 * 1]', /the first index comes after the last/);
+  atErr('[0, 1, 2, 3] @ [@1..2 * 1, @2 * 3]', /"@1\.\.2 \* 1" and "@2 \* 3" both change pip 2/);
+  atErr('[0, 1, 2, 3] @ [@1 * 1, @-3 * 3]', /both change pip 1/);
+  // A negative end that resolves before the first is fine on a short mot.
+  assert.equal(evalToString('[0, 1] @ [@-1..1 * 5]'), '[0, 6]');
 });
 
 // === Fold operator ===
@@ -1795,7 +1948,7 @@ test('zip of identifier ranges', () => {
 
 test('parenthesised identifier expression is a mot expression, not arithmetic', () => {
   assert.equal(evalToString('T = [0, 1, 2]\n(T * 2)'), '[2, 3, 4]');
-  assert.equal(evalToString('T = [0, 1, 2]\n(T * 2) @ [@1 1/2]'), '[2, 3.5, 4]');
+  assert.equal(evalToString('T = [0, 1, 2]\n(T * 2) @ [@1 * [1/2]]'), '[2, 3.5, 4]');
   assert.equal(evalToString('T = [0, 1, 2]\n((T * -2) \\ 1) * |2'), '[-2 | 2, -1 | 2]');
 });
 
@@ -1816,7 +1969,7 @@ test('number-only arithmetic inside a mot needs no parentheses', () => {
 
 test('arithmetic value behaves like a plain number in operators', () => {
   assert.equal(evalToString('P = 3\n[0, 4, 2] . [0, P * 2, 0]'), '[0, 10, 2]');
-  assert.equal(evalToString('P = 3\n[0, 1, 2] @ [@1 P - 1]'), '[0, 3, 2]');
+  assert.equal(evalToString('P = 3\n[0, 1, 2] @ [@1 * [P - 1]]'), '[0, 3, 2]');
   assert.equal(evalToString('P = 3\n[P + 1 & 5, P * 2 : 2]'), '[4 & 5, 6, 6]');
   assert.equal(evalToString('P = 3\n[[0, P * 2]]/'), '[0 | /2, 6 | /2]');
 });

@@ -35,7 +35,7 @@ Tu = T9, [9]                      // theme, last note an octave higher
 // Inversion. The strict form, T m [0], ends [-4, -2] and never occurs.
 // Bach bends the last two notes toward the next entry (tonal inversion).
 // A is the strict form with its last two notes moved down 1 and 4 steps.
-A  = (T m [0]) @ [@8 -1, @9 -4]
+A  = (T m [0]) @ [@8 * -1, @9 * -4]
 
 // Two freer forms that close the subject (m3). They share one tail, XT: a
 // falling third, the same a third higher, then 9. Y is the inverted turn with

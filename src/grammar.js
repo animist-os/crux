@@ -116,6 +116,7 @@ export const g = ohm.grammar(String.raw`
 
   PriExpr
       = globalPlaceholder             -- globalPlaceholder
+      | AtTarget                     -- atTarget
       | Pip                          -- pipAsMot
       | ident                          -- ref
       | "[[" NestedBody "]]"       -- nestedMot
@@ -130,8 +131,21 @@ export const g = ohm.grammar(String.raw`
   
   atIndexSep = hspaces? "," hspaces?
 
+  // One entry of X @ [...]: @index or @first..last, then one or more
+  // operators with their arguments, read as an ordinary binary expression
+  // whose leftmost operand is the target: @1 * -3, @1..3 m 2, @1 * [3] || 2.
+  // The target may appear only there (checked in the parse action).
+  // The 3.x form with no operator (@3 -3) matches the bare case only to give a clear
+  // error.
   AtIndexEntry
-      = "@" hspaces? index hspaces? SingleValue
+      = &"@" MulExpr &(atIndexSep | "]")          -- chain
+      | "@" hspaces? index hspaces? SingleValue   -- bare
+
+  // The pips an entry works on: one index, or an inclusive range. A negative
+  // index counts from the end of the mot.
+  AtTarget
+      = "@" index ".." index  -- range
+      | "@" index             -- single
 
   NestedBody
       = ListOf<NestedElem, ",">       -- nestedAbsolute
@@ -392,7 +406,7 @@ export const g = ohm.grammar(String.raw`
 
     sign = "+" | "-"
 
-    // Index for [@index value] notation (lexical rule - no space skipping)
+    // Index for [@index op value] and [@first..last op value] (lexical rule - no space skipping)
     index = sign? digit+
 
     // What may follow a value inside a mot

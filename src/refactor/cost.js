@@ -6,7 +6,7 @@
 //   fraction p/q         cost(p) + cost(q)
 //   decimal              cost of its exact fraction
 //   defined name         log2(names + 1)
-//   operator symbol      4 bits  (* m . @ .j || : ~ > ^ f etc.)
+//   operator symbol      4 bits  (* m . @ .. .j || : ~ > ^ f etc.)
 //   '|' and rest 'r'     1 bit   (a duration follows / a rest)
 //   key numeral          5 bits  (in a key context path, X k [I | 4, V]: 3 for the
 //                                 degree, 2 for the mode, as a key lane entry's key)
@@ -20,7 +20,8 @@
 const gamma = k => 2 * Math.floor(Math.log2(k)) + 1;
 export const integerBits = n => (n === 0 ? 1 : 1 + gamma(Math.abs(n)));
 
-const MULTI = ['.->', '.*', '.^', '.j', '.m', '.l', '.t', '.c', '.,', '.g', '.r', '.~', '->', '||', ':='];
+// `..` is the range of an at-index entry, [@1..3 m 2]: one operator symbol.
+const MULTI = ['.->', '..', '.*', '.^', '.j', '.m', '.l', '.t', '.c', '.,', '.g', '.r', '.~', '->', '||', ':='];
 // A seed after a curly: $name or ?name, the name touching the sigil.
 const SEED = /^[$?][A-Za-z0-9_]+/;
 const SINGLE_OPS = new Set(['*', '^', '.', '~', '@', '>', ':', '/', '\\', '{', '}', '$', '+', '-']);
@@ -56,9 +57,7 @@ export function tokenize(code) {
     const num = /^-?\d+(?:\.\d+)?(?:\/\d+)?/.exec(text.slice(i));
     // A leading '-' is a sign only after an operator/separator, not after a value.
     const prev = tokens[tokens.length - 1];
-    // `[@3 -1]`: the value after an at-index is a signed number.
-    const afterIndex = prev?.type === 'num' && tokens[tokens.length - 2]?.type === 'at';
-    const signAllowed = !prev || afterIndex || ['op', 'struct', 'nl', 'pipe', 'at'].includes(prev.type);
+    const signAllowed = !prev || ['op', 'struct', 'nl', 'pipe', 'at'].includes(prev.type);
     if (num && (num[0][0] !== '-' || signAllowed)) {
       tokens.push({ type: 'num', text: num[0] });
       i += num[0].length;

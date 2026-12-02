@@ -17,7 +17,7 @@
 // pitch stream (all quarter notes) combined with a rhythm stream (all step 0) by
 // cog-add: `(P) . (R)`. Pitch motifs then match regardless of rhythm.
 //
-// Options also cover note-edit variants `(M * [o]) @ [@i d]`, phrase/beat
+// Options also cover note-edit variants `(M * [o]) @ [@i * d]`, phrase/beat
 // constraints on where motifs may start and end, stochastic restarts, and a
 // frozen corpus library (learnLibrary). See REFACTORING.md for measurements.
 //
@@ -61,9 +61,13 @@ function refBits(t, nameBits, anchor = 0) {
   if (t.edits?.length) bits += editBits(t.edits);
   return bits;
 }
-/** (X @ [@i d, @j e]) */
+/** (X @ [@i * d, @j * e]); a value that is not an integer is bracketed, @i * [1/2] */
 function editBits(edits) {
-  return 2 + 4 + 2 - 1 + edits.reduce((n, e) => n + 4 + integerBits(e.i) + numberBits(e.d) + 1, 0);
+  return 2 + 4 + 2 - 1 + edits.reduce((n, e) => n + 4 + integerBits(e.i) + 4 + numberBits(e.d) + (Number.isInteger(e.d) ? 0 : 2) + 1, 0);
+}
+function editText(e) {
+  const v = cruxNumber(e.d);
+  return `@${e.i} * ${Number.isInteger(e.d) ? v : `[${v}]`}`;
 }
 function fanBits(item, nameBits, anchor = 0) {
   const ts = item.ts.map(t => ({ ...t, offset: round9(t.offset - anchor) }));
@@ -406,7 +410,7 @@ function evaluateGroup(windows, options, nameBits, defs) {
  * Near-repeats: seed on exact k-note matches (direct transposition), extend along
  * the diagonal while rhythm agrees, allowing up to maxEdits pitch differences.
  * Each maximal segment pair, snapped to item boundaries, becomes a choice whose
- * second occurrence is a variant reference `(M * [o]) @ [@i d]`.
+ * second occurrence is a variant reference `(M * [o]) @ [@i * d]`.
  */
 function allowedWindow(host, pa, pe) {
   const c = host.constraint;
@@ -716,7 +720,7 @@ function renderTransformList(ts) {
 function renderRef(name, t) {
   let expr = t.invert ? `(${name} m [0])` : name;
   if (hasTimeEntry(t) || t.offset !== 0) expr = `(${expr} * ${renderTransformList([t])})`;
-  if (t.edits?.length) expr = `(${expr} @ [${t.edits.map(e => `@${e.i} ${cruxNumber(e.d)}`).join(', ')}])`;
+  if (t.edits?.length) expr = `(${expr} @ [${t.edits.map(editText).join(', ')}])`;
   return expr;
 }
 function renderItems(items, names) {

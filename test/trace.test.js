@@ -134,7 +134,7 @@ test('trace: dot, stretch, expand and repeat are exact', () => {
 });
 
 test('trace: a non-exact operator writes one frame with exact false', () => {
-  const v = golden.crux_trace('[0, 1, 2, 3] @ [@2 5]').sections[0].values;
+  const v = golden.crux_trace('[0, 1, 2, 3] @ [@2 * 5]').sections[0].values;
   const ops = v.map(p => frames(p).filter(f => f.kind === 'op'));
   assert.ok(ops.every(o => o.length === 1 && o[0].op === '@' && o[0].exact === false));
   assert.deepEqual(ops.map(o => !!o[0].kept), [true, true, false, true]);
@@ -143,7 +143,7 @@ test('trace: a non-exact operator writes one frame with exact false', () => {
 });
 
 test('trace: new @ pips in the place of one operand pip carry from', () => {
-  const src = '[0, 1, 2, 3] @ [@2 [0, 2]/]';
+  const src = '[0, 1, 2, 3] @ [@2 * [0, 2]/]';
   const v = golden.crux_trace(src).sections[0].values;
   assert.deepEqual(v.map(p => [p.step, p.timeScale]), [[0, 1], [1, 1], [2, 0.5], [4, 0.5], [3, 1]]);
   // The frames are as before: one `@` frame, index -1, no next.
@@ -164,8 +164,31 @@ test('trace: new @ pips in the place of one operand pip carry from', () => {
   assert.ok(!('from' in v[0].origin) && !('from' in v[4].origin));
 });
 
+test('trace: operators inside an @ entry add no frames of their own', () => {
+  // A range entry with a chain: each pip of the entry gets one `@` frame only,
+  // and the operators inside use up no app numbers: the apps are those of an
+  // entry with one operator.
+  const apps = src => golden.crux_trace(src).sections[0].values.map(p => frames(p).filter(f => f.kind === 'op').map(f => `${f.op}${f.app}`).join(' '));
+  const v = golden.crux_trace('([0, 1, 2, 3] @ [@1..2 ~ 1 m 0 * [0, 1]]) * [0]').sections[0].values;
+  assert.deepEqual(v.map(p => p.step), [0, -2, -1, -1, 0, 3]);
+  assert.deepEqual(v.map(chain), ['lit@2 > @? > *', '@? > *', '@? > *', '@? > *', '@? > *', 'lit@11 > @? > *']);
+  const one = apps('([0, 1, 2, 3] @ [@1 * -2]) * [0]')[0];
+  assert.ok(apps('([0, 1, 2, 3] @ [@1..2 ~ 1 m 0 * [0, 1]]) * [0]').every(a => a === one), one);
+  // Four pips replaced two operand pips: no from.
+  assert.ok(v.every(p => !('from' in frames(p).find(f => f.op === '@'))));
+});
+
+test('trace: a nested @ inside an entry adds no frames; a key context in an entry neither', () => {
+  // The length is kept, so the bent pip links to its operand, as in 3.x.
+  const v = golden.crux_trace('[0, 1, 2] @ [@1 k [0] @ [@0 * 2]]').sections[0].values;
+  assert.deepEqual(v.map(p => p.step), [0, 3, 2]);
+  assert.deepEqual(v.map(chain), ['lit@1 > @?', 'lit@4 > @?', 'lit@7 > @?']);
+  assert.deepEqual(v.map(p => p.origin.kept), [true, false, true]);
+  assert.ok(v[1].key);
+});
+
 test('trace: a run of new @ pips over two operand pips has no from', () => {
-  const v = golden.crux_trace('[0, 1, 2, 3] @ [@1 [0, 2]/, @2 [0, 1]/]').sections[0].values;
+  const v = golden.crux_trace('[0, 1, 2, 3] @ [@1 * [0, 2]/, @2 * [0, 1]/]').sections[0].values;
   assert.equal(v.length, 6);
   assert.ok(v.every(p => !('from' in p.origin)));
 });

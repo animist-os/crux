@@ -16,7 +16,8 @@
 // as given. Op frames can also carry `reverse` (fan copy played backwards),
 // `kept` (non-exact operator passed this pip through unchanged) and `out`
 // (non-exact operator: the pip's step and timeScale after the operator).
-// A new pip of `@` that took the place of one operand pip also has `from`:
+// The operators inside an `@` entry add no frames; the pips of an entry are new
+// pips to the `@` frame. A new pip of `@` that took the place of one operand pip also has `from`:
 // { origin, index, part, parts }, the operand pip's origin and index, and the
 // new pip's place in the run of pips that replaced it (see markReplaced).
 //
@@ -237,6 +238,9 @@ function install() {
     const orig = C.prototype.eval;
     saved.push([C.prototype, 'eval', orig]);
     C.prototype.eval = function (env) {
+      // Inside an at-index entry the operators add no frames: the `@` adds one
+      // frame per pip for the whole entry, as before 4.0 (AtIndexOp in index.js).
+      if (I.atEntryDepth() > 0) return orig.call(this, env);
       const parent = T.cap;
       const cap = [];
       T.cap = cap;

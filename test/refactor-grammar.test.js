@@ -87,8 +87,8 @@ test('variant references (motif + at-index edits) verify', () => {
   const voices = [voice([...m, ...variant, ...m.map(x => x - 2), ...variant.map(x => x + 1), ...m.map(x => x + 4)])];
   const r = check(voices, { streams: 'joint', variants: true, beamWidth: 4, branching: 4 });
   assert.ok(r.saving > 0.15, r.code);
-  // A variant reference renders as (M * [o]) @ [@i d] and the interpreter agrees.
-  assert.equal(verifyProgram('M = [0, 2, 4, 3, 2, 1, 2, 0]\n(M * [3]) @ [@5 1]', [voice(variant)]), true);
+  // A variant reference renders as (M * [o]) @ [@i * d] and the interpreter agrees.
+  assert.equal(verifyProgram('M = [0, 2, 4, 3, 2, 1, 2, 0]\n(M * [3]) @ [@5 * 1]', [voice(variant)]), true);
 });
 
 const fixtures = path.join(import.meta.dirname, 'fixtures/bach');
@@ -118,5 +118,12 @@ test('a corpus library is learned across pieces and reused on an unseen piece', 
 });
 
 test('cost model reads a negative at-index value as a signed number', () => {
-  assert.equal(programBits('[0, 1] @ [@1 -1]').bits, programBits('[0, 1] @ [@1 1]').bits);
+  assert.equal(programBits('[0, 1] @ [@1 * -1]').bits, programBits('[0, 1] @ [@1 * 1]').bits);
+});
+
+test('cost model: an at-index entry costs its operator; a range costs one operator symbol', () => {
+  const one = programBits('[0, 1] @ [@1 * 1]').breakdown;
+  assert.equal(one.operators, 3 * 4); // @, @ and *
+  const range = programBits('[0, 1, 2] @ [@0..2 m 1]').breakdown;
+  assert.equal(range.operators, 4 * 4); // @, @, .. and m
 });

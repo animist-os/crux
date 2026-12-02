@@ -18,7 +18,7 @@ Two more stops put the inward reduction after the reduction across:
 - 9, themes opened: each theme of stop 8 folds to the innermost definitions it
   is made of. This is stop 5, applied inside the themes only.
 - 10, cells: a partial statement of a cell (`nug \ 1`) and an edited statement
-  (`nug ... @[@3 -3]`) fold onto the cell. An edited note keeps its offset as a
+  (`nug ... @[@3 * -3]`) fold onto the cell. An edited note keeps its offset as a
   bent note.
 
 Stops 0 to 8 do not change. Their positions, counts and tests stay as they are.
@@ -159,7 +159,7 @@ fold work from 2026-11-16; build on it and do not revert it.
    - [x] edited statements as bent notes, with the three conditions
    - [x] partial statements join the full entry
    - [x] pos[10], counts, report
-   - [x] tests: `A \ 1`; `A @ [@1 5]`; `(A * |-1) ~ -1 @[@3 -3]` (reverse and
+   - [x] tests: `A \ 1`; `A @ [@1 * 5]`; `(A * |-1) ~ -1 @[@3 * -3]` (reverse and
          rotate between the cell and the edit); an edit that changes a
          duration stays edited; the subject program gives one `nug` entry of
          4 positions
@@ -217,7 +217,7 @@ check pending. See "Notes from the build (change set 4)".
 
 ### What a split is
 
-`X @[@5 [4, 3]/]` puts two pips in the place of pip 5 of X. Each new pip is
+`X @[@5 * [4, 3]/]` puts two pips in the place of pip 5 of X. Each new pip is
 the old pip's step plus an offset (4, 3), and the two share the old pip's
 duration. In BWV 578 `br` splits one pip of `b`, and `nugc` splits three
 pips of `br`. These notes are edited at the cell level today: 13 of the 41
@@ -307,7 +307,7 @@ crux: `trace.js` (`from`), `model.js` (cell level), `tools/fold-report.js`,
 - [x] cell level: parts take the replaced pip's owner, canon and body
 - [x] one slot for the parts of a split; partial rule over them
 - [x] `split`, `cellSplit`, report
-- [x] tests: `A @[@1 [0, 2]/]` (two parts on one slot of A); a split seen
+- [x] tests: `A @[@1 * [0, 2]/]` (two parts on one slot of A); a split seen
       through `\ 1`; a split of a bent note; a replacement whose durations
       do not add up stays edited; the frames that `framesOf` gives are the
       same as before for these programs
@@ -330,7 +330,7 @@ crux: `trace.js` (`from`), `model.js` (cell level), `tools/fold-report.js`,
 - The parts' durations are read from the output, and from the `from.origin`
   chains (a part that a later `@` splits again is not in the output). A
   split whose parts are not all there (a later `\` drops one) stays edited.
-- A replaced pip whose owner is outside the `@` (`[0, 4] @ [@1 [0, 2]/]`
+- A replaced pip whose owner is outside the `@` (`[0, 4] @ [@1 * [0, 2]/]`
   with no definition inside) gives no split: the parts stay edited.
 - `counts.cellBent` does not count parts of a split, so edited, bent and
   split are three separate counts.

@@ -17,7 +17,7 @@
 - Tile mul: `.^` — elementwise multiply with RHS cycled.
 - Tile zip: `.,` — elementwise interleave with RHS cycling (RHS mod/rotates through LHS length).
 - Rotate: `~` (fan), `.~` (cog) — rotate LHS by k positions for each k in RHS.
-- Jam: `j` (fan), `.j` (cog) — replace steps/timeScales with RHS; `|` entries pass through.
+- Jam: `j` (fan), `.j` (cog). Replace steps with RHS. A RHS timeScale of 1 keeps the left duration; any other sets it. Pipe-only entries (`| 3`, `|`) keep the step and set the duration.
 - Steps (fan): `->` — for each k in RHS, emit LHS transposed by 0..k and concatenate.
 - Steps (cog): `.->` — per-position run for each LHS value up to k (cycled).
 - Mirror: `m` (fan), `.m` (cog) — reflect steps around anchor k.
@@ -28,7 +28,7 @@
 - Reich: `r` (fan), `.r` (cog) — Reich-inspired phasing patterns.
 - Pärt: `p` (fan) — Pärt-inspired tintinnabulation with octave equivalence.
 - Fold: `f` (fan) — the mot followed by its reverse, transposed by each RHS value.
-- At-index: `@` — apply values at given positions only: `[@2 -7, @-1 7]`.
+- At-index: `@`. Apply operators at given positions only: `X @ [@2 * -7, @-1 j 7, @1..3 m 2]`. Each entry is `@index` or `@first..last` (inclusive, negative from the end), then one or more operators with their arguments. An entry with no operator (`[@2 -7]`, the 3.x form) is a parse error.
 - Displace: `>` — shift a mot forward in time by prepending rest; negative values trim from front (anticipation).
 - Mot TimeScale: `||` — scale all pip durations in a mot by a factor.
 
@@ -72,6 +72,8 @@ Pips:
 | Lens (cog) `.l` | `[0,1,2] .l [2]` | `[0,1, 1,2, 2,0]` |
 | Jam (fan) `j` | `[0,1,2,3] j [0,7]` | `[0,0,0,0, 7,7,7,7]` |
 | Jam (cog) `.j` | `[0,1,2,3] .j [0,7]` | `[0,7,0,7]` |
+| Jam keeps duration `j` | `[1\|2, 2] j [7]` | `[7\|2, 7]` |
+| Jam sets duration `j` | `[1\|2, 2] j [7\|3]` | `[7\|3, 7\|3]` |
 | Tie (postfix) `t` | `[0, 0\|/2, 0\|/2, 1] t` | `[0\|2, 1]` |
 | Tie (cog) `.t` | `[0\|/2, 0\|/2, 0\|/2, 1] .t [1]` | `[0\|1.5, 1]` |
 | Constraint (fan) `c` | `[0,1,2,3] c [1,0,1,0]` | `[0, 2]` |
@@ -81,7 +83,9 @@ Pips:
 | Reich (cog) `.r` | `[0,1] .r [2,3]` | `[0\|/2, 1\|/4, 2, 3\|/2]` |
 | Pärt (fan) `p` | `[0,1,2,3] p [0,2,4]` | `[2, 0, 0, 2]` |
 | Fold (fan) `f` | `[0,1,2] f [0]` | `[0, 1, 2, 2, 1, 0]` |
-| At-index `@` | `[0->5] @ [@2 -7]` | `[0, 1, -5, 3, 4, 5]` |
+| At-index `@` | `[0->5] @ [@2 * -7]` | `[0, 1, -5, 3, 4, 5]` |
+| At-index range `@` | `[0,1,2,3] @ [@1..2 ~ 1]` | `[0, 2, 1, 3]` |
+| At-index jam `@` | `[0\|2, 1] @ [@0 j 7]` | `[7\|2, 1]` |
 | Displace `>` | `[0,1,2] > [1]` | `[r, 0, 1, 2]` |
 | Displace (frac) `>` | `[0,1,2] > [1/2]` | `[r\|/2, 0, 1, 2]` |
 | Displace (neg) `>` | `[0,1,2] > [-1]` | `[1, 2]` |

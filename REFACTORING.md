@@ -102,7 +102,7 @@ A program is a set of streams (one per voice, or a pitch stream and a rhythm
 stream per voice) plus named definitions. An item in a stream is a literal pip,
 a reference to a definition, or a fan of references (`M * [0, -1, -2]`, a
 sequence). A reference may transpose, invert (`m [0]`), reverse (`* [o | -1]`),
-augment (`* [o | 2]`) or, optionally, edit single notes (`@ [@5 1]`).
+augment (`* [o | 2]`) or, optionally, edit single notes (`@ [@5 * 1]`).
 
 One search step does the following.
 
@@ -358,9 +358,9 @@ report counts each atom in each role.
 - Interval (delta) literals would not help. In a 40-chorale sample, re-encoding
   every residual literal run as intervals cost 1.8% more than the
   register-relative absolute steps used now.
-- Note-edit variants (`(M * [o]) @ [@i d]`) almost never pay. Each edit costs
-  about 13 bits in current Crux syntax and near-repeats are rare in written-form
-  chorales.
+- Note-edit variants (`(M * [o]) @ [@i * d]`) almost never pay. Each edit costs
+  about 17 bits in Crux 4.0 syntax (about 13 in 3.x, which had no `*`) and
+  near-repeats are rare in written-form chorales.
 
 ## How to explore the space of Crux programs
 
@@ -453,7 +453,7 @@ transpositions on the voice line, one per figure or phrase reference.
   and so does `R:2`. Rhythm motifs therefore cannot be applied with `.j`. The
   engine applies rhythm with cog-add `.` instead, which works because rhythm pips
   have step 0.
-- `@` edits are expensive to write. `(X @ [@5 1])` costs an operator, brackets, an
+- `@` edits are expensive to write. `(X @ [@5 * 1])` costs an operator, brackets, an
   `@` and an index per edit.
 - The parser reads `;` as a separator even inside a `//` comment. Comment lines
   in generated programs avoid it.

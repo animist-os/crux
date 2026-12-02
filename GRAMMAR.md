@@ -234,7 +234,20 @@ A z B z C             -> [0, 1, 2, 0, 1, 2, 0, 1, 2]   (A, B, C as above)
      - Same cycling as `.`, but steps multiply instead of add.
      - Example: `[1, 2] .^ [2] -> [2, 4]`
    - `j` jam (fan) / `.j` (cog):
-     - Replace steps/timeScales with RHS values; pipe-only `|` entries pass through left.
+     - Replace steps with RHS values. Fan: one copy of the left mot per RHS value. Cog: the RHS cycles over the left mot.
+     - A timeScale of 1 on the right keeps the left duration (since 4.0.0). Any other timeScale sets it.
+     - Pipe-only entries keep the left step: `| 3` sets the duration to 3, `|` sets it to 1. `7 |` sets the step and keeps the duration, as `7` does.
+     - `7 | 1` is the same as `7`: the interpreter cannot tell them apart. To set a step and force a duration of 1, jam twice: `X j [7] j [| 1]`.
+     - Jam drops diads.
+```text
+[1 | 2, 2 | /2] j [7]       -> [7 | 2, 7 | /2]      // step set, duration kept
+[1 | 2, 2 | /2] j [7 | 3]   -> [7 | 3, 7 | 3]       // step and duration set
+[1 | 2, 2 | /2] j [| 3]     -> [1 | 3, 2 | 3]       // duration set, step kept
+[1 | 2, 2 | /2] j [|]       -> [1, 2]               // duration set to 1, step kept
+[1 | 2, 2 | /2] j [r]       -> [r | 2, r | /2]      // rest, duration kept
+[1 | 2, 2 | /2] j [r | 3]   -> [r | 3, r | 3]       // rest, duration set
+[0, 1, 2, 3] .j [|, | /2]   -> [0, 1 | /2, 2, 3 | /2]  // apply a rhythm
+```
    - `m` mirror (fan) / `.m` (cog):
      - Reflect steps around anchor k: `a -> 2k - a`.
    - `l` lens (fan) / `.l` (cog):
@@ -298,19 +311,31 @@ A z B z C             -> [0, 1, 2, 0, 1, 2, 0, 1, 2]   (A, B, C as above)
 [0 | 2, 1] || [3]         -> [0 | 6, 1 | 3]               // compounds with existing timeScale
 [0, 1] || [2] || [3]      -> [0 | 6, 1 | 6]               // chains (left-assoc)
 ```
-   - `@` at-index (apply transformations at specific positions without cycling):
-     - Unlike `.` which cycles the RHS over the LHS, `@` applies transformations only at specified indices.
-     - RHS uses the at-index mot syntax: `[@index value, @index value, ...]`
-     - **Negative indices**: `@-1` is the last pip, `@-2` is second-to-last, etc.
-     - **Multiple targets**: Comma-separate entries like `[@2 -7, @4 7]`.
-     - **Length compensation**: All indices refer to the original mot positions. When a transformation changes length (e.g., subdivision), subsequent indices are automatically adjusted.
+   - `@` at-index (apply operators at specific positions, without cycling):
+     - The RHS is a list of entries: `X @ [@2 * -7, @4..6 m 2]`. Since 4.0.0 each entry names an operator.
+     - **Entry**: `@index` or `@first..last`, then one or more operators with their arguments. The target (one pip, or the pips of the range) is a mot, and the operators apply to it as they do anywhere else, left to right: `@1 * 3 m 0` is `(pip * 3) m 0`. An argument with more than one value needs brackets, as outside `@`: `@1 * [3] || 2`.
+     - **Operators**: every binary operator, the dotted ones, `z`, `k`, operator aliases and `@` itself. Postfix operators (`t`, `:`, `/`, `\`) may not follow the target directly; they can apply to an argument (`@5 * [4, 3]/`).
+     - **Ranges**: both ends are in the range. A range is one mot, and the operator applies to it once: `@1..3 ~ 1` rotates three pips.
+     - **Negative indices**: `@-1` is the last pip, `@2..-1` is pip 2 to the end. Negative ends count from the back of the original mot.
+     - **Original positions**: all indices refer to the original mot. An entry that changes the length (a fan with two values, `f`, `c`) does not move the others.
+     - **Edges**: a range is cut at the ends of the mot. An entry wholly outside the mot is skipped. An entry whose result is empty removes its target.
+     - **Errors**: `first` after `last` (after negative ends are resolved), and two entries that share a pip.
+     - **No bare form**: `[@3 -3]` (the 3.x form) is a parse error that shows `@3 * -3`. `[@3 r | 2]` and `[@3 .5]` are refused too, since 3.x read them as values: write `@3 * [r | 2]` or `@3 * .5`. `tools/migrate-at-entries.js` rewrites old programs.
+     - **Durations**: `@i * | 2` multiplies the duration, `@i j | 2` sets it, and `@i j 7` overwrites the step and keeps the duration (see `j`).
      - Examples:
 ```text
-[0 -> 9] @ [@5 -7]                     -> [0, 1, 2, 3, 4, -2, 6, 7, 8, 9]     // index 5: 5+(-7)=-2
-[0 -> 9] @ [@-1 -7]                    -> [0, 1, 2, 3, 4, 5, 6, 7, 8, 2]      // last pip: 9+(-7)=2
-[0 -> 9] @ [@2 -7, @4 7]               -> [0, 1, -5, 3, 11, 5, 6, 7, 8, 9]    // multiple targets
-[0 -> 9] @ [@5 [1,0,-1]/]              -> [0, 1, 2, 3, 4, 6|/3, 5|/3, 4|/3, 6, 7, 8, 9]  // subdivision at index 5
-[0 -> 9] @ [@2 [1,0,-1], @5 -7]        -> [0, 1, 3, 2, 1, 3, 4, -2, 6, 7, 8, 9]  // @5 compensates for +2 length change at @2
+[0 -> 9] @ [@5 * -7]                   -> [0, 1, 2, 3, 4, -2, 6, 7, 8, 9]     // index 5: 5+(-7)=-2
+[0 -> 9] @ [@-1 * -7]                  -> [0, 1, 2, 3, 4, 5, 6, 7, 8, 2]      // last pip: 9+(-7)=2
+[0 -> 9] @ [@2 * -7, @4 * 7]           -> [0, 1, -5, 3, 11, 5, 6, 7, 8, 9]    // multiple targets
+[0 -> 9] @ [@5 * [1,0,-1]/]            -> [0, 1, 2, 3, 4, 6|/3, 5|/3, 4|/3, 6, 7, 8, 9]  // split index 5 in three
+[0 -> 9] @ [@2 * [1,0,-1], @5 * -7]    -> [0, 1, 3, 2, 1, 3, 4, -2, 6, 7, 8, 9]  // @5 is still the original pip 5
+[0 | 2, 1, 2] @ [@0 j 4]               -> [4 | 2, 1, 2]                       // overwrite, duration kept
+[0, 1, 2] @ [@1 * | 2]                 -> [0, 1 | 2, 2]                       // twice as long
+[0 -> 5] @ [@1..3 m 2]                 -> [0, 3, 2, 1, 4, 5]                  // mirror pips 1 to 3 about 2
+[0 -> 5] @ [@1..3 * | -1]              -> [0, 3, 2, 1, 4, 5]                  // reverse pips 1 to 3
+[0 -> 5] @ [@2..-1 * 7]                -> [0, 1, 9, 10, 11, 12]               // pip 2 to the end
+[0 -> 5] @ [@1 * [3] || 2, @-1 j r]    -> [0, 4 | 2, 2, 3, 4, r]              // a chain, and a second entry
+[0 -> 5] @ [@0 c [0]]                  -> [1, 2, 3, 4, 5]                     // an empty result removes the pip
 ```
 
    - `k` key context (since 2.4.0): `X k K` gives the notes of `X` a key. The steps do not change; a host
@@ -445,6 +470,7 @@ From highest to lowest binding:
 - Repeat count must be a non-negative finite number.
 - Range endpoints must be finite numbers.
 - Many operators require mots; attempting to use a non-mot where a mot is required is an error.
+- An at-index entry needs an operator (`@3 * -3`, not `@3 -3`). Its errors give the line and column, as parse errors do.
 
 ### Directives
 
@@ -687,6 +713,7 @@ Crux {
 
   PriExpr
     = globalPlaceholder            -- globalPlaceholder
+    | AtTarget                     -- atTarget
     | Pip                          -- pipAsMot
     | ident                        -- ref
     | "[[" NestedBody "]]"         -- nestedMot
@@ -701,8 +728,16 @@ Crux {
 
   atIndexSep = hspaces? "," hspaces?
 
+  // An entry: the target, then binary operators, parsed as an ordinary
+  // MulExpr whose leftmost operand is the AtTarget. The bare case is the 3.x
+  // form; it matches only to give an error.
   AtIndexEntry
-    = "@" hspaces? index hspaces? SingleValue
+    = &"@" MulExpr &(atIndexSep | "]")          -- chain
+    | "@" hspaces? index hspaces? SingleValue   -- bare
+
+  AtTarget
+    = "@" index ".." index  -- range
+    | "@" index             -- single
 
   NestedBody
     = ListOf<NestedElem, ",">      -- nestedAbsolute
@@ -923,7 +958,7 @@ Crux {
 
   sign = "+" | "-"
 
-  // Index for [@index value] notation (lexical rule - no space skipping)
+  // Index for [@index op value] and [@first..last op value] (lexical rule - no space skipping)
   index = sign? digit+
 
   hspace = " " | "\t"

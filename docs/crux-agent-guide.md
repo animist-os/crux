@@ -111,8 +111,11 @@ then `,`, then assignment. When in doubt, add parentheses.
 | `f` fold (palindrome) | `[0, 1, 2] f [0]` | `[0, 1, 2, 2, 1, 0]` |
 | `->` steps | `[0, 3] -> [2]` | `[0, 3, 1, 4, 2, 5]` |
 | `j` jam (replace) | `[0, 1, 2, 3] j [0, 7]` | `[0, 0, 0, 0, 7, 7, 7, 7]` |
+| `j` jam keeps the duration | `[1 \| 2, 2] j [7]` | `[7 \| 2, 7]` |
 | `.j` cog jam (apply a rhythm) | `[0, 1, 2, 3] .j [\|, \| /2]` | `[0, 1 \| 1/2, 2, 3 \| 1/2]` |
-| `@` edit at an index | `[0 -> 5] @ [@2 -7]` | `[0, 1, -5, 3, 4, 5]` |
+| `@` edit at an index | `[0 -> 5] @ [@2 * -7]` | `[0, 1, -5, 3, 4, 5]` |
+| `@` overwrite one pip | `[0 \| 2, 1] @ [@0 j 7]` | `[7 \| 2, 1]` |
+| `@` a range of pips | `[0, 1, 2, 3] @ [@1..2 m 0]` | `[0, -1, -2, 3]` |
 | `t` tie equal neighbours | `[0, 0, 1]t` | `[0 \| 2, 1]` |
 | `/` subdivide | `[[0, 1, 2]]/` | three pips of 1/3 |
 
@@ -128,6 +131,21 @@ Facts worth remembering:
   `\ N`, `c` with a mask, or define the fragment by itself.
 - A rhythm can be kept apart from pitches: `R = T ^ [0]` gives T's durations
   on step 0, and `[5, 6, 7] . R` puts new pitches on that rhythm.
+- `@` edits pips in place. Each entry is `@index` or `@first..last`, then one
+  or more operators with their arguments: `X @ [@1 * -3, @4..6 m 2, @-1 j r]`.
+  The target (one pip, or the pips of the range) is a mot, and the operators
+  apply to it as anywhere else, left to right. An argument with more than one
+  value needs brackets: `@1 * [3] || 2`. Indices are positions in the original
+  mot, negative from the end; a range is cut at the ends of the mot, and an
+  entry outside the mot is skipped. Two entries that share a pip are an error.
+  There is no bare form: `[@3 -3]` is a parse error (before 4.0.0 it meant
+  `[@3 * -3]`). `tools/migrate-at-entries.js` rewrites old programs.
+- Jam sets steps. A right-hand pip with timeScale 1 keeps the left duration
+  (`[1 | 2] j [7]` is `[7 | 2]`, `[1 | 2] j [r]` is `[r | 2]`). Any other
+  timeScale sets the duration. A pipe-only pip keeps the step and sets the
+  duration: `| 3` to 3, `|` to 1. `7 | 1` is the same as `7`; to force a
+  duration of 1, jam twice: `X j [7] j [| 1]`. Before 4.0.0 a step on the
+  right also set the duration.
 
 ### 1.6 Directives
 
@@ -260,8 +278,10 @@ a new pip from nothing the trace can follow.
   of the run has `from: { origin, index, part, parts }` on its `@` frame: the
   origin and index of the operand pip it replaced, its place in the run (from
   0) and the length of the run. `index` stays -1 and `next` does not change.
-  `X @ [@5 [4, 3]/]` gives two pips with `from.index` 5. Two splits side by
+  `X @ [@5 * [4, 3]/]` gives two pips with `from.index` 5. Two splits side by
   side (`@1 ..., @2 ...`) are one run over two operand pips: no `from`.
+  The operators inside an `@` entry (`@1..3 m 2`) add no frames of their own:
+  each pip of the entry has the one `@` frame, as if the `@` had made it.
 - A `_` global statement adds an `op: '_'` frame, with the frames of its
   operators outside it.
 
@@ -366,14 +386,14 @@ the stop before; when the stop before is 8, a note on the residue marker
 does not count, unless the shape has no other notes. Ties keep source order.
 
 The cell level. A partial statement (`A \ 1`) joins the full entry of its
-definition, and an edited statement (`A @ [@1 5]`) stays with the definition
+definition, and an edited statement (`A @ [@1 * 5]`) stays with the definition
 as a bent note when the operator kept the duration, made one pip from one
 pip, and the frames inside it lead to a literal through a definition.
 `cellBent` is the bend in the definition's own frame (an operator such as
 `m` between the definition and the edit changes its sign). The bend has no
 limit: the program states it. An edit that changes a duration stays edited.
 
-- Splits: a pip with `from` (`X @ [@5 [4, 3]/]`) is analysed as the pip it
+- Splits: a pip with `from` (`X @ [@5 * [4, 3]/]`) is analysed as the pip it
   replaced (the frames of `from.origin`, the `@` as a kept frame, then the
   frames outside), and takes that pip's owner, canon and body. The parts of
   one split are one slot of the entry, with the replaced pip's width. Each

@@ -13,8 +13,9 @@ Cog (elementwise): Pair positions; RHS cycles as needed to cover LHS.  Length wi
 - **Section**: A group of statements that share an environment. The `!` separator marks the boundary between sections (= voices).
 - **Section separator**: `!` introduces the next voice. Bare `!` (and `!0`) means the voice enters at t=0 simultaneously with the prior voices. `!N` introduces the voice at absolute time N — measured from t=0 of the arrangement, not relative to the prior voice. Implemented by prepending a rest of duration N to the voice's resulting mot. Fractional offsets are allowed (`!1/2`). Negative offsets are not supported.
 - **Statement**: either an assignment, an operator alias, or an expression.
-- **Macro Assignment**: `Name = Expr` — stores the expression AST for later substitution (macro-like behavior). When referenced, the original expression structure is preserved and evaluated in place.
-- **Evaluating Assignment**: `Name := Expr` — evaluates the expression immediately and stores the resulting Mot. The stored value is flattened and deterministic.
+- **Locked Assignment**: `Name = Expr` — stores the expression AST for later substitution (macro-like behavior). When referenced, the original expression structure is preserved and evaluated in place. Every use of the name in a run makes the same random choices: the first use records them in order and later uses replay them. A choice is recorded by the innermost locked name being evaluated.
+- **Unlocked Assignment**: `Name ?= Expr` — as `=`, but every use makes its random choices again, each curly by its flavor. This was the meaning of `=` before 3.0.0.
+- **Evaluating Assignment**: `Name := Expr` — deprecated; write `Name = Expr`. Evaluates the expression immediately and stores the resulting Mot. The stored value is flattened and deterministic.
 - **Operator Alias**: `Name = OpSym` (allows using custom names for operators)
 - **Reference**: use a previously assigned `Name` in an expression.
 
@@ -105,7 +106,11 @@ Returns `[[2, 3, 3, 4]]` (same fan-add behavior as `*` — for each r in `[2,3]`
     - Outside a mot, `->` is the steps operator: `[0,1] -> -2 -> [0, 1, -1, 0, -2, -1]`. Curly braces take two points only.
   - **Curly**: `{a, b, c, ...}` picks one option at evaluation time. Example: `[{0, 1, 2}] -> [0]` or `[1]` or `[2]`.
   - **Random Range**: `{a -> b}` picks a random integer between a and b (inclusive). Example: `[{-2 -> 2}] -> [-2]` to `[2]`.
-  - **Seeded Random**: `{a -> b}$seed` provides deterministic randomness. Example: `[{1 -> 6}$c0de]`.
+  - **Flavors**: a suffix after the closing brace says how often a curly chooses. The seed name must touch the sigil.
+    - `{0, 1}` open: chosen at each evaluation, from the run.
+    - `{0, 1}?seed` seeded: chosen at each evaluation; the sequence is set by the seed and is the same in every run. Example: `[{1 -> 6}?c0de]:4`.
+    - `{0, 1}$` frozen: chosen at the first evaluation in a run; later evaluations in that run give the same choice.
+    - `{0, 1}$seed` frozen-seeded: chosen from the seed, the same every time. Example: `[{1 -> 6}$c0de]`.
   - **Arithmetic and names inside a mot**: inside `[ ... ]`, `+ - * /` on numbers and on names bound to a single number are arithmetic. No parentheses are needed; use them only to group. Range endpoints take the same arithmetic.
     - With `P = 3`: `[P - 1 | 2, P * 2] -> [2 | 2, 6]`, `[P -> P - 1] -> [3, 2]`, `[2 * (P + 1)] -> [8]`, `[P | 2] -> [3 | 2]`.
     - Numbers alone work the same way: `[3 - 1, 2 * 3] -> [2, 6]`.
@@ -426,7 +431,7 @@ From highest to lowest binding:
 1. Postfix operators: drop (`\`), subdivide (`/`), zip (`z`), tie (`t`), repeat (`:`)
 2. Binary operators: `.*`, `.^`, `.->`, `.j`, `.m`, `.l`, `.t`, `.c`, `.,`, `.g`, `.r`, `.~`, `->`, `z`, `j`, `m`, `l`, `c`, `g`, `r`, `p`, `f`, `*`, `^`, `.`, `~`, `k`, `@`, `>`, `||` (all left-associative)
 3. Concatenation: `,` (left-associative)
-4. Assignment: `=`, `:=`
+4. Assignment: `=`, `?=`, `:=`
 5. Section/voice separator: `!`, `!N` (top-level only)
 
 ### Identifiers
@@ -522,7 +527,9 @@ last is the core. `// #core / nug` is the core alone. See
 // Random choices (result varies)
 [{0, 1, 2}]                  -> one of [0], [1], [2]
 [{-2 -> 2}]                  -> random integer from -2 to 2
-[{1 -> 6}$c0de]              -> seeded random (deterministic)
+[{1 -> 6}$c0de]              -> frozen-seeded: the same choice every time
+[{1 -> 6}?c0de]:4            -> seeded: four choices, the same four in every run
+[{1 -> 6}$]:4                -> frozen: one choice, repeated, new in each run
 
 // Concatenation (comma only)
 [0, 1], [2, 3]               -> [0, 1, 2, 3]
@@ -601,6 +608,7 @@ Crux {
 
   Stmt
     = EvalAssignStmt
+    | UnlockedAssignStmt
     | MacroAssignStmt
     | OpAliasStmt
     | ExprStmt
@@ -609,9 +617,14 @@ Crux {
   EvalAssignStmt
     = ident ":=" Expr
 
-  // Macro assignment - stores the expression AST for later substitution
+  // Locked assignment - stores the expression AST for later substitution;
+  // every use in a run makes the same choices
   MacroAssignStmt
     = ident "=" Expr
+
+  // Unlocked assignment - as =, but every use chooses again
+  UnlockedAssignStmt
+    = ident "?=" Expr
 
   // Operator aliasing sugar, e.g.,  splay = *  -> [0,1] splay [1,2] == [0,1] * [1,2]
   OpAliasStmt
@@ -836,9 +849,9 @@ Crux {
 
   // Curly-of-pips: choose one full pip-like value
   CurlyPip
-    = "{" ListOf<Pip, ","> "}" Seed?
+    = "{" ListOf<Pip, ","> "}" seedSuffix?
   Curly
-    = "{" CurlyBody "}" Seed?
+    = "{" CurlyBody "}" seedSuffix?
   CurlyBody
     = ListOf<CurlyEntry, ",">      -- list
   CurlyEntry
@@ -851,8 +864,11 @@ Crux {
   MemberAccess
     = ident "." ident  -- prop
 
-  Seed = "$" SeedChars
-  SeedChars = seedChar+
+  // Lexical: a seed name must touch its sigil
+  seedSuffix
+    = "$" seedChar+  -- frozenSeeded
+    | "$"            -- frozen
+    | "?" seedChar+  -- seeded
   seedChar = letter | digit | "_"
 
   TimeScale
@@ -933,7 +949,7 @@ Crux {
 - `.` tiles the right mot against the left; nested mots in RHS can subdivide the corresponding LHS pip.
 - Choices are resolved at evaluation time; ranges expand to integer pips before further processing.
 - The string form shows decimal time scales (fractions are normalized).
-- Only `r` is supported as a special character (rest). The `?` character is not currently implemented.
+- Only `r` is supported as a special character (rest). The `?` pip (a random step from -7 to 7) was removed in 3.0.0. Write `{-7 -> 7}` instead.
 - All binary operators are left-associative.
 - Whitespace (spaces and tabs) is allowed around operators for readability but is not required.
 

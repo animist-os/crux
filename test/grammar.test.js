@@ -1185,16 +1185,32 @@ test('mixed macro and eval in complex expression', () => {
   assert.equal(evalToString(program), direct);
 });
 
-test('macro assignment with random choice re-evaluates each time', () => {
-  // With macro assignment, the random choice is re-evaluated each time referenced
+test('unlocked assignment (?=) with random choice re-evaluates each time', () => {
+  // With ?=, the random choice is made again each time the name is referenced
+  const results = new Set();
+  let differ = 0;
+  for (let i = 0; i < 30; i++) {
+    const result = evalToString('R ?= [{0, 1, 2}]\nR, R');
+    results.add(result);
+    const match = result.match(/\[(\d), (\d)\]/);
+    if (match && match[1] !== match[2]) differ++;
+  }
+  // R,R could be [0,0], [0,1], [1,2], etc.
+  assert.ok(results.size >= 3, `Expected variety in macro random results, got ${results.size} unique: ${[...results].join(', ')}`);
+  assert.ok(differ > 0, 'the two references should sometimes differ');
+});
+
+test('locked assignment (=) with random choice makes the same choice at each reference', () => {
   const results = new Set();
   for (let i = 0; i < 30; i++) {
     const result = evalToString('R = [{0, 1, 2}]\nR, R');
+    const match = result.match(/\[(\d), (\d)\]/);
+    assert.ok(match, result);
+    assert.equal(match[1], match[2], 'Both references to R should make the same choice');
     results.add(result);
   }
-  // Should have different results since R is re-evaluated twice per expression
-  // Each R could be [0], [1], or [2], so R,R could be [0,0], [0,1], [1,2], etc.
-  assert.ok(results.size >= 3, `Expected variety in macro random results, got ${results.size} unique: ${[...results].join(', ')}`);
+  // Different runs still vary
+  assert.ok(results.size >= 2, 'Different program runs should have different random results');
 });
 
 test('eval assignment with random choice is deterministic per binding', () => {

@@ -31,6 +31,7 @@ export const g = ohm.grammar(String.raw`
 
     Stmt
       = EvalAssignStmt
+      | UnlockedAssignStmt
       | MacroAssignStmt
       | OpAliasStmt
       | ExprStmt
@@ -39,9 +40,14 @@ export const g = ohm.grammar(String.raw`
     EvalAssignStmt
       = ident ":=" Expr
 
-    // Macro assignment - stores the expression AST for later substitution
+    // Locked assignment (=) - stores the expression AST for later substitution.
+    // Every use of the name in a run makes the same choices.
     MacroAssignStmt
       = ident "=" Expr
+
+    // Unlocked assignment (?=) - as =, but every use chooses again.
+    UnlockedAssignStmt
+      = ident "?=" Expr
 
     // Simple operator aliasing sugar, e.g.,
     //   splay = *
@@ -297,9 +303,9 @@ export const g = ohm.grammar(String.raw`
 
   // Curly-of-pips: choose one full pip-like value (number/special/pipe forms/etc.)
   CurlyPip
-      = "{" ListOf<Pip, ","> "}" Seed?
+      = "{" ListOf<Pip, ","> "}" seedSuffix?
     Curly
-      = "{" CurlyBody "}" Seed?
+      = "{" CurlyBody "}" seedSuffix?
     CurlyBody
       = ListOf<CurlyEntry, ",">              -- list
     CurlyEntry
@@ -315,8 +321,15 @@ export const g = ohm.grammar(String.raw`
     // Only known properties, so x . y stays a tile-add of two mots.
     memberProp = "length" ~(letter | digit | "_")
 
-    Seed = "$" SeedChars
-    SeedChars = seedChar+
+    // What follows a curly. Lexical, so a seed name must touch its sigil:
+    // {0, 1}$ m [1] is a frozen curly, then the mirror operator.
+    //   $      frozen: chosen once per run
+    //   $name  frozen-seeded: chosen once, from the seed
+    //   ?name  seeded: chosen at each evaluation, a sequence set by the seed
+    seedSuffix
+      = "$" seedChar+  -- frozenSeeded
+      | "$"            -- frozen
+      | "?" seedChar+  -- seeded
     seedChar = letter | digit | "_"
 
     TimeScale

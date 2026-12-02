@@ -62,16 +62,17 @@ the host sets.
 [0 & 4, 2]             diad: steps 0 and 4 sound together, then 2
 [7/2]                  fractional step 3.5 (see half steps, 2.3)
 [{0, 2, 5}]            random choice;  [{1 -> 6}] random integer
-[{0, 2, 5}$beef]       seeded choice, the same every run
-[{0, 2, 5}$H]          never pinned: chosen again at each use (also `$heisenberg`)
+[{0, 2, 5}?beef]       seeded: chosen at each use, the same sequence every run
+[{0, 2, 5}$]           frozen: chosen once per run
+[{0, 2, 5}$beef]       frozen-seeded: the same choice every time (see 1.7)
 [[0, 1, 2]]/           nested mot, subdivided: three pips of 1/3
 ```
 
 ### 1.4 Programs, definitions, voices
 
 ```
-A = [0, 2]             macro: the expression is substituted where A is used
-B := [{0, 5}, 1]       evaluated once now; every use of B is the same mot
+A = [0, 2]             locked: substituted where A is used, same choices at each use
+B ?= [{0, 5}, 1]       unlocked: substituted, each use of B chooses again
 splay = *              operator alias
 
 A * [0, 1]             voice 1  -> [0, 2, 1, 3]
@@ -80,6 +81,8 @@ A                      voice 2  -> [r | 2, 0, 2]
 ```
 
 - `!` alone starts a voice at time 0. `!N` starts it at absolute time N.
+- `A := expr` (evaluate once, store the mot) still works but is deprecated.
+  Write `A = expr`.
 - Definitions are shared by all sections.
 - `_` means "each voice's output". A statement that contains `_` is applied to
   every voice after evaluation and adds no voice: `_ . [10]` transposes all
@@ -173,25 +176,52 @@ returns the environment. `crux_interp(source, seedEnv)` copies `seedEnv`, so
 the program's own assignments win and the caller's map is not changed. With no
 `seedEnv`, `crux_interp` behaves as before. Lup's global Crux panel uses this.
 
-Random choices have three levels:
+A run is one call of `crux_interp`. A curly `{...}` can be evaluated many
+times in a run: inside a repeat, or through a name used more than once. The
+suffix of a curly gives its flavor. `$` pins, `?` flows, and a name after the
+sigil is a seed. The name must touch the sigil.
 
-| Written | Chosen again |
+| Written | Flavor | Chosen |
+|---|---|---|
+| `{0, 1}` | open | at each evaluation, from the run. Differs from run to run |
+| `{0, 1}?beef` | seeded | at each evaluation, from the seed. The same sequence in every run |
+| `{0, 1}$` | frozen | at the first evaluation in a run. Differs from run to run |
+| `{0, 1}$beef` | frozen-seeded | from the seed. The same choice every time |
+
+All curly forms (numbers, ranges, names, member values, whole pips) and all
+positions (step, timeScale, repeat count, drop count, range endpoint, a bare
+curly) take all four. Each `?name` curly has its own sequence, also when two
+curlies share a name. `H` and `heisenberg` are ordinary seed names.
+
+Assignment decides what a second use of a name does:
+
+| Written | Meaning |
 |---|---|
-| `{0, 1}$beef` | never. Any name after `$` is a seed, except `H` and `heisenberg` |
-| `{0, 1}` | on each evaluation, from the run's generator |
-| `{0, 1}$H` | on each evaluation, and for each loop count from the host |
+| `A = expr` | locked. Every use of `A` in a run makes the same choices |
+| `A ?= expr` | unlocked. Every use of `A` makes its choices again, each curly by its flavor |
+| `A := expr` | deprecated. Evaluated once and stored. Write `A = expr` |
 
-An evaluation is one use of the choice: `A = [{0, 1}]` is a macro, so each `A`
-chooses again, with or without `$H`. `A := [{0, 1}$H]` chooses once.
+A locked name is still substituted where it is used, so `.` sees its nesting.
+The first use in a run records each choice made inside it, in order, and
+later uses replay the record. A choice is recorded by the innermost locked
+name being evaluated: with `A ?= [{0, 1}]` and `B = A, A`, `B` holds two
+separate choices and gives the same pair at each use. With `A = [{0, 1}]` and
+`B ?= A, [{0, 1}]`, every `B` starts with the same note and the second note is
+chosen again. A repeat inside a locked name still varies: `A = [{0, 1}]:4`
+gives four choices, the same four at each use. If a use takes another path
+and asks for more choices than the record has, new ones are made and added.
 
 A host makes a run repeatable with `golden.CRUX_SEED` (any string or number)
-during `crux_interp`. All choices with no seed then draw from one generator
-for the run. `$H` choices draw from a second one, seeded by `CRUX_SEED` and
-`golden.CRUX_LOOP` (an integer, default 0). A host that loops can run the
-program again with the next `CRUX_LOOP`: only the `$H` choices change. With no
-`CRUX_SEED`, both draw from `Math.random`. `result.heisenberg` is true when the
-program has a `$H` choice. `CruxRewriteCurlySeeds` (freeze seeds) leaves `$H`
-alone, and the trace counts `$H` as a choice without a seed.
+during `crux_interp`. All open and frozen choices then draw from one generator
+for the run. With no `CRUX_SEED` they draw from `Math.random`. To get new
+choices, run the program again with another `CRUX_SEED`. `result.random` is
+true when the run drew from that generator at least once (an open or frozen
+choice was made); when it is false, another run gives the same notes.
+Bindings from `crux_env` keep their kind, and a locked binding starts a new
+record in each run. `CruxRewriteCurlySeeds` (freeze seeds) gives each curly
+with no seed a 4-hex seed and keeps its flavor: `{0, 1}` becomes
+`{0, 1}?hhhh` and `{0, 1}$` becomes `{0, 1}$hhhh`. The trace counts open and
+frozen choices with no `CRUX_SEED` as unseeded.
 
 ### 1.8 Trace and fold
 

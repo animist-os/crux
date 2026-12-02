@@ -1,6 +1,6 @@
 # Remove the `?` pip
 
-Status: plan, not started. Written 2026-12-01 from a disrupterbox session.
+Status: steps 1, 2 and 4 done in 3.0.0 (folded into that release, not a 2.5.1). Step 3 open. Step 5 not done. Written 2026-12-01 from a disrupterbox session.
 
 ## Goal
 
@@ -64,3 +64,15 @@ the places this search could not reach.
 - `grep -n "'?'" src/index.js` finds nothing.
 - `node --test` passes and `node build.js --check` reports a match.
 - The checks in step 3 are done or listed as open, with who has access.
+
+## Built (2026-12-01)
+
+- Step 1: the `hasTag('?')` branch is gone from `Mot.eval`.
+- Step 2: searched again. No `?` pip in `examples/`, `corpus/`,
+  `test/fixtures/`, test strings, or the 112 programs in
+  `modules/golden/test_fixtures/crux_programs.json`.
+- Step 4: `GRAMMAR.md` names the replacement; the two `NOTES.md` lines are
+  marked. Nothing added to the guide's errors section.
+- Step 3 is open: the `crux_programs` table on unet.run, saved Golden
+  snapshots, Wad and Lup need someone with access to those stores.
+- Step 6: released as part of 3.0.0 with the random flavors.

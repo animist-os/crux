@@ -9,6 +9,43 @@ Bump the version for any change a host can notice: grammar, evaluation, the
 `golden.*` API, or directives. Patch for fixes, minor for additions, major for
 changes that can break existing programs or hosts.
 
+## 3.0.0 (2026-12-01)
+
+Breaking. Programs that use a curly inside an `=` name that is used more than
+once now play different notes.
+
+- `A = expr` is locked: every use of `A` in a run makes the same random
+  choices. The first use records them and later uses replay them. The
+  expression is still substituted where `A` is used, so `.` sees its nesting.
+  A choice is recorded by the innermost locked name being evaluated. Before,
+  each use chose again. Write `A ?= expr` for that.
+- New: `A ?= expr`, the unlocked assignment (the old meaning of `=`).
+- `A := expr` still parses and behaves as before. It is deprecated: write
+  `A = expr`.
+- Curly flavors. `{0, 1}?beef` is seeded: chosen at each evaluation, the same
+  sequence in every run. `{0, 1}$` is frozen: chosen at the first evaluation
+  in a run. `{0, 1}` (open) and `{0, 1}$beef` (frozen-seeded) are unchanged.
+  A `?name` curly starts where `$name` does, so its first choice is the
+  `$name` choice. Each `?name` curly has its own sequence.
+- A seed name must touch its sigil. `{0, 1}$ beef` no longer reads `beef` as
+  the seed. `{0, 1}$ m [1]` is a frozen curly, then the mirror operator.
+- Removed: `$H` and `$heisenberg` (2.5.0). `H` and `heisenberg` are ordinary
+  seed names again, so `{0, 1}$H` is now frozen-seeded. Removed
+  `golden.CRUX_LOOP` and `result.heisenberg`. A host that wants new choices
+  runs the program again with another `golden.CRUX_SEED`.
+- New: `result.random` from `crux_interp`, true when the run drew from the run
+  generator (an open or frozen choice was made). When it is false, another run
+  gives the same notes.
+- `CruxRewriteCurlySeeds` (freeze seeds) keeps each curly's flavor: `{0, 1}`
+  becomes `{0, 1}?hhhh` and `{0, 1}$` becomes `{0, 1}$hhhh`. Before, an open
+  curly became pinned, which changed what the program played.
+- The `?` pip had no parse path since before 2.5.0. Its last evaluator branch
+  is removed. Write `{-7 -> 7}`.
+- Cost model: a seed after a curly costs 4 bits for the sigil and 4 bits per
+  character of the name; a bare `$` is an operator symbol (4 bits); `?=` is
+  2 bits.
+- See `docs/crux-agent-guide.md` section 1.7.
+
 ## 2.5.0 (2026-12-01)
 
 - `$H` after a curly (long form `$heisenberg`) marks a choice that is never

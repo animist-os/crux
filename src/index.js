@@ -79,6 +79,10 @@ const s = g.createSemantics().addOperation('parse', {
     return new MacroAssign(name.sourceString, expr.parse());
   },
 
+  UnlockedAssignStmt(name, _equals, expr) {
+    return new MacroAssign(name.sourceString, expr.parse(), false);
+  },
+
   OpAliasStmt(name, _equals, op) {
     return new OpAliasAssign(name.sourceString, op.parse());
   },
@@ -493,31 +497,27 @@ const s = g.createSemantics().addOperation('parse', {
     const options = list.parse();
     // options are outputs of Pip_* semantics: Pip | RangePipe | RandomPip
     const obj = new RandomPipChoiceFromPips(options);
-    if (seedOpt && seedOpt.children && seedOpt.children.length > 0) {
-      obj.seed = seedOpt.children[0].parse();
-    }
+    applySeedSuffix(obj, seedOpt);
     return obj;
   },
   Curly(_o, body, _c, seedOpt) {
     const obj = body.parse();
-    let seed = null;
-    if (seedOpt && seedOpt.children && seedOpt.children.length > 0) {
-      seed = seedOpt.children[0].parse();
-    }
-    obj.seed = seed;
+    obj.seed = null;
+    applySeedSuffix(obj, seedOpt);
     return obj;
   },
 
   // Timescale collection skips at parse layer; this is for AST building only
 
-  Seed(_sigil, chars) {
-    const name = chars.sourceString;
-    // `$H` / `$heisenberg` is a marker, not a seed (see HEISENBERG).
-    if (HEISENBERG_NAMES.has(name)) {
-      _parsedHeisenberg = true;
-      return HEISENBERG;
-    }
-    return stringToSeed(name);
+  // The suffix of a curly gives its flavor (see chooseIndex).
+  seedSuffix_frozenSeeded(_sigil, chars) {
+    return { mode: 'frozenSeeded', seed: stringToSeed(chars.sourceString) };
+  },
+  seedSuffix_frozen(_sigil) {
+    return { mode: 'frozen', seed: null };
+  },
+  seedSuffix_seeded(_sigil, chars) {
+    return { mode: 'seeded', seed: stringToSeed(chars.sourceString) };
   },
 
   CurlyBody_list(entries) {
@@ -923,6 +923,7 @@ const repeatRewriteSem = g.createSemantics().addOperation('collectRepeatSuffixRe
   OpAliasStmt(_name, _eq, _op) { return []; },
   EvalAssignStmt(_name, _eq, expr) { return expr.collectRepeatSuffixRewrites(); },
   MacroAssignStmt(_name, _eq, expr) { return expr.collectRepeatSuffixRewrites(); },
+  UnlockedAssignStmt(_name, _eq, expr) { return expr.collectRepeatSuffixRewrites(); },
   ExprStmt(expr) { return expr.collectRepeatSuffixRewrites(); },
   Expr(e) { return e.collectRepeatSuffixRewrites(); },
   FollowedByExpr_fby(x, _comma, y) { return [...x.collectRepeatSuffixRewrites(), ...y.collectRepeatSuffixRewrites()]; },
@@ -1038,6 +1039,7 @@ const tsSemantics = g.createSemantics().addOperation('collectTs', {
   OpAliasStmt(_name, _eq, _op) { return []; },
   EvalAssignStmt(_name, _eq, expr) { return expr.collectTs(); },
   MacroAssignStmt(_name, _eq, expr) { return expr.collectTs(); },
+  UnlockedAssignStmt(_name, _eq, expr) { return expr.collectTs(); },
   ExprStmt(expr) { return expr.collectTs(); },
   Expr(e) { return e.collectTs(); },
   FollowedByExpr_fby(x, _comma, y) { return [...x.collectTs(), ...y.collectTs()]; },
@@ -1404,39 +1406,44 @@ class EvalAssign {
   }
 }
 
-// Macro assignment (=) - stores the expression AST for later substitution
-// When referenced, the stored expression is evaluated in the current context
+// Macro assignment (= locked, ?= unlocked) - stores the expression AST for
+// later substitution. When referenced, the stored expression is evaluated in
+// the current context. A locked name makes the same choices at every use in a
+// run (see enterLock).
 class MacroAssign {
-  constructor(name, expr) {
+  constructor(name, expr, locked = true) {
     this.name = name;
     this.expr = expr;
+    this.locked = locked;
   }
 
   eval(env) {
     // Store the expression AST itself (wrapped to distinguish from evaluated values)
-    env.set(this.name, new MacroBinding(this.expr));
-    // Evaluate once to return the "preview" value, but don't store that
-    return this.expr.eval(env);
+    const binding = new MacroBinding(this.expr, this.locked);
+    env.set(this.name, binding);
+    // Evaluate once to return the "preview" value, but don't store that.
+    // For a locked name this is the first use: it makes the record.
+    return withLock(binding, () => this.expr.eval(env));
   }
 }
 
 // Wrapper to distinguish macro bindings from evaluated Mot values
 class MacroBinding {
-  constructor(expr) {
+  constructor(expr, locked = true) {
     this.expr = expr;
+    this.locked = locked;
   }
 }
 
-// Helper to dereference a macro binding - returns the stored AST if the node is a Ref to a macro
-// This allows operators to introspect their operands' AST structure for macro bindings
-function derefMacro(ast, env) {
+// The macro binding a Ref names, or null. Lets operators look at the AST
+// structure of a named operand. Evaluate parts of binding.expr inside
+// withLock(binding, ...) so a locked name replays its choices.
+function macroBindingOf(ast, env) {
   if (ast instanceof Ref && env.has(ast.name)) {
     const binding = env.get(ast.name);
-    if (binding instanceof MacroBinding) {
-      return binding.expr;
-    }
+    if (binding instanceof MacroBinding) return binding;
   }
-  return ast;
+  return null;
 }
 
 class GlobalPlaceholder {
@@ -1564,9 +1571,12 @@ class Dot {
     // If RHS is a Mot literal, build a mask that preserves NestedMot groupings and pad semantics
     let rhsMask = null;
 
-    // Dereference macro bindings to get the underlying AST for introspection
-    const yAst = derefMacro(this.y, env);
-
+    // Dereference macro bindings to get the underlying AST for introspection.
+    // The mask is built inside the binding's lock, so a locked name replays.
+    const yBinding = macroBindingOf(this.y, env);
+    const yAst = yBinding ? yBinding.expr : this.y;
+    const leaveLock = enterLock(yBinding);
+    try {
     // Handle bare NestedMot on RHS (e.g., [[0,0]])
     if (yAst instanceof NestedMot || yAst instanceof NestedMotExpr) {
       const m = requireMot(yAst.eval(env));
@@ -1631,6 +1641,7 @@ class Dot {
         rhsMask = outMask;
       }
     }
+    } finally { leaveLock(); }
 
     // When no mask available, use legacy dot behavior
     if (!rhsMask) {
@@ -2716,26 +2727,20 @@ function requireMot(value) {
   return value;
 }
 
-// `$H` (long form `$heisenberg`) after a curly is a marker, not a seed: the
-// choice is never pinned. It is made again at every evaluation. It draws from
-// its own generator, apart from the one for choices with no seed, so a host
-// can make only the `$H` choices change (golden.CRUX_LOOP) and keep the rest.
-const HEISENBERG = 'heisenberg';
-const HEISENBERG_NAMES = new Set(['H', 'heisenberg']);
-let _parsedHeisenberg = false; // the last parse saw a `$H`
-
-// Generators for one run under a run seed (golden.CRUX_SEED). All choices
-// with no seed share one generator, so two mots do not start from the same
-// state and pick alike. `$H` choices share another, seeded by the run seed
-// and golden.CRUX_LOOP (a loop count from the host, default 0). With no run
-// seed both are Math.random. Made new at the start of each crux_interp and
-// crux_env, and when the seed or the loop count changes.
-let _run = { seed: undefined, loop: undefined, rng: null, hrng: null, hDraws: 0 };
+// Generators and records for one run. A run is one crux_interp or crux_env.
+// Under a run seed (golden.CRUX_SEED) all open and frozen choices share one
+// generator, so two mots do not start from the same state and pick alike.
+// With no run seed they use Math.random. `draws` counts open and frozen
+// draws (result.random). `frozen` holds the choice of each `{...}$` curly,
+// `seq` the generator of each `{...}?name` curly, `records` the choices of
+// each locked binding. Made new at the start of each run, and when the run
+// seed changes.
+let _run = null;
 function resetRunRng() {
-  _run = { seed: golden.CRUX_SEED, loop: golden.CRUX_LOOP, rng: null, hrng: null, hDraws: 0 };
+  _run = { seed: golden.CRUX_SEED, rng: null, draws: 0, frozen: new Map(), seq: new Map(), records: new Map() };
 }
 function runState() {
-  if (_run.seed !== golden.CRUX_SEED || _run.loop !== golden.CRUX_LOOP) resetRunRng();
+  if (!_run || _run.seed !== golden.CRUX_SEED) resetRunRng();
   return _run;
 }
 function runRng() {
@@ -2743,21 +2748,81 @@ function runRng() {
   const r = runState();
   return r.rng || (r.rng = createSeededRng(golden.CRUX_SEED));
 }
-function heisenbergRng() {
+
+// Flavors of a curly, from its suffix:
+//   {0, 1}        open: chosen at each evaluation, from the run
+//   {0, 1}?name   seeded: chosen at each evaluation, a sequence set by the seed
+//   {0, 1}$       frozen: chosen at the first evaluation in a run, from the run
+//   {0, 1}$name   frozen-seeded: chosen from the seed, the same every time
+// A curly with a seed and no mode (built in code) is frozen-seeded.
+
+// The curly's own generator for a seeded flavor, else null. warm: stepped by
+// the source positions of the curly, so two curlies with one seed can differ.
+// A `?name` curly keeps its generator for the run.
+function curlyRng(value, warm) {
+  if (value.seed == null) return null;
+  const make = () => {
+    const local = createSeededRng(value.seed);
+    if (warm) warmUpRng(local, computeWarmupStepsForRandNum(value));
+    local.curly = true;
+    return local;
+  };
+  if (value.seedMode !== 'seeded') return make();
   const r = runState();
-  r.hDraws++;
-  if (golden.CRUX_SEED == null) return Math.random;
-  const loop = Number.isFinite(Number(golden.CRUX_LOOP)) ? Math.trunc(Number(golden.CRUX_LOOP)) : 0;
-  return r.hrng || (r.hrng = createSeededRng(String(golden.CRUX_SEED) + ':H:' + loop));
+  if (!r.seq.has(value)) r.seq.set(value, make());
+  return r.seq.get(value);
 }
-// The generator for one curly: `rng` with no seed, the `$H` generator, or a
-// new one from the curly's own seed (warm: stepped by the source position).
-function choiceRng(value, rng, warm) {
-  if (value.seed == null) return rng;
-  if (value.seed === HEISENBERG) return heisenbergRng();
-  const local = createSeededRng(value.seed);
-  if (warm) warmUpRng(local, computeWarmupStepsForRandNum(value));
-  return local;
+
+// Locked names. A choice is recorded by the innermost locked name being
+// evaluated. The first use of the name in a run records its choices in
+// order. Each later use replays them. When a use asks for more choices than
+// the record has, new ones are made and added.
+let _lockStack = [];
+function enterLock(binding) {
+  if (!binding || !binding.locked) return () => {};
+  const r = runState();
+  let choices = r.records.get(binding);
+  if (!choices) r.records.set(binding, choices = []);
+  _lockStack.push({ choices, cursor: 0 });
+  return () => { _lockStack.pop(); };
+}
+function withLock(binding, fn) {
+  const leave = enterLock(binding);
+  try { return fn(); } finally { leave(); }
+}
+
+// Choose an index in [0, n) for one evaluation of a curly. gen is the
+// curly's own generator (curlyRng), rng the generator of the enclosing mot.
+function chooseIndex(value, gen, rng, n) {
+  const frame = _lockStack[_lockStack.length - 1];
+  if (frame && frame.cursor < frame.choices.length) return frame.choices[frame.cursor++] % n;
+  const idx = drawIndex(value, gen, rng, n);
+  if (frame) { frame.choices.push(idx); frame.cursor = frame.choices.length; }
+  return idx;
+}
+function drawIndex(value, gen, rng, n) {
+  if (gen) return Math.floor(gen() * n);
+  if (value.seedMode === 'frozen') {
+    const r = runState();
+    if (r.frozen.has(value)) return r.frozen.get(value) % n;
+    const idx = drawRunIndex(rng, n);
+    r.frozen.set(value, idx);
+    return idx;
+  }
+  return drawRunIndex(rng, n);
+}
+function drawRunIndex(rng, n) {
+  // A curly inside a seeded curly draws from that curly's generator.
+  if (!rng.curly) runState().draws++;
+  return Math.floor(rng() * n);
+}
+
+// Set a curly's seed and flavor from its parsed suffix (seedSuffix).
+function applySeedSuffix(obj, seedOpt) {
+  if (!seedOpt || !seedOpt.children || seedOpt.children.length === 0) return;
+  const { mode, seed } = seedOpt.children[0].parse();
+  obj.seed = seed;
+  obj.seedMode = mode;
 }
 
 // Deterministic RNG factory (xorshift32 over a hashed seed)
@@ -2819,7 +2884,7 @@ class Ref {
     const binding = env.get(this.name);
     // If it's a macro binding, evaluate the stored expression
     if (binding instanceof MacroBinding) {
-      return binding.expr.eval(env);
+      return withLock(binding, () => binding.expr.eval(env));
     }
     return binding;
   }
@@ -2837,7 +2902,10 @@ class NumRef {
       throw new Error('undeclared identifier: ' + this.name);
     }
     let value = env.get(this.name);
-    if (value instanceof MacroBinding) value = value.expr.eval(env);
+    if (value instanceof MacroBinding) {
+      const binding = value;
+      value = withLock(binding, () => binding.expr.eval(env));
+    }
     if (typeof value === 'number') return value;
     if (value && typeof value.eval === 'function' && !(value instanceof Mot)) {
       value = value.eval(env);
@@ -2877,7 +2945,8 @@ class MemberAccess {
 
     // Handle MacroBinding - evaluate the stored expression first
     if (obj instanceof MacroBinding) {
-      obj = obj.expr.eval(env);
+      const binding = obj;
+      obj = withLock(binding, () => binding.expr.eval(env));
     }
 
     // Handle .length property
@@ -3137,24 +3206,22 @@ function resolveRandNumToNumber(value, rng, env = null) {
     return value.eval(env);
   }
   if (value instanceof RandomRange) {
-    const localRng = choiceRng(value, rng, true);
-    const start = resolveRandNumToNumber(value.start, localRng, env);
-    const end = resolveRandNumToNumber(value.end, localRng, env);
+    const gen = curlyRng(value, true);
+    const start = resolveRandNumToNumber(value.start, gen || rng, env);
+    const end = resolveRandNumToNumber(value.end, gen || rng, env);
     const lo = Math.min(start, end);
     const hi = Math.max(start, end);
-    return Math.floor(localRng() * (hi - lo + 1)) + lo;
+    return chooseIndex(value, gen, rng, Math.floor(hi - lo + 1)) + lo;
   }
   if (value instanceof RandomChoice) {
     if (value.options.length === 0) throw new Error('empty random choice');
-    const localRng = choiceRng(value, rng, true);
-    const idx = Math.floor(localRng() * value.options.length);
+    const idx = chooseIndex(value, curlyRng(value, true), rng, value.options.length);
     return value.options[idx];
   }
   if (value instanceof RandomMemberChoice) {
     if (!env) throw new Error('Environment required to evaluate member choice');
     if (value.members.length === 0) throw new Error('empty member choice');
-    const localRng = choiceRng(value, rng, true);
-    const idx = Math.floor(localRng() * value.members.length);
+    const idx = chooseIndex(value, curlyRng(value, true), rng, value.members.length);
     return value.members[idx].eval(env);
   }
   throw new Error('Unsupported RandNum');
@@ -3183,7 +3250,7 @@ function collectCurlySeedsFromAst(root) {
     if (visited.has(node)) return;
     visited.add(node);
     if (node instanceof RandomRange || node instanceof RandomChoice || node instanceof RandomRefChoice || node instanceof RandomPipChoiceFromPips) {
-      if (node.seed != null && node.seed !== HEISENBERG) seeds.push(formatSeed4(node.seed));
+      if (node.seed != null) seeds.push(formatSeed4(node.seed));
     }
     if (Array.isArray(node)) {
       for (const item of node) visit(item);
@@ -3202,20 +3269,23 @@ function collectCurlySeedsFromSource(input) {
   return collectCurlySeedsFromAst(prog);
 }
 
-// Rewrite input by appending $hhhh (4 hex) after any `{...}` that lacks a seed.
-// A curly with any seed or with the `$H` marker is left as it is.
+// Give every curly that lacks a seed a 4-hex seed and keep its flavor: an
+// open curly `{...}` becomes seeded `{...}?hhhh`, a frozen `{...}$` becomes
+// frozen-seeded `{...}$hhhh`. A curly that has a seed is left as it is.
 function rewriteCurlySeeds(input, seedProvider = generateSeed4) {
   const lines = input.split(/\r?\n/);
   const out = [];
-  const pattern = /\{[^{}]*\}(?!\$[0-9A-Za-z_])/g;
+  // Group 1: a bare `$`. Otherwise the curly must have no suffix at all.
+  const pattern = /\{[^{}]*\}(?:(\s*\$)(?![0-9A-Za-z_])|(?!\s*\$|\s*\?[0-9A-Za-z_]))/g;
+  const seedOne = (m, bare) => bare ? m + seedProvider() : m + '?' + seedProvider();
   for (const line of lines) {
     const idx = line.indexOf('//');
     if (idx === -1) {
-      out.push(line.replace(pattern, (m) => m + '$' + seedProvider()));
+      out.push(line.replace(pattern, seedOne));
     } else {
       const code = line.slice(0, idx);
       const comment = line.slice(idx);
-      out.push(code.replace(pattern, (m) => m + '$' + seedProvider()) + comment);
+      out.push(code.replace(pattern, seedOne) + comment);
     }
   }
   return out.join('\n');
@@ -3491,12 +3561,6 @@ class Mot {
 
     for (const value of this.values) {
       if (value instanceof Pip) {
-        // Resolve bare '?' tag to random in [-7,7]
-        if (value instanceof Pip && value.hasTag('?')) {
-          const rnd = Math.floor(rng() * (7 - (-7) + 1)) + (-7);
-          resolved.push(new Pip(rnd, value.timeScale));
-          continue;
-        }
         // Resolve random timeScale if present
         let ts = value.timeScale;
         const isRandNum = ts instanceof RandomRange || ts instanceof RandomChoice || ts instanceof MemberAccess ||
@@ -3573,8 +3637,7 @@ class Mot {
         resolved.push(np);
       } else if (value instanceof RandomPipChoiceFromPips) {
         // Choose an option using seed if present
-        const localRng = choiceRng(value, rng, false);
-        const idx = Math.floor(localRng() * value.options.length);
+        const idx = chooseIndex(value, curlyRng(value, false), rng, value.options.length);
         const chosen = value.options[idx];
         // Evaluate the chosen node in the same pipeline as other values
         // First, lift chosen into a Mot for reuse of existing logic
@@ -3627,8 +3690,7 @@ class Mot {
         if (!Array.isArray(value.refs) || value.refs.length === 0) {
           throw new Error('empty random mot choice');
         }
-        const localRng = choiceRng(value, rng, false);
-        const idx = Math.floor(localRng() * value.refs.length);
+        const idx = chooseIndex(value, curlyRng(value, false), rng, value.refs.length);
         const ref = value.refs[idx];
         const chosen = requireMot(ref.eval(env));
         for (const p of chosen.values) { resolved.push(p); }
@@ -4282,7 +4344,6 @@ function preprocessSource(input) {
 
 // Internal helper: parse with optional preprocessing
 function parseInternal(input, preprocess = true) {
-  _parsedHeisenberg = false;
   if (!preprocess) {
     const matchResult = g.match(input);
     if (matchResult.failed()) {
@@ -4395,12 +4456,11 @@ golden.CruxExtractDirectivesPoly = extractDirectives;
 
 golden.crux_interp = function (input, seedEnv) {
   const prog = parse(input);
-  const marked = _parsedHeisenberg;
   resetRunRng();
   const value = prog.interp(seedEnv);
-  // heisenberg: the program has a `$H` choice (written, or met in a seedEnv
-  // binding). A host that plays loops can run it again for each loop.
-  value.heisenberg = marked || _run.hDraws > 0;
+  // random: the run drew from the run generator (an open or frozen choice was
+  // made). A host can skip running the program again when it is false.
+  value.random = runState().draws > 0;
   const { routing, samplers, directives } = extractDirectives(input);
 
   // Fill in default routing for any section without an explicit #target.

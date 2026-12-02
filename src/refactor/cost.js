@@ -10,13 +10,19 @@
 //   '|' and rest 'r'     1 bit   (a duration follows / a rest)
 //   key numeral          5 bits  (in a key context path, X k [I | 4, V]: 3 for the
 //                                 degree, 2 for the mode, as a key lane entry's key)
+//   curly seed           4 bits for the sigil + 4 bits per character of the name
+//                                ({0, 1}$beef, {0, 1}?beef). A bare $ (frozen) is
+//                                an operator symbol, 4 bits
 //   [ ] ( ) , = &        1 bit   (structure, roughly a stop code per item)
+//   ?=                   2 bits  (= and one bit for unlocked)
 //   newline, '!'         0       (voices and statements are fixed overhead)
 
 const gamma = k => 2 * Math.floor(Math.log2(k)) + 1;
 export const integerBits = n => (n === 0 ? 1 : 1 + gamma(Math.abs(n)));
 
 const MULTI = ['.->', '.*', '.^', '.j', '.m', '.l', '.t', '.c', '.,', '.g', '.r', '.~', '->', '||', ':='];
+// A seed after a curly: $name or ?name, the name touching the sigil.
+const SEED = /^[$?][A-Za-z0-9_]+/;
 const SINGLE_OPS = new Set(['*', '^', '.', '~', '@', '>', ':', '/', '\\', '{', '}', '$', '+', '-']);
 const STRUCTURE = new Set(['[', ']', '(', ')', ',', '=', '&']);
 const LETTER_OPS = new Set(['j', 'm', 'l', 'c', 'g', 'r', 'p', 'f', 't', 'z', 'k']);
@@ -58,6 +64,11 @@ export function tokenize(code) {
       i += num[0].length;
       continue;
     }
+    if (prev?.type === 'op' && prev.text === '}') {
+      const seed = SEED.exec(text.slice(i));
+      if (seed) { tokens.push({ type: 'seed', text: seed[0] }); i += seed[0].length; continue; }
+    }
+    if (text.startsWith('?=', i)) { tokens.push({ type: 'struct', text: '?=' }); i += 2; continue; }
     const multi = MULTI.find(m => text.startsWith(m, i));
     if (multi) { tokens.push({ type: 'op', text: multi }); i += multi.length; continue; }
     const id = /^[A-Za-z_]\w*/.exec(text.slice(i));
@@ -94,12 +105,12 @@ function numberBits(text) {
 export function programBits(code, options = {}) {
   const external = options.external ?? new Set();
   const tokens = tokenize(code);
-  // Names defined by `name =` or `name :=` at statement start.
+  // Names defined by `name =`, `name ?=` or `name :=` at statement start.
   const defined = new Set();
   tokens.forEach((t, k) => {
     const next = tokens[k + 1];
     const atStart = k === 0 || tokens[k - 1].type === 'nl' || tokens[k - 1].type === 'bang';
-    if (t.type === 'id' && atStart && next && ((next.type === 'struct' && next.text === '=') || next.text === ':=')) defined.add(t.text);
+    if (t.type === 'id' && atStart && next && ((next.type === 'struct' && (next.text === '=' || next.text === '?=')) || next.text === ':=')) defined.add(t.text);
   });
   const nameBits = Math.log2(Math.max(2, defined.size + (options.extraNames ?? 0) + 1));
   const breakdown = { numbers: 0, names: 0, operators: 0, structure: 0, durations: 0, rests: 0, keys: 0 };
@@ -113,7 +124,8 @@ export function programBits(code, options = {}) {
     } else if (t.type === 'numeral') breakdown.keys += 5;
     else if (t.type === 'op' || t.type === 'at') breakdown.operators += 4;
     else if (t.type === 'pipe') breakdown.durations += 1;
-    else if (t.type === 'struct') breakdown.structure += 1;
+    else if (t.type === 'struct') breakdown.structure += t.text === '?=' ? 2 : 1;
+    else if (t.type === 'seed') breakdown.operators += 4 + 4 * (t.text.length - 1);
   }
   const bits = Object.values(breakdown).reduce((a, b) => a + b, 0);
   return { bits, breakdown, names: defined.size };

@@ -376,7 +376,7 @@ TODOs:
 
 
 
-  ? for ranged random inclusive TODO
+  ? for ranged random inclusive TODO (dropped: write {-7 -> 7}; `?` is now the seeded-curly sigil, {0,1}?name)
 
     4[0, -1?1] ~= [0, 1, 0, -1, 0, -1, 0, 0]
 
@@ -474,7 +474,7 @@ diads / extra voices
 
 two flavors of dot, * and ^ (currently we have implemented *
 
-think about | vs ? to solve dealer’s choice at ffirst vs random
+think about | vs ? to solve dealer’s choice at ffirst vs random (settled in 3.0.0: {0,1}$ is chosen once per run, {0,1} at each evaluation)
 
 
 

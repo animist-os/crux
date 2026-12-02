@@ -1,6 +1,6 @@
 # Random flavors and locked assignment
 
-Status: plan, not started. Written 2026-12-01 from a disrupterbox session with
+Status: built in Crux 3.0.0 (see "Built" at the end). Written 2026-12-01 from a disrupterbox session with
 Andy. The decisions below are his unless marked "open".
 
 ## The "flows" sigil is `?`
@@ -200,3 +200,47 @@ One concern per PR. Each leaves `node --test` green.
 - Each cell of the flavor table and each nesting case has a test.
 - `grep -n "HEISENBERG\|CRUX_LOOP" src/index.js` finds nothing.
 - The guide states the four flavors and the two assignments in one table each.
+
+## Built (2026-12-01, Crux 3.0.0)
+
+Steps 1 to 3 are done, and the CruxerPanel part of "After this, in
+disrupterbox". The details were settled as follows.
+
+- **Seeded generators.** One generator per `?name` curly per run, made at its
+  first evaluation. It starts where `$name` does (the seed, stepped by the
+  source positions), so the first `?name` choice is the `$name` choice. Two
+  curlies with the same `?name` each have their own sequence.
+- **Where a frozen choice lives.** Not on the AST node. The run state (made
+  new by `resetRunRng`) holds three maps keyed by node or binding: the frozen
+  choice of each `{...}$`, the generator of each `{...}?name`, and the record
+  of each locked binding. A new run starts with empty maps, so no run number
+  is needed.
+- **What a record holds.** The index of each choice, in order. A replay does
+  not draw from any generator, so a `?name` sequence does not advance on a
+  replay. If a replayed index is out of range for the choice that asks for it
+  (the path changed and the choice has fewer options), it is taken modulo the
+  number of options.
+- **Host bindings.** `crux_env` is its own run. A `MacroBinding` carries
+  `locked`. Its record is kept per run, so it starts empty in each
+  `crux_interp`.
+- **The `.` operator.** The mask is built inside the lock of a named right
+  operand, so a curly in a named mask is replayed. The mask evaluates a pad
+  entry (`x:`) after the other entries, so a locked mask with a curly in a pad
+  entry can replay in a different order than a plain use of the name.
+- **Suffix.** `seedSuffix` is a lexical rule. Space between `}` and the sigil
+  is still allowed (`{0, 1} $beef`); space between the sigil and the name is
+  not. `?` needs a name.
+- **`result.random`.** Counts draws from the run generator (or `Math.random`).
+  A curly with no seed inside a seeded curly draws from that curly's
+  generator, as before, and is not counted.
+- **Cost model** (`src/refactor/cost.js`). A seed costs 4 bits for the sigil
+  plus 4 bits per character of the name. A bare `$` is an operator symbol,
+  4 bits. `?=` is 2 bits. Before, a seed name was an error in the cost model.
+- **Trace.** `crux_trace` and `crux_interp` give the same pips for a seeded
+  program with locked names (test in `test/random-flavors.test.js`).
+- **Tests.** `test/random-flavors.test.js` covers each flavor in each curly
+  form and position, both nesting cases, the repeat case, a replay that runs
+  out, the `.` operator, `crux_env` bindings and the trace.
+  `test/heisenberg.test.js` holds no tests now and can be deleted.
+- **Not done.** The Golden tutorial lessons for `?=` and the four flavors. Wad
+  and Lup are not updated.

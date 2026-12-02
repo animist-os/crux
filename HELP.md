@@ -103,10 +103,11 @@ Pips:
 [{0, 2, 5}]
 ```
 
-- **Seeded curly (deterministic per seed) `$hhhh`**
+- **Curly flavors** (see `docs/crux-agent-guide.md` section 1.7)
 ```text
-[{1 -> 6}$c0de]
-[{0,2,5}$beef]
+[{1 -> 6}$c0de]      // frozen-seeded: the same choice every time
+[{0,2,5}?beef]:4     // seeded: chosen at each use, the same sequence every run
+[{0,2,5}$]:4         // frozen: chosen once per run
 ```
 
 - **Random endpoints in ranges**:
@@ -153,6 +154,7 @@ Pips:
 
 - Note: You can combine these forms inside larger expressions (concat, fan/cog ops, etc.). RNG is used wherever a `Curly` appears, and wherever a `RandNum` is accepted after a pipe.
 
-- If you need determinism for a specific random choice or range, add `$hhhh` to that curly expression.
+- If you need determinism for a specific random choice or range, add `$hhhh` (one fixed choice) or `?hhhh` (a fixed sequence) to that curly expression.
+- `A = expr` makes the same choices at every use of `A` in a run. `A ?= expr` chooses again at each use.
 
 - Use curly syntax `{...}` for random choices. A single `|` is the timeScale pipe, and `||` is the mot timeScale operator.

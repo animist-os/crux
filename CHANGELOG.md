@@ -9,6 +9,25 @@ Bump the version for any change a host can notice: grammar, evaluation, the
 `golden.*` API, or directives. Patch for fixes, minor for additions, major for
 changes that can break existing programs or hosts.
 
+## 6.0.1 (2026-12-03)
+
+Fix. A name used in its own definition, as in `A = [0, 1] s [-3]` then
+`A = A * [1, 0]`, ended in a stack overflow. Names in a definition are looked
+up when it is used, so the new `A` expanded into itself without end. Now a
+name used in its own definition means the value it had before the
+definition. Other names are still looked up when used.
+
+- This also holds through other names: with `C = A * [2]`, `A = C, [9]` uses
+  the earlier `A` inside `C`.
+- A name used in its own first definition is the usual "undeclared
+  identifier" error.
+- `A := A * [1, 0]` ran, but the program statistics (pip count and depth)
+  then looped and overflowed. They now stop at a name that is already being
+  expanded, so for such programs they leave out the earlier value.
+- Any cycle that is still missed gives a "expands into itself" error instead
+  of a stack overflow.
+- No program in `examples/`, `corpus/` or the library changes its output.
+
 ## 6.0.0 (2026-12-03)
 
 Breaking. `->` now means one thing: a range to a target, inside a mot. The

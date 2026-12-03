@@ -82,6 +82,8 @@ A                      voice 2  -> [r | 2, 0, 2]
 - `!` alone starts a voice at time 0. `!N` starts it at absolute time N.
 - `A := expr` (evaluate once, store the mot) still works but is deprecated.
   Write `A = expr`.
+- A name used in its own definition means its earlier value:
+  `A = [0, 1]` then `A = A * [1, 0]` gives `[1, 2, 0, 1]`.
 - Definitions are shared by all sections.
 - `_` means "each voice's output". A statement that contains `_` is applied to
   every voice after evaluation and adds no voice: `_ . [10]` transposes all

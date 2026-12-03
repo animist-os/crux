@@ -1,7 +1,7 @@
 // Crux - Musical Motif DSL
 // Bundled Distribution
-// Version:   6.0.0 (source 255fc222a019)
-// Generated: 2026-12-03T14:56:59.763Z
+// Version:   6.0.1 (source 72df3ed2bbb3)
+// Generated: 2026-12-03T15:24:02.271Z
 //
 // NOTE: This bundle requires ohm-js as a peer dependency
 
@@ -1822,21 +1822,80 @@ class MacroAssign {
   }
 
   eval(env) {
-    // Store the expression AST itself (wrapped to distinguish from evaluated values)
-    const binding = new MacroBinding(this.expr, this.locked);
+    // Store the expression AST itself (wrapped to distinguish from evaluated values).
+    // A name used in its own definition, A = A * [1, 0], means the binding A
+    // had before this statement. Names are otherwise looked up when used, so
+    // without this the definition would expand into itself without end.
+    const self = refersToName(this.expr, this.name, env)
+      ? { name: this.name, had: env.has(this.name), prior: env.get(this.name) }
+      : null;
+    const binding = new MacroBinding(this.expr, this.locked, self, this.name);
     env.set(this.name, binding);
     // Evaluate once to return the "preview" value, but don't store that.
     // For a locked name this is the first use: it makes the record.
-    return withLock(binding, () => this.expr.eval(env));
+    return withLock(binding, () => this.expr.eval(binding.envFor(env)));
   }
 }
 
 // Wrapper to distinguish macro bindings from evaluated Mot values
 class MacroBinding {
-  constructor(expr, locked = true) {
+  constructor(expr, locked = true, self = null, name = null) {
     this.expr = expr;
     this.locked = locked;
+    this.self = self; // { name, had, prior } when expr uses its own name
+    this.name = name;
   }
+
+  // The environment to evaluate expr in: env itself, or, when expr uses its
+  // own name, env with that name bound to what it was before the definition.
+  envFor(env) {
+    if (!this.self) return env;
+    const e = new Map(env);
+    if (this.self.had) e.set(this.self.name, this.self.prior);
+    else e.delete(this.self.name);
+    return e;
+  }
+
+  evalIn(env) {
+    // A cycle that refersToName cannot see (a name defined after the
+    // definitions that use it) would otherwise end in a stack overflow.
+    if (++_macroDepth > MAX_MACRO_DEPTH) {
+      _macroDepth = 0;
+      throw new Error(`'${this.name}' expands into itself. A name used in its own definition means its earlier value; define that value first.`);
+    }
+    try {
+      return withLock(this, () => this.expr.eval(this.envFor(env)));
+    } finally {
+      if (_macroDepth > 0) _macroDepth--;
+    }
+  }
+}
+
+const MAX_MACRO_DEPTH = 500;
+let _macroDepth = 0;
+
+// True if the AST uses `name` as a reference (Ref, NumRef, or name.length),
+// also through the definitions of other names it uses: in A = C, [9] with
+// C = A * [2], A is used through C.
+function refersToName(ast, name, env) {
+  const seen = new Set();
+  const via = node => {
+    const other = node instanceof MemberAccess ? node.objName : node.name;
+    const b = env && env.get(other);
+    return b instanceof MacroBinding && !b.self ? walk(b.expr) : false;
+  };
+  const walk = node => {
+    if (!node || typeof node !== 'object' || seen.has(node)) return false;
+    seen.add(node);
+    if ((node instanceof Ref || node instanceof NumRef) && node.name === name) return true;
+    if (node instanceof MemberAccess && node.objName === name) return true;
+    if (node instanceof Ref || node instanceof NumRef || node instanceof MemberAccess) return via(node);
+    if (Array.isArray(node)) return node.some(walk);
+    if (node instanceof Map || node instanceof Set) return false;
+    for (const k of Object.keys(node)) if (walk(node[k])) return true;
+    return false;
+  };
+  return walk(ast);
 }
 
 // The macro binding a Ref names, or null. Lets operators look at the AST
@@ -1979,11 +2038,12 @@ class Dot {
     // The mask is built inside the binding's lock, so a locked name replays.
     const yBinding = macroBindingOf(this.y, env);
     const yAst = yBinding ? yBinding.expr : this.y;
+    const yEnv = yBinding ? yBinding.envFor(env) : env;
     const leaveLock = enterLock(yBinding);
     try {
     // Handle bare NestedMot on RHS (e.g., [[0,0]])
     if (yAst instanceof NestedMot || yAst instanceof NestedMotExpr) {
-      const m = requireMot(yAst.eval(env));
+      const m = requireMot(yAst.eval(yEnv));
       const pairs = [];
       for (const v of m.values) {
         if (v instanceof Pip) pairs.push({ d: v.step, ts: v.timeScale, tag: v.tag ?? null });
@@ -1993,7 +2053,7 @@ class Dot {
       rhsMask = yAst.values.map((entry) => {
         // Subdivision grouping: NestedMot or NestedMotExpr
         if (entry instanceof NestedMot || entry instanceof NestedMotExpr) {
-          const m = requireMot(entry.eval(env));
+          const m = requireMot(entry.eval(yEnv));
           const pairs = [];
           for (const v of m.values) {
             if (v instanceof Pip) pairs.push({ d: v.step, ts: v.timeScale, tag: v.tag ?? null });
@@ -2001,7 +2061,7 @@ class Dot {
           return { kind: 'subdiv', pairs };
         }
         // Otherwise, resolve the single entry to a Pip
-        const mv = new Mot([entry]).eval(env);
+        const mv = new Mot([entry]).eval(yEnv);
         let chosen = null;
         for (const v of mv.values) {
           if (v instanceof Pip) { chosen = v; break; }
@@ -2968,7 +3028,7 @@ class Ref {
     const binding = env.get(this.name);
     // If it's a macro binding, evaluate the stored expression
     if (binding instanceof MacroBinding) {
-      return withLock(binding, () => binding.expr.eval(env));
+      return binding.evalIn(env);
     }
     return binding;
   }
@@ -2987,8 +3047,7 @@ class NumRef {
     }
     let value = env.get(this.name);
     if (value instanceof MacroBinding) {
-      const binding = value;
-      value = withLock(binding, () => binding.expr.eval(env));
+      value = value.evalIn(env);
     }
     if (typeof value === 'number') return value;
     if (value && typeof value.eval === 'function' && !(value instanceof Mot)) {
@@ -3029,8 +3088,7 @@ class MemberAccess {
 
     // Handle MacroBinding - evaluate the stored expression first
     if (obj instanceof MacroBinding) {
-      const binding = obj;
-      obj = withLock(binding, () => binding.expr.eval(env));
+      obj = obj.evalIn(env);
     }
 
     // Handle .length property
@@ -3971,7 +4029,7 @@ function isBinaryTransformNode(node) {
 // - excludeConcat: when true, do not count concatenation (FollowedBy) as a transform.
 golden.collectMotLeavesWithDepth = function(root, env, { followRefs = true, excludeConcat = true } = {}) {
   const out = [];
-  const visitingRef = new Set(); // guard cycles by name@depth
+  const visitingRef = new Set(); // names being expanded on the current path
 
   function visit(node, depth) {
     if (!node) return;
@@ -4031,7 +4089,9 @@ golden.collectMotLeavesWithDepth = function(root, env, { followRefs = true, excl
     if (node instanceof Ref) {
       if (!followRefs) return;
       if (!env.has(node.name)) return;
-      const key = `${node.name}@${depth}`;
+      // A name already being expanded on this path is a definition that uses
+      // itself (A = A * [1, 0]); stop there rather than expand without end.
+      const key = node.name;
       if (visitingRef.has(key)) return;
       visitingRef.add(key);
       visit(env.get(node.name), depth);
@@ -4697,9 +4757,9 @@ golden.findAllPipsWithPositions = function(source) {
 
 
 // === Version (stamped by crux/build.js from crux/package.json) ===
-golden.cruxVersion = "6.0.0";
-golden.cruxBuiltAt = "2026-12-03T14:56:59.763Z";
-golden.cruxSourceHash = "255fc222a019";
+golden.cruxVersion = "6.0.1";
+golden.cruxBuiltAt = "2026-12-03T15:24:02.271Z";
+golden.cruxSourceHash = "72df3ed2bbb3";
 
 // === Decomposition Engine ===
 // Crux Decomposition Engine

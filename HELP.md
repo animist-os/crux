@@ -149,5 +149,6 @@ Pips:
 
 - If you need determinism for a specific random choice or range, add `$hhhh` (one fixed choice) or `?hhhh` (a fixed sequence) to that curly expression.
 - `A = expr` makes the same choices at every use of `A` in a run. `A ?= expr` chooses again at each use.
+- A name used in its own definition means its earlier value: `A = [0, 1]` then `A = A * [1, 0]` gives `[1, 2, 0, 1]`.
 
 - Use curly syntax `{...}` for random choices. A single `|` is the timeScale pipe, and `||` is the mot timeScale operator.

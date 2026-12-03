@@ -2106,3 +2106,32 @@ test('chained range: points report one realisation of random endpoints', () => {
     assert.ok(steps[0] >= 0 && steps[0] <= 3 && steps[2] >= 0 && steps[2] <= 3);
   }
 });
+
+// A name used in its own definition means its earlier value (6.0.1).
+test('a definition that uses its own name reads the earlier value', () => {
+  const a = evalToString('A = [0, 1] s [-3]\nA = A * [1, 0]\nA * A');
+  assert.equal(a, evalToString('B = [0, 1] s [-3]\nA = B * [1, 0]\nA * A'));
+  assert.equal(evalToString('A = [0, 1]\nA = A * [1, 0]\nA'), '[1, 2, 0, 1]');
+  assert.equal(evalToString('A = [0, 1]\nA := A * [1, 0]\nA'), '[1, 2, 0, 1]');
+  assert.equal(evalToString('A = [0]\nA = A, [1]\nA = A, [2]\nA = A * [10]\nA'), '[10, 11, 12]');
+  assert.equal(evalToString('P = 2\nP = [P * 3]\n[P + 1]'), '[7]');
+  assert.equal(evalToString('A = [0, 1, 2]\nA = [A.length]\nA'), '[3]');
+  assert.equal(evalToString('A = [1, 2]\nA = [0, 0] . A\nA'), '[1, 2]');
+  // Through another name: C uses A, and the new A uses C.
+  assert.equal(evalToString('A = [0]\nC = A * [2]\nA = C, [9]\nA'), '[2, 9]');
+});
+
+test('other names are still looked up when used', () => {
+  assert.equal(evalToString('A = [0, 1]\nB = A * [1, 0]\nA = [5]\nB'), '[6, 5]');
+});
+
+test('a locked name keeps its choices when a new definition uses it', () => {
+  const r = evalToString('A = [{0, 1, 2}]\nA = A, A\nA, A');
+  const steps = r.slice(1, -1).split(', ');
+  assert.equal(steps.length, 4);
+  assert.equal(new Set(steps).size, 1);
+});
+
+test('a name used in its own first definition is undeclared', () => {
+  assert.throws(() => evalToString('A = A * [1]'), /undeclared identifier: A/);
+});

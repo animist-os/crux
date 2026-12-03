@@ -339,6 +339,9 @@ function keyName(key, lane, time) {
  * (the name of the key it is in). In a chromatic context `step` is the half-step
  * code of the pitch, read up from the nearest scale note below it.
  */
+/** Golden's rounding for fractional scale steps: to the nearest step, with .5 going down. */
+export const roundStep = s => (s - Math.floor(s) <= 0.5 ? Math.floor(s) : Math.ceil(s));
+
 export function applyKeyLane(code, home = homeScale(code)) {
   const lane = laneFromCode(code, interp);
   if (lane && lane.err) throw new Error(lane.err);
@@ -351,8 +354,8 @@ export function applyKeyLane(code, home = homeScale(code)) {
       const at = t * perUnit;
       t += Math.abs(p.timeScale);
       if (p.tag === 'r') return { tag: 'r', timeScale: Math.abs(p.timeScale) };
-      if (!Number.isInteger(p.step)) throw new Error(`Key-lane programs use integer steps, got ${p.step}.`);
-      return { at, step: p.step, diad: p.diad || [], timeScale: Math.abs(p.timeScale), key: p.key || null };
+      // Fractional steps are rounded the way Golden rounds them: to the nearest step, .5 down.
+      return { at, step: roundStep(p.step), diad: (p.diad || []).map(roundStep), timeScale: Math.abs(p.timeScale), key: p.key || null };
     });
   });
   if (!lane && !voices.some(v => v.some(p => p.key))) throw new Error('No "// #keyLane" directive or key context found.');

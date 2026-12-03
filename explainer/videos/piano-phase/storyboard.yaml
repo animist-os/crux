@@ -1,0 +1,73 @@
+# Steve Reich, Piano Phase (1967): the whole piece from eight lines of Crux.
+# Build:   node build.js videos/piano-phase
+# Render:  node capture.js videos/piano-phase
+
+mode: process
+title: "Crux: Piano Phase (Steve Reich, 1967)"
+size: [1920, 1080]
+fps: 30
+
+# Andy's program. Changes for the video: pb's time scale is written inline
+# (a name cannot follow |), and the tonic is D4 (62) instead of D3 (50).
+program: |
+  // #quanta 8n
+  // #bpm 110
+  // #tonic 62
+  // #pitchRegime Lydian
+  // #meter 12/8
+  lh = [1,5,7] : 2
+  rh = [2,6] : 3
+  bar = lh ., rh
+  p = bar : 4
+  p : 25, bar
+  !
+  pb = p * [0 | (p.length - 1)/p.length]
+  r:24, ((p, pb) * -7: 12), p * -7
+
+pattern: bar          # the dial shows each voice's place in this
+refs: [pb, p, bar]    # what a pip is played as, read from the outside in
+refLabels:
+  p: "48 notes in 48 eighths"
+  pb: "48 notes in 47 eighths"
+  bar: "the pattern once"
+
+voices:
+  - { name: Piano 1, color: "#c8742b", instrument: piano }
+  - { name: Piano 2, color: "#3f6fb5", instrument: piano, clef: G8 }
+
+viewEighths: 36
+scoreWidth: 800
+
+intro:
+  - highlight: [lh, rh]
+    caption: "lh and rh are two short cells: [1,5,7] twice and [2,6] three times."
+    dur: 1
+    hold: 3.5
+  - highlight: [bar]
+    caption: "., interleaves them. bar is the twelve-note pattern: E F♯ B C♯ D F♯ E C♯ B F♯ D C♯."
+    dur: 1
+    hold: 4
+  - highlight: [p]
+    caption: "p is the pattern four times: 48 notes."
+    dur: 1
+    hold: 3
+  - highlight: [pb]
+    caption: "pb is p squeezed into 47 eighths. Played against p, it gains one note in four bars."
+    dur: 1
+    hold: 4.5
+  - highlight: ["*out"]
+    caption: "Piano 1 plays p 25 times. Piano 2 plays p then pb, twelve times, an octave lower."
+    dur: 1
+    hold: 4.5
+  - caption: "These lines make all {notes} notes of the piece."
+    dur: 1
+    hold: 3
+
+# Captions during the music, by time in eighths.
+captions:
+  - { at: 0, text: "Piano 1 starts alone." }
+  - { at: 24, text: "Piano 2 comes in with p, in unison." }
+  - { at: 72, text: "pb: piano 2 plays a little faster and pulls ahead." }
+  - { at: 119, text: "One note ahead. With p again, the two pianos lock in step." }
+  - { at: 214, text: "Each round of p and pb moves piano 2 one note further." }
+  - { at: 1164, text: "After twelve rounds, piano 2 is back in unison." }

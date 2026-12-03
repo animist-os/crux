@@ -1,0 +1,43 @@
+// Hey Jude (Lennon-McCartney, 1968). Harmonic reduction only.
+// The melody and the recorded bass part are not written here (both are under
+// copyright). What is here is the chord progression and its root motion,
+// which is the structural part of the song.
+// The bridge chords are a common reading of the record. Check them against a
+// chart you trust before you treat the bridge as exact.
+//
+// #pitchRegime Major
+// #tonic 5
+// #meter 4/4
+// #quanta 4n
+// #keyLane 1 I, 9 IV, 10 I, 15 IV
+//
+// Steps are degrees of F major, 0 = F. Lengths are written in bars and
+// scaled to quarter notes by the last line (a fan, since || drops diads). Section 1 is the chords in close
+// position. Section 2 is the bass.
+// Lane: bar 9 is F7 (E-flat, key IV). From bar 15 the coda takes key IV, so
+// degree 6 is E-flat and the chord on 6 is the flat-seven chord.
+
+Tri = [0 & 2 & 4]
+Sev = [0 & 2 & 4 & 6]
+
+// Verse, bars 1 to 8. I V V7 I IV I V7 I.
+// The root line is the bass line. One mot gives both voices.
+VR = [0, 4, 4, 0, 3, 0, 4, 0]
+VC = (Tri * [0, 4]), (Sev * [4]), (Tri * [0, 3, 0]), (Sev * [4]), (Tri * [0])
+
+// Bridge, bars 9 to 14. F7 turns to IV. Under IV the bass falls by step,
+// IV, IV/3, ii7, so chords and bass part company here.
+BC = (Sev * [0]), (Tri * [3, 3]), (Sev * [1]), (Sev * [4]), (Tri * [0])
+BB = [0], [3 -> 1], [4, 0]
+
+// Coda, bars 15 to 22. I bVII IV I, twice. With the lane in IV, degree 6 is
+// E-flat. bVII to IV to I is two plagal moves in a row: each root goes down
+// a fourth (or up a fifth) to the next.
+CR = [0, -1, -4, 0]
+CC = Tri * CR
+
+VC, BC, (CC : 2)
+!
+(VR, BB, (CR : 2)) * [-7]
+
+_ * [0 | 4]

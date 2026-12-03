@@ -1,0 +1,16 @@
+{
+  "name": "crux-explainer",
+  "version": "1.0.0",
+  "description": "Explainer videos that show Crux programs turning into notation",
+  "scripts": {
+    "test": "node --test",
+    "build": "node build.js",
+    "capture": "node capture.js"
+  },
+  "dependencies": {
+    "playwright-core": "^1.65.2",
+    "verovio": "^6.4.1"
+  },
+  "private": true,
+  "type": "module"
+}

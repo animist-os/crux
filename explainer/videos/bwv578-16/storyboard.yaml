@@ -1,0 +1,60 @@
+# BWV 578, bars 1 to 16: the subject in three voices, the countersubject and
+# the episodes, figure by figure. Copies of earlier figures fly in from where
+# they first appeared.
+# Build:   node build.js videos/bwv578-16
+# Render:  node capture.js videos/bwv578-16
+
+mode: assembly
+title: "Crux: BWV 578, bars 1 to 16"
+size: [1920, 1080]
+fps: 30
+
+programFile: ../../../examples/bach-bwv578.keylane.crux
+cut: "// at last"                # the voice lines after this are replaced by `voices`
+replace:
+  "// #tonic 55": "// #tonic 67" # written pitch: the subject starts on G4
+
+voices:
+  - { name: Soprano, lines: [s1, s2, s3], clef: G }
+  - { name: Alto, lines: [a1, a2], clef: G }
+  - { name: Tenor, lines: [t1, t2], clef: F }
+expand: [s1, s2, s3, subject, cs, a1, a2, t1, t2]
+bars: 16
+
+families:
+  ar: subject
+  br: subject
+  nugc: subject
+  d: subject
+  tail: countersubject
+  turn: countersubject
+  crest: countersubject
+  ped1: countersubject
+  ped2: countersubject
+colors:
+  subject: "#c8742b"
+  link: "#2b8a8a"
+  countersubject: "#3f6fb5"
+
+eighth: 0.22         # seconds per eighth while figures land
+playEighth: 0.42     # seconds per eighth in the final playback (72 bpm)
+viewEighths: 30
+
+intro:
+  - code: "nug = [0,4,2,1]"
+    caption: "Every figure in these sixteen bars is made from nug and a few literal notes."
+    dur: 1
+    hold: 3
+
+playCode: "s1, s2, s3 ! a1, a2 ! t1, t2"
+playCaption: "Bars 1 to 16."
+
+# Captions for particular figures, as "Voice: label". Others are written for you.
+captions:
+  "Soprano: ar": "The subject starts as in the first video: ar is nug, a squashed copy and a turned copy, with a rhythm."
+  "Soprano: link": "link joins the subject to the countersubject."
+  "Soprano: tail * 4": "The countersubject begins. tail, turn, crest, ped1 and ped2 are all made from nug."
+  "Alto: ar * -3": "The alto enters with the subject, three steps lower: the answer, in D minor."
+  "Soprano: sixup * [1,0]": "An episode: short figures that move the music on."
+  "Alto: crest": "The alto takes up crest from the countersubject, four steps below the soprano's."
+  "Tenor: ar * -7": "The tenor enters with the subject, an octave below the soprano's."

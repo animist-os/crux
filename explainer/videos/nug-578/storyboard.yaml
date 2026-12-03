@@ -1,0 +1,243 @@
+# How nug becomes the first four bars of the subject of BWV 578.
+# Build:   node build.js videos/nug-578
+# Render:  node capture.js videos/nug-578
+
+title: "Crux: nug and the first four bars of BWV 578"
+size: [1920, 1080]
+fps: 30
+
+# The subject from examples/bach-bwv578.keylane.crux, with two changes:
+# the tonic is G4 (67), where the subject is written, and nug_squashed is
+# nug ^ (0.49), which needs no @ entry once the steps are rounded.
+program: |
+  // #pitchRegime Minor
+  // #tonic 67
+  // #keyLane 1 i~
+  nug = [0,4,2,1]
+  nug_squashed = nug ^ (0.49)
+  nug_turned = (nug \1) * -3 | -1
+  a = nug, nug_squashed, nug_turned
+  ar = a . [|2,|2,|3,|,|,|,|,|,|,|,|2]
+  nugb = (nug * |-1) ~ -1 @[@3 * -3]
+  b = nugb ., [-3]
+  br = b @[@5 * [4,3]/]
+  nugc = (br @[@1 * [0,3]/, @3 * [0,4]/, @7 * [0,-4]/]) \1
+  nugd = nugb * 1 ~ 2 @[@3 * -2]
+  d = (4, nugd, nugd * -1, 1) * |/2
+
+# The expression shown as notation, cut after `bars` bars. A note is joined to
+# a pip in a slot below; references named in `through` are looked through.
+score: "ar, br, nugc, d"
+bars: 4
+through: [ar, a]
+scoreWidth: 1700
+scoreSpacing: [0.14, 0.5]   # Verovio spacingLinear, spacingNonLinear
+
+# The mot that every pip comes from, and the slots built from it, left to right.
+root: nug
+copies:
+  nug: { color: "#c8742b" }
+  nug_squashed: { color: "#2b8a8a" }
+  nug_turned: { color: "#7a4fb0" }
+  br: { color: "#3f6fb5" }
+  nugc: { color: "#b0476a" }
+
+steps: [-4, 5]      # scale steps shown on the pip plot
+view: [0, 14]       # time units shown at the start: the first three slots
+eighth: 0.3         # seconds per eighth note when the score is played
+
+beats:
+  # ---- bars 1 and 2 ----
+  - do: show
+    copy: nug
+    expr: nug
+    code: "nug = [0,4,2,1]"
+    caption: "nug is four pips. Each pip is a scale step above the tonic, G."
+    dur: 1.2
+    hold: 2.8
+
+  - do: score
+    bars: 2
+    caption: "The first bars of the subject of the Little Fugue in G minor, BWV 578."
+    dur: 1.0
+    hold: 2.0
+
+  - do: link
+    copy: nug
+    caption: "nug gives the first four notes: G D B♭ A."
+    dur: 2.4
+    hold: 1.6
+
+  - do: copy
+    from: nug
+    copy: nug_squashed
+    code: "nug_squashed = nug"
+    caption: "Make a copy of nug."
+    dur: 1.2
+    hold: 0.8
+
+  - do: apply
+    copy: nug_squashed
+    expr: "nug ^ (0.49)"
+    code: "nug_squashed = nug ^ (0.49)"
+    caption: "^ 0.49 scales every step by 0.49, a little under one half."
+    dur: 1.8
+    hold: 1.6
+
+  - do: round
+    copy: nug_squashed
+    caption: "The steps 1.96, 0.98 and 0.49 are played at the nearest step: 2, 1 and 0."
+    dur: 1.0
+    hold: 2.2
+
+  - do: link
+    copy: nug_squashed
+    caption: "The squashed copy gives the next four notes: G B♭ A G."
+    dur: 2.4
+    hold: 1.6
+
+  - do: copy
+    from: nug
+    copy: nug_turned
+    code: "nug_turned = nug"
+    caption: "Make another copy of nug."
+    dur: 1.4
+    hold: 0.8
+
+  - do: apply
+    copy: nug_turned
+    expr: "nug \\1"
+    code: "nug_turned = nug \\1"
+    caption: "\\1 drops the last pip."
+    dur: 1.2
+    hold: 1.2
+
+  - do: apply
+    copy: nug_turned
+    expr: "(nug \\1) * -3"
+    code: "nug_turned = (nug \\1) * -3"
+    caption: "* -3 moves the copy down three steps."
+    dur: 1.4
+    hold: 1.2
+
+  - do: apply
+    copy: nug_turned
+    expr: "(nug \\1) * -3 | -1"
+    code: "nug_turned = (nug \\1) * -3 | -1"
+    caption: "| -1 is a negative time scale. It plays the copy backwards."
+    dur: 1.6
+    hold: 1.6
+
+  - do: link
+    copy: nug_turned
+    caption: "The turned copy gives the last three notes of bar 2: F♯ A D."
+    dur: 1.8
+    hold: 1.4
+
+  - do: keylane
+    caption: "The pip is step -1, F. In the key lane's i~ key the seventh is raised unless the line falls, so it sounds F♯."
+    dur: 1.0
+    hold: 3.2
+
+  # ---- bar 3 ----
+  - do: score
+    bars: 4
+    view: all
+    code: ""
+    caption: "Bars 3 and 4 are made from nug as well."
+    dur: 1.8
+    hold: 1.4
+
+  - do: copy
+    from: nug
+    copy: br
+    label: nugb
+    code: "nugb = nug"
+    caption: "Make a copy of nug for bar 3."
+    dur: 1.6
+    hold: 0.8
+
+  - do: apply
+    copy: br
+    expr: "nug * |-1"
+    code: "nugb = nug * |-1"
+    caption: "* |-1 adds 0 steps with a time scale of -1. It plays the copy backwards: [1,2,4,0]."
+    dur: 1.6
+    hold: 1.4
+
+  - do: apply
+    copy: br
+    expr: "(nug * |-1) ~ -1"
+    code: "nugb = (nug * |-1) ~ -1"
+    caption: "~ -1 rotates the pips by one place. The last pip comes to the front: [0,1,2,4]."
+    dur: 1.6
+    hold: 1.4
+
+  - do: apply
+    copy: br
+    expr: "(nug * |-1) ~ -1 @[@3 * -3]"
+    code: "nugb = (nug * |-1) ~ -1 @[@3 * -3]"
+    caption: "@3 * -3 moves pip 3 down three steps: [0,1,2,1]."
+    dur: 1.4
+    hold: 1.4
+
+  - do: apply
+    copy: br
+    expr: "nugb ., [-3]"
+    label: b
+    code: "b = nugb ., [-3]"
+    caption: "., [-3] puts a -3, the low D, after every pip."
+    dur: 1.8
+    hold: 1.4
+
+  - do: apply
+    copy: br
+    expr: "b @[@5 * [4,3]/]"
+    label: br
+    code: "br = b @[@5 * [4,3]/]"
+    caption: "@5 splits pip 5 into two sixteenths, 4 and 3 steps above it."
+    dur: 1.6
+    hold: 1.6
+
+  - do: link
+    copy: br
+    caption: "br is bar 3: G D A D B♭ A G A D."
+    dur: 2.6
+    hold: 1.4
+
+  # ---- bar 4 ----
+  - do: copy
+    from: br
+    copy: nugc
+    code: "nugc = br"
+    caption: "Make a copy of br for bar 4."
+    dur: 1.4
+    hold: 0.8
+
+  - do: apply
+    copy: nugc
+    expr: "br @[@1 * [0,3]/, @3 * [0,4]/, @7 * [0,-4]/]"
+    code: "nugc = br @[@1 * [0,3]/, @3 * [0,4]/, @7 * [0,-4]/]"
+    caption: "Three more @ entries split pips 1, 3 and 7 into pairs of sixteenths."
+    dur: 1.8
+    hold: 1.8
+
+  - do: apply
+    copy: nugc
+    expr: "nugc"
+    code: "nugc = (br @[@1 * [0,3]/, @3 * [0,4]/, @7 * [0,-4]/]) \\1"
+    caption: "\\1 drops the last pip."
+    dur: 1.2
+    hold: 1.2
+
+  - do: link
+    copy: nugc
+    caption: "nugc is bar 4, up to its last eighth: G D G A D A B♭ A G A D."
+    dur: 2.8
+    hold: 1.6
+
+  - do: play
+    code: "ar, br, nugc"
+    caption: "Bars 1 to 4. The last two notes of bar 4 begin the next mot, d."
+    dur: 0.8
+    hold: 1.8

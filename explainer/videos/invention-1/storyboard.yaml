@@ -1,0 +1,180 @@
+# Invention No. 1 in C, BWV 772: how bars 1 and 2 of the right hand are built.
+# The rhythm is part of the derivation: the tail C is stretched by * |2 before
+# it is joined to the head.
+# Build:   node build.js videos/invention-1
+# Render:  node capture.js videos/invention-1
+
+title: "Crux: the subject of Invention No. 1 in C"
+size: [1920, 1080]
+fps: 30
+
+# From the "Invention 1 in C" program in the library, core figures only.
+# S2 is a new name for (S \ 1) * 4, so the notes of bar 2 have a slot.
+program: |
+  // #pitchRegime Major
+  // #quanta 16n
+  // #keyLane 1 I
+  P = 3
+  A = [0 -> P]
+  b1 = [P -> 2]
+  B = b1 z (b1 * -2)
+  T = A, B \ -1
+  up = (A \ 1) ^ 2
+  ped = (A \ 2) ^ 0 * P
+  C = (up z ped) * [P + 1] @ [@-1 j | /2]
+  S = T, C * |2
+  S2 = (S \ 1) * 4
+
+score: "[r], S, S2"
+bars: 2
+through: [S]
+scoreWidth: 1700
+
+root: A
+copies:
+  T: { color: "#c8742b" }
+  C: { color: "#2b8a8a" }
+  S2: { color: "#3f6fb5" }
+
+steps: [-1, 11]
+view: [0, 18]
+eighth: 0.36
+
+beats:
+  # ---- the head, T ----
+  - do: show
+    copy: T
+    expr: A
+    code: "A = [0 -> P]        // P = 3"
+    caption: "A runs up from 0 to P: four sixteenths, C D E F."
+    dur: 1.2
+    hold: 2.6
+
+  - do: score
+    caption: "Bars 1 and 2 of Invention No. 1 in C, BWV 772, right hand."
+    dur: 1.0
+    hold: 2.0
+
+  - do: apply
+    copy: T
+    expr: "A, b1"
+    code: "b1 = [P -> 2]"
+    caption: "b1 runs down from P to 2: [3,2]."
+    dur: 1.4
+    hold: 1.4
+
+  - do: apply
+    copy: T
+    expr: "A, b1 z (b1 * -2)"
+    code: "B = b1 z (b1 * -2)"
+    caption: "b1 * -2 is the same pair two steps lower. z zips the two pairs: [3,1,2,0]."
+    dur: 1.8
+    hold: 1.8
+
+  - do: apply
+    copy: T
+    expr: "T"
+    code: "T = A, B \\ -1"
+    caption: "B \\ -1 drops B's first pip. T is the head of the subject, in sixteenths."
+    dur: 1.4
+    hold: 1.4
+
+  - do: link
+    copy: T
+    caption: "T gives C D E F D E C, after a sixteenth rest."
+    dur: 2.4
+    hold: 1.4
+
+  # ---- the tail, C ----
+  - do: show
+    copy: C
+    expr: "A \\ 1"
+    code: "A \\ 1"
+    caption: "The tail starts again from A, without its last pip."
+    dur: 1.2
+    hold: 1.2
+
+  - do: apply
+    copy: C
+    expr: "(A \\ 1) ^ 2"
+    code: "up = (A \\ 1) ^ 2"
+    caption: "^ 2 doubles every step: [0,2,4]."
+    dur: 1.6
+    hold: 1.4
+
+  - do: apply
+    copy: C
+    expr: "up z ped"
+    code: "up z ped          // ped = (A \\ 2) ^ 0 * P"
+    caption: "ped is the first two pips of A, flattened by ^ 0 and raised by P: [3,3]. z zips it into up."
+    dur: 1.8
+    hold: 2.2
+
+  - do: apply
+    copy: C
+    expr: "(up z ped) * [P + 1]"
+    code: "(up z ped) * [P + 1]"
+    caption: "* [P + 1] raises it four steps: G C B C D."
+    dur: 1.4
+    hold: 1.2
+
+  - do: apply
+    copy: C
+    expr: "C"
+    code: "C = (up z ped) * [P + 1] @ [@-1 j | /2]"
+    caption: "@-1 j | /2 jams a time scale of 1/2 onto the last pip. It becomes half as long."
+    dur: 1.4
+    hold: 1.6
+
+  - do: apply
+    copy: C
+    expr: "C * |2"
+    code: "S = T, C * |2"
+    caption: "* |2 doubles every time scale. The tail moves in eighths, half the speed of the head."
+    dur: 2.0
+    hold: 2.0
+
+  - do: link
+    copy: C
+    caption: "The tail gives G C B C, and a D that begins bar 2."
+    dur: 2.0
+    hold: 1.4
+
+  # ---- bar 2 ----
+  - do: copy
+    from: [T, C]
+    copy: S2
+    expr: S
+    view: all
+    code: "S2 = S"
+    caption: "Bar 2 starts from the whole subject, S."
+    dur: 2.0
+    hold: 1.0
+
+  - do: apply
+    copy: S2
+    expr: "S \\ 1"
+    code: "S2 = S \\ 1"
+    caption: "\\ 1 drops its last pip, the D."
+    dur: 1.2
+    hold: 1.2
+
+  - do: apply
+    copy: S2
+    expr: "(S \\ 1) * 4"
+    code: "S2 = (S \\ 1) * 4"
+    caption: "* 4 raises it four steps, a fifth. The subject is now on G."
+    dur: 1.6
+    hold: 1.4
+
+  - do: link
+    copy: S2
+    caption: "Bar 2: G A B C A B G, then D G F G."
+    dur: 2.6
+    hold: 1.4
+
+  - do: play
+    code: "[r], S, (S \\ 1) * 4"
+    caption: "Bars 1 and 2: the subject, then the subject without its last note, a fifth higher."
+    dur: 0.8
+    hold: 1.8

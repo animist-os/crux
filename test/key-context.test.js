@@ -165,3 +165,8 @@ test('key contexts: cost', () => {
   assert.equal(programBits('[0] k [I | 2, bVI, ii~, r]').breakdown.keys, 15);
   assert.equal(programBits('[0] k c').breakdown.operators, 8);
 });
+
+test('applyKeyLane: fractional steps are rounded as Golden rounds them (nearest, .5 down)', () => {
+  const code = '// #keyLane 1 I\n[0,4,2,1] ^ (0.49), [0.5, 1.5, -0.5, 2.51]';
+  assert.deepEqual(applyKeyLane(code)[0].map(p => p.step), [0, 2, 1, 0, 0, 1, -1, 3]);
+});

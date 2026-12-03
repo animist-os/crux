@@ -1,0 +1,296 @@
+# Invention No. 14 in B-flat, BWV 785: the subject, bars 1 to 3 of the right hand.
+# The rhythm is part of the material from the start: the turn is made fast by
+# || [1/8], and .j sets new durations in the middle of a derivation.
+# Build:   node build.js videos/invention-14
+# Render:  node capture.js videos/invention-14
+
+title: "Crux: the subject of Invention No. 14 in B-flat"
+size: [1920, 1080]
+fps: 30
+
+# From the "Invention 14 in B-flat" program in the library. Changes for the video:
+# h is a new name for the turn before || [1/8]; each part of S has its own name
+# (A4, Tl, X6, T93) so it gets its own slot; the tonic is B-flat 4 (70), which
+# the library program reaches with #tonic 10, #octave and * [7] on the right hand.
+program: |
+  // #pitchRegime Major
+  // #tonic 70
+  // #quanta 4n
+  // #keyLane 1 I, 1:4 IV, 3 I
+  h  = [0, 1, 2, 1, 0 | 2]
+  H  = h || [1/8]
+  tt = [4, 2, 7, 4] || [1/4]
+  T9 = H, tt
+  T  = T9, [2 | 1/4]
+  Hi = H m [0]
+  th = (H \ 2) ^ 2 .j [|1/4]
+  A  = Hi, ((tt \ 1) ^ -1), ((H \ -3) * -6 .j [|1/4])
+  XT = ((th * 5) z (th * 3)) \ 1
+  X  = H, XT
+  Y  = Hi, (XT ^ -1 * 1)
+  A4 = A * [4]
+  Tl = T * [-4]
+  X6 = X * [-6]
+  T93 = T9 * [-3]
+  S  = T, A4, Tl, Y, X6, T93
+
+score: "[r | 1/4], S"
+bars: 3
+through: [S]
+scoreWidth: 1720
+scoreSpacing: [0.06, 0.35]
+
+root: h
+gap: 0.5
+copies:
+  T:   { color: "#c8742b", width: 2 }
+  A4:  { color: "#2b8a8a" }
+  Tl:  { color: "#7a4fb0" }
+  Y:   { color: "#3f6fb5" }
+  X6:  { color: "#b0476a" }
+  T93: { color: "#6b8e23" }
+
+steps: [-8, 9]
+view: [0, 6.5]
+eighth: 0.5
+
+beats:
+  # ---- the theme, T ----
+  - do: show
+    copy: T
+    expr: h
+    code: "h = [0, 1, 2, 1, 0 | 2]"
+    caption: "A turn: up two steps and back down. The last pip is twice as long."
+    dur: 1.2
+    hold: 2.6
+
+  - do: score
+    caption: "Bars 1 to 3 of Invention No. 14 in B-flat, BWV 785, right hand."
+    dur: 1.0
+    hold: 2.0
+
+  - do: apply
+    copy: T
+    expr: H
+    view: [0, 4.6]
+    code: "H = h || [1/8]"
+    caption: "|| [1/8] scales every time scale by 1/8. The turn becomes four thirty-seconds and a sixteenth."
+    dur: 2.0
+    hold: 1.8
+
+  - do: apply
+    copy: T
+    expr: "H, tt"
+    code: "tt = [4, 2, 7, 4] || [1/4]"
+    caption: "tt is a broken chord in sixteenths: F D B♭ F."
+    dur: 1.6
+    hold: 1.4
+
+  - do: apply
+    copy: T
+    expr: T
+    code: "T = H, tt, [2 | 1/4]"
+    caption: "A D closes the theme."
+    dur: 1.0
+    hold: 1.0
+
+  - do: link
+    copy: T
+    caption: "The theme, after a sixteenth rest: B♭ C D C B♭, F D B♭ F D."
+    dur: 2.6
+    hold: 1.4
+
+  # ---- the inversion, A4 ----
+  - do: copy
+    from: T
+    copy: A4
+    expr: T
+    view: [0, 7.4]
+    code: "A = T"
+    caption: "The inversion starts from a copy of the theme."
+    dur: 1.6
+    hold: 0.8
+
+  - do: apply
+    copy: A4
+    expr: "Hi, tt"
+    code: "Hi = H m [0]"
+    caption: "m [0] mirrors the turn around step 0. The last D is dropped."
+    dur: 1.6
+    hold: 1.4
+
+  - do: apply
+    copy: A4
+    expr: "Hi, (tt \\ 1) ^ -1"
+    code: "A = Hi, (tt \\ 1) ^ -1, …"
+    caption: "\\ 1 drops the chord's last note, and ^ -1 turns the rest upside down."
+    dur: 1.6
+    hold: 1.4
+
+  - do: apply
+    copy: A4
+    expr: "Hi, (tt \\ 1) ^ -1, (H \\ -3) * -6"
+    code: "A = Hi, (tt \\ 1) ^ -1, (H \\ -3) * -6"
+    caption: "H \\ -3 keeps the turn's last two pips. * -6 moves them down six steps."
+    dur: 1.4
+    hold: 1.2
+
+  - do: apply
+    copy: A4
+    expr: A
+    code: "A = Hi, (tt \\ 1) ^ -1, (H \\ -3) * -6 .j [|1/4]"
+    caption: ".j [|1/4] jams new time scales onto those two pips: both become sixteenths."
+    dur: 1.6
+    hold: 1.6
+
+  - do: apply
+    copy: A4
+    expr: A4
+    code: "A4 = A * [4]"
+    caption: "* [4] moves the inversion up four steps, to F."
+    dur: 1.4
+    hold: 1.0
+
+  - do: link
+    copy: A4
+    caption: "The inversion: F E♭ D E♭ F, B♭ D F, A♭ G."
+    dur: 2.6
+    hold: 1.4
+
+  # ---- the theme, lower, Tl ----
+  - do: copy
+    from: T
+    copy: Tl
+    expr: T
+    view: [0, 10]
+    code: "Tl = T"
+    caption: "The theme again."
+    dur: 1.6
+    hold: 0.6
+
+  - do: apply
+    copy: Tl
+    expr: Tl
+    code: "Tl = T * [-4]"
+    caption: "* [-4] moves it down four steps, to E♭."
+    dur: 1.4
+    hold: 1.0
+
+  - do: link
+    copy: Tl
+    caption: "The theme on E♭."
+    dur: 2.4
+    hold: 1.2
+
+  # ---- the thirds and Y ----
+  - do: show
+    copy: Y
+    expr: "Hi, (H \\ 2) ^ 2"
+    view: all
+    code: "Hi, (H \\ 2) ^ 2"
+    caption: "Y starts with the mirrored turn. Then H \\ 2 keeps its first three pips, and ^ 2 doubles their steps: thirds."
+    dur: 1.8
+    hold: 2.2
+
+  - do: apply
+    copy: Y
+    expr: "Hi, th"
+    code: "th = (H \\ 2) ^ 2 .j [|1/4]"
+    caption: ".j [|1/4] slows the thirds to sixteenths."
+    dur: 1.6
+    hold: 1.4
+
+  - do: apply
+    copy: Y
+    expr: "Hi, (th * 5) z (th * 3)"
+    code: "(th * 5) z (th * 3)"
+    caption: "Two copies of the thirds, five and three steps up, zipped together."
+    dur: 1.8
+    hold: 1.6
+
+  - do: apply
+    copy: Y
+    expr: "Hi, XT"
+    code: "XT = ((th * 5) z (th * 3)) \\ 1"
+    caption: "\\ 1 drops the last pip."
+    dur: 1.2
+    hold: 1.0
+
+  - do: apply
+    copy: Y
+    expr: Y
+    code: "Y = Hi, (XT ^ -1 * 1)"
+    caption: "^ -1 turns the thirds upside down, and * 1 lifts them a step."
+    dur: 1.8
+    hold: 1.4
+
+  - do: link
+    copy: Y
+    caption: "Y: the mirrored turn, then falling thirds."
+    dur: 2.4
+    hold: 1.2
+
+  # ---- X6 and T93 ----
+  - do: show
+    copy: X6
+    expr: X
+    code: "X = H, XT"
+    caption: "X is the turn and the rising thirds, not inverted."
+    dur: 1.4
+    hold: 1.2
+
+  - do: apply
+    copy: X6
+    expr: X6
+    code: "X6 = X * [-6]"
+    caption: "* [-6] moves it down six steps."
+    dur: 1.4
+    hold: 1.0
+
+  - do: link
+    copy: X6
+    caption: "X, on C."
+    dur: 2.2
+    hold: 1.0
+
+  - do: copy
+    from: T
+    copy: T93
+    expr: T
+    code: "T93 = T"
+    caption: "The theme once more."
+    dur: 1.6
+    hold: 0.6
+
+  - do: apply
+    copy: T93
+    expr: T9
+    code: "T93 = T9"
+    caption: "T9 is the theme without its last note."
+    dur: 1.0
+    hold: 0.8
+
+  - do: apply
+    copy: T93
+    expr: T93
+    code: "T93 = T9 * [-3]"
+    caption: "* [-3] moves it down three steps, to G."
+    dur: 1.4
+    hold: 1.0
+
+  - do: link
+    copy: T93
+    caption: "The subject ends on the theme in G, without its last note."
+    dur: 2.2
+    hold: 1.2
+
+  - do: keylane
+    caption: "The key lane moves to IV, E♭, at beat 4 of bar 1. Its A♭s are the notes the lane changes."
+    dur: 1.0
+    hold: 3.0
+
+  - do: play
+    code: "S = T, A4, Tl, Y, X6, T93"
+    caption: "The subject: six figures, all made from one turn and one broken chord."
+    dur: 0.8
+    hold: 1.8

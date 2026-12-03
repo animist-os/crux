@@ -344,7 +344,8 @@ node tools/key-lane.js examples/bach-bwv578.keylane.crux --compare test/fixtures
 
 The tool reads the home scale from `#pitchRegime` (Major, Minor,
 HarmonicMinor, MelodicMinor). `--semitones` prints and compares semitones
-above the tonic.
+above the tonic. Fractional steps (for example from `^ 0.49`) are rounded as
+Golden rounds them: to the nearest step, with .5 going down.
 
 The core is written twice, in that tool and in `golden_crux_keylane.js`, as
 the same block of text. Keep them the same. One test compares the two.

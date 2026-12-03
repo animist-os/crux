@@ -1,0 +1,60 @@
+html, body { margin: 0; background: #2a2724; }
+#stage { position: relative; overflow: hidden; background: #f7f4ee; font-family: "Helvetica Neue", Helvetica, Arial, "DejaVu Sans", sans-serif; }
+#score { position: absolute; }
+#score svg { width: 100%; height: auto; display: block; }
+#overlay { position: absolute; left: 0; top: 0; }
+#ui { display: none; gap: 12px; align-items: center; padding: 10px 16px; color: #ddd; font: 14px sans-serif; }
+#ui input { flex: 1; }
+
+.grid .row { stroke: #e2dccf; stroke-width: 1.5; }
+.grid .tonic { stroke: #bfb6a4; stroke-width: 2.5; }
+.grid .step { font-size: 22px; fill: #8c8374; text-anchor: end; font-variant-numeric: tabular-nums; }
+.grid .stepname { font-size: 22px; fill: #b3aa9a; text-anchor: start; }
+.grid .axis { font-size: 18px; fill: #b3aa9a; text-anchor: end; letter-spacing: 0.08em; text-transform: uppercase; }
+
+.title { font-size: 24px; fill: #8c8374; letter-spacing: 0.02em; }
+.code { font-family: Menlo, "DejaVu Sans Mono", monospace; font-size: 40px; fill: #222; }
+.caption { font-size: 30px; fill: #4a443b; }
+.copylabel { font-family: Menlo, "DejaVu Sans Mono", monospace; font-size: 26px; text-anchor: middle; }
+
+.pip { stroke: rgba(0,0,0,0.18); stroke-width: 1.5; }
+.ring { fill: none; stroke: #222; stroke-width: 3; stroke-dasharray: 8 6; }
+.glow { stroke: none; }
+.guide { stroke-width: 4; stroke-dasharray: 14 8; }
+.link { stroke-width: 2.5; opacity: 0.7; }
+.mark { fill: none; stroke: #b0322b; stroke-width: 3; }
+.marktext { font-size: 24px; fill: #b0322b; text-anchor: middle; }
+.sharp { font-size: 34px; fill: #b0322b; font-weight: bold; }
+.playglow { opacity: 0.3; }
+.ghost { fill: none; stroke-width: 3; stroke-dasharray: 7 5; }
+.pip.rest { fill: none !important; stroke: #8c8374; stroke-width: 2.5; stroke-dasharray: 6 5; }
+
+/* assembly mode */
+.lane { fill: rgba(0,0,0,0.025); }
+.grid .lanename { font-size: 22px; fill: #8c8374; text-anchor: end; }
+.barline { stroke: #d9d3c7; stroke-width: 1.5; }
+.barnum { font-size: 15px; fill: #b3aa9a; }
+.figlabel { font-family: Menlo, "DejaVu Sans Mono", monospace; font-size: 15px; }
+.pipglow { opacity: 0.35; }
+.playhead { stroke: #b0322b; stroke-width: 2; opacity: 0.7; }
+
+/* process mode */
+.progline { font-family: Menlo, "DejaVu Sans Mono", monospace; font-size: 32px; fill: #222; white-space: pre; }
+.status { font-size: 28px; fill: #4a443b; }
+.caption2 { font-size: 28px; fill: #8c8374; }
+.dialring { fill: none; stroke: #d9d3c7; stroke-width: 3; }
+.dialdot { fill: #b3aa9a; }
+.dialrest { fill: none; stroke: #b3aa9a; stroke-width: 2; }
+.diallabel { font-size: 24px; fill: #6b6357; text-anchor: middle; }
+.pointer { stroke-width: 4; }
+.pointerdot { stroke: #fff; stroke-width: 3; }
+.wedge { opacity: 0.12; }
+.offset { font-size: 64px; fill: #222; text-anchor: middle; font-variant-numeric: tabular-nums; }
+.offsetsub { font-size: 20px; fill: #8c8374; text-anchor: middle; }
+.pip.on { stroke: #222; stroke-width: 2; }
+.cyclemark { stroke-width: 2; opacity: 0.5; stroke-dasharray: 4 4; }
+.scoreglow { opacity: 0.35; }
+.lanelabel { font-size: 22px; fill: #8c8374; }
+/* process mode: larger captions than the other modes */
+.mode-process .caption { font-size: 36px; }
+.mode-process .title { font-size: 48px; fill: #5e574c; letter-spacing: 0.01em; }

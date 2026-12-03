@@ -1,0 +1,104 @@
+# Lift a rhythm off one line and give it to another.
+# From the "Lift a Rhythm" tutorial in the library: T ^ [0] keeps T's durations
+# on step 0, and . (cog-add) puts new steps on that rhythm.
+# Build:   node build.js videos/lift-a-rhythm
+# Render:  node capture.js videos/lift-a-rhythm
+
+title: "Crux: lifting a rhythm"
+size: [1920, 1080]
+fps: 30
+
+# M is a new name for [5, 6, 7, 4, 3] . R, so its notes have a slot.
+program: |
+  // #pitchRegime Major
+  // #keyLane 1 I
+  T = [0 | 2, 1, 2, 4 | 2, 2 | 2]
+  R = T ^ [0]
+  M = [5, 6, 7, 4, 3] . R
+
+score: "T, M"
+bars: 2
+scoreWidth: 1300
+scoreDim: 0          # bars not yet revealed are hidden, so bar 2 does not give the rhythm away
+
+root: T
+copies:
+  T: { color: "#c8742b" }
+  R: { color: "#8c8374" }
+  M: { color: "#3f6fb5" }
+
+steps: [-1, 8]
+eighth: 0.42
+
+beats:
+  - do: show
+    copy: T
+    expr: T
+    code: "T = [0 | 2, 1, 2, 4 | 2, 2 | 2]"
+    caption: "T is a short line with its own rhythm: a quarter, two eighths, two quarters."
+    dur: 1.2
+    hold: 2.6
+
+  - do: score
+    bars: 1
+    caption: "As notation: T is bar 1."
+    dur: 1.0
+    hold: 1.8
+
+  - do: link
+    copy: T
+    tempo: true
+    caption: "T plays C D E G E, in its own rhythm."
+    hold: 1.4
+
+  - do: copy
+    from: T
+    copy: R
+    code: "R = T"
+    caption: "Make a copy of T."
+    dur: 1.4
+    hold: 0.8
+
+  - do: apply
+    copy: R
+    expr: "T ^ [0]"
+    code: "R = T ^ [0]"
+    caption: "^ [0] scales every step by 0. The steps are gone and the durations stay. R is T's rhythm."
+    dur: 1.8
+    hold: 2.2
+
+  - do: show
+    copy: M
+    expr: "[5, 6, 7, 4, 3]"
+    code: "[5, 6, 7, 4, 3]"
+    caption: "A new line: five pips, all the same length."
+    dur: 1.2
+    hold: 1.6
+
+  - do: sound
+    copy: M
+    caption: "On its own it plays five even eighths: A B C' G F."
+    dur: 0.6
+    hold: 1.2
+
+  - do: apply
+    copy: M
+    expr: M
+    code: "M = [5, 6, 7, 4, 3] . R"
+    highlight: R
+    caption: ". adds R to the line, pip by pip. Each pip takes the duration of its partner in R."
+    dur: 2.2
+    hold: 2.2
+
+  - do: link
+    copy: M
+    tempo: true
+    reveal: 2
+    caption: "Now the same notes play in the rhythm of T. M is bar 2."
+    hold: 1.6
+
+  - do: play
+    code: "T, M"
+    caption: "Two lines, one rhythm."
+    dur: 0.8
+    hold: 1.6

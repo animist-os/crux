@@ -1,0 +1,50 @@
+# Steve Reich, Clapping Music (1972): the whole piece from three lines of Crux.
+# Build:   node build.js videos/clapping-music
+# Render:  node capture.js videos/clapping-music
+
+mode: process
+title: "Crux: Clapping Music (Steve Reich, 1972)"
+size: [1920, 1080]
+fps: 30
+
+# The "Clapping Pattern" program from the library, without the last clap the two
+# players share (it is in the score, but it confuses the notation here) and
+# without * [4], and with the pattern repeated four times instead of two, closer
+# to the score. The tonic only places the notes on the staff. soundShift moves a
+# clapper's sound, not its notes (bright for one, dark for the other); pan places
+# them left and right.
+program: |
+  // #quanta 8n
+  // #bpm 140
+  // #tonic 71
+  // #meter 12/8
+  clapping = [0,0,0,r,0,0,r,0,r,0,0,r] : 4
+  clapping : 13
+  !
+  clapping ~ [0 -> 12]
+
+pattern: clapping
+cycle: 12
+keyFifths: 0
+dialLabels: ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12"]
+
+voices:
+  - { name: Clapper 1, color: "#c8742b", instrument: clap, plays: "the pattern, unchanged", soundShift: 12, pan: -0.7 }
+  - { name: Clapper 2, color: "#3f6fb5", instrument: clap, plays: "the pattern, rotated", soundShift: -10, pan: 0.7 }
+
+viewEighths: 36
+scoreWidth: 800
+
+intro:
+  - highlight: ["*out"]
+    caption: "Clapper 1 plays it thirteen times.\n~ [0 -> 12] makes thirteen copies, rotated by 0 to 12 places."
+    dur: 1
+    hold: 4.5
+  - caption: "These three lines make all {notes} claps."
+    dur: 1
+    hold: 3.5
+
+captions:
+  - { at: 0, text: "In unison." }
+  - { at: 48, text: "Each copy starts one place later in the pattern: the second clapper jumps ahead." }
+  - { at: 576, text: "Twelve places on, the pattern is back in unison." }

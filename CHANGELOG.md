@@ -9,6 +9,25 @@ Bump the version for any change a host can notice: grammar, evaluation, the
 `golden.*` API, or directives. Patch for fixes, minor for additions, major for
 changes that can break existing programs or hosts.
 
+## 8.1.0 (2026-12-03)
+
+New: pick, `X p I`. For each pip of I in order, it takes the pip of X at
+that index. No program that parsed before changes: `X p Y` was a parse error
+since 5.0.0. All 285 programs in `examples/` and `corpus/` give the same pips.
+See `docs/plans/pick-operator.md`.
+
+- The index is the step of the I pip, cut toward zero. Negative counts from
+  the end. An index outside X is skipped.
+- The order follows I, and an index can repeat: `toon p [7 -> 0]` reverses
+  an 8-pip mot, `toon p [0, 2, 4, 6]` takes every other pip.
+- The I pip's timeScale multiplies the picked pip's duration. Its sign is
+  ignored. A rest in I gives a rest of its duration.
+- The picked pip keeps its step, tag, diad and key. There is no cog form.
+- `p` is lexical, like `k` and `z`: `pip`, `pluck` and `p2` are names. A name
+  `p` still works as an operand.
+- Trace: `p` is exact. Each picked pip has a `p` frame with its index, so a
+  definition picked from a theme folds onto the theme.
+
 ## 8.0.0 (2026-12-03)
 
 Breaking, in a small way. `s` now does what `*` does with a run of steps on

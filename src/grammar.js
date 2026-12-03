@@ -77,6 +77,7 @@ export const g = ohm.grammar(String.raw`
       | MulExpr "m" PostfixExpr   -- mirror      // removed in 7.0: parses only to give an error
       | MulExpr "l" PostfixExpr   -- lens
       | MulExpr "f" PostfixExpr   -- fold
+      | MulExpr pickOp PostfixExpr -- pick
       | MulExpr "*" PostfixExpr  -- mul
       | MulExpr "^" PostfixExpr  -- expand
       | MulExpr "." PostfixExpr  -- dot
@@ -373,6 +374,10 @@ export const g = ohm.grammar(String.raw`
 
     // The zip operator letter. Lexical, so "zeta" stays a name.
     zipOp = "z" ~(alnum | "_")
+
+    // Pick: X p I takes the pips of X at the indices in I. Lexical, so
+    // "pluck", "pip" and "p2" stay names.
+    pickOp = "p" ~(alnum | "_")
 
     // Steps: A s k plays A transposed by 0, 1, ... k. k is a distance, not a
     // target. Before 6.0 this was ->, which inside a mot is a range to a

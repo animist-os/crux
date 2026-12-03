@@ -23,6 +23,7 @@
 - Lens: `l` (fan), `.l` (cog) — sliding window emission.
 - Tie: `t` (postfix unary), `.t` (cog) — `t` merges adjacent equal-step pips; `.t` uses mask.
 - Fold: `f` (fan) — the mot followed by its reverse, transposed by each RHS value.
+- Pick: `p` — `X p I` takes the pips of X at the indices in I, in I's order. Negative counts from the end, out of range is skipped, a rest in I is a rest. (Since 8.1.)
 - At-index: `@`. Apply operators at given positions only: `X @ [@2 * -7, @-1 j 7, @1..3 ^ -1 * 4]`. Each entry is `@index` or `@first..last` (inclusive, negative from the end), then one or more operators with their arguments. An entry with no operator (`[@2 -7]`, the 3.x form) is a parse error.
 - Displace: `>` — shift a mot forward in time by prepending rest; negative values trim from front (anticipation).
 - Mot TimeScale: `||` — scale all pip durations in a mot by a factor.
@@ -72,6 +73,7 @@ Pips:
 | Tie (postfix) `t` | `[0, 0\|/2, 0\|/2, 1] t` | `[0\|2, 1]` |
 | Tie (cog) `.t` | `[0\|/2, 0\|/2, 0\|/2, 1] .t [1]` | `[0\|1.5, 1]` |
 | Fold (fan) `f` | `[0,1,2] f [0]` | `[0, 1, 2, 2, 1, 0]` |
+| Pick `p` | `[5, 6, 7, 8] p [3, 0, -2]` | `[8, 5, 7]` |
 | At-index `@` | `[0->5] @ [@2 * -7]` | `[0, 1, -5, 3, 4, 5]` |
 | At-index range `@` | `[0,1,2,3] @ [@1..2 ~ 1]` | `[0, 2, 1, 3]` |
 | At-index jam `@` | `[0\|2, 1] @ [@0 j 7]` | `[7\|2, 1]` |

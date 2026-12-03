@@ -1,6 +1,8 @@
 # Pick: take pips by index (`p`)
 
-Status: plan, 2026-12-03. Not built.
+Status: built in 8.1.0, 2026-12-03. Rules 4 and 6 confirmed by Andy. The
+example `toon p [-1 -> 0]` in the first draft was wrong: `[-1 -> 0]` is two
+pips. To reverse, use `[7 -> 0]` or `[-1 -> -8]`.
 
 ## Goal
 
@@ -22,7 +24,7 @@ toon = [2 -> -3 -> -1]           // [2, 1, 0, -1, -2, -3, -2, -1]
 toon p [4 -> 7]                  // [-2, -3, -2, -1]   (the same as toon \ -4)
 toon p [-4 -> -1]                // the same, counted from the end
 toon p [0, 2, 4, 6]              // [2, 0, -2, -2]     every other pip
-toon p [-1 -> 0]                 // toon reversed
+toon p [7 -> 0]                  // toon reversed
 toon p [0, 0, 7]                 // a pip can be taken more than once
 toon p [4 -> 7 | 2]              // [-2 | 2, -3 | 2, -2 | 2, -1 | 2]
 toon p [{0 -> 7}$]               // one pip, chosen once per run
@@ -48,7 +50,7 @@ Rules (decided with Andy, 2026-12-03, except where marked):
 7. **Random indices.** Curlies in I are evaluated as in any mot, with their
    usual flavours (`$`, `?`, seeds).
 8. **Inside `@` entries.** `p` is a binary operator, so it works in an entry:
-   `X @ [@2..5 p [-1 -> 0]]` reverses pips 2 to 5 in place.
+   `X @ [@2..5 p [-1 -> -4]]` reverses pips 2 to 5 in place.
 9. **No cog form.** `.p` is not added. A cog pick has no clear meaning that
    `p` does not already give.
 

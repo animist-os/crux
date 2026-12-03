@@ -280,6 +280,27 @@ A z B z C             -> [0, 1, 2, 0, 1, 2, 0, 1, 2]   (A, B, C as above)
 [4,5,6] f [2]          -> [4, 5, 6, 8, 7, 6]          // fold with transposition
 [0,1,2] f [0,1]        -> [0, 1, 2, 2, 1, 0, 3, 2, 1] // two folds (fan)
 ```
+   - `p` pick (since 8.1.0): `X p I` takes, for each pip of I in order, the pip of X at that index.
+     - The index is the step of the I pip, cut toward zero. A negative index counts from the end: -1 is the last pip.
+     - An index outside X is skipped. No error.
+     - An index can appear more than once, in any order. Ranges work as anywhere.
+     - The timeScale of the I pip multiplies the duration of the picked pip. Its sign is ignored.
+     - A rest in I gives a rest of its duration, so the picks keep time.
+     - The picked pip keeps its step, tag, diad and key.
+     - There is no cog form.
+     - Examples:
+```text
+toon = [2 -> -3 -> -1]       // [2, 1, 0, -1, -2, -3, -2, -1]
+toon p [4 -> 7]              -> [-2, -3, -2, -1]           // the same as toon \ -4
+toon p [-4 -> -1]            -> [-2, -3, -2, -1]           // counted from the end
+toon p [0, 2, 4, 6]          -> [2, 0, -2, -2]             // every other pip
+toon p [7 -> 0]              -> toon reversed
+toon p [0, 0, 7]             -> [2, 2, -1]
+toon p [4 -> 7 | 2]          -> [-2 | 2, -3 | 2, -2 | 2, -1 | 2]
+toon p [0, r, 2]             -> [2, r, 0]
+toon p [0, 9, 1]             -> [2, 1]                     // index 9 is skipped
+[0 -> 5] @ [@2..5 p [-1 -> -4]] -> [0, 1, 5, 4, 3, 2]     // reverse pips 2 to 5 in place
+```
    - `>` displace (shift a mot forward or backward in time):
      - Positive RHS step: prepend a rest with timeScale equal to the step value.
      - Negative RHS step: trim from the front by that many time units (anticipation).
@@ -446,7 +467,7 @@ _ .j R
 
 From highest to lowest binding:
 1. Postfix operators: drop (`\`), subdivide (`/`), zip (`z`), tie (`t`), repeat (`:`)
-2. Binary operators: `.*`, `.^`, `.->`, `.j`, `.l`, `.t`, `.,`, `.~`, `->`, `z`, `j`, `l`, `f`, `*`, `^`, `.`, `~`, `k`, `@`, `>`, `||` (all left-associative)
+2. Binary operators: `.*`, `.^`, `.s`, `.j`, `.l`, `.t`, `.,`, `.~`, `s`, `z`, `j`, `l`, `f`, `p`, `*`, `^`, `.`, `~`, `k`, `@`, `>`, `||` (all left-associative)
 3. Concatenation: `,` (left-associative)
 4. Assignment: `=`, `?=`, `:=`
 5. Section/voice separator: `!`, `!N` (top-level only)
@@ -657,17 +678,18 @@ Crux {
   MulExpr
     = MulExpr ".*" PostfixExpr     -- dotStar
     | MulExpr ".^" PostfixExpr     -- dotExpand
-    | MulExpr ".->" PostfixExpr    -- dotSteps
+    | MulExpr dotStepsOp PostfixExpr -- dotSteps   // .s
     | MulExpr ".j" PostfixExpr     -- dotJam
     | MulExpr ".m" PostfixExpr     -- dotMirror  // removed in 7.0: parses only to give an error
     | MulExpr ".l" PostfixExpr     -- dotLens
     | MulExpr ".t" PostfixExpr     -- dotTie
     | MulExpr ".," PostfixExpr     -- dotZip
-    | MulExpr "->" PostfixExpr     -- steps
+    | MulExpr stepsOp PostfixExpr  -- steps      // s
     | MulExpr "j" PostfixExpr      -- jam
     | MulExpr "m" PostfixExpr      -- mirror     // removed in 7.0: parses only to give an error
     | MulExpr "l" PostfixExpr      -- lens
     | MulExpr "f" PostfixExpr      -- fold
+    | MulExpr pickOp PostfixExpr   -- pick       // p, lexical: "pip" is a name
     | MulExpr "*" PostfixExpr      -- mul
     | MulExpr "^" PostfixExpr      -- expand
     | MulExpr "." PostfixExpr      -- dot

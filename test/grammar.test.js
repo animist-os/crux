@@ -411,10 +411,11 @@ test('operator aliases were removed in 5.0.0', () => {
   assert.throws(() => evalToString('splay = *\n[0,1] splay [1,2,3]'));
 });
 
-test('c, g, r and p are not operators (removed in 5.0.0)', () => {
-  for (const op of ['c', 'g', 'r', 'p', '.c', '.g', '.r']) {
+test('c, g and r are not operators (removed in 5.0.0); p is pick since 8.1.0', () => {
+  for (const op of ['c', 'g', 'r', '.c', '.g', '.r', '.p']) {
     assert.throws(() => evalToString(`[0, 1, 2, 3] ${op} [1, 0]`), undefined, op);
   }
+  assert.equal(evalToString('[0, 1, 2, 3] p [1, 0]'), '[1, 0]');
 });
 
 test('examples/lens.crux: overlapping windows up, then back down', () => {
@@ -2169,4 +2170,63 @@ test('^ [-1] inverts, keeps both steps of a diad, and gives 0 (not -0)', () => {
   assert.equal(evalToString('[0, 2, 4] ^ [-1] . [2]'), '[2, 0, -2]');
   assert.equal(evalToString('[1 & 3, 2] ^ [-1]'), '[-1 & -3, -2]');
   assert.ok(Object.is(golden.crux_interp('[0] ^ [-1]').sections[0].values[0].step, 0));
+});
+
+// Pick (8.1.0): X p I takes the pips of X at the indices in I.
+const TOON = 'toon = [2 -> -3 -> -1]\n'; // [2, 1, 0, -1, -2, -3, -2, -1]
+
+test('p takes pips by index, in the order of I', () => {
+  assert.equal(evalToString(TOON + 'toon p [4 -> 7]'), '[-2, -3, -2, -1]');
+  assert.equal(evalToString(TOON + 'toon p [4 -> 7]'), evalToString(TOON + 'toon \\ -4'));
+  assert.equal(evalToString(TOON + 'toon p [-4 -> -1]'), '[-2, -3, -2, -1]');
+  assert.equal(evalToString(TOON + 'toon p [0, 2, 4, 6]'), '[2, 0, -2, -2]');
+  assert.equal(evalToString(TOON + 'toon p [7 -> 0]'), '[-1, -2, -3, -2, -1, 0, 1, 2]');
+  assert.equal(evalToString(TOON + 'toon p [-1 -> -8]'), '[-1, -2, -3, -2, -1, 0, 1, 2]');
+  assert.equal(evalToString(TOON + 'toon p [0, 0, 7]'), '[2, 2, -1]');
+  assert.equal(evalToString('[0, 1, 2] p 1'), '[1]');
+});
+
+test('p: out-of-range indices are skipped; empty operands give an empty mot', () => {
+  assert.equal(evalToString(TOON + 'toon p [0, 9, 1]'), '[2, 1]');
+  assert.equal(evalToString(TOON + 'toon p [-9]'), '[]');
+  assert.equal(evalToString('[] p [0]'), '[]');
+  assert.equal(evalToString('[0, 1] p []'), '[]');
+});
+
+test('p: fractional indices are cut toward zero', () => {
+  assert.equal(evalToString('[5, 6, 7] p [3/2, -1/2, -3/2]'), '[6, 5, 7]');
+});
+
+test('p: the I timeScale stretches the picked pip; its sign is ignored', () => {
+  assert.equal(evalToString(TOON + 'toon p [4 -> 7 | 2]'), '[-2 | 2, -3 | 2, -2 | 2, -1 | 2]');
+  assert.equal(evalToString('[0 | 2, 1] p [0 | 3, 1 | -1]'), '[0 | 6, 1]');
+});
+
+test('p: a rest in I gives a rest of its duration', () => {
+  assert.equal(evalToString(TOON + 'toon p [0, r, 2]'), '[2, r, 0]');
+  assert.equal(evalToString(TOON + 'toon p [0, r | 2]'), '[2, r | 2]');
+});
+
+test('p keeps tags, diads and keys of the picked pip', () => {
+  assert.equal(evalToString('[0 & 4, r | 2, 1] p [1, 0]'), '[r | 2, 0 & 4]');
+  const keyed = golden.crux_interp('([0, 1, 2] k [3]) p [2, 0]').sections[0].values;
+  const src = golden.crux_interp('[0, 1, 2] k [3]').sections[0].values;
+  assert.deepEqual(keyed.map(p => p.key), [src[2].key, src[0].key]);
+});
+
+test('p: curlies in I keep their flavours', () => {
+  const a = evalToString(TOON + 'toon p [{0 -> 7}$beef]');
+  assert.equal(a, evalToString(TOON + 'toon p [{0 -> 7}$beef]'));
+  assert.match(a, /^\[-?\d\]$/);
+});
+
+test('p works inside an @ entry', () => {
+  assert.equal(evalToString('[0 -> 5] @ [@2..5 p [-1 -> -4]]'), '[0, 1, 5, 4, 3, 2]');
+});
+
+test('p is lexical: names that start with p, and a name p, still parse', () => {
+  assert.equal(evalToString('pluck = [1]\npluck'), '[1]');
+  assert.equal(evalToString('pip = [1]\np2 = [2]\npip, p2'), '[1, 2]');
+  assert.equal(evalToString('p = [5, 6]\np p [1]'), '[6]');
+  assert.equal(evalToString('p = [5, 6]\n[0] * p'), '[5, 6]');
 });

@@ -26,7 +26,7 @@
 // evaluator shares between uses are never changed: a frame is added to a copy.
 import '../index.js';
 
-const EXACT = { FollowedBy: ',', Mul: '*', Expand: '^', RepeatByCount: ':', Dot: '.', MotTimeScaleOp: '||' };
+const EXACT = { FollowedBy: ',', Mul: '*', Expand: '^', RepeatByCount: ':', Dot: '.', MotTimeScaleOp: '||', PickOp: 'p' };
 const GENERIC = {
   JamOp: 'j', DotJam: '.j', DotExpand: '.^', RotateOp: '~', DotRotate: '.~', Steps: 's', DotSteps: '.s',
   Lens: 'l', DotLens: '.l', DotZip: '.,', ZipColumns: 'zip', ZipInfix: 'z',
@@ -102,6 +102,29 @@ function exactMap(name, node, out, cap) {
         if (k >= n) return null;
         const index = reverse ? m - 1 - j : j;
         put(k++, base.values[index], { copy: c, index, arg: { step: yi.step, ts: absTs }, reverse });
+      }
+    }
+    return k === n ? res : null;
+  }
+  if (name === 'PickOp') {
+    // Output pip k is the pip of x at the index that I[k] names. A rest made
+    // from I has no operand pip: a frame with exact: false, like other new pips.
+    const [x, y] = kids;
+    if (!x || !y) return null;
+    const pickIndex = golden._cruxInternals.pickIndex;
+    let k = 0;
+    for (const r of y.values) {
+      const index = pickIndex(r, x.values.length);
+      if (index === -1) continue;
+      if (k >= n) return null;
+      if (index === null) {
+        const p = out.values[k];
+        res[k++] = clonePip(p, {
+          kind: 'op', op, app, exact: false, kept: false, copy: 0, index: -1, arg: null,
+          out: { step: p.step, ts: p.timeScale }, next: null,
+        });
+      } else {
+        put(k++, x.values[index], { copy: 0, index, arg: { step: 0, ts: Math.abs(r.timeScale) } });
       }
     }
     return k === n ? res : null;

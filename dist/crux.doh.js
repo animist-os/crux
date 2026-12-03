@@ -16,8 +16,8 @@
 // the result back here. See docs/crux-rebuild.md in the disrupterbox repo.
 //
 // Source:    crux/src/{grammar,index,decompose}.js, crux/src/fold/{trace,thematic,model}.js
-// Version:   8.0.0 (source 7dc8a4f8ba54)
-// Generated: 2026-12-03T22:01:12.549Z
+// Version:   8.1.0 (source 6a36ed0a38d7)
+// Generated: 2026-12-03T22:28:17.339Z
 // =============================================================================
 Doh.Module('crux', [
   'ohm',
@@ -102,6 +102,7 @@ const g = ohm.grammar(String.raw`
       | MulExpr "m" PostfixExpr   -- mirror      // removed in 7.0: parses only to give an error
       | MulExpr "l" PostfixExpr   -- lens
       | MulExpr "f" PostfixExpr   -- fold
+      | MulExpr pickOp PostfixExpr -- pick
       | MulExpr "*" PostfixExpr  -- mul
       | MulExpr "^" PostfixExpr  -- expand
       | MulExpr "." PostfixExpr  -- dot
@@ -399,6 +400,10 @@ const g = ohm.grammar(String.raw`
     // The zip operator letter. Lexical, so "zeta" stays a name.
     zipOp = "z" ~(alnum | "_")
 
+    // Pick: X p I takes the pips of X at the indices in I. Lexical, so
+    // "pluck", "pip" and "p2" stay names.
+    pickOp = "p" ~(alnum | "_")
+
     // Steps: A s k plays A transposed by 0, 1, ... k. k is a distance, not a
     // target. Before 6.0 this was ->, which inside a mot is a range to a
     // target; -> between mots now gives an error that names s.
@@ -658,6 +663,10 @@ const s = g.createSemantics().addOperation('parse', {
 
   MulExpr_fold(x, _f, y) {
     return new FoldOp(x.parse(), y.parse());
+  },
+
+  MulExpr_pick(x, _p, y) {
+    return new PickOp(x.parse(), y.parse());
   },
 
   MulExpr_dot(x, _dot, y) {
@@ -1396,6 +1405,7 @@ const repeatRewriteSem = g.createSemantics().addOperation('collectRepeatSuffixRe
   MulExpr_rotate(x, _op, y) { return [...x.collectRepeatSuffixRewrites(), ...y.collectRepeatSuffixRewrites()]; },
   MulExpr_dotRotate(x, _op, y) { return [...x.collectRepeatSuffixRewrites(), ...y.collectRepeatSuffixRewrites()]; },
   MulExpr_fold(x, _op, y) { return [...x.collectRepeatSuffixRewrites(), ...y.collectRepeatSuffixRewrites()]; },
+  MulExpr_pick(x, _op, y) { return [...x.collectRepeatSuffixRewrites(), ...y.collectRepeatSuffixRewrites()]; },
   MulExpr_key(x, _k, spec) { return [...x.collectRepeatSuffixRewrites(), ...spec.collectRepeatSuffixRewrites()]; },
   KeySpec_chromatic(_c) { return []; },
   KeySpec_path(_open, _entries, _close) { return []; },
@@ -1507,6 +1517,7 @@ const tsSemantics = g.createSemantics().addOperation('collectTs', {
   MulExpr_rotate(x, _op, y) { return [...x.collectTs(), ...y.collectTs()]; },
   MulExpr_dotRotate(x, _op, y) { return [...x.collectTs(), ...y.collectTs()]; },
   MulExpr_fold(x, _op, y) { return [...x.collectTs(), ...y.collectTs()]; },
+  MulExpr_pick(x, _op, y) { return [...x.collectTs(), ...y.collectTs()]; },
   MulExpr_key(x, _k, spec) { return [...x.collectTs(), ...spec.collectTs()]; },
   KeySpec_chromatic(_c) { return []; },
   KeySpec_path(_open, _entries, _close) { return []; },
@@ -2493,6 +2504,40 @@ class FoldOp {
       }
     }
 
+    return new Mot(out);
+  }
+}
+
+// Pick: X p I takes, for each pip of I in order, the pip of X at that index.
+// The index is the step of the I pip, cut toward zero; a negative index counts
+// from the end. An index outside X is skipped. The I pip's timeScale multiplies
+// the picked pip's (its sign is ignored: one pip reversed is the same pip). A
+// rest in I gives a rest of its duration. The picked pip keeps its step, tag,
+// diad and key.
+function pickIndex(r, n) {
+  if (r.tag === 'r') return null;
+  let i = Math.trunc(r.step);
+  if (i < 0) i += n;
+  return i >= 0 && i < n ? i : -1;
+}
+
+class PickOp {
+  constructor(x, y) {
+    this.x = x;
+    this.y = y;
+  }
+
+  eval(env) {
+    const left = requireMot(this.x.eval(env));
+    const right = requireMot(this.y.eval(env));
+    const n = left.values.length;
+    const out = [];
+    for (const r of right.values) {
+      const ts = Math.abs(r.timeScale);
+      const i = pickIndex(r, n);
+      if (i === null) out.push(new Pip(0, ts, 'r', r.sourcePos));
+      else if (i >= 0) out.push(left.values[i].mul(new Pip(0, ts)));
+    }
     return new Mot(out);
   }
 }
@@ -4574,6 +4619,7 @@ golden._cruxInternals = {
   FollowedBy, Mul, Expand, RepeatByCount, Dot, MotTimeScaleOp,
   JamOp, DotJam, DotExpand, RotateOp, DotRotate, Steps, DotSteps,
   Lens, DotLens, DotZip, ZipColumns, ZipInfix, FoldOp, DisplaceOp, Subdivide,
+  PickOp, pickIndex,
   TieOp, DotTie, AtIndexOp, DropTransform, KeyOp,
   // Number of at-index entries being evaluated: inside one, the trace adds no frames.
   atEntryDepth: () => _atTargets.length,
@@ -4731,9 +4777,9 @@ golden.findAllPipsWithPositions = function(source) {
 
 
 // === Version (stamped by crux/build.js from crux/package.json) ===
-golden.cruxVersion = "8.0.0";
-golden.cruxBuiltAt = "2026-12-03T22:01:12.549Z";
-golden.cruxSourceHash = "7dc8a4f8ba54";
+golden.cruxVersion = "8.1.0";
+golden.cruxBuiltAt = "2026-12-03T22:28:17.339Z";
+golden.cruxSourceHash = "6a36ed0a38d7";
 
 // === Decomposition Engine ===
 // Crux Decomposition Engine
@@ -5982,7 +6028,7 @@ golden.decompose = function (input, options = {}) {
 // The trace works by wrapping the evaluator's methods for the length of one
 // call. crux_interp is not changed and does no extra work. Pips that the
 // evaluator shares between uses are never changed: a frame is added to a copy.
-const EXACT = { FollowedBy: ',', Mul: '*', Expand: '^', RepeatByCount: ':', Dot: '.', MotTimeScaleOp: '||' };
+const EXACT = { FollowedBy: ',', Mul: '*', Expand: '^', RepeatByCount: ':', Dot: '.', MotTimeScaleOp: '||', PickOp: 'p' };
 const GENERIC = {
   JamOp: 'j', DotJam: '.j', DotExpand: '.^', RotateOp: '~', DotRotate: '.~', Steps: 's', DotSteps: '.s',
   Lens: 'l', DotLens: '.l', DotZip: '.,', ZipColumns: 'zip', ZipInfix: 'z',
@@ -6058,6 +6104,29 @@ function exactMap(name, node, out, cap) {
         if (k >= n) return null;
         const index = reverse ? m - 1 - j : j;
         put(k++, base.values[index], { copy: c, index, arg: { step: yi.step, ts: absTs }, reverse });
+      }
+    }
+    return k === n ? res : null;
+  }
+  if (name === 'PickOp') {
+    // Output pip k is the pip of x at the index that I[k] names. A rest made
+    // from I has no operand pip: a frame with exact: false, like other new pips.
+    const [x, y] = kids;
+    if (!x || !y) return null;
+    const pickIndex = golden._cruxInternals.pickIndex;
+    let k = 0;
+    for (const r of y.values) {
+      const index = pickIndex(r, x.values.length);
+      if (index === -1) continue;
+      if (k >= n) return null;
+      if (index === null) {
+        const p = out.values[k];
+        res[k++] = clonePip(p, {
+          kind: 'op', op, app, exact: false, kept: false, copy: 0, index: -1, arg: null,
+          out: { step: p.step, ts: p.timeScale }, next: null,
+        });
+      } else {
+        put(k++, x.values[index], { copy: 0, index, arg: { step: 0, ts: Math.abs(r.timeScale) } });
       }
     }
     return k === n ? res : null;

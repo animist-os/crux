@@ -207,3 +207,25 @@ test('trace: unseeded random choice is flagged, seeded is not', () => {
   assert.equal(golden.crux_trace('[{1, 2, 3}]').unseededRandom, true);
   assert.equal(golden.crux_trace('[0, 1, 2]').unseededRandom, false);
 });
+
+test('trace: pick is exact and records the index it took', () => {
+  const v = golden.crux_trace('[5, 6, 7] p [2, r | 2, 0 | 3, 9]').sections[0].values;
+  assert.deepEqual(v.map(p => [p.tag ?? p.step, p.timeScale]), [[7, 1], ['r', 2], [5, 3]]);
+  const ops = v.map(p => frames(p).find(f => f.op === 'p'));
+  assert.deepEqual(ops.map(f => [f.exact, f.index]), [[true, 2], [false, -1], [true, 0]]);
+  assert.deepEqual(ops[0].arg, { step: 0, ts: 1 });
+  assert.deepEqual(ops[2].arg, { step: 0, ts: 3 });
+  assert.equal(chain(v[0]), 'lit@7 > p');
+  assert.equal(ops[0].app, ops[2].app);
+});
+
+test('trace: a definition picked from a theme folds onto the theme', async () => {
+  const { foldModel } = await import('../src/fold/model.js');
+  const src = ['// #core / toon', 'toon = [2 -> -3 -> -1]', 'turn = toon p [4 -> 7]', 'toon, turn'].join('\n');
+  const m = foldModel(golden.crux_trace(src));
+  assert.equal(m.stops.at(-1), 'toon');
+  assert.equal(m.counts.core.hidden, 0);
+  const turn = m.notes.slice(8);
+  assert.deepEqual(turn.map(n => [n.focus[0].kind, n.pos[9].t, n.pos[9].step]),
+    [['core', 4, -2], ['core', 5, -3], ['core', 6, -2], ['core', 7, -1]]);
+});

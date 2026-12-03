@@ -45,7 +45,7 @@ the host sets.
   expression statements are discarded.
 - **Names**: a single letter, or a letter or `_` followed by letters, digits or
   `_`. A bare `_` is reserved. An unknown name is an error. The letters
-  `f j k l m t z` are also operators (`m` only to give its removal error)
+  `f j k l m p s t z` are also operators (`m` only to give its removal error)
   and `r` is the rest, so prefer upper-case or longer names.
 - **Parenthesise operator expressions inside a concatenation**:
   `A, (B * [2]), C`.
@@ -112,6 +112,7 @@ then `,`, then assignment. When in doubt, add parentheses.
 | `\ -N` drop from the start | `[0, 1, 2, 3] \ -1` | `[1, 2, 3]` |
 | `l` lens (sliding window) | `[0 -> 5] l [3]` | `[0, 1, 2, 1, 2, 3, 2, 3, 4, 3, 4, 5]` |
 | `f` fold (palindrome) | `[0, 1, 2] f [0]` | `[0, 1, 2, 2, 1, 0]` |
+| `p` pick by index | `[5, 6, 7, 8] p [3, 0, -2]` | `[8, 5, 7]` |
 | `s` steps (k is a distance) | `[0, 3] s [2]` | `[0, 3, 1, 4, 2, 5]` |
 | `s` is `*` with a run | `[0, 1] s [2 \| -1]` | `[1, 0, 2, 1, 3, 2]` |
 | `j` jam (replace) | `[0, 1, 2, 3] j [0, 7]` | `[0, 0, 0, 0, 7, 7, 7, 7]` |
@@ -134,8 +135,11 @@ Facts worth remembering:
   is A upside down about step c. `m` (mirror) was removed in 7.0.0; it is an
   error, and `tools/migrate-mirror.js` rewrites old programs.
 - A slice is two drops: `(A \ -a) \ b` keeps A without its first a and last
-  b pips. `toon \ -4` is toon without its first four pips. To remove pips in
-  the middle, use `@` (`A @ [@2..3 * []]`), or define the fragment by itself.
+  b pips. `toon \ -4` is toon without its first four pips. Pick does the same
+  by index: `toon p [4 -> 7]`. It also takes every other pip (`[0, 2, 4]`),
+  reverses (`A p [-1 -> -8]` for 8 pips) and reorders. An index outside A is
+  skipped, a rest in the index mot is a rest. To remove pips in the middle,
+  use `@` (`A @ [@2..3 * []]`), or define the fragment by itself.
 - A rhythm can be kept apart from pitches: `R = T ^ [0]` gives T's durations
   on step 0, and `[5, 6, 7] . R` puts new pitches on that rhythm.
 - `@` edits pips in place. Each entry is `@index` or `@first..last`, then one
@@ -273,7 +277,9 @@ a new pip from nothing the trace can follow.
 - `index` is the pip's place in the operand (op) or in the definition's value
   (ref). `copy` is the fan copy. `arg` is the right-hand pip that applied
   (`{ step, ts }`). `reverse: true` marks a copy played backwards.
-- `exact: true` for `*`, `^`, `.`, `||`, `,` and `:` with a random count.
+- `exact: true` for `*`, `^`, `.`, `||`, `,`, `p` and `:` with a random count.
+  A `p` frame has the picked index and `arg: { step: 0, ts }`; a rest made
+  from the index mot has `exact: false` and `index: -1`.
   `: N` with a number is `* [0, ...]` and writes a `*` frame. The fold can undo
   these.
 - Every other operator writes one frame with `exact: false`. If the pip went

@@ -28,7 +28,7 @@ import '../index.js';
 
 const EXACT = { FollowedBy: ',', Mul: '*', Expand: '^', RepeatByCount: ':', Dot: '.', Mirror: 'm', MotTimeScaleOp: '||' };
 const GENERIC = {
-  JamOp: 'j', DotJam: '.j', DotExpand: '.^', RotateOp: '~', DotRotate: '.~', Steps: '->', DotSteps: '.->',
+  JamOp: 'j', DotJam: '.j', DotExpand: '.^', RotateOp: '~', DotRotate: '.~', Steps: 's', DotSteps: '.s',
   DotMirror: '.m', Lens: 'l', DotLens: '.l', DotZip: '.,', ZipColumns: 'zip', ZipInfix: 'z',
   FoldOp: 'f', DisplaceOp: '>>', Subdivide: '/', TieOp: 't',
   DotTie: '.t', AtIndexOp: '@', DropTransform: '\\',

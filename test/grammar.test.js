@@ -217,11 +217,26 @@ test('dotExpand tiles right and multiplies steps', () => {
 });
 
 test('steps spread operator builds columnar runs', () => {
-  assert.equal(evalToString('[0, 3] -> [4]'), '[0, 3, 1, 4, 2, 5, 3, 6, 4, 7]');
+  assert.equal(evalToString('[0, 3] s [4]'), '[0, 3, 1, 4, 2, 5, 3, 6, 4, 7]');
+  assert.equal(evalToString('[0,3]s[4]'), '[0, 3, 1, 4, 2, 5, 3, 6, 4, 7]');
+  // k is a distance, not a target.
+  assert.equal(evalToString('[2] s [3]'), '[2, 3, 4, 5]');
 });
 
 test('dotSteps tile operator builds per-pip runs', () => {
-  assert.equal(evalToString('[0, 3] .-> [4]'), '[0, 1, 2, 3, 4, 3, 4, 5, 6, 7]');
+  assert.equal(evalToString('[0, 3] .s [4]'), '[0, 1, 2, 3, 4, 3, 4, 5, 6, 7]');
+});
+
+test('-> and .-> between mots are errors that name s and .s', () => {
+  assert.throws(() => evalToString('[0, 3] -> [4]'), /Line 1, col 8: "->" between mots is no longer the steps operator\. Write "s"/);
+  assert.throws(() => evalToString('[0, 3] .-> [4]'), /"\.->" between mots is no longer the steps operator\. Write "\.s"/);
+  assert.throws(() => evalToString('A = [0]\nA -> 2'), /Line 2, col 3: "->"/);
+});
+
+test('a name may start with s', () => {
+  assert.equal(evalToString('sx = [1]\nsx s 2'), '[1, 2, 3]');
+  assert.equal(evalToString('s = [1, 2]\ns . [10]'), '[11, 12]');
+  assert.equal(evalToString('s = [1]\ns s s'), '[1, 2]');
 });
 
 // neighbor and anticip operators removed
@@ -785,19 +800,13 @@ A * A`;
   assert.equal(evalToString(semicolon), expected);
 });
 
-test('nested expression mul inside mot behaves as RHS mot', () => {
-  // [0,1,2] * [0,[1] * [2],4] should equal [0,1,2] * [0,[2],4]
-  const a = evalToString('[0,1,2] * [0, [1] * [2], 4]');
-  const b = evalToString('[0,1,2] * [0, [2], 4]');
-  assert.equal(a, b);
-});
-
-test('requested example equality holds', () => {
-  const a = evalToString('[0,1,2] * [0, [1] * [2], 4]');
-  const b = evalToString('[0,1,2] * [0, [2], 4]');
-  const c = evalToString('[0,1,2,2,3,4,4,5,6]');
-  assert.equal(a, b);
-  assert.equal(b, c);
+test('[X] * [Y] inside a mot is the fan add, as outside', () => {
+  // Before 6.0, when both sides were one pip, this kept only [Y].
+  assert.equal(evalToString('[0, [1] * [2], 4]'), '[0, 3, 4]');
+  assert.equal(evalToString('[0,1,2] * [0, [1] * [2], 4]'), evalToString('[0,1,2] * [0, 3, 4]'));
+  assert.equal(evalToString('[0, [1, 2] * [10, 20], 4]'), '[0, 11, 12, 21, 22, 4]');
+  assert.equal(evalToString('P = [3]\n[P * [2]]'), '[5]');
+  assert.equal(evalToString('T = [0, 1, 2]\n[T * [2]]'), '[2, 3, 4]');
 });
 
 test('dotZip operator interleaves LHS and RHS per pip', () => {
@@ -1929,8 +1938,9 @@ test('multi-pip identifier as range endpoint is an error', () => {
 });
 
 test('parenthesised expression in a mot is still an expression', () => {
-  assert.equal(evalToString('b1 = [3, 2]\n[(b1 * -2)]'), '[1, 0]');
-  assert.equal(evalToString('b1 = [3, 2]\n[b1, (b1 * -2)] z'), '[3, 2, 1, 0]');
+  assert.equal(evalToString('b1 = [3, 2]\n[(b1 * [-2])]'), '[1, 0]');
+  assert.equal(evalToString('b1 = [3, 2]\n[b1, (b1 * [-2])] z'), '[3, 2, 1, 0]');
+  assert.equal(evalToString('P = 3\n[(P * 2)]'), '[6]');
 });
 
 test('zip of identifier ranges', () => {
@@ -1965,19 +1975,25 @@ test('arithmetic value behaves like a plain number in operators', () => {
   assert.equal(evalToString('P = 3\n[[0, P * 2]]/'), '[0 | /2, 6 | /2]');
 });
 
-test('a name holding a longer mot keeps its mot meaning inside a mot', () => {
-  assert.equal(evalToString('T = [0, 1, 2]\n[T * 2]'), '[2, 3, 4]');
-  assert.equal(evalToString('b1 = [3, 2]\n[b1 * -2, 9]'), '[1, 0, 9]');
-  assert.equal(evalToString('P = 3\nT = [0, 1, 2]\n[P * 2, T * 2, (T * 2)]'), '[6, 2, 3, 4, 2, 3, 4]');
+test('inside a mot, arithmetic on a name that holds a longer mot is an error', () => {
+  assert.throws(() => evalToString('T = [0, 1, 2]\n[T * 2]'),
+    /Line 2, col 2: inside a mot, "T \* 2" is arithmetic, and 'T' must be a single number to be used here\. For the fan add, put a mot on the right \(\[T \* \[2\]\]\)/);
+  assert.throws(() => evalToString('b1 = [3, 2]\n[b1 * -2, 9]'), /"b1 \* -2" is arithmetic/);
+  assert.throws(() => evalToString('T = [0, 1, 2]\n[(T * 2)]'), /single number/);
+  // A name that holds one pip is a number, whether written 3 or [3].
+  assert.equal(evalToString('P = [3]\n[P * 2]'), '[6]');
+  assert.equal(evalToString('P = 3\nT = [0, 1, 2]\n[P * 2, T * [2], (T * [2])]'), '[6, 2, 3, 4, 2, 3, 4]');
   assert.throws(() => evalToString('T = [0, 1, 2]\n[T - 1]'), /single number/);
   assert.throws(() => evalToString('[x - 1]'), /undeclared identifier/);
 });
 
-test('outside a mot, * and -> stay mot operators', () => {
+test('outside a mot, * and s stay mot operators', () => {
   assert.equal(evalToString('T = [0, 1, 2]\nT * 2'), '[2, 3, 4]');
   assert.equal(evalToString('P = 3\nP * 2'), '[5]');
-  assert.equal(evalToString('T = [0, 1, 2]\nT -> 2'), '[0, 1, 2, 1, 2, 3, 2, 3, 4]');
-  assert.equal(evalToString('P = 3\nP -> 5'), '[3, 4, 5, 6, 7, 8]');
+  assert.equal(evalToString('T = [0, 1, 2]\nT s 2'), '[0, 1, 2, 1, 2, 3, 2, 3, 4]');
+  assert.equal(evalToString('P = 3\nP s 5'), '[3, 4, 5, 6, 7, 8]');
+  assert.throws(() => evalToString('P = 3\nP -> 5'), /no longer the steps operator/);
+  // Two bare numbers are one range pip, as in a mot.
   assert.equal(evalToString('3 -> 5'), '[3, 4, 5]');
 });
 
@@ -2062,9 +2078,12 @@ test('chained range: multi-pip name is an error, curly chain does not parse', ()
   assert.throws(() => evalToString('[{0 -> 2 -> 0}]'));
 });
 
-test('chained range leaves -> outside a mot as steps', () => {
-  assert.equal(evalToString('[0, 1] -> -2'), '[0, 1, -1, 0, -2, -1]');
-  assert.equal(evalToString('[0] -> 2 -> -2'), '[0, 1, 2, 0, 1, 0, 0, -1, 0, -1, -2]');
+test('chained range does not reach outside a mot; steps is s', () => {
+  assert.equal(evalToString('[0, 1] s -2'), '[0, 1, -1, 0, -2, -1]');
+  // 2 -> -2 after s is a range pip: the right operand is [2, 1, 0, -1, -2].
+  assert.equal(evalToString('[0] s 2 -> -2'), '[0, 1, 2, 0, 1, 0, 0, -1, 0, -1, -2]');
+  assert.equal(evalToString('[0] s 2 s -2'), '[0, 1, 2, -1, 0, 1, -2, -1, 0]');
+  assert.throws(() => evalToString('[0] -> 2 -> -2'), /no longer the steps operator/);
 });
 
 test('chained range reports its middle points', () => {

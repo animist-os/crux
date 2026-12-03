@@ -58,13 +58,13 @@ The interpreter implementation.
 
 Fan operators (expand across RHS):
 
-- `Mul` (`*`), `Expand` (`^`), `Steps` (`->`)
+- `Mul` (`*`), `Expand` (`^`), `Steps` (`s`)
 - `JamOp` (`j`), `Mirror` (`m`), `Lens` (`l`)
 - `RotateOp` (`~`), `FoldOp` (`f`)
 
 Cog operators (per-position pairing, RHS cycles):
 
-- `Dot` (`.` and `.*`), `DotExpand` (`.^`), `DotSteps` (`.->`)
+- `Dot` (`.` and `.*`), `DotExpand` (`.^`), `DotSteps` (`.s`)
 - `DotJam` (`.j`), `DotMirror` (`.m`), `DotLens` (`.l`)
 - `DotTie` (`.t`), `DotZip` (`.,`)
 - `DotRotate` (`.~`)
@@ -181,7 +181,7 @@ Test files in `test/`:
 |--------|--------------------|--------------------|
 | `*` / `.*` | `Mul` | `Dot` |
 | `^` / `.^` | `Expand` | `DotExpand` |
-| `->` / `.->` | `Steps` | `DotSteps` |
+| `s` / `.s` | `Steps` | `DotSteps` |
 | `j` / `.j` | `JamOp` | `DotJam` |
 | `m` / `.m` | `Mirror` | `DotMirror` |
 | `l` / `.l` | `Lens` | `DotLens` |

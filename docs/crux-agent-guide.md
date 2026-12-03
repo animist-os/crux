@@ -108,7 +108,7 @@ then `,`, then assignment. When in doubt, add parentheses.
 | `\ N` drop from the end | `[0, 1, 2, 3] \ 1` | `[0, 1, 2]` |
 | `l` lens (sliding window) | `[0 -> 5] l [3]` | `[0, 1, 2, 1, 2, 3, 2, 3, 4, 3, 4, 5]` |
 | `f` fold (palindrome) | `[0, 1, 2] f [0]` | `[0, 1, 2, 2, 1, 0]` |
-| `->` steps | `[0, 3] -> [2]` | `[0, 3, 1, 4, 2, 5]` |
+| `s` steps (k is a distance) | `[0, 3] s [2]` | `[0, 3, 1, 4, 2, 5]` |
 | `j` jam (replace) | `[0, 1, 2, 3] j [0, 7]` | `[0, 0, 0, 0, 7, 7, 7, 7]` |
 | `j` jam keeps the duration | `[1 \| 2, 2] j [7]` | `[7 \| 2, 7]` |
 | `.j` cog jam (apply a rhythm) | `[0, 1, 2, 3] .j [\|, \| /2]` | `[0, 1 \| 1/2, 2, 3 \| 1/2]` |
@@ -118,7 +118,7 @@ then `,`, then assignment. When in doubt, add parentheses.
 | `t` tie equal neighbours | `[0, 0, 1]t` | `[0 \| 2, 1]` |
 | `/` subdivide | `[[0, 1, 2]]/` | three pips of 1/3 |
 
-Also available, see `GRAMMAR.md`: `.^`, `.,`, `.m`, `.l`, `.t`, `.->`,
+Also available, see `GRAMMAR.md`: `.^`, `.,`, `.m`, `.l`, `.t`, `.s`,
 `.~`, `z` (zip: postfix `(A, B)z` or binary `A z B`).
 
 Facts worth remembering:

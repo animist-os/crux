@@ -181,6 +181,14 @@ const s = g.createSemantics().addOperation('parse', {
     return new DotSteps(x.parse(), y.parse());
   },
 
+  MulExpr_oldSteps(_x, arrow, _y) {
+    throw stepsArrowError(arrow, '->', 's');
+  },
+
+  MulExpr_oldDotSteps(_x, arrow, _y) {
+    throw stepsArrowError(arrow, '.->', '.s');
+  },
+
   
 
   MulExpr_mirror(x, _m, y) {
@@ -469,11 +477,8 @@ const s = g.createSemantics().addOperation('parse', {
     return subdivide(parsed);
   },
   SingleValue_inlineMulMots(aNode, _h1, _star, _h2, bNode) {
-    // Inline [X] * [Y] inside a Mot as just Y's Mot, to support cases like [0, [1] * [2], 4].
-    // We return the RHS Mot so it behaves as if written directly.
-    const _a = aNode.parse(); // Mot (unused for now)
-    const b = bNode.parse();  // Mot
-    return b;
+    // [X] * [Y] inside a mot is the fan add of X and Y, as it is outside.
+    return new NestedMotExpr(new Mul(aNode.parse(), bNode.parse()));
   },
   SingleValue_inlineMulRefMot(name, _h1, _star, _h2, motNode) {
     // Convert `ident * [mot]` inside a Mot into a NestedMotExpr of the Mul
@@ -610,7 +615,9 @@ const s = g.createSemantics().addOperation('parse', {
     if (!arithUsesName(arith) || mulExpr.source.endIdx !== step.source.endIdx) {
       return new Pip(arith, 1, null, pos);
     }
-    return new ArithOrMotExpr(arith, mulExpr.parse(), pos);
+    let where = '';
+    try { const lc = step.source.getLineAndColumn(); where = `Line ${lc.lineNum}, col ${lc.colNum}: `; } catch (e) { /* no position */ }
+    return new ArithOrMotExpr(arith, mulExpr.parse(), pos, where + step.sourceString.trim());
   },
   MotNum_withTimeMulPipeImplicit(n, _h1, _pipe, _h2, ts) {
     return new Pip(n.parse(), ts.parse(), null, n.source.startIdx);
@@ -932,6 +939,8 @@ const repeatRewriteSem = g.createSemantics().addOperation('collectRepeatSuffixRe
   MulExpr_dotExpand(x, _op, y) { return [...x.collectRepeatSuffixRewrites(), ...y.collectRepeatSuffixRewrites()]; },
   MulExpr_dotJam(x, _op, y) { return [...x.collectRepeatSuffixRewrites(), ...y.collectRepeatSuffixRewrites()]; },
   MulExpr_dotSteps(x, _op, y) { return [...x.collectRepeatSuffixRewrites(), ...y.collectRepeatSuffixRewrites()]; },
+  MulExpr_oldDotSteps(x, _op, y) { return [...x.collectRepeatSuffixRewrites(), ...y.collectRepeatSuffixRewrites()]; },
+  MulExpr_oldSteps(x, _op, y) { return [...x.collectRepeatSuffixRewrites(), ...y.collectRepeatSuffixRewrites()]; },
   MulExpr_dotMirror(x, _op, y) { return [...x.collectRepeatSuffixRewrites(), ...y.collectRepeatSuffixRewrites()]; },
   MulExpr_dotLens(x, _op, y) { return [...x.collectRepeatSuffixRewrites(), ...y.collectRepeatSuffixRewrites()]; },
   MulExpr_dotTie(x, _op, y) { return [...x.collectRepeatSuffixRewrites(), ...y.collectRepeatSuffixRewrites()]; },
@@ -1039,6 +1048,8 @@ const tsSemantics = g.createSemantics().addOperation('collectTs', {
   MulExpr_dotExpand(x, _op, y) { return [...x.collectTs(), ...y.collectTs()]; },
   MulExpr_dotJam(x, _op, y) { return [...x.collectTs(), ...y.collectTs()]; },
   MulExpr_dotSteps(x, _op, y) { return [...x.collectTs(), ...y.collectTs()]; },
+  MulExpr_oldDotSteps(x, _op, y) { return [...x.collectTs(), ...y.collectTs()]; },
+  MulExpr_oldSteps(x, _op, y) { return [...x.collectTs(), ...y.collectTs()]; },
   MulExpr_dotMirror(x, _op, y) { return [...x.collectTs(), ...y.collectTs()]; },
   MulExpr_dotLens(x, _op, y) { return [...x.collectTs(), ...y.collectTs()]; },
   MulExpr_dotTie(x, _op, y) { return [...x.collectTs(), ...y.collectTs()]; },
@@ -3062,6 +3073,12 @@ let _atEntryTargetStart = -1;
 const _atTargets = [];
 
 // Errors found while parsing an entry, with the line and column, as Ohm gives them.
+// Before 6.0, -> between mots was the steps operator. It is now s (and .s),
+// so that -> means one thing: a range to a target, inside a mot.
+function stepsArrowError(node, was, now) {
+  return atEntryError(node, `"${was}" between mots is no longer the steps operator. Write "${now}": [0, 3] ${now} [2]. Inside a mot, -> is a range: [0 -> 3]. tools/migrate-steps.js rewrites old programs.`);
+}
+
 function atEntryError(node, message) {
   let where = '';
   try {
@@ -3405,28 +3422,7 @@ class NestedMotExpr {
     // Evaluate the inner expression to get a mot.
     // NEW BEHAVIOR: Just return the mot as-is, preserving timescales.
     // Use the / postfix operator if subdivision is needed.
-    //
-    // Special-case: if the inner expression is a Mul of two single-element mots,
-    // treat it as the RHS mot inside nested context so that constructs like
-    // [0, [1] * [2], 4] behave like [0, [2], 4] when used in higher-level ops.
-    let innerMot;
-    if (this.expr instanceof Mul) {
-      try {
-        const leftMot = requireMot(this.expr.x.eval(env));
-        const rightMot = requireMot(this.expr.y.eval(env));
-        const leftIsSingleton = Array.isArray(leftMot.values) && leftMot.values.length === 1;
-        const rightIsSingleton = Array.isArray(rightMot.values) && rightMot.values.length === 1;
-        if (leftIsSingleton && rightIsSingleton) {
-          innerMot = rightMot;
-        } else {
-          innerMot = requireMot(this.expr.eval(env));
-        }
-      } catch (_e) {
-        innerMot = requireMot(this.expr.eval(env));
-      }
-    } else {
-      innerMot = requireMot(this.expr.eval(env));
-    }
+    const innerMot = requireMot(this.expr.eval(env));
 
     // Just return the mot as-is - no automatic subdivision
     if (innerMot.values.length === 0) return new Mot([]);
@@ -3443,14 +3439,17 @@ class NestedMotExpr {
   }
 }
 
-// Inside a mot, P * 2 or (b1 * -2) reads two ways. When every name is a
-// single number it is arithmetic and yields one pip. When a name holds a
-// longer mot it is the mot expression, evaluated as NestedMotExpr always did.
+// Inside a mot, P * 2 or (b1 * -2) is arithmetic, and every name in it must
+// hold a single number. Before 6.0 a name that held a longer mot switched the
+// expression to the mot operator (fan add), so the meaning of * depended on
+// the length of a value. Now that is an error. The fan add is still written
+// with a mot on the right, [T * [2]], or outside the mot, T * 2.
 class ArithOrMotExpr extends NestedMotExpr {
-  constructor(arith, expr, sourcePos = null) {
+  constructor(arith, expr, sourcePos = null, where = '') {
     super(expr);
     this.arith = arith;
     this.sourcePos = sourcePos;
+    this.where = where;
   }
 
   eval(env) {
@@ -3458,7 +3457,10 @@ class ArithOrMotExpr extends NestedMotExpr {
     try {
       n = this.arith.eval(env);
     } catch (e) {
-      if (e && e.notSingleNumber) return super.eval(env);
+      if (e && e.notSingleNumber) {
+        const m = /^(Line \d+, col \d+: )?(.*)$/s.exec(this.where);
+        throw new Error(`${m[1] || ''}inside a mot, "${m[2]}" is arithmetic, and ${e.message}. For the fan add, put a mot on the right ([${m[2].replace(/(\S+)$/, '[$1]')}]) or write it outside the mot.`);
+      }
       throw e;
     }
     return new Mot([new Pip(n, 1, null, this.sourcePos)]);

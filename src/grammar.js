@@ -62,13 +62,15 @@ export const g = ohm.grammar(String.raw`
   MulExpr
       = MulExpr ".*" PostfixExpr -- dotStar
       | MulExpr ".^" PostfixExpr -- dotExpand
-      | MulExpr ".->" PostfixExpr -- dotSteps
+      | MulExpr dotStepsOp PostfixExpr -- dotSteps
+      | MulExpr ".->" PostfixExpr -- oldDotSteps
       | MulExpr ".j" PostfixExpr -- dotJam
       | MulExpr ".m" PostfixExpr  -- dotMirror
       | MulExpr ".l" PostfixExpr  -- dotLens
       | MulExpr ".t" PostfixExpr  -- dotTie
       | MulExpr ".," PostfixExpr  -- dotZip
-      | MulExpr "->" PostfixExpr  -- steps
+      | MulExpr stepsOp PostfixExpr  -- steps
+      | MulExpr "->" PostfixExpr  -- oldSteps
       | MulExpr zipOp PostfixExpr  -- zip
 
       | MulExpr "j" PostfixExpr   -- jam
@@ -371,6 +373,12 @@ export const g = ohm.grammar(String.raw`
 
     // The zip operator letter. Lexical, so "zeta" stays a name.
     zipOp = "z" ~(alnum | "_")
+
+    // Steps: A s k plays A transposed by 0, 1, ... k. k is a distance, not a
+    // target. Before 6.0 this was ->, which inside a mot is a range to a
+    // target; -> between mots now gives an error that names s.
+    stepsOp = "s" ~(alnum | "_")
+    dotStepsOp = ".s" ~(alnum | "_")
 
     ident = (letter | "_") (alnum | "_")+  -- withChars
           | letter                             -- single

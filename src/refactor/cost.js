@@ -21,12 +21,12 @@ const gamma = k => 2 * Math.floor(Math.log2(k)) + 1;
 export const integerBits = n => (n === 0 ? 1 : 1 + gamma(Math.abs(n)));
 
 // `..` is the range of an at-index entry, [@1..3 m 2]: one operator symbol.
-const MULTI = ['.->', '..', '.*', '.^', '.j', '.m', '.l', '.t', '.c', '.,', '.g', '.r', '.~', '->', '||', ':='];
+const MULTI = ['.s', '..', '.*', '.^', '.j', '.m', '.l', '.t', '.c', '.,', '.g', '.r', '.~', '->', '||', ':='];
 // A seed after a curly: $name or ?name, the name touching the sigil.
 const SEED = /^[$?][A-Za-z0-9_]+/;
 const SINGLE_OPS = new Set(['*', '^', '.', '~', '@', '>', ':', '/', '\\', '{', '}', '$', '+', '-']);
 const STRUCTURE = new Set(['[', ']', '(', ')', ',', '=', '&']);
-const LETTER_OPS = new Set(['j', 'm', 'l', 'c', 'g', 'r', 'p', 'f', 't', 'z', 'k']);
+const LETTER_OPS = new Set(['j', 'm', 'l', 'c', 'g', 'r', 'p', 'f', 's', 't', 'z', 'k']);
 // A Roman numeral key inside a key context path: k [I | 4, bVI, ii~].
 const KEY_NUMERAL = /^[b#]?(?:vii|iii|ii|iv|vi|v|i|VII|III|II|IV|VI|V|I)[+~-]?(?![A-Za-z0-9_])/;
 

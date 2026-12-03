@@ -9,6 +9,33 @@ Bump the version for any change a host can notice: grammar, evaluation, the
 `golden.*` API, or directives. Patch for fixes, minor for additions, major for
 changes that can break existing programs or hosts.
 
+## 6.0.0 (2026-12-03)
+
+Breaking. `->` now means one thing: a range to a target, inside a mot. The
+steps operator is `s`, and `*` inside a mot no longer changes meaning with the
+length of a value. `tools/migrate-steps.js` rewrites old programs. Seven
+files in `examples/chorales/` used the old steps operator; they are rewritten,
+and all 284 files in `examples/` and `corpus/` give the same pips as before.
+Five programs in the library use it too; rewrite them with the same tool. No
+program in the library, `examples/` or `corpus/` used the two `*` forms.
+
+- Steps is `s` (fan) and `.s` (cog). Before, it was `->` and `.->`, which read
+  like a range: `[2] -> [3]` was `[2, 3, 4, 5]`, but `[2 -> 3]` is `[2, 3]`.
+  `s` keeps the meaning: `k` is how far to go, not where to stop. `->` or `.->`
+  between mots is now an error that names `s` or `.s`. Two bare numbers,
+  `3 -> 5`, are still one range pip.
+- Inside a mot, arithmetic needs single numbers. Before, `[T * 2]` was
+  multiplication when `T` held one number and the fan add when it held more.
+  Now a longer `T` is an error. For the fan add inside a mot, put a mot on the
+  right: `[T * [2]]`. `[(T * 2)]` follows the same rule.
+- `[X] * [Y]` inside a mot is the fan add, as it is outside. Before, when both
+  sides were one pip, it kept only `[Y]`: `[0, [1] * [2], 4]` was
+  `[0, [2], 4]`. Now it is `[0, 3, 4]`.
+- The refactor generators write `s` and `.s`.
+- New: `tools/migrate-steps.js` (with `test/migrate-steps.test.js`). It
+  rewrites only the operators that the grammar reads as steps, so ranges,
+  curlies and comments do not change.
+
 ## 5.0.0 (2026-12-03)
 
 Breaking. Programs that use a pad entry (`x:` with no count), an operator

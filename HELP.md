@@ -17,8 +17,8 @@
 - Tile zip: `.,` — elementwise interleave with RHS cycling (RHS mod/rotates through LHS length).
 - Rotate: `~` (fan), `.~` (cog) — rotate LHS by k positions for each k in RHS.
 - Jam: `j` (fan), `.j` (cog). Replace steps with RHS. A RHS timeScale of 1 keeps the left duration; any other sets it. Pipe-only entries (`| 3`, `|`) keep the step and set the duration.
-- Steps (fan): `->` — for each k in RHS, emit LHS transposed by 0..k and concatenate.
-- Steps (cog): `.->` — per-position run for each LHS value up to k (cycled).
+- Steps (fan): `s` — for each k in RHS, emit LHS transposed by 0..k and concatenate. k is a distance, not a target. (Before 6.0 this was `->`.)
+- Steps (cog): `.s` — per-position run for each LHS value up to k (cycled). (Before 6.0 this was `.->`.)
 - Mirror: `m` (fan), `.m` (cog) — reflect steps around anchor k.
 - Lens: `l` (fan), `.l` (cog) — sliding window emission.
 - Tie: `t` (postfix unary), `.t` (cog) — `t` merges adjacent equal-step pips; `.t` uses mask.
@@ -33,7 +33,7 @@ Pips:
 
 * Range: `[0->3] === [0, 1, 2, 3]`
 * Chained range: `[0->2->0] === [0, 1, 2, 1, 0]`
-* Arithmetic and names (inside a mot only): with `P = 3`, `[P - 1 | 2, P * 2] === [2 | 2, 6]` and `[P -> P - 1] === [3, 2]`. A name holding a longer mot keeps its mot meaning: `[T * 2]` is fan-add.
+* Arithmetic and names (inside a mot only): with `P = 3`, `[P - 1 | 2, P * 2] === [2 | 2, 6]` and `[P -> P - 1] === [3, 2]`. Every name in the arithmetic must hold a single number: with `T = [0, 1, 2]`, `[T * 2]` is an error. For the fan add inside a mot, put a mot on the right: `[T * [2]]`.
 * Random Choice: `[{0, 1, 2}] === one of [0] [1] [2]`
 * Random Range: `[{-2 -> 2}] === random integer from -2 to 2`
 * Fractional steps: `[1/2, -3/4]` emits `[0.5, -0.75]`
@@ -59,8 +59,8 @@ Pips:
 | Tile zip `.,` | `[0,1,2] ., [9,8,7]` | `[0,9,1,8,2,7]` |
 | Rotate (fan) `~` | `[0,1,2,3] ~ [-1]` | `[3, 0, 1, 2]` |
 | Rotate (cog) `.~` | `[0,1,2,3] .~ [1,2]` | `[1, 3, 3, 1]` |
-| Steps (fan) `->` | `[0, 3] -> [2]` | `[0, 3, 1, 4, 2, 5]` |
-| Steps (cog) `.->` | `[0, 3] .-> [2]` | `[0,1,2, 3,4,5]` |
+| Steps (fan) `s` | `[0, 3] s [2]` | `[0, 3, 1, 4, 2, 5]` |
+| Steps (cog) `.s` | `[0, 3] .s [2]` | `[0,1,2, 3,4,5]` |
 | Mirror (fan) `m` | `[0, 2, 4] m [2]` | `[4, 2, 0]` |
 | Mirror (cog) `.m` | `[0, 2, 4] .m [1]` | `[2, 0, -2]` |
 | Lens (fan) `l` | `[0,1,2,3] l [2]` | `[0,1, 1,2, 2,3]` |

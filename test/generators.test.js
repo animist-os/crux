@@ -42,9 +42,9 @@ test('fan and cog factorizations generate long stretches from a 2-pip atom', () 
   const cands = generatorCandidates(v, 0, dict)[0];
   const cog = cands.find(c => c.spec.type === 'cog' && c.length === 8);
   // The skeleton 5 4 3 2 is itself generated: a run from one pip.
-  assert.equal(specText(cog.spec), '([5] -> [-3]) . [[0, -1]/]');
+  assert.equal(specText(cog.spec), '([5] s [-3]) . [[0, -1]/]');
   const fan = cands.find(c => c.spec.type === 'fan' && c.length === 8);
-  assert.equal(specText(fan.spec), '[0, -1]/ * ([5] -> [-3])');
+  assert.equal(specText(fan.spec), '[0, -1]/ * ([5] s [-3])');
   for (const c of cands) {
     const want = v.slice(0, c.length).map(p => [p.step, p.timeScale]);
     assert.deepEqual(interp(specText(c.spec)), want, specText(c.spec));

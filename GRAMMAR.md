@@ -95,7 +95,7 @@ Returns `[[0, 2, 4, 1, 3, 5], [0, 2, 4, 2, 4, 6]]` (assignments persist across s
     - `[0->2->0] -> [0, 1, 2, 1, 0]`
     - `[0->0->0] -> [0]`
     - `[0->5/2->0] -> [0, 1, 2, 2.5, 2, 1, 0]` (a fractional point is played; the fill uses whole steps)
-    - Outside a mot, `->` is the steps operator: `[0,1] -> -2 -> [0, 1, -1, 0, -2, -1]`. Curly braces take two points only.
+    - `->` is a range only inside a mot. Between mots it is an error; the steps operator is `s`: `[0,1] s -2 -> [0, 1, -1, 0, -2, -1]`. Curly braces take two points only.
   - **Curly**: `{a, b, c, ...}` picks one option at evaluation time. Example: `[{0, 1, 2}] -> [0]` or `[1]` or `[2]`.
   - **Random Range**: `{a -> b}` picks a random integer between a and b (inclusive). Example: `[{-2 -> 2}] -> [-2]` to `[2]`.
   - **Flavors**: a suffix after the closing brace says how often a curly chooses. The seed name must touch the sigil.
@@ -106,9 +106,10 @@ Returns `[[0, 2, 4, 1, 3, 5], [0, 2, 4, 2, 4, 6]]` (assignments persist across s
   - **Arithmetic and names inside a mot**: inside `[ ... ]`, `+ - * /` on numbers and on names bound to a single number are arithmetic. No parentheses are needed; use them only to group. Range endpoints take the same arithmetic.
     - With `P = 3`: `[P - 1 | 2, P * 2] -> [2 | 2, 6]`, `[P -> P - 1] -> [3, 2]`, `[2 * (P + 1)] -> [8]`, `[P | 2] -> [3 | 2]`.
     - Numbers alone work the same way: `[3 - 1, 2 * 3] -> [2, 6]`.
-    - A name that holds a longer mot keeps its mot meaning: with `T = [0, 1, 2]`, `[T * 2] -> [2, 3, 4]` (fan-add). `[T - 1]` is an error, because `-` has no mot meaning.
+    - Every name in the arithmetic must hold a single number. With `T = [0, 1, 2]`, `[T * 2]` and `[T - 1]` are errors. For the fan add inside a mot, put a mot on the right: `[T * [2]] -> [2, 3, 4]`. (Before 6.0, `[T * 2]` switched to the fan add when `T` was longer than one pip.)
+    - `[X] * [Y]` inside a mot is the fan add, as outside: `[0, [1] * [2], 4] -> [0, 3, 4]`. (Before 6.0 it kept only `[Y]` when both sides were one pip.)
     - A lone name is a mot reference: `[a]` splices `a`.
-    - Outside a mot nothing changes: `T * 2` is fan-add and `T -> 2` is steps, even when the name holds one number (`P * 2 -> [5]`).
+    - Outside a mot nothing changes: `T * 2` is fan-add and `T s 2` is steps, even when the name holds one number (`P * 2 -> [5]`).
 
 Notes:
 - Floats are supported for steps and time scales. Fractions normalize to decimals in string output.
@@ -251,12 +252,13 @@ A z B z C             -> [0, 1, 2, 0, 1, 2, 0, 1, 2]   (A, B, C as above)
    - `t` tie (postfix, unary) / `.t` (cog):
      - Postfix `t` merges adjacent equal-step pips by adding timeScales.
      - Cog `.t` uses RHS mask to allow merges forward.
-   - `->` steps (fan):
+   - `s` steps (fan). Before 6.0 this was `->`:
      - For each right value `k`, output the left mot transposed by all integers from 0 to `k` (sign supported), concatenated.
-     - Example: `[0, 3] -> [4] -> [0, 3, 1, 4, 2, 5, 3, 6, 4, 7]`
-   - `.->` steps (cog):
+     - `k` is a distance, not a target: `[2] s [3] -> [2, 3, 4, 5]`.
+     - Example: `[0, 3] s [4] -> [0, 3, 1, 4, 2, 5, 3, 6, 4, 7]`
+   - `.s` steps (cog). Before 6.0 this was `.->`:
      - For each position `i`, expand `left[i]` into a run up to `right[i%|right|]`.
-     - Example: `[0, 3] .-> [4] -> [0, 1, 2, 3, 4, 3, 4, 5, 6, 7]`
+     - Example: `[0, 3] .s [4] -> [0, 1, 2, 3, 4, 3, 4, 5, 6, 7]`
    - `~` rotate (fan) / `.~` (cog):
      - Fan: For each value k in the right mot, rotate the left mot left by k (negative k rotates right), appending results in order.
      - Cog: Apply rotation per-position using RHS values cyclically.

@@ -9,6 +9,25 @@ Bump the version for any change a host can notice: grammar, evaluation, the
 `golden.*` API, or directives. Patch for fixes, minor for additions, major for
 changes that can break existing programs or hosts.
 
+## 5.0.0 (2026-12-03)
+
+Breaking. Programs that use a pad entry (`x:` with no count), an operator
+alias, or the `c`, `g`, `r` or `p` operators no longer parse. No program in
+`examples/` or `corpus/` used them. In the library, only "Symbolic Operators"
+used aliases; it is rewritten with `*` and `.`.
+
+- Removed the pad entry. In a cog right operand, `[7, 0:, 7]` held the first
+  and last entries at the ends of the left operand and repeated `0` between
+  them. Fan operators ignored the marker. Write the mask out in full instead.
+  `x: N` (repeat N times) is unchanged.
+- Removed operator aliases (`splay = *`, then `A splay B`). Write the operator.
+- Removed `c` and `.c` (constraint), `g` and `.g` (Glass), `r` and `.r`
+  (Reich), and `p` (Pärt). `r` is still the rest. To remove pips at given
+  positions, use `@` with an empty fan: `A @ [@0..1 * []]`.
+- `@3 r | 2` (the 3.x form) now gets the ordinary "has no operator" error,
+  which shows `@3 * r | 2`.
+- New example: `examples/lens.crux`, for `l`.
+
 ## 4.0.0 (2026-12-01)
 
 Breaking. Programs with `@` entries in the 3.x form no longer parse. Programs

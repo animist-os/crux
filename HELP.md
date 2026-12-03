@@ -2,7 +2,6 @@
 
 ### Program Structure
 - **Sections**: Use `!` to separate sections. Each section returns its final mot value. Program returns an array of all section results.
-- **Operator Aliasing**: `name = operator` — assign custom names to operators (e.g., `splay = *`).
 - **Assignments**: Variables persist across sections within the same program.
 
 ### Operators (fan vs cog)
@@ -23,10 +22,6 @@
 - Mirror: `m` (fan), `.m` (cog) — reflect steps around anchor k.
 - Lens: `l` (fan), `.l` (cog) — sliding window emission.
 - Tie: `t` (postfix unary), `.t` (cog) — `t` merges adjacent equal-step pips; `.t` uses mask.
-- Constraint: `c` (fan), `.c` (cog) — keep/omit via mask; timeScales multiply.
-- Glass: `g` (fan), `.g` (cog) — Glass-inspired minimalist rhythmic patterns.
-- Reich: `r` (fan), `.r` (cog) — Reich-inspired phasing patterns.
-- Pärt: `p` (fan) — Pärt-inspired tintinnabulation with octave equivalence.
 - Fold: `f` (fan) — the mot followed by its reverse, transposed by each RHS value.
 - At-index: `@`. Apply operators at given positions only: `X @ [@2 * -7, @-1 j 7, @1..3 m 2]`. Each entry is `@index` or `@first..last` (inclusive, negative from the end), then one or more operators with their arguments. An entry with no operator (`[@2 -7]`, the 3.x form) is a parse error.
 - Displace: `>` — shift a mot forward in time by prepending rest; negative values trim from front (anticipation).
@@ -76,12 +71,6 @@ Pips:
 | Jam sets duration `j` | `[1\|2, 2] j [7\|3]` | `[7\|3, 7\|3]` |
 | Tie (postfix) `t` | `[0, 0\|/2, 0\|/2, 1] t` | `[0\|2, 1]` |
 | Tie (cog) `.t` | `[0\|/2, 0\|/2, 0\|/2, 1] .t [1]` | `[0\|1.5, 1]` |
-| Constraint (fan) `c` | `[0,1,2,3] c [1,0,1,0]` | `[0, 2]` |
-| Glass (fan) `g` | `[0,1] g [2,3]` | `[0\|/3, 1\|/3, 2\|/2, 3\|/2]` |
-| Glass (cog) `.g` | `[0,1] .g [2,3]` | `[0\|/3, 2\|/2, 1\|/3, 3\|/2]` |
-| Reich (fan) `r` | `[0,1] r [2,3]` | `[0\|/4, 1\|/4, 2\|/4, 3\|/4]` |
-| Reich (cog) `.r` | `[0,1] .r [2,3]` | `[0\|/2, 1\|/4, 2, 3\|/2]` |
-| Pärt (fan) `p` | `[0,1,2,3] p [0,2,4]` | `[2, 0, 0, 2]` |
 | Fold (fan) `f` | `[0,1,2] f [0]` | `[0, 1, 2, 2, 1, 0]` |
 | At-index `@` | `[0->5] @ [@2 * -7]` | `[0, 1, -5, 3, 4, 5]` |
 | At-index range `@` | `[0,1,2,3] @ [@1..2 ~ 1]` | `[0, 2, 1, 3]` |

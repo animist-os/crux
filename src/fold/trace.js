@@ -29,9 +29,9 @@ import '../index.js';
 const EXACT = { FollowedBy: ',', Mul: '*', Expand: '^', RepeatByCount: ':', Dot: '.', Mirror: 'm', MotTimeScaleOp: '||' };
 const GENERIC = {
   JamOp: 'j', DotJam: '.j', DotExpand: '.^', RotateOp: '~', DotRotate: '.~', Steps: '->', DotSteps: '.->',
-  DotMirror: '.m', Lens: 'l', DotLens: '.l', DotZip: '.,', ZipColumns: 'zip', ZipInfix: 'z', GlassOp: 'g', DotGlass: '.g',
-  ReichOp: 'r', DotReich: '.r', PaertOp: 'p', FoldOp: 'f', DisplaceOp: '>>', Subdivide: '/', TieOp: 't',
-  DotTie: '.t', ConstraintOp: 'c', DotConstraint: '.c', AtIndexOp: '@', DropTransform: '\\',
+  DotMirror: '.m', Lens: 'l', DotLens: '.l', DotZip: '.,', ZipColumns: 'zip', ZipInfix: 'z',
+  FoldOp: 'f', DisplaceOp: '>>', Subdivide: '/', TieOp: 't',
+  DotTie: '.t', AtIndexOp: '@', DropTransform: '\\',
 };
 
 let T = null; // trace state while a trace runs
@@ -210,7 +210,6 @@ function post(name, node, out, cap) {
     return withValues(out, vals.map((p, index) =>
       clonePip(p, { kind: 'op', op: '_', app, exact: true, copy: 0, index, arg: null, next: originOf(p) })));
   }
-  if (name === 'AliasCall') return out; // the aliased operator wrote the frame
   if (name === 'KeyOp') return out; // a key context keeps its pips (and their origins); its key mot is not traced
   if (name === 'NestedMot' || name === 'NestedMotExpr') {
     // Structural: the same pips, copied. Carry the origin across.
@@ -246,14 +245,14 @@ function install() {
       T.cap = cap;
       let out;
       try { out = orig.call(this, env); } finally { T.cap = parent; }
-      // A subclass without its own eval (DotConstraint) reports its own name.
+      // A subclass without its own eval reports its own name.
       const own = this.constructor && I[this.constructor.name] === this.constructor ? this.constructor.name : name;
       out = post(own, this, out, cap);
       if (parent) parent.push(out);
       return out;
     };
   };
-  for (const name of ['Mot', 'NestedMot', 'NestedMotExpr', 'Ref', 'GlobalPlaceholder', 'AliasCall', 'KeyOp',
+  for (const name of ['Mot', 'NestedMot', 'NestedMotExpr', 'Ref', 'GlobalPlaceholder', 'KeyOp',
     ...Object.keys(EXACT), ...Object.keys(GENERIC)]) wrapEval(name);
   // Pips made by mul/expand/withDiad keep the left pip's origin.
   for (const m of ['mul', 'expand', 'withDiad']) {

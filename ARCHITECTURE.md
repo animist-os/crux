@@ -42,9 +42,8 @@ The interpreter implementation.
 #### AST / statement classes
 
 - `Prog`, `FollowedBy` (comma concatenation)
-- `EvalAssign` (`:=`), `MacroAssign` (`=`), `MacroBinding`, `OpAliasAssign`
+- `EvalAssign` (`:=`), `MacroAssign` (`=`), `MacroBinding`
 - `Ref`, `GlobalPlaceholder`, `GlobalOpStmt`, `GlobalOpMarker`
-- `AliasCall` (resolves aliased binary operators)
 
 #### Core data classes
 
@@ -52,7 +51,7 @@ The interpreter implementation.
 - `Mot` — motif (collection of pips)
 - `NestedMot`, `NestedMotExpr` — hierarchical grouping
 - `AtIndexMot` — RHS payload for the `@` operator
-- `PadValue`, `RepeatPip` — internal markers for `:` pad/repeat
+- `RepeatPip` — internal marker for `: N` repeat
 - `Range`, `RandomRange`, `RandomChoice`, `RandomRefChoice`, `RandomMemberChoice`, `RandomPip`, `RandomPipChoiceFromPips`, `RangePipe` — range / random-value classes
 
 #### Binary operator classes
@@ -60,15 +59,15 @@ The interpreter implementation.
 Fan operators (expand across RHS):
 
 - `Mul` (`*`), `Expand` (`^`), `Steps` (`->`)
-- `JamOp` (`j`), `Mirror` (`m`), `Lens` (`l`), `ConstraintOp` (`c`)
-- `RotateOp` (`~`), `GlassOp` (`g`), `ReichOp` (`r`), `PaertOp` (`p`), `FoldOp` (`f`)
+- `JamOp` (`j`), `Mirror` (`m`), `Lens` (`l`)
+- `RotateOp` (`~`), `FoldOp` (`f`)
 
 Cog operators (per-position pairing, RHS cycles):
 
 - `Dot` (`.` and `.*`), `DotExpand` (`.^`), `DotSteps` (`.->`)
 - `DotJam` (`.j`), `DotMirror` (`.m`), `DotLens` (`.l`)
-- `DotTie` (`.t`), `DotConstraint` (`.c`), `DotZip` (`.,`)
-- `DotRotate` (`.~`), `DotGlass` (`.g`), `DotReich` (`.r`)
+- `DotTie` (`.t`), `DotZip` (`.,`)
+- `DotRotate` (`.~`)
 
 Other binary operators (own semantics, not fan/cog):
 
@@ -187,12 +186,8 @@ Test files in `test/`:
 | `m` / `.m` | `Mirror` | `DotMirror` |
 | `l` / `.l` | `Lens` | `DotLens` |
 | `t` (postfix) / `.t` | `TieOp` (unary) | `DotTie` |
-| `c` / `.c` | `ConstraintOp` | `DotConstraint` |
 | `~` / `.~` | `RotateOp` | `DotRotate` |
-| `g` / `.g` | `GlassOp` | `DotGlass` |
-| `r` / `.r` | `ReichOp` | `DotReich` |
 | `.,` | — | `DotZip` |
-| `p` | `PaertOp` | *(no cog version — semantically invalid)* |
 | `f` | `FoldOp` | *(no cog version)* |
 
 Other binary operators with their own semantics (not fan/cog):
@@ -207,8 +202,6 @@ Other binary operators with their own semantics (not fan/cog):
 
 Parallel voices use the section-level `!N` syntax rather than a binary
 operator; each `!`-separated section becomes one voice in the arrangement.
-
-`.~` is implemented and parsed but is **not** in the `OpSym` set, so it cannot currently be used in an operator alias (`name = .~` will fail).
 
 ## Design Patterns
 

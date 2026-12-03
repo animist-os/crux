@@ -50,8 +50,8 @@ golden.generateRandomCruxString = function() {
 
   // Heuristic: Select diverse binary operators for musical variety
   // Never use the same operator twice
-  const fanOps = ['*', '^', '->', 'm', 'l', 'j', 'g', 'r'];
-  const cogOps = ['.', '.^', '.->', '.m', '.l', '.j', '.g', '.r'];
+  const fanOps = ['*', '^', '->', 'm', 'l', 'j'];
+  const cogOps = ['.', '.^', '.->', '.m', '.l', '.j'];
   const allOps = [...fanOps, ...cogOps];
 
   // Shuffle and select 1-3 operators
@@ -105,16 +105,6 @@ golden.generateRandomCruxString = function() {
         } else {
           return `[| 1, | /2, | /2]`;
         }
-
-      case 'g':
-      case '.g':
-        // Glass: contrasting pitches
-        return `[${rand(0, 2)}, ${rand(3, 7)}]`;
-
-      case 'r':
-      case '.r':
-        // Reich: phasing intervals
-        return `[${rand(1, 3)}, ${rand(4, 6)}]`;
 
       default:
         return `[${rand(0, 3)}]`;

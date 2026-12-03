@@ -45,7 +45,7 @@ the host sets.
   expression statements are discarded.
 - **Names**: a single letter, or a letter or `_` followed by letters, digits or
   `_`. A bare `_` is reserved. An unknown name is an error. The letters
-  `c f g j l m p r t z` are also operators and `r` is the rest, so prefer
+  `f j k l m t z` are also operators and `r` is the rest, so prefer
   upper-case or longer names.
 - **Parenthesise operator expressions inside a concatenation**:
   `A, (B * [2]), C`.
@@ -73,7 +73,6 @@ the host sets.
 ```
 A = [0, 2]             locked: substituted where A is used, same choices at each use
 B ?= [{0, 5}, 1]       unlocked: substituted, each use of B chooses again
-splay = *              operator alias
 
 A * [0, 1]             voice 1  -> [0, 2, 1, 3]
 !2                     next voice enters at time 2 (a leading rest)
@@ -107,7 +106,7 @@ then `,`, then assignment. When in doubt, add parentheses.
 | `>` delay / trim | `[0, 1, 2] > [1]` | `[r, 0, 1, 2]` |
 | `~` rotate | `[0, 1, 2, 3] ~ [1]` | `[1, 2, 3, 0]` |
 | `\ N` drop from the end | `[0, 1, 2, 3] \ 1` | `[0, 1, 2]` |
-| `c` keep by mask | `[0, 1, 2, 3] c [1, 0, 1, 0]` | `[0, 2]` |
+| `l` lens (sliding window) | `[0 -> 5] l [3]` | `[0, 1, 2, 1, 2, 3, 2, 3, 4, 3, 4, 5]` |
 | `f` fold (palindrome) | `[0, 1, 2] f [0]` | `[0, 1, 2, 2, 1, 0]` |
 | `->` steps | `[0, 3] -> [2]` | `[0, 3, 1, 4, 2, 5]` |
 | `j` jam (replace) | `[0, 1, 2, 3] j [0, 7]` | `[0, 0, 0, 0, 7, 7, 7, 7]` |
@@ -119,8 +118,8 @@ then `,`, then assignment. When in doubt, add parentheses.
 | `t` tie equal neighbours | `[0, 0, 1]t` | `[0 \| 2, 1]` |
 | `/` subdivide | `[[0, 1, 2]]/` | three pips of 1/3 |
 
-Also available, see `GRAMMAR.md`: `.^`, `.,`, `.m`, `.l`, `.t`, `.c`, `.->`,
-`.~`, `l` (lens), `g` and `r` (Glass and Reich patterns), `p` (Pärt), `z` (zip: postfix `(A, B)z` or binary `A z B`).
+Also available, see `GRAMMAR.md`: `.^`, `.,`, `.m`, `.l`, `.t`, `.->`,
+`.~`, `z` (zip: postfix `(A, B)z` or binary `A z B`).
 
 Facts worth remembering:
 
@@ -128,7 +127,7 @@ Facts worth remembering:
   fourth higher" in a seven-note scale. `A * [0, -1, -2]` is a falling sequence.
 - Inversion is `A m [0]`, then transpose: `(A m [0]) * [4]`.
 - There is no slice operator. Use
-  `\ N`, `c` with a mask, or define the fragment by itself.
+  `\ N`, remove pips with `@` (`A @ [@0..1 * []]`), or define the fragment by itself.
 - A rhythm can be kept apart from pitches: `R = T ^ [0]` gives T's durations
   on step 0, and `[5, 6, 7] . R` puts new pitches on that rhythm.
 - `@` edits pips in place. Each entry is `@index` or `@first..last`, then one

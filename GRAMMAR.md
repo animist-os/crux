@@ -12,11 +12,10 @@ Cog (elementwise): Pair positions; RHS cycles as needed to cover LHS.  Length wi
 - **Program**: one or more sections separated by `!`. Each section is one parallel voice; the sections in a program play simultaneously as an arrangement. The program returns an array of the final statement value from each section, ordered by appearance.
 - **Section**: A group of statements that share an environment. The `!` separator marks the boundary between sections (= voices).
 - **Section separator**: `!` introduces the next voice. Bare `!` (and `!0`) means the voice enters at t=0 simultaneously with the prior voices. `!N` introduces the voice at absolute time N — measured from t=0 of the arrangement, not relative to the prior voice. Implemented by prepending a rest of duration N to the voice's resulting mot. Fractional offsets are allowed (`!1/2`). Negative offsets are not supported.
-- **Statement**: either an assignment, an operator alias, or an expression.
+- **Statement**: either an assignment or an expression.
 - **Locked Assignment**: `Name = Expr` — stores the expression AST for later substitution (macro-like behavior). When referenced, the original expression structure is preserved and evaluated in place. Every use of the name in a run makes the same random choices: the first use records them in order and later uses replay them. A choice is recorded by the innermost locked name being evaluated.
 - **Unlocked Assignment**: `Name ?= Expr` — as `=`, but every use makes its random choices again, each curly by its flavor. This was the meaning of `=` before 3.0.0.
 - **Evaluating Assignment**: `Name := Expr` — deprecated; write `Name = Expr`. Evaluates the expression immediately and stores the resulting Mot. The stored value is flattened and deterministic.
-- **Operator Alias**: `Name = OpSym` (allows using custom names for operators)
 - **Reference**: use a previously assigned `Name` in an expression.
 
 #### Assignment Examples
@@ -76,13 +75,6 @@ a * [0, 2]
 ```
 Returns `[[0, 2, 4, 1, 3, 5], [0, 2, 4, 2, 4, 6]]` (assignments persist across sections).
 
-Example with operator aliasing:
-```text
-splay = *
-[0, 1] splay [2, 3]
-```
-Returns `[[2, 3, 3, 4]]` (same fan-add behavior as `*` — for each r in `[2,3]`, add r to all of `[0,1]`).
-
 ### Mots and values
 
 - **Mot**: square-bracket list of values (comma-separated): `[Value, Value, ...]`
@@ -136,11 +128,9 @@ Notes:
   - Ranges: `{0 -> 5, 10 -> 15}`
   - Fractions: `{1/2, 1/4, 3/4}`
   - References: `{a, b, c}` (where a, b, c are previously assigned values)
- - **Pip repetition and padding**:
-   - **Repetition**: Inside a mot literal, appending `: N` to a value repeats it N times: `[0: 3] -> [0, 0, 0]`. Works with timescales: `[-2|/2 : 4] -> [-2|/2, -2|/2, -2|/2, -2|/2]`.
-   - **Padding**: Appending `:` (without N) marks a value as a pad entry for cog operators. In cog context (e.g., with `.`), padding repeats that RHS value to cover the middle positions without cycling; any trailing RHS entries are right‑aligned to the end of the LHS.
-   - Interior pad is supported: `[0,1,2,3,4,5,6] . [7, 0:, 7] -> [7, 1, 2, 3, 4, 5, 13]`.
-   - Fan operators (`*`, `^`, `->`, etc.) ignore `:` (the value behaves as a single entry): `[0,1,2] * [2, 3:] == [0,1,2] * [2,3]`.
+ - **Pip repetition**:
+   - Inside a mot literal, appending `: N` to a value repeats it N times: `[0: 3] -> [0, 0, 0]`. Works with timescales: `[-2|/2 : 4] -> [-2|/2, -2|/2, -2|/2, -2|/2]`.
+   - A `:` with no count is a syntax error. Before 5.0.0 it marked a pad entry for cog operators.
  
 
 ### Operators
@@ -252,11 +242,15 @@ A z B z C             -> [0, 1, 2, 0, 1, 2, 0, 1, 2]   (A, B, C as above)
      - Reflect steps around anchor k: `a -> 2k - a`.
    - `l` lens (fan) / `.l` (cog):
      - Sliding window emission; fan uses window size over whole mot; cog uses per-position window size.
+     - A negative size takes the windows from the end of the mot. Each window keeps its own order.
+     - Example (see `examples/lens.crux`):
+```text
+[0 -> 5] l [3]     -> [0, 1, 2, 1, 2, 3, 2, 3, 4, 3, 4, 5]
+[0 -> 5] l [-3]    -> [3, 4, 5, 2, 3, 4, 1, 2, 3, 0, 1, 2]
+```
    - `t` tie (postfix, unary) / `.t` (cog):
      - Postfix `t` merges adjacent equal-step pips by adding timeScales.
      - Cog `.t` uses RHS mask to allow merges forward.
-   - `c` constraint (fan) / `.c` (cog):
-     - Keep/omit by mask (nonzero keeps; tag `x` omits); timeScales multiply.
    - `->` steps (fan):
      - For each right value `k`, output the left mot transposed by all integers from 0 to `k` (sign supported), concatenated.
      - Example: `[0, 3] -> [4] -> [0, 3, 1, 4, 2, 5, 3, 6, 4, 7]`
@@ -267,18 +261,6 @@ A z B z C             -> [0, 1, 2, 0, 1, 2, 0, 1, 2]   (A, B, C as above)
      - Fan: For each value k in the right mot, rotate the left mot left by k (negative k rotates right), appending results in order.
      - Cog: Apply rotation per-position using RHS values cyclically.
      - Examples: `[0,1,2,3] ~ [-1] -> [3,0,1,2]`, `[0,1,2,3] ~ [1,2] -> [1,2,3,0, 2,3,0,1]`.
-   - `g` glass (fan) / `.g` (cog):
-     - Glass-inspired minimalist interleaving with different rhythmic subdivisions.
-     - Fan: LHS gets triplet subdivision (1/3), RHS gets duplet subdivision (1/2).
-     - Cog: Alternates between left (triplet) and right (duplet) subdivision element-wise.
-   - `r` reich (fan) / `.r` (cog):
-     - Reich-inspired phasing patterns with repeated cycles.
-     - Fan: Cycles through both sets with 1/4 note subdivision.
-     - Cog: Alternates durations (1/2, 1/4 for left; 1, 1/2 for right).
-   - `p` paert (fan):
-     - Pärt-inspired tintinnabulation operator with octave equivalence.
-     - Snaps LHS steps to nearest RHS scale degree (mod 7), avoiding unisons. Ties are broken by the lowest scale degree.
-     - Example: `[0,1,2,3] p [0,2,4] -> [2, 0, 0, 2]` (0→2 nearest non-unison; 1→0 nearest; 2→0 skip unison, tie resolved low; 3→2 nearest, tie resolved low).
    - `f` fold (fan):
      - Concatenates the mot with its reverse, transposed by each RHS value. Steps add; timeScales multiply.
      - Creates palindrome/arch structures. Multiple RHS values produce multiple folds.
@@ -314,13 +296,13 @@ A z B z C             -> [0, 1, 2, 0, 1, 2, 0, 1, 2]   (A, B, C as above)
    - `@` at-index (apply operators at specific positions, without cycling):
      - The RHS is a list of entries: `X @ [@2 * -7, @4..6 m 2]`. Since 4.0.0 each entry names an operator.
      - **Entry**: `@index` or `@first..last`, then one or more operators with their arguments. The target (one pip, or the pips of the range) is a mot, and the operators apply to it as they do anywhere else, left to right: `@1 * 3 m 0` is `(pip * 3) m 0`. An argument with more than one value needs brackets, as outside `@`: `@1 * [3] || 2`.
-     - **Operators**: every binary operator, the dotted ones, `z`, `k`, operator aliases and `@` itself. Postfix operators (`t`, `:`, `/`, `\`) may not follow the target directly; they can apply to an argument (`@5 * [4, 3]/`).
+     - **Operators**: every binary operator, the dotted ones, `z`, `k` and `@` itself. Postfix operators (`t`, `:`, `/`, `\`) may not follow the target directly; they can apply to an argument (`@5 * [4, 3]/`).
      - **Ranges**: both ends are in the range. A range is one mot, and the operator applies to it once: `@1..3 ~ 1` rotates three pips.
      - **Negative indices**: `@-1` is the last pip, `@2..-1` is pip 2 to the end. Negative ends count from the back of the original mot.
-     - **Original positions**: all indices refer to the original mot. An entry that changes the length (a fan with two values, `f`, `c`) does not move the others.
+     - **Original positions**: all indices refer to the original mot. An entry that changes the length (a fan with two values, `f`, `* []`) does not move the others.
      - **Edges**: a range is cut at the ends of the mot. An entry wholly outside the mot is skipped. An entry whose result is empty removes its target.
      - **Errors**: `first` after `last` (after negative ends are resolved), and two entries that share a pip.
-     - **No bare form**: `[@3 -3]` (the 3.x form) is a parse error that shows `@3 * -3`. `[@3 r | 2]` and `[@3 .5]` are refused too, since 3.x read them as values: write `@3 * [r | 2]` or `@3 * .5`. `tools/migrate-at-entries.js` rewrites old programs.
+     - **No bare form**: `[@3 -3]` (the 3.x form) is a parse error that shows `@3 * -3`. `[@3 r | 2]` and `[@3 .5]` are refused too, since 3.x read them as values: write `@3 * r | 2` or `@3 * .5`. `tools/migrate-at-entries.js` rewrites old programs.
      - **Durations**: `@i * | 2` multiplies the duration, `@i j | 2` sets it, and `@i j 7` overwrites the step and keeps the duration (see `j`).
      - Examples:
 ```text
@@ -454,7 +436,7 @@ _ .j R
 
 From highest to lowest binding:
 1. Postfix operators: drop (`\`), subdivide (`/`), zip (`z`), tie (`t`), repeat (`:`)
-2. Binary operators: `.*`, `.^`, `.->`, `.j`, `.m`, `.l`, `.t`, `.c`, `.,`, `.g`, `.r`, `.~`, `->`, `z`, `j`, `m`, `l`, `c`, `g`, `r`, `p`, `f`, `*`, `^`, `.`, `~`, `k`, `@`, `>`, `||` (all left-associative)
+2. Binary operators: `.*`, `.^`, `.->`, `.j`, `.m`, `.l`, `.t`, `.,`, `.~`, `->`, `z`, `j`, `m`, `l`, `f`, `*`, `^`, `.`, `~`, `k`, `@`, `>`, `||` (all left-associative)
 3. Concatenation: `,` (left-associative)
 4. Assignment: `=`, `?=`, `:=`
 5. Section/voice separator: `!`, `!N` (top-level only)
@@ -636,7 +618,6 @@ Crux {
     = EvalAssignStmt
     | UnlockedAssignStmt
     | MacroAssignStmt
-    | OpAliasStmt
     | ExprStmt
 
   // Evaluating assignment - evaluates expr and stores the result (flattened Mot)
@@ -651,10 +632,6 @@ Crux {
   // Unlocked assignment - as =, but every use chooses again
   UnlockedAssignStmt
     = ident "?=" Expr
-
-  // Operator aliasing sugar, e.g.,  splay = *  -> [0,1] splay [1,2] == [0,1] * [1,2]
-  OpAliasStmt
-    = ident "=" OpSym
 
   ExprStmt
     = Expr
@@ -675,18 +652,11 @@ Crux {
     | MulExpr ".m" PostfixExpr     -- dotMirror
     | MulExpr ".l" PostfixExpr     -- dotLens
     | MulExpr ".t" PostfixExpr     -- dotTie
-    | MulExpr ".c" PostfixExpr     -- dotConstraint
     | MulExpr ".," PostfixExpr     -- dotZip
-    | MulExpr ".g" PostfixExpr     -- dotGlass
-    | MulExpr ".r" PostfixExpr     -- dotReich
     | MulExpr "->" PostfixExpr     -- steps
     | MulExpr "j" PostfixExpr      -- jam
     | MulExpr "m" PostfixExpr      -- mirror
     | MulExpr "l" PostfixExpr      -- lens
-    | MulExpr "c" PostfixExpr      -- constraint
-    | MulExpr "g" PostfixExpr      -- glass
-    | MulExpr "r" PostfixExpr      -- reich
-    | MulExpr "p" PostfixExpr      -- paert
     | MulExpr "f" PostfixExpr      -- fold
     | MulExpr "*" PostfixExpr      -- mul
     | MulExpr "^" PostfixExpr      -- expand
@@ -694,7 +664,6 @@ Crux {
     | MulExpr "~" PostfixExpr      -- rotate
     | MulExpr ".~" PostfixExpr     -- dotRotate
     | MulExpr kOp KeySpec          -- key
-    | MulExpr ident PostfixExpr    -- aliasOp
     | MulExpr "@" PostfixExpr      -- atIndex
     | MulExpr ">" PostfixExpr      -- displace
     | MulExpr "||" PostfixExpr     -- motTimeScale
@@ -759,7 +728,6 @@ Crux {
 
   Entry
     = Value hspaces? ":" hspaces? RandNum  -- repeatPip
-    | Value hspaces? ":"                   -- padPip
     | Value                                -- plain
 
   Value
@@ -942,11 +910,6 @@ Crux {
 
   ident = (letter | "_") (alnum | "_")+  -- withChars
         | letter                          -- single
-
-  // Set of binary operator symbols that can be aliased
-  OpSym
-    = ".*" | ".^" | ".->" | ".j" | ".m" | ".l" | ".t" | ".c" | ".," | ".g" | ".r"
-    | "->" | "||" | ">" | "j" | "m" | "l" | "c" | "g" | "r" | "p" | "f" | "*" | "^" | "." | "~" | "@"
 
   number
     = sign? digit+ ("." digit+)?

@@ -224,9 +224,7 @@ disrupterbox". The details were settled as follows.
   `locked`. Its record is kept per run, so it starts empty in each
   `crux_interp`.
 - **The `.` operator.** The mask is built inside the lock of a named right
-  operand, so a curly in a named mask is replayed. The mask evaluates a pad
-  entry (`x:`) after the other entries, so a locked mask with a curly in a pad
-  entry can replay in a different order than a plain use of the name.
+  operand, so a curly in a named mask is replayed.
 - **Suffix.** `seedSuffix` is a lexical rule. Space between `}` and the sigil
   is still allowed (`{0, 1} $beef`); space between the sigil and the name is
   not. `?` needs a name.

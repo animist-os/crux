@@ -16,8 +16,8 @@
 // the result back here. See docs/crux-rebuild.md in the disrupterbox repo.
 //
 // Source:    crux/src/{grammar,index,decompose}.js, crux/src/fold/{trace,thematic,model}.js
-// Version:   4.0.0 (source 186437a487a7)
-// Generated: 2026-12-02T04:39:11.593Z
+// Version:   5.0.0 (source ac3d11bd6d79)
+// Generated: 2026-12-03T14:36:26.779Z
 // =============================================================================
 Doh.Module('crux', [
   'ohm',
@@ -58,7 +58,6 @@ const g = ohm.grammar(String.raw`
       = EvalAssignStmt
       | UnlockedAssignStmt
       | MacroAssignStmt
-      | OpAliasStmt
       | ExprStmt
 
     // Evaluating assignment - evaluates expr and stores the result (flattened Mot)
@@ -73,12 +72,6 @@ const g = ohm.grammar(String.raw`
     // Unlocked assignment (?=) - as =, but every use chooses again.
     UnlockedAssignStmt
       = ident "?=" Expr
-
-    // Simple operator aliasing sugar, e.g.,
-    //   splay = *
-    // which allows: [0,1] splay [1,2] == [0,1] * [1,2]
-    OpAliasStmt
-      = ident "=" OpSym
 
     ExprStmt
       = Expr
@@ -99,20 +92,13 @@ const g = ohm.grammar(String.raw`
       | MulExpr ".m" PostfixExpr  -- dotMirror
       | MulExpr ".l" PostfixExpr  -- dotLens
       | MulExpr ".t" PostfixExpr  -- dotTie
-      | MulExpr ".c" PostfixExpr  -- dotConstraint
       | MulExpr ".," PostfixExpr  -- dotZip
-      | MulExpr ".g" PostfixExpr  -- dotGlass
-      | MulExpr ".r" PostfixExpr  -- dotReich
       | MulExpr "->" PostfixExpr  -- steps
       | MulExpr zipOp PostfixExpr  -- zip
 
       | MulExpr "j" PostfixExpr   -- jam
       | MulExpr "m" PostfixExpr   -- mirror
       | MulExpr "l" PostfixExpr   -- lens
-      | MulExpr "c" PostfixExpr   -- constraint
-      | MulExpr "g" PostfixExpr   -- glass
-      | MulExpr "r" PostfixExpr   -- reich
-      | MulExpr "p" PostfixExpr   -- paert
       | MulExpr "f" PostfixExpr   -- fold
       | MulExpr "*" PostfixExpr  -- mul
       | MulExpr "^" PostfixExpr  -- expand
@@ -120,7 +106,6 @@ const g = ohm.grammar(String.raw`
       | MulExpr "~" PostfixExpr  -- rotate
       | MulExpr ".~" PostfixExpr  -- dotRotate
       | MulExpr kOp KeySpec       -- key
-      | MulExpr ident PostfixExpr -- aliasOp
       | MulExpr "@" PostfixExpr  -- atIndex
       | MulExpr ">" PostfixExpr  -- displace
       | MulExpr "||" PostfixExpr  -- motTimeScale
@@ -193,7 +178,6 @@ const g = ohm.grammar(String.raw`
 
     Entry
       = Value hspaces? ":" hspaces? RandNum  -- repeatPip
-      | Value hspaces? ":"                    -- padPip
       | Value                                 -- plain
 
     Value
@@ -416,10 +400,6 @@ const g = ohm.grammar(String.raw`
     ident = (letter | "_") (alnum | "_")+  -- withChars
           | letter                             -- single
 
-    // Set of binary operator symbols that can be aliased
-    OpSym
-      = ".*" | ".^" | ".->" | ".j" | ".m" | ".l" | ".t" | ".c" | ".," | ".g" | ".r"
-      | "->" | "||" | ">" | "j" | "m" | "l" | "c" | "g" | "r" | "p" | "f" | "*" | "^" | "." | "~" | "@"
 
     number
       = sign? digit+ ("." digit+)?
@@ -532,10 +512,6 @@ const s = g.createSemantics().addOperation('parse', {
 
   UnlockedAssignStmt(name, _equals, expr) {
     return new MacroAssign(name.sourceString, expr.parse(), false);
-  },
-
-  OpAliasStmt(name, _equals, op) {
-    return new OpAliasAssign(name.sourceString, op.parse());
   },
 
   ExprStmt(expr) {
@@ -659,36 +635,8 @@ const s = g.createSemantics().addOperation('parse', {
 
   
 
-  MulExpr_constraint(x, _c, y) {
-    return new ConstraintOp(x.parse(), y.parse());
-  },
-
-  MulExpr_dotConstraint(x, _dotc, y) {
-    return new DotConstraint(x.parse(), y.parse());
-  },
-
   MulExpr_dotZip(x, _dotcomma, y) {
     return new DotZip(x.parse(), y.parse());
-  },
-
-  MulExpr_glass(x, _g, y) {
-    return new GlassOp(x.parse(), y.parse());
-  },
-
-  MulExpr_dotGlass(x, _dotg, y) {
-    return new DotGlass(x.parse(), y.parse());
-  },
-
-  MulExpr_reich(x, _r, y) {
-    return new ReichOp(x.parse(), y.parse());
-  },
-
-  MulExpr_dotReich(x, _dotr, y) {
-    return new DotReich(x.parse(), y.parse());
-  },
-
-  MulExpr_paert(x, _p, y) {
-    return new PaertOp(x.parse(), y.parse());
   },
 
   MulExpr_fold(x, _f, y) {
@@ -736,10 +684,6 @@ const s = g.createSemantics().addOperation('parse', {
   },
   KeyPathEntry_rest(_r) {
     return { area: null, dur: 1 };
-  },
-
-  MulExpr_aliasOp(x, name, y) {
-    return new AliasCall(name.sourceString, x.parse(), y.parse());
   },
 
   MulExpr_atIndex(x, _at, y) {
@@ -820,17 +764,14 @@ const s = g.createSemantics().addOperation('parse', {
       const target = at.sourceString.trim().split(/\s/)[0];
       throw atEntryError(this, `at-index entry "${text}" needs an operator after ${target}, as in "${target} * -3" or "${target} j 3".`);
     }
-    // Two 3.x values read as operators in 4.0: "@3 r | 2" (a rest, now the
-    // reich operator) and "@3 .5" (a number, now the dot operator). Refused, so
-    // that an old entry does not change its meaning in silence.
+    // A 3.x value that reads as an operator in 4.0: "@3 .5" (a number, now the
+    // dot operator). Refused, so that an old entry does not change its meaning
+    // in silence.
     const afterTarget = expr.sourceString.trim().slice(n.sourceString.trim().length);
-    const old = /^\s*r\s*\|/.test(afterTarget) ? 'r' : (/^\s*\.\d/.test(afterTarget) ? '.' : null);
-    if (old) {
+    if (/^\s*\.\d/.test(afterTarget)) {
       const target = n.sourceString.trim();
       const value = afterTarget.trim();
-      throw atEntryError(this, old === 'r'
-        ? `at-index entry "${text}" is ambiguous. For a rest write "${target} * [${value}]"; for the reich operator write "${target} r [${value.slice(1).trim()}]".`
-        : `at-index entry "${text}" is ambiguous. For the number write "${target} * ${value}"; for the dot operator write "${target} . ${value.slice(1)}".`);
+      throw atEntryError(this, `at-index entry "${text}" is ambiguous. For the number write "${target} * ${value}"; for the dot operator write "${target} . ${value.slice(1)}".`);
     }
     const saved = _atEntryTargetStart;
     _atEntryTargetStart = n.source.startIdx;
@@ -932,11 +873,6 @@ const s = g.createSemantics().addOperation('parse', {
   Entry_repeatPip(value, _h1, _colon, _h2, count) {
     // Pip-level repetition: [0: 3] or [0|/2 : 4]
     return new RepeatPip(value.parse(), count.parse());
-  },
-
-  Entry_padPip(value, _h1, _colon) {
-    // Padding marker: [0, 1:]
-    return new PadValue(value.parse());
   },
 
   Entry_plain(value) {
@@ -1384,9 +1320,6 @@ const s = g.createSemantics().addOperation('parse', {
   _terminal() {
     return this.sourceString;
   },
-  OpSym(_tok) {
-    return this.sourceString;
-  },
 
 });
 
@@ -1417,7 +1350,6 @@ const repeatRewriteSem = g.createSemantics().addOperation('collectRepeatSuffixRe
     return out;
   },
   Stmt(node) { return node.collectRepeatSuffixRewrites(); },
-  OpAliasStmt(_name, _eq, _op) { return []; },
   EvalAssignStmt(_name, _eq, expr) { return expr.collectRepeatSuffixRewrites(); },
   MacroAssignStmt(_name, _eq, expr) { return expr.collectRepeatSuffixRewrites(); },
   UnlockedAssignStmt(_name, _eq, expr) { return expr.collectRepeatSuffixRewrites(); },
@@ -1434,26 +1366,18 @@ const repeatRewriteSem = g.createSemantics().addOperation('collectRepeatSuffixRe
   MulExpr_dotMirror(x, _op, y) { return [...x.collectRepeatSuffixRewrites(), ...y.collectRepeatSuffixRewrites()]; },
   MulExpr_dotLens(x, _op, y) { return [...x.collectRepeatSuffixRewrites(), ...y.collectRepeatSuffixRewrites()]; },
   MulExpr_dotTie(x, _op, y) { return [...x.collectRepeatSuffixRewrites(), ...y.collectRepeatSuffixRewrites()]; },
-  MulExpr_dotConstraint(x, _op, y) { return [...x.collectRepeatSuffixRewrites(), ...y.collectRepeatSuffixRewrites()]; },
   MulExpr_dotZip(x, _op, y) { return [...x.collectRepeatSuffixRewrites(), ...y.collectRepeatSuffixRewrites()]; },
   MulExpr_zip(x, _op, y) { return [...x.collectRepeatSuffixRewrites(), ...y.collectRepeatSuffixRewrites()]; },
   MulExpr_steps(x, _op, y) { return [...x.collectRepeatSuffixRewrites(), ...y.collectRepeatSuffixRewrites()]; },
   MulExpr_mirror(x, _op, y) { return [...x.collectRepeatSuffixRewrites(), ...y.collectRepeatSuffixRewrites()]; },
   MulExpr_jam(x, _op, y) { return [...x.collectRepeatSuffixRewrites(), ...y.collectRepeatSuffixRewrites()]; },
   MulExpr_lens(x, _op, y) { return [...x.collectRepeatSuffixRewrites(), ...y.collectRepeatSuffixRewrites()]; },
-  MulExpr_constraint(x, _op, y) { return [...x.collectRepeatSuffixRewrites(), ...y.collectRepeatSuffixRewrites()]; },
   MulExpr_mul(x, _op, y) { return [...x.collectRepeatSuffixRewrites(), ...y.collectRepeatSuffixRewrites()]; },
   MulExpr_expand(x, _op, y) { return [...x.collectRepeatSuffixRewrites(), ...y.collectRepeatSuffixRewrites()]; },
   MulExpr_dot(x, _op, y) { return [...x.collectRepeatSuffixRewrites(), ...y.collectRepeatSuffixRewrites()]; },
   MulExpr_rotate(x, _op, y) { return [...x.collectRepeatSuffixRewrites(), ...y.collectRepeatSuffixRewrites()]; },
   MulExpr_dotRotate(x, _op, y) { return [...x.collectRepeatSuffixRewrites(), ...y.collectRepeatSuffixRewrites()]; },
-  MulExpr_glass(x, _op, y) { return [...x.collectRepeatSuffixRewrites(), ...y.collectRepeatSuffixRewrites()]; },
-  MulExpr_dotGlass(x, _op, y) { return [...x.collectRepeatSuffixRewrites(), ...y.collectRepeatSuffixRewrites()]; },
-  MulExpr_reich(x, _op, y) { return [...x.collectRepeatSuffixRewrites(), ...y.collectRepeatSuffixRewrites()]; },
-  MulExpr_dotReich(x, _op, y) { return [...x.collectRepeatSuffixRewrites(), ...y.collectRepeatSuffixRewrites()]; },
-  MulExpr_paert(x, _op, y) { return [...x.collectRepeatSuffixRewrites(), ...y.collectRepeatSuffixRewrites()]; },
   MulExpr_fold(x, _op, y) { return [...x.collectRepeatSuffixRewrites(), ...y.collectRepeatSuffixRewrites()]; },
-  MulExpr_aliasOp(x, _name, y) { return [...x.collectRepeatSuffixRewrites(), ...y.collectRepeatSuffixRewrites()]; },
   MulExpr_key(x, _k, spec) { return [...x.collectRepeatSuffixRewrites(), ...spec.collectRepeatSuffixRewrites()]; },
   KeySpec_chromatic(_c) { return []; },
   KeySpec_path(_open, _entries, _close) { return []; },
@@ -1533,7 +1457,6 @@ const tsSemantics = g.createSemantics().addOperation('collectTs', {
     return out;
   },
   Stmt(node) { return node.collectTs(); },
-  OpAliasStmt(_name, _eq, _op) { return []; },
   EvalAssignStmt(_name, _eq, expr) { return expr.collectTs(); },
   MacroAssignStmt(_name, _eq, expr) { return expr.collectTs(); },
   UnlockedAssignStmt(_name, _eq, expr) { return expr.collectTs(); },
@@ -1550,7 +1473,6 @@ const tsSemantics = g.createSemantics().addOperation('collectTs', {
   MulExpr_dotMirror(x, _op, y) { return [...x.collectTs(), ...y.collectTs()]; },
   MulExpr_dotLens(x, _op, y) { return [...x.collectTs(), ...y.collectTs()]; },
   MulExpr_dotTie(x, _op, y) { return [...x.collectTs(), ...y.collectTs()]; },
-  MulExpr_dotConstraint(x, _op, y) { return [...x.collectTs(), ...y.collectTs()]; },
   MulExpr_dotZip(x, _op, y) { return [...x.collectTs(), ...y.collectTs()]; },
   MulExpr_zip(x, _op, y) { return [...x.collectTs(), ...y.collectTs()]; },
   MulExpr_steps(x, _op, y) { return [...x.collectTs(), ...y.collectTs()]; },
@@ -1559,19 +1481,12 @@ const tsSemantics = g.createSemantics().addOperation('collectTs', {
   MulExpr_jam(x, _op, y) { return [...x.collectTs(), ...y.collectTs()]; },
   MulExpr_lens(x, _op, y) { return [...x.collectTs(), ...y.collectTs()]; },
   
-  MulExpr_constraint(x, _op, y) { return [...x.collectTs(), ...y.collectTs()]; },
   MulExpr_mul(x, _op, y) { return [...x.collectTs(), ...y.collectTs()]; },
   MulExpr_expand(x, _op, y) { return [...x.collectTs(), ...y.collectTs()]; },
   MulExpr_dot(x, _op, y) { return [...x.collectTs(), ...y.collectTs()]; },
   MulExpr_rotate(x, _op, y) { return [...x.collectTs(), ...y.collectTs()]; },
   MulExpr_dotRotate(x, _op, y) { return [...x.collectTs(), ...y.collectTs()]; },
-  MulExpr_glass(x, _op, y) { return [...x.collectTs(), ...y.collectTs()]; },
-  MulExpr_dotGlass(x, _op, y) { return [...x.collectTs(), ...y.collectTs()]; },
-  MulExpr_reich(x, _op, y) { return [...x.collectTs(), ...y.collectTs()]; },
-  MulExpr_dotReich(x, _op, y) { return [...x.collectTs(), ...y.collectTs()]; },
-  MulExpr_paert(x, _op, y) { return [...x.collectTs(), ...y.collectTs()]; },
   MulExpr_fold(x, _op, y) { return [...x.collectTs(), ...y.collectTs()]; },
-  MulExpr_aliasOp(x, _name, y) { return [...x.collectTs(), ...y.collectTs()]; },
   MulExpr_key(x, _k, spec) { return [...x.collectTs(), ...spec.collectTs()]; },
   KeySpec_chromatic(_c) { return []; },
   KeySpec_path(_open, _entries, _close) { return []; },
@@ -1734,11 +1649,10 @@ const tsSemantics = g.createSemantics().addOperation('collectTs', {
   // Curly-of-pips: collect timescale indices from each contained pip
   CurlyPip(_o, list, _c, _seedOpt) { return list.collectTs(); },
 
-  // Entry with repetition or padding
+  // Entry with repetition
   Entry_repeatPip(value, _h1, _colon, _h2, count) {
     return [...value.collectTs(), ...count.collectTs()];
   },
-  Entry_padPip(value, _h1, _colon) { return value.collectTs(); },
   Entry_plain(value) { return value.collectTs(); },
 
   number(_sign, _wholeDigits, _point, _fracDigits) { return []; },
@@ -1870,24 +1784,6 @@ class Prog {
       duration,
       quanta_count: duration,
     };
-  }
-}
-
-// Internal keying for operator aliases inside the environment map
-function opKey(name) {
-  return 'op:' + name;
-}
-
-class OpAliasAssign {
-  constructor(name, opSymbol) {
-    this.name = name;
-    this.opSymbol = opSymbol; // textual operator symbol, e.g., '*', '.*', '->', etc.
-  }
-
-  eval(env) {
-    env.set(opKey(this.name), this.opSymbol);
-    // Return an empty Mot so statements can still yield a Mot value
-    return new Mot([]);
   }
 }
 
@@ -2067,7 +1963,7 @@ class Dot {
   eval(env) {
     const xv = requireMot(this.x.eval(env));
 
-    // If RHS is a Mot literal, build a mask that preserves NestedMot groupings and pad semantics
+    // If RHS is a Mot literal, build a mask that preserves NestedMot groupings
     let rhsMask = null;
 
     // Dereference macro bindings to get the underlying AST for introspection.
@@ -2095,10 +1991,6 @@ class Dot {
           }
           return { kind: 'subdiv', pairs };
         }
-        // Pad entry: mark explicitly for later fill logic
-        if (entry instanceof PadValue) {
-          return { kind: 'pad', value: entry.inner };
-        }
         // Otherwise, resolve the single entry to a Pip
         const mv = new Mot([entry]).eval(env);
         let chosen = null;
@@ -2109,36 +2001,6 @@ class Dot {
         return { kind: 'simple', value: chosen };
       });
 
-      // If there is any pad in the mask, convert to an expanded RHS mask that does not cycle:
-      // - Keep all elements before the first pad as-is
-      // - Repeat the pad element to cover until the tail can right-align
-      // - Keep trailing elements after the last pad right-aligned to the end of LHS
-      if (rhsMask.some(e => e && e.kind === 'pad')) {
-        const nL = xv.values.length;
-        const nR = rhsMask.length;
-        // find first and last pad
-        let firstPad = -1;
-        let lastPad = -1;
-        for (let i = 0; i < nR; i++) if (rhsMask[i] && rhsMask[i].kind === 'pad') { firstPad = i; break; }
-        for (let i = nR - 1; i >= 0; i--) if (rhsMask[i] && rhsMask[i].kind === 'pad') { lastPad = i; break; }
-        const head = rhsMask.slice(0, firstPad);
-        const tail = rhsMask.slice(lastPad + 1);
-        const padSpec = rhsMask[firstPad];
-        // Resolve padSpec.value to a simple Pip once
-        let padValue = (() => {
-          const mv = new Mot([padSpec.value]).eval(env);
-          for (const v of mv.values) { if (v instanceof Pip) return v; }
-          return new Pip(0, 1);
-        })();
-        const outMask = new Array(nL);
-        // place head as far-left as possible
-        for (let i = 0; i < Math.min(head.length, nL); i++) outMask[i] = head[i];
-        // place tail right-aligned
-        for (let j = 0; j < Math.min(tail.length, nL); j++) outMask[nL - 1 - j] = tail[tail.length - 1 - j];
-        // fill middle with padValue
-        for (let i = 0; i < nL; i++) if (outMask[i] == null) outMask[i] = { kind: 'simple', value: padValue };
-        rhsMask = outMask;
-      }
     }
     } finally { leaveLock(); }
 
@@ -2326,54 +2188,6 @@ class DotRotate {
       out.push(left.values[idx]);
     }
     return new Mot(out);
-  }
-}
-
-class AliasCall {
-  constructor(opName, x, y) {
-    this.opName = opName;
-    this.x = x;
-    this.y = y;
-  }
-
-  eval(env) {
-    if (!env.has(opKey(this.opName))) {
-      throw new Error('undeclared operator alias: ' + this.opName);
-    }
-    const sym = env.get(opKey(this.opName));
-    const node = instantiateOpNodeBySymbol(sym, this.x, this.y);
-    return node.eval(env);
-  }
-}
-
-function instantiateOpNodeBySymbol(sym, x, y) {
-  switch (sym) {
-    case '*': return new Mul(x, y);
-    case '^': return new Expand(x, y);
-    case '.': return new Dot(x, y);
-    case '.*': return new Dot(x, y);
-    case '.^': return new DotExpand(x, y);
-    case '->': return new Steps(x, y);
-    case '.->': return new DotSteps(x, y);
-    case 'j': return new JamOp(x, y);
-    case '.j': return new DotJam(x, y);
-    case 'm': return new Mirror(x, y);
-    case '.m': return new DotMirror(x, y);
-    case 'l': return new Lens(x, y);
-    case '.l': return new DotLens(x, y);
-    case '.t': return new DotTie(x, y);
-    case 'c': return new ConstraintOp(x, y);
-    case '.c': return new DotConstraint(x, y);
-    case '~': return new RotateOp(x, y);
-    case '.,': return new DotZip(x, y);
-    case 'g': return new GlassOp(x, y);
-    case '.g': return new DotGlass(x, y);
-    case 'r': return new ReichOp(x, y);
-    case '.r': return new DotReich(x, y);
-    case 'p': return new PaertOp(x, y);
-    case 'f': return new FoldOp(x, y);
-    default:
-      throw new Error('unknown operator symbol for alias: ' + sym);
   }
 }
 
@@ -2618,207 +2432,6 @@ class ZipInfix {
 
   eval(env) {
     return interleaveColumns(this.parts.map(p => requireMot(p.eval(env)).values));
-  }
-}
-
-// GlassOp: Interleave two Mots with different rhythmic subdivisions
-// Inspired by Glass's minimalist style (triplets vs duplets)
-// LHS gets triplet subdivision (1/3), RHS gets duplet subdivision (1/2)
-class GlassOp {
-  constructor(x, y) {
-    this.x = x;
-    this.y = y;
-  }
-
-  eval(env) {
-    const left = requireMot(this.x.eval(env));
-    const right = requireMot(this.y.eval(env));
-    const out = [];
-
-    // Interleave the two sets with different rhythmic patterns
-    // left gets triplets (1/3), right gets duplets (1/2)
-    for (const a of left.values) {
-      out.push(carryKey(new Pip(a.step, a.timeScale / 3, a.tag), a));
-    }
-    for (const r of right.values) {
-      out.push(carryKey(new Pip(r.step, r.timeScale / 2, r.tag), r));
-    }
-
-    return new Mot(out);
-  }
-}
-
-// DotGlass: Cog-style Glass operation
-// Applies glass subdivision pattern element-wise
-class DotGlass {
-  constructor(x, y) {
-    this.x = x;
-    this.y = y;
-  }
-
-  eval(env) {
-    const left = requireMot(this.x.eval(env));
-    const right = requireMot(this.y.eval(env));
-    const out = [];
-
-    // Alternate between left (triplet) and right (duplet) subdivision
-    const maxLen = Math.max(left.values.length, right.values.length);
-    for (let i = 0; i < maxLen; i++) {
-      if (i < left.values.length) {
-        const a = left.values[i];
-        out.push(carryKey(new Pip(a.step, a.timeScale / 3, a.tag), a));
-      }
-      if (i < right.values.length) {
-        const r = right.values[i % right.values.length];
-        out.push(carryKey(new Pip(r.step, r.timeScale / 2, r.tag), r));
-      }
-    }
-
-    return new Mot(out);
-  }
-}
-
-// ReichOp: Create phasing patterns between two Mots
-// Inspired by Reich's phasing technique - repeats both mots cyclically
-class ReichOp {
-  constructor(x, y) {
-    this.x = x;
-    this.y = y;
-  }
-
-  eval(env) {
-    const left = requireMot(this.x.eval(env));
-    const right = requireMot(this.y.eval(env));
-    const out = [];
-
-    // Cycle through both sets with 1/4 note subdivision
-    // This creates a phasing pattern when the cycle lengths differ
-    for (const a of left.values) {
-      out.push(carryKey(new Pip(a.step, a.timeScale / 4, a.tag), a));
-    }
-    for (const r of right.values) {
-      out.push(carryKey(new Pip(r.step, r.timeScale / 4, r.tag), r));
-    }
-
-    return new Mot(out);
-  }
-}
-
-// DotReich: Cog-style Reich operation with varied durations
-// Applies phasing pattern with alternating durations (1/2, 1/4)
-class DotReich {
-  constructor(x, y) {
-    this.x = x;
-    this.y = y;
-  }
-
-  eval(env) {
-    const left = requireMot(this.x.eval(env));
-    const right = requireMot(this.y.eval(env));
-    const out = [];
-
-    // Alternate durations: 1/2, 1/4 for left; 1, 1/2 for right
-    const leftDurs = [2, 4];
-    const rightDurs = [1, 2];
-
-    for (let i = 0; i < left.values.length; i++) {
-      const a = left.values[i];
-      const dur = leftDurs[i % leftDurs.length];
-      out.push(carryKey(new Pip(a.step, a.timeScale / dur, a.tag), a));
-    }
-
-    for (let i = 0; i < right.values.length; i++) {
-      const r = right.values[i];
-      const dur = rightDurs[i % rightDurs.length];
-      out.push(carryKey(new Pip(r.step, r.timeScale / dur, r.tag), r));
-    }
-
-    return new Mot(out);
-  }
-}
-
-// PaertOp: Tintinnabulation operator with octave equivalence and unison avoidance
-// Snaps LHS steps to the nearest RHS step values (mod 7 for octave identity)
-// RHS values represent triad tones - the T-voice avoids unisons/octaves with M-voice
-// When the nearest triad tone would create a unison, moves to next-nearest (preferring downward)
-// Example: [0,1,2,3] p [0,2,4] => [4,0,2,2] (0→4 down, 1→0, 2→2, 3→2)
-// Example: [7,8,9,10] p [0,2,4] => [11,7,9,9] (octave equivalence maintained)
-class PaertOp {
-  constructor(x, y) {
-    this.x = x;
-    this.y = y;
-  }
-
-  eval(env) {
-    const input = requireMot(this.x.eval(env));
-    const scaleDegrees = requireMot(this.y.eval(env));
-    const out = [];
-
-    // Extract scale degrees and normalize to [0,7) range
-    const scale = scaleDegrees.values.map(p => {
-      const s = Math.round(p.step);
-      return ((s % 7) + 7) % 7; // normalize to [0,7)
-    });
-
-    if (scale.length === 0) {
-      // No scale degrees provided, return input unchanged
-      return input;
-    }
-
-    // Sort scale degrees for efficient nearest-neighbor search
-    const sortedScale = [...new Set(scale)].sort((a, b) => a - b);
-
-    for (const pip of input.values) {
-      const inputStep = pip.step;
-      const octave = Math.floor(inputStep / 7);
-      const pitchClass = ((inputStep % 7) + 7) % 7;
-
-      // Find nearest scale degree to pitchClass, avoiding unisons
-      let nearestDegree = null;
-      let minDist = Infinity;
-
-      // First pass: find nearest that is NOT a unison
-      for (const degree of sortedScale) {
-        if (degree === pitchClass) continue; // skip unisons
-        const dist = Math.abs(pitchClass - degree);
-        if (dist < minDist) {
-          minDist = dist;
-          nearestDegree = degree;
-        }
-      }
-
-      // If no non-unison degree found (e.g., scale has only one degree), try other octaves
-      if (nearestDegree === null) {
-        // Look for nearest degree in adjacent octaves, preferring downward
-        const candidates = [];
-        for (const degree of sortedScale) {
-          // Try octave below
-          candidates.push({ degree, octaveOffset: -1, dist: Math.abs(pitchClass - (degree + 7)) });
-          // Try octave above
-          candidates.push({ degree, octaveOffset: 1, dist: Math.abs(pitchClass - (degree - 7)) });
-        }
-        candidates.sort((a, b) => {
-          if (a.dist !== b.dist) return a.dist - b.dist;
-          return a.octaveOffset - b.octaveOffset; // prefer downward (-1 before 1)
-        });
-        if (candidates.length > 0) {
-          nearestDegree = candidates[0].degree;
-          // Apply octave offset for reconstruction
-          const quantizedStep = (octave + candidates[0].octaveOffset) * 7 + nearestDegree;
-          out.push(carryKey(new Pip(quantizedStep, pip.timeScale, pip.tag), pip));
-          continue;
-        }
-        // Fallback: use original pitch if no alternatives found
-        out.push(carryKey(new Pip(inputStep, pip.timeScale, pip.tag), pip));
-        continue;
-      }
-
-      // Reconstruct quantized step with same octave
-      const quantizedStep = octave * 7 + nearestDegree;
-      out.push(carryKey(new Pip(quantizedStep, pip.timeScale, pip.tag), pip));
-    }
-
-    return new Mot(out);
   }
 }
 
@@ -3181,33 +2794,6 @@ class DotTie {
     return new Mot(out);
   }
 }
-
-class ConstraintOp {
-  constructor(x, y) {
-    this.x = x;
-    this.y = y;
-  }
-
-  eval(env) {
-    const left = requireMot(this.x.eval(env));
-    const right = requireMot(this.y.eval(env));
-    const out = [];
-    const m = right.values.length;
-    if (m === 0) return left;
-    for (let i = 0; i < left.values.length; i++) {
-      const a = left.values[i];
-      const r = right.values[i % m];
-      // keep when r.step != 0
-      const omit = r.step === 0;
-      if (!omit) {
-        out.push(carryKey(new Pip(a.step, a.timeScale * r.timeScale, a.tag), a));
-      }
-    }
-    return new Mot(out);
-  }
-}
-
-class DotConstraint extends ConstraintOp { }
 
 function requireMot(value) {
   if (!(value instanceof Mot) && !(value instanceof NestedMot) && !(value instanceof NestedMotExpr)) {
@@ -3665,12 +3251,6 @@ class RangePipe {
     return '[range|ts]';
   }
 }
-class PadValue {
-  constructor(inner) {
-    this.inner = inner; // Value node to repeat as needed
-  }
-}
-
 class RepeatPip {
   constructor(value, count) {
     this.value = value; // Value node to repeat (Pip, Range, etc.)
@@ -4072,11 +3652,6 @@ class Mot {
       } else if (value instanceof Range) {
         const pips = value.expandToPips(rng, env);
         for (const p of pips) { resolved.push(p); }
-      } else if (value instanceof PadValue) {
-        // In fan contexts, ignore padding semantics by resolving the inner value as-is
-        const inner = value.inner;
-        const mv = new Mot([inner]).eval(env);
-        for (const p of mv.values) { resolved.push(p); }
       } else if (value instanceof RepeatPip) {
         // Pip-level repetition: expand the value N times
         const countRaw = value.count;
@@ -4380,10 +3955,8 @@ function stringToSeed(str) {
 const BINARY_TRANSFORMS = new Set([
   Mul, Expand, Dot, DotExpand, Steps, DotSteps,
   Mirror, DotMirror, Lens, DotLens, DotTie, JamOp, DotJam,
-  ConstraintOp, DotConstraint, RotateOp, DotRotate, DotZip,
-  GlassOp, DotGlass, ReichOp, DotReich, PaertOp,
+  RotateOp, DotRotate, DotZip,
   DisplaceOp, MotTimeScaleOp,
-  AliasCall,
 ]);
 
 function isBinaryTransformNode(node) {
@@ -4964,11 +4537,10 @@ golden.crux_env = function (input, seedEnv) {
 // Internals for src/fold/trace.js (crux_trace). Not a public API.
 golden._cruxInternals = {
   preprocessSource, Pip, Mot, NestedMot, NestedMotExpr, Ref, GlobalPlaceholder,
-  FollowedBy, Mul, Expand, RepeatByCount, Dot, Mirror, MotTimeScaleOp, AliasCall,
+  FollowedBy, Mul, Expand, RepeatByCount, Dot, Mirror, MotTimeScaleOp,
   JamOp, DotJam, DotExpand, RotateOp, DotRotate, Steps, DotSteps, DotMirror,
-  Lens, DotLens, DotZip, ZipColumns, ZipInfix, GlassOp, DotGlass, ReichOp, DotReich,
-  PaertOp, FoldOp, DisplaceOp, Subdivide, TieOp, DotTie, ConstraintOp,
-  DotConstraint, AtIndexOp, DropTransform, KeyOp,
+  Lens, DotLens, DotZip, ZipColumns, ZipInfix, FoldOp, DisplaceOp, Subdivide,
+  TieOp, DotTie, AtIndexOp, DropTransform, KeyOp,
   // Number of at-index entries being evaluated: inside one, the trace adds no frames.
   atEntryDepth: () => _atTargets.length,
 };
@@ -5125,9 +4697,9 @@ golden.findAllPipsWithPositions = function(source) {
 
 
 // === Version (stamped by crux/build.js from crux/package.json) ===
-golden.cruxVersion = "4.0.0";
-golden.cruxBuiltAt = "2026-12-02T04:39:11.593Z";
-golden.cruxSourceHash = "186437a487a7";
+golden.cruxVersion = "5.0.0";
+golden.cruxBuiltAt = "2026-12-03T14:36:26.779Z";
+golden.cruxSourceHash = "ac3d11bd6d79";
 
 // === Decomposition Engine ===
 // Crux Decomposition Engine
@@ -6379,9 +5951,9 @@ golden.decompose = function (input, options = {}) {
 const EXACT = { FollowedBy: ',', Mul: '*', Expand: '^', RepeatByCount: ':', Dot: '.', Mirror: 'm', MotTimeScaleOp: '||' };
 const GENERIC = {
   JamOp: 'j', DotJam: '.j', DotExpand: '.^', RotateOp: '~', DotRotate: '.~', Steps: '->', DotSteps: '.->',
-  DotMirror: '.m', Lens: 'l', DotLens: '.l', DotZip: '.,', ZipColumns: 'zip', ZipInfix: 'z', GlassOp: 'g', DotGlass: '.g',
-  ReichOp: 'r', DotReich: '.r', PaertOp: 'p', FoldOp: 'f', DisplaceOp: '>>', Subdivide: '/', TieOp: 't',
-  DotTie: '.t', ConstraintOp: 'c', DotConstraint: '.c', AtIndexOp: '@', DropTransform: '\\',
+  DotMirror: '.m', Lens: 'l', DotLens: '.l', DotZip: '.,', ZipColumns: 'zip', ZipInfix: 'z',
+  FoldOp: 'f', DisplaceOp: '>>', Subdivide: '/', TieOp: 't',
+  DotTie: '.t', AtIndexOp: '@', DropTransform: '\\',
 };
 
 let T = null; // trace state while a trace runs
@@ -6560,7 +6132,6 @@ function post(name, node, out, cap) {
     return withValues(out, vals.map((p, index) =>
       clonePip(p, { kind: 'op', op: '_', app, exact: true, copy: 0, index, arg: null, next: originOf(p) })));
   }
-  if (name === 'AliasCall') return out; // the aliased operator wrote the frame
   if (name === 'KeyOp') return out; // a key context keeps its pips (and their origins); its key mot is not traced
   if (name === 'NestedMot' || name === 'NestedMotExpr') {
     // Structural: the same pips, copied. Carry the origin across.
@@ -6596,14 +6167,14 @@ function install() {
       T.cap = cap;
       let out;
       try { out = orig.call(this, env); } finally { T.cap = parent; }
-      // A subclass without its own eval (DotConstraint) reports its own name.
+      // A subclass without its own eval reports its own name.
       const own = this.constructor && I[this.constructor.name] === this.constructor ? this.constructor.name : name;
       out = post(own, this, out, cap);
       if (parent) parent.push(out);
       return out;
     };
   };
-  for (const name of ['Mot', 'NestedMot', 'NestedMotExpr', 'Ref', 'GlobalPlaceholder', 'AliasCall', 'KeyOp',
+  for (const name of ['Mot', 'NestedMot', 'NestedMotExpr', 'Ref', 'GlobalPlaceholder', 'KeyOp',
     ...Object.keys(EXACT), ...Object.keys(GENERIC)]) wrapEval(name);
   // Pips made by mul/expand/withDiad keep the left pip's origin.
   for (const m of ['mul', 'expand', 'withDiad']) {

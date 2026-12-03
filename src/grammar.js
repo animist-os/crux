@@ -33,7 +33,6 @@ export const g = ohm.grammar(String.raw`
       = EvalAssignStmt
       | UnlockedAssignStmt
       | MacroAssignStmt
-      | OpAliasStmt
       | ExprStmt
 
     // Evaluating assignment - evaluates expr and stores the result (flattened Mot)
@@ -48,12 +47,6 @@ export const g = ohm.grammar(String.raw`
     // Unlocked assignment (?=) - as =, but every use chooses again.
     UnlockedAssignStmt
       = ident "?=" Expr
-
-    // Simple operator aliasing sugar, e.g.,
-    //   splay = *
-    // which allows: [0,1] splay [1,2] == [0,1] * [1,2]
-    OpAliasStmt
-      = ident "=" OpSym
 
     ExprStmt
       = Expr
@@ -74,20 +67,13 @@ export const g = ohm.grammar(String.raw`
       | MulExpr ".m" PostfixExpr  -- dotMirror
       | MulExpr ".l" PostfixExpr  -- dotLens
       | MulExpr ".t" PostfixExpr  -- dotTie
-      | MulExpr ".c" PostfixExpr  -- dotConstraint
       | MulExpr ".," PostfixExpr  -- dotZip
-      | MulExpr ".g" PostfixExpr  -- dotGlass
-      | MulExpr ".r" PostfixExpr  -- dotReich
       | MulExpr "->" PostfixExpr  -- steps
       | MulExpr zipOp PostfixExpr  -- zip
 
       | MulExpr "j" PostfixExpr   -- jam
       | MulExpr "m" PostfixExpr   -- mirror
       | MulExpr "l" PostfixExpr   -- lens
-      | MulExpr "c" PostfixExpr   -- constraint
-      | MulExpr "g" PostfixExpr   -- glass
-      | MulExpr "r" PostfixExpr   -- reich
-      | MulExpr "p" PostfixExpr   -- paert
       | MulExpr "f" PostfixExpr   -- fold
       | MulExpr "*" PostfixExpr  -- mul
       | MulExpr "^" PostfixExpr  -- expand
@@ -95,7 +81,6 @@ export const g = ohm.grammar(String.raw`
       | MulExpr "~" PostfixExpr  -- rotate
       | MulExpr ".~" PostfixExpr  -- dotRotate
       | MulExpr kOp KeySpec       -- key
-      | MulExpr ident PostfixExpr -- aliasOp
       | MulExpr "@" PostfixExpr  -- atIndex
       | MulExpr ">" PostfixExpr  -- displace
       | MulExpr "||" PostfixExpr  -- motTimeScale
@@ -168,7 +153,6 @@ export const g = ohm.grammar(String.raw`
 
     Entry
       = Value hspaces? ":" hspaces? RandNum  -- repeatPip
-      | Value hspaces? ":"                    -- padPip
       | Value                                 -- plain
 
     Value
@@ -391,10 +375,6 @@ export const g = ohm.grammar(String.raw`
     ident = (letter | "_") (alnum | "_")+  -- withChars
           | letter                             -- single
 
-    // Set of binary operator symbols that can be aliased
-    OpSym
-      = ".*" | ".^" | ".->" | ".j" | ".m" | ".l" | ".t" | ".c" | ".," | ".g" | ".r"
-      | "->" | "||" | ">" | "j" | "m" | "l" | "c" | "g" | "r" | "p" | "f" | "*" | "^" | "." | "~" | "@"
 
     number
       = sign? digit+ ("." digit+)?

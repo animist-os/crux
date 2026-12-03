@@ -1,0 +1,10 @@
+// Lens (l): slide a window along a mot and play each window in turn.
+// [0 -> 5] l [3] gives [0, 1, 2, 1, 2, 3, 2, 3, 4, 3, 4, 5]: a scale heard
+// as overlapping three-note groups, the sequence figure of Baroque
+// passagework. A negative size takes the windows from the end of the mot,
+// so the groups step back down while each one still rises.
+
+run = [0 -> 5]
+up = run l [3] || [1/2]
+down = run l [-3] || [1/2]
+up, down

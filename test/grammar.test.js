@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import '../src/index.js'; // Load the module to set up golden global
 
 const { parse, findAllTimescaleIndices } = golden;
@@ -270,10 +271,6 @@ test('jam pass-through via pipe marker in RHS', () => {
   assert.equal(evalToString('[0,1,2,3] .j [ | , 7]'), '[0, 7, 2, 7]');
 });
 
-test('constraint keeps where mask nonzero (no special x tag)', () => {
-  assert.equal(evalToString('[0, 1, 2, 3] c [1, 0, 1, 0]'), '[0, 2]');
-});
-
 test('random ranged a -> b bounds the integer range', () => {
   const results = new Set();
 
@@ -359,10 +356,8 @@ test('jam: a cog mask mixes the rows', () => {
   assert.equal(evalToString('[0 | 2, 1 | 2, 2 | 2, 3 | 2] .j [7, | /2, 5 | 3, r]'), '[7 | 2, 1 | /2, 5 | 3, r | 2]');
 });
 
-// A letter operator cannot be aliased today (`w = j` reads j as a name), so
-// only the dotted jam is aliased here.
-test('jam: an operator alias and a global jam follow the same rule', () => {
-  assert.equal(evalToString('wedges = .j\n[1 | 2, 2 | 3] wedges [7, 8 | 4]'), '[7 | 2, 8 | 4]');
+test('jam: a global jam follows the same rule', () => {
+  assert.equal(evalToString('[1 | 2, 2 | 3] .j [7, 8 | 4]'), '[7 | 2, 8 | 4]');
   const sections = evalAllSections('[0 | 2, 1 | 2]\n!\n[3 | /2, 4]\n!\n_ .j [7]');
   assert.deepEqual(sections, ['[7 | 2, 7 | 2]', '[7 | /2, 7]']);
 });
@@ -376,11 +371,20 @@ test('assignment and reference', () => {
   assert.equal(evalToString(program), '[0, 1, 2]');
 });
 
-test('operator alias statement and usage', () => {
-  const program = 'splay = *\n[0,1] splay [1,2,3]';
-  const aliased = evalToString(program);
-  const baseline = evalToString('[0,1] * [1,2,3]');
-  assert.equal(aliased, baseline);
+test('operator aliases were removed in 5.0.0', () => {
+  assert.throws(() => evalToString('splay = *\n[0,1] splay [1,2,3]'));
+});
+
+test('c, g, r and p are not operators (removed in 5.0.0)', () => {
+  for (const op of ['c', 'g', 'r', 'p', '.c', '.g', '.r']) {
+    assert.throws(() => evalToString(`[0, 1, 2, 3] ${op} [1, 0]`), undefined, op);
+  }
+});
+
+test('examples/lens.crux: overlapping windows up, then back down', () => {
+  const src = fs.readFileSync(new URL('../examples/lens.crux', import.meta.url), 'utf8');
+  const steps = evalToString(src).replace(/ \| \/2/g, '');
+  assert.equal(steps, '[0, 1, 2, 1, 2, 3, 2, 3, 4, 3, 4, 5, 3, 4, 5, 2, 3, 4, 1, 2, 3, 0, 1, 2]');
 });
 
 test('assignment then later expression with juxtaposition disabled across newline', () => {
@@ -713,15 +717,9 @@ test('dot with bare nested mot (new default: unit duration)', () => {
   assert.equal(evalToString(program), '[0, 4, 5, 4, 2]');
 });
 
-test('dot with interior pad value repeats middle and right-aligns tail', () => {
-  const program = '[0,1,2,3,4,5,6] . [7, 0:, 7]';
-  assert.equal(evalToString(program), '[7, 1, 2, 3, 4, 5, 13]');
-});
-
-test('fan ops ignore padding (treated as single value)', () => {
-  const program = '[0,1,2] * [2, 3:]';
-  const baseline = '[0,1,2] * [2,3]';
-  assert.equal(evalToString(program), evalToString(baseline));
+test('bare colon (old pad syntax) is a syntax error', () => {
+  assert.throws(() => evalToString('[0,1,2,3,4,5,6] . [7, 0:, 7]'));
+  assert.throws(() => evalToString('[0,1,2] * [2, 3:]'));
 });
 
 test('pip-level repetition with : N', () => {
@@ -1008,7 +1006,7 @@ aun = [1, 0]
 
 haydn = [-5] * [0 | 3/2, 1 | /2, 2, 1, 3, 2, 1 | /2, -1 | /2, 0, 5 -> 1, 2 | /2, 0 | /2, 4]
 
-haydn2 = [-5] * [0 -> 2, 1, 2, nug ,5 -> 1, nug2  ] . [0 | 3/2,0 | /2,0,0,aun,0:]`;
+haydn2 = [-5] * [0 -> 2, 1, 2, nug ,5 -> 1, nug2  ] . [0 | 3/2,0 | /2,0,0,aun]`;
 
   const indices = findAllTimescaleIndices(source);
   assert.ok(Array.isArray(indices));
@@ -1300,12 +1298,6 @@ test('eval loses subdivision pattern in RHS of dot', () => {
   assert.equal(withEval, direct);
 });
 
-test('macro with pad value preserves pad semantics', () => {
-  const withMacro = evalToString('pattern = [7, 0:, 7]\n[0,1,2,3,4,5,6] . pattern');
-  const direct = evalToString('[0,1,2,3,4,5,6] . [7, 0:, 7]');
-  assert.equal(withMacro, direct);
-});
-
 // @ operator tests
 test('@ operator: single target with positive value', () => {
   assert.equal(evalToString('[0 -> 9] @ [@5 * 7]'), '[0, 1, 2, 3, 4, 12, 6, 7, 8, 9]');
@@ -1401,14 +1393,13 @@ test('@ 4.0: ranges with negative ends, cut at the end, out of range', () => {
 
 test('@ 4.0: indices are original positions when an entry changes the length', () => {
   assert.equal(evalToString('[0, 1, 2, 3, 4] @ [@0 f [0], @2 * [0, 1], @4 * 10]'), '[0, 0, 1, 2, 3, 3, 14]');
-  assert.equal(evalToString('[0, 1, 2, 3, 4] @ [@4 * 10, @0..1 c [0]]'), '[2, 3, 14]');
-  assert.equal(evalToString('[0, 1, 2, 3, 4] @ [@1 c [0], @2 * 10]'), '[0, 12, 3, 4]');
+  assert.equal(evalToString('[0, 1, 2, 3, 4] @ [@4 * 10, @0..1 * []]'), '[2, 3, 14]');
+  assert.equal(evalToString('[0, 1, 2, 3, 4] @ [@1 * [], @2 * 10]'), '[0, 12, 3, 4]');
 });
 
-test('@ 4.0: chains run left to right; aliases and dotted operators work', () => {
+test('@ 4.0: chains run left to right; dotted operators work', () => {
   assert.equal(evalToString('[0, 1, 2] @ [@1 * 3 m 0]'), '[0, -4, 2]');
   assert.equal(evalToString('[0, 1, 2] @ [@1 m 0 * 3]'), '[0, 2, 2]');
-  assert.equal(evalToString('add = *\n[0, 1, 2] @ [@1 add 5]'), '[0, 6, 2]');
   assert.equal(evalToString('[0, 1, 2, 3] @ [@0..3 .j [7, |]]'), '[7, 1, 7, 3]');
   assert.equal(evalToString('[0, 1, 2] @ [@1 z [7]]'), '[0, 1, 7, 2]');
 });
@@ -1451,7 +1442,7 @@ test('@ 4.0: an entry needs an operator; the target only starts an entry', () =>
 });
 
 test('@ 4.0: 3.x values that read as operators are refused', () => {
-  atErr('[0, 1, 2] @ [@1 r | 2]', /ambiguous\. For a rest write "@1 \* \[r \| 2\]"; for the reich operator write "@1 r \[\| 2\]"/);
+  atErr('[0, 1, 2] @ [@1 r | 2]', /has no operator\. .*write "@1 \* r \| 2"/);
   atErr('[0, 1, 2] @ [@1 .5]', /ambiguous\. For the number write "@1 \* \.5"/);
   assert.equal(evalToString('[0, 1, 2] @ [@1 * .5]'), '[0, 1.5, 2]');
   assert.equal(evalToString('[0, 1, 2] @ [@1 . 5]'), '[0, 6, 2]');
@@ -2034,7 +2025,7 @@ test('binary zip: postfix z still works at end of line', () => {
 });
 
 test('binary zip: names starting with z are not the operator', () => {
-  assert.equal(evalToString('zeta = *\nA = [0, 1]\nA zeta [0, 12]'), '[0, 1, 12, 13]');
+  assert.equal(evalToString('zeta = [0, 12]\nA = [0, 1]\nA * zeta'), '[0, 1, 12, 13]');
   assert.equal(evalToString('z = [3, 4]\nz * [0, 12]'), '[3, 4, 15, 16]');
 });
 

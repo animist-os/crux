@@ -28,6 +28,12 @@ mot's content. They are independent of `!N` and operate within one voice.
 | `mot-timescale.crux` | Augmentation and diminution |
 | `polyrhythm.crux` | Same figure at different speeds |
 
+## Pitch operators
+
+| File | Topic |
+|------|-------|
+| `lens.crux` | `l` (lens): a scale as overlapping three-note groups, up and back down |
+
 ## Running
 
 ```javascript
@@ -50,5 +56,6 @@ result.sections.forEach((voice, i) => {
 - `*` fan-transpose, `.` cog-add elementwise, `,` concatenate
 - `z` postfix zips columns (round-robin interleave) within one voice
 - `||` scales every pip's duration in a mot
+- `l` slides a window of N pips along a mot and plays each window in turn
 - `>` displaces a mot in time (delay with positive N, anticipation with negative)
 - `!` separates voices; `!N` enters the next voice at absolute time N

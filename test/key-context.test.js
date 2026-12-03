@@ -54,7 +54,7 @@ test('k: the context travels with its figure through transposition, repeats and 
   assert.deepEqual(keys('[0, 1] * ([0, 3] k [V])'), [['V', 'V', 'V', 'V']]);
   // Augmentation and other operators keep the key.
   assert.deepEqual(keys('([0, 1] k [I, V]) || [2]'), [['I', 'V']]);
-  assert.deepEqual(keys('([0, 3] k [V]) m [0]'), [['V', 'V']]);
+  assert.deepEqual(keys('([0, 3] k [V]) ^ [-1]'), [['V', 'V']]);
 });
 
 test('k: a tie does not merge two notes under different keys', () => {

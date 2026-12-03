@@ -110,12 +110,12 @@ test('trace: fan with two operands, one reversed', () => {
   assert.equal(frames(v[3])[0].step, 2);
 });
 
-test('trace: mirror records its anchor', () => {
-  const t = golden.crux_trace('[0, 1, 3] m [2]');
+test('trace: the inversion ^ [-1] records its argument', () => {
+  const t = golden.crux_trace('[0, 1, 3] ^ [-1]');
   const v = t.sections[0].values;
-  assert.deepEqual(v.map(p => p.step), [4, 3, 1]);
-  const f = frames(v[2]).find(x => x.op === 'm');
-  assert.deepEqual(f.arg, { step: 2, ts: 1 });
+  assert.deepEqual(v.map(p => p.step), [0, -1, -3]);
+  const f = frames(v[2]).find(x => x.op === '^');
+  assert.deepEqual(f.arg, { step: -1, ts: 1 });
   assert.equal(f.index, 2);
   assert.equal(f.exact, true);
 });
@@ -169,11 +169,11 @@ test('trace: operators inside an @ entry add no frames of their own', () => {
   // and the operators inside use up no app numbers: the apps are those of an
   // entry with one operator.
   const apps = src => golden.crux_trace(src).sections[0].values.map(p => frames(p).filter(f => f.kind === 'op').map(f => `${f.op}${f.app}`).join(' '));
-  const v = golden.crux_trace('([0, 1, 2, 3] @ [@1..2 ~ 1 m 0 * [0, 1]]) * [0]').sections[0].values;
+  const v = golden.crux_trace('([0, 1, 2, 3] @ [@1..2 ~ 1 ^ -1 * [0, 1]]) * [0]').sections[0].values;
   assert.deepEqual(v.map(p => p.step), [0, -2, -1, -1, 0, 3]);
   assert.deepEqual(v.map(chain), ['lit@2 > @? > *', '@? > *', '@? > *', '@? > *', '@? > *', 'lit@11 > @? > *']);
   const one = apps('([0, 1, 2, 3] @ [@1 * -2]) * [0]')[0];
-  assert.ok(apps('([0, 1, 2, 3] @ [@1..2 ~ 1 m 0 * [0, 1]]) * [0]').every(a => a === one), one);
+  assert.ok(apps('([0, 1, 2, 3] @ [@1..2 ~ 1 ^ -1 * [0, 1]]) * [0]').every(a => a === one), one);
   // Four pips replaced two operand pips: no from.
   assert.ok(v.every(p => !('from' in frames(p).find(f => f.op === '@'))));
 });

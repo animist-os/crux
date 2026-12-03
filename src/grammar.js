@@ -65,7 +65,7 @@ export const g = ohm.grammar(String.raw`
       | MulExpr dotStepsOp PostfixExpr -- dotSteps
       | MulExpr ".->" PostfixExpr -- oldDotSteps
       | MulExpr ".j" PostfixExpr -- dotJam
-      | MulExpr ".m" PostfixExpr  -- dotMirror
+      | MulExpr ".m" PostfixExpr  -- dotMirror   // removed in 7.0: parses only to give an error
       | MulExpr ".l" PostfixExpr  -- dotLens
       | MulExpr ".t" PostfixExpr  -- dotTie
       | MulExpr ".," PostfixExpr  -- dotZip
@@ -74,7 +74,7 @@ export const g = ohm.grammar(String.raw`
       | MulExpr zipOp PostfixExpr  -- zip
 
       | MulExpr "j" PostfixExpr   -- jam
-      | MulExpr "m" PostfixExpr   -- mirror
+      | MulExpr "m" PostfixExpr   -- mirror      // removed in 7.0: parses only to give an error
       | MulExpr "l" PostfixExpr   -- lens
       | MulExpr "f" PostfixExpr   -- fold
       | MulExpr "*" PostfixExpr  -- mul

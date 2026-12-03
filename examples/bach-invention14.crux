@@ -22,7 +22,7 @@
 H  = [0, 1, 2, 1, 0 | 2] || [1/8]
 T9 = H, ([4, 2, 7, 4] || [1/4])        // theme without its last note
 T  = T9, [2 | 1/4]                      // the ten-note theme
-Hi = H m [0]                            // inverted turn
+Hi = H ^ [-1]                            // inverted turn
 Tu = T9, [9 | 1/4]                      // theme, last note an octave higher
 
 // Inversion. The strict form, T m [0], ends [-4, -2] and never occurs.

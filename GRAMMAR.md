@@ -208,6 +208,8 @@ A z B z C             -> [0, 1, 2, 0, 1, 2, 0, 1, 2]   (A, B, C as above)
    - `^` fan-mul (expand steps):
      - Same outer pairing as `*`, but steps multiply instead of add.
      - Example: `[0, 1] ^ [2] -> [0, 2]`, `[1, 2] ^ [2] -> [2, 4]`
+     - Inversion: `X ^ [-1]` turns X upside down about step 0. To invert about step c, add 2c: `[0, 2, 4] ^ [-1] * [4] -> [4, 2, 0]` (about 2). Diads keep both steps: `[1 & 3] ^ [-1] -> [-1 & -3]`.
+     - A negative timeScale on the right reverses the left mot, as with `*`.
   - `.` or `.*` cog-add (elementwise add with cycling):
     - Pair each left value with the corresponding value from the right, cycling the right as needed.
     - Nested RHS subdivision: If the right-side element at a position is a nested mot literal, it coerces a subdivision of the left pip at that position: emit one pip per element of the nested group where each emitted pip uses `step = left.step + rhsNested.step` and `timeScale = left.timeScale * rhsNested.timeScale`. Tags combine (`r` carries through).
@@ -240,8 +242,7 @@ A z B z C             -> [0, 1, 2, 0, 1, 2, 0, 1, 2]   (A, B, C as above)
 [1 | 2, 2 | /2] j [r | 3]   -> [r | 3, r | 3]       // rest, duration set
 [0, 1, 2, 3] .j [|, | /2]   -> [0, 1 | /2, 2, 3 | /2]  // apply a rhythm
 ```
-   - `m` mirror (fan) / `.m` (cog):
-     - Reflect steps around anchor k: `a -> 2k - a`.
+   - `m` and `.m` (mirror) were removed in 7.0.0. They still parse, to give an error. Write `X ^ [-1] * [2k]` for `X m [k]`, and `X ^ [-1] . [2k]` for `X .m [k]`. `tools/migrate-mirror.js` rewrites old programs.
    - `l` lens (fan) / `.l` (cog):
      - Sliding window emission; fan uses window size over whole mot; cog uses per-position window size.
      - A negative size takes the windows from the end of the mot. Each window keeps its own order.
@@ -297,8 +298,8 @@ A z B z C             -> [0, 1, 2, 0, 1, 2, 0, 1, 2]   (A, B, C as above)
 [0, 1] || [2] || [3]      -> [0 | 6, 1 | 6]               // chains (left-assoc)
 ```
    - `@` at-index (apply operators at specific positions, without cycling):
-     - The RHS is a list of entries: `X @ [@2 * -7, @4..6 m 2]`. Since 4.0.0 each entry names an operator.
-     - **Entry**: `@index` or `@first..last`, then one or more operators with their arguments. The target (one pip, or the pips of the range) is a mot, and the operators apply to it as they do anywhere else, left to right: `@1 * 3 m 0` is `(pip * 3) m 0`. An argument with more than one value needs brackets, as outside `@`: `@1 * [3] || 2`.
+     - The RHS is a list of entries: `X @ [@2 * -7, @4..6 ^ -1 * 4]`. Since 4.0.0 each entry names an operator.
+     - **Entry**: `@index` or `@first..last`, then one or more operators with their arguments. The target (one pip, or the pips of the range) is a mot, and the operators apply to it as they do anywhere else, left to right: `@1 * 3 ^ -1` is `(pip * 3) ^ -1`. An argument with more than one value needs brackets, as outside `@`: `@1 * [3] || 2`.
      - **Operators**: every binary operator, the dotted ones, `z`, `k` and `@` itself. Postfix operators (`t`, `:`, `/`, `\`) may not follow the target directly; they can apply to an argument (`@5 * [4, 3]/`).
      - **Ranges**: both ends are in the range. A range is one mot, and the operator applies to it once: `@1..3 ~ 1` rotates three pips.
      - **Negative indices**: `@-1` is the last pip, `@2..-1` is pip 2 to the end. Negative ends count from the back of the original mot.
@@ -316,7 +317,7 @@ A z B z C             -> [0, 1, 2, 0, 1, 2, 0, 1, 2]   (A, B, C as above)
 [0 -> 9] @ [@2 * [1,0,-1], @5 * -7]    -> [0, 1, 3, 2, 1, 3, 4, -2, 6, 7, 8, 9]  // @5 is still the original pip 5
 [0 | 2, 1, 2] @ [@0 j 4]               -> [4 | 2, 1, 2]                       // overwrite, duration kept
 [0, 1, 2] @ [@1 * | 2]                 -> [0, 1 | 2, 2]                       // twice as long
-[0 -> 5] @ [@1..3 m 2]                 -> [0, 3, 2, 1, 4, 5]                  // mirror pips 1 to 3 about 2
+[0 -> 5] @ [@1..3 ^ -1 * 4]            -> [0, 3, 2, 1, 4, 5]                  // pips 1 to 3 upside down about 2
 [0 -> 5] @ [@1..3 * | -1]              -> [0, 3, 2, 1, 4, 5]                  // reverse pips 1 to 3
 [0 -> 5] @ [@2..-1 * 7]                -> [0, 1, 9, 10, 11, 12]               // pip 2 to the end
 [0 -> 5] @ [@1 * [3] || 2, @-1 j r]    -> [0, 4 | 2, 2, 3, 4, r]              // a chain, and a second entry
@@ -439,7 +440,7 @@ _ .j R
 
 From highest to lowest binding:
 1. Postfix operators: drop (`\`), subdivide (`/`), zip (`z`), tie (`t`), repeat (`:`)
-2. Binary operators: `.*`, `.^`, `.->`, `.j`, `.m`, `.l`, `.t`, `.,`, `.~`, `->`, `z`, `j`, `m`, `l`, `f`, `*`, `^`, `.`, `~`, `k`, `@`, `>`, `||` (all left-associative)
+2. Binary operators: `.*`, `.^`, `.->`, `.j`, `.l`, `.t`, `.,`, `.~`, `->`, `z`, `j`, `l`, `f`, `*`, `^`, `.`, `~`, `k`, `@`, `>`, `||` (all left-associative)
 3. Concatenation: `,` (left-associative)
 4. Assignment: `=`, `?=`, `:=`
 5. Section/voice separator: `!`, `!N` (top-level only)
@@ -652,13 +653,13 @@ Crux {
     | MulExpr ".^" PostfixExpr     -- dotExpand
     | MulExpr ".->" PostfixExpr    -- dotSteps
     | MulExpr ".j" PostfixExpr     -- dotJam
-    | MulExpr ".m" PostfixExpr     -- dotMirror
+    | MulExpr ".m" PostfixExpr     -- dotMirror  // removed in 7.0: parses only to give an error
     | MulExpr ".l" PostfixExpr     -- dotLens
     | MulExpr ".t" PostfixExpr     -- dotTie
     | MulExpr ".," PostfixExpr     -- dotZip
     | MulExpr "->" PostfixExpr     -- steps
     | MulExpr "j" PostfixExpr      -- jam
-    | MulExpr "m" PostfixExpr      -- mirror
+    | MulExpr "m" PostfixExpr      -- mirror     // removed in 7.0: parses only to give an error
     | MulExpr "l" PostfixExpr      -- lens
     | MulExpr "f" PostfixExpr      -- fold
     | MulExpr "*" PostfixExpr      -- mul

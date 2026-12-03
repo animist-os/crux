@@ -1,0 +1,115 @@
+// Pachelbel, Canon per 3 violini e basso. Derived from one mot: toon.
+// #minVel 51
+// #maxVel 71
+// #tonic 2
+// #pitchRegime Major
+// #meter 4/4
+// #quanta 16n
+// #bpm 60
+// #loop 57m
+// #preset LOA_Piano, LOA_Piano, LOA_Piano, LOA_Piano
+// #octave -1, -1, -1, -1
+// #keyLane 44 IV, 44:4 I, 46 IV, 46:4 I, 48 IV, 48:4 I, 49:3 IV, 50:2 I, 51:4:3 b7, 53:4:3 b7
+// #core bass v1 v2 v7 v16 v23 v26 v27 / fall desc turn / toon
+//
+// Same notes as "Pachelbel: Canon in D" (Mutopia 2047). Steps in the frame
+// of the violins: 0 = D. One pip of toon for each chord of the ground.
+
+// The core: F#, E, D, C#, B, A, B, C#. A falling line and a turn.
+toon = [2 -> -3 -> -1]
+desc = toon \ 2
+turn = toon \ -4
+
+// The second variation: toon a third lower, with a leap down to E at the end.
+fall = (toon * [-2]) @ [@-1 * -3]
+
+// The ground: toon a third lower, and every second note a third lower again.
+bass = (toon . [-2, -4]) @ [@-1 * 2]
+
+// Octave leaps: each pip of a line becomes a pair, the lower note first in
+// every second pair. Variations 26 and 27 use it on fall and on toon.
+zz = [0, -7]
+ov = [0, 0, -7, 7]
+
+// Variations, two bars each. Most come in pairs: the second is the
+// first a third lower (or higher), as fall is to toon.
+v1 = toon || [4]
+v2 = fall || [4]
+// 3: the ground in quavers. Each bass note becomes two notes, an octave
+// lower: fifth and third of its chord, then root and the step below, in turn.
+// Four notes differ: the root to start, a fifth at slot 5, root and third at slot 6.
+arp = [4, 2, 7, 6]
+v3 = ((([0, 0] * bass) . arp) * [-7]) @ [@0 * -4, @11 * 5, @12 * 3, @13 * 7] || [2]
+v4 = [-5 | 2, -7 | 2, -6 | 2, -1 | 2, 0 | 2, 2 | 2, 4 | 2, -3 | 2, -2 | 2, -4 | 2, -3 | 2, -5 | 2, -7 | 2, 0 | 2, 0 | 3, -1]
+v5 = [0, -1, 0, -7, -8, -3, -6, -5, -7, 0, -1, -2, -1, 2, 4, 5, 3 -> 1, 3 -> -6, -4 -> -6]
+v6 = [-7 -> -3, -6, -3 -> -5, -2 -> -4, -3 -> -7, -9, -2 -> 0 -> -6, -2, -3, -2 -> -4]
+
+// 7 and 8: the turn an octave up, then the opening a third lower.
+v7a = [-5 | 2, 2 | 2, 1 | 4, r | 2, 0 | 2, 2 | 4]
+v7 = v7a, ((turn * [7]) || [4])
+v8 = ((v7a * [-2]) @ [@0 * 14]), [0 | 6, 0 | 2, 0 | 2, 3 | 2, 1 | 2, 4 | 2]
+
+// 9 and 10: runs in demisemiquavers. The third beat of 9 returns a third
+// higher in 10.
+v9a = [4, 2 | 1/2, 3 | 1/2, 4, 2 | 1/2, 3 | 1/2], ([4, -3 -> 3] || [1/2]), [2, 0 | 1/2, 1 | 1/2, 2, -5 | 1/2, -4 | 1/2], ([-3, -2, -3, -4, -3, -5, -4, -3] || [1/2])
+v9c = [-4, -2 | 1/2, -3 | 1/2, -4, -5 | 1/2, -6 | 1/2], ([-5 -> -7 -> -2] || [1/2])
+v9 = v9a, v9c, [-4, -2 | 1/2, -3 | 1/2, -2, -1 | 1/2, 0 | 1/2], ([-3 -> 4] || [1/2])
+v10a = [2, 0 | 1/2, 1 | 1/2, 2, 1 | 1/2, 0 | 1/2], ([1, -1 -> 2 -> -1] || [1/2]), [0, -2 | 1/2, -1 | 1/2, 0, -7 | 1/2, -6 | 1/2], ([-5, -4, -5, -6, -5, 0, -1, 0] || [1/2])
+v10 = v10a, (v9c * [2]), [-2, 0 | 1/2, -1 | 1/2, 0, -1 | 1/2, -2 | 1/2], ([-1, 0, 1, 0, -1, 0, -2, -1] || [1/2])
+
+// 11 and 12: plucked crotchets.
+pluck = [0, r] || [2]
+v11 = (pluck * [0, -1, -2, 0, -7, -7, -7, -6]) @ [@-1 j | 4]
+v12 = (pluck * [-3, -3, -5, -3, -4, -5, -4, 1]) \ 1
+
+// 13 and 14: semiquavers that leap an octave and turn on a neighbour note.
+// The lines under them are toon (13) and fall (14), in octave leaps.
+nb = [0, -7, -6, -7]
+nl = [0, -7, -8, -7]
+v13 = (nb * [2]), ((nl ^ [-1]) * [-6]), [0, -5, -7, -2], (nl * [-3]), ((nl ^ [-1]) * [-9]), (nl * [-3]), ((nb ^ [-1]) * [-9]), (nl * [-1])
+v14 = ((nl ^ [-1]) * [-7]), (nb * [-1]), ((nb ^ [-1]) * [-9]), [-1, -8, -5, -6, -7, 0, 1, 3, 2, -5, -3, 2, 0, 3, 2, 3, 1, -3, -4, -3]
+
+// 15 and 16: repeated notes. 16 ends on the turn an octave up, as 7 does.
+v15 = [-5, -3: 7, -5: 6, -3: 2, -4: 3, 0: 7, -2: 2, -3: 2, 1, -1]
+v16 = [-3, 2: 3, 1: 4, 0: 4, 4: 4], (([0: 4] * (turn \ 1)) * [7]), [6, -1: 3]
+
+// 17 and 18: a quaver, then a run that starts an octave away.
+up = [0 | 1/2, 1 | 1/2, 2, 0]
+dn = [0 | 1/2, -1 | 1/2, -2, -3]
+v17 = [0], (up * [-7]), [-8], (up * [-1]), [-2], (up * [-9]), [-8], (dn * [-3]), [-7, -4 | 1/2, -5 | 1/2, -6, -4, -5, -7 | 1/2, -6 | 1/2, -5, -3, -4], (dn * [-2]), [-6], (dn * [-3])
+v18 = [-5, 0 | 1/2, -1 | 1/2, 0, -5, -3, -3 | 1/2, -2 | 1/2, -1, -3, -5, 0 | 1/2, 1 | 1/2, 2, 0, 2, 2 | 1/2, 1 | 1/2, 0, -1, -2, -2 | 1/2, -3 | 1/2, -2, -1, 0, 2 | 1/2, 1 | 1/2, 0, 2, 3, 0 | 1/2, -1 | 1/2, -2, -2, -3, -6, -3, -3]
+
+// 19 to 25: long notes.
+v19 = [-3 | 6, -3 | 2, -7 | 6, -3 | 2, -4 | 4, -3 | 4, -4 | 2, -7 | 2, -7 | 3, -8]
+v20 = [-7 | 2, 0 | 2], ([-1 -> -3] || [4]), [-7 | 3, -6, -5 | 4, -2 | 4, -6 | 3, -6]
+
+// 21 and 22: a dotted note and a turn, then the same a third higher.
+dt = [0 | 3, 7, 7, 8, 7, 6]
+dt0 = [0 | 3, 0, 0, 1, 0, -1]
+cad = [0 -> -2 -> -1, -3 | 3, -3]
+v21a = (dt * [-5]), dt0
+v21 = v21a, [-2 | 4, 0 | 4], cad
+v22 = (v21a * [2]), cad, [-4 | 2, 0 | 2, -1 | 3, -1]
+
+// 23: the falling half of toon, a third lower and syncopated.
+v23 = [0 | 2], (((desc * [-2]) || [4]) @ [@-1 j | 5]), [-6, -6 | 4]
+v24 = [-5, 2 | 2, 1, 0, 7 | 2, 6, 5 | 2, 7, 4, 5 | 2, 4 | 2] || [2]
+v25 = [4 | 4, -3 | 3, -4, -5 | 4, 2 | 3, 1, 0 | 6, 0 | 2, 0 | 4, -1 | 4]
+
+// 26 and 27: fall and toon again, in octave leaps.
+v26 = (((zz * fall) . ov) @ [@9..10 * 14, @12 j -6, @13 j -2, @14..15 * 7]) || [2]
+v27 = (((zz * toon) . ov) @ [@9..10 * 14, @12 j [-4 | 3/2], @13 j [1 | 1/2], @14..15 j -3]) || [2]
+
+vars = v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v15, v16, v17, v18, v19, v20, v21, v22, v23, v24, v25
+
+// Bass: the ground 28 times, and the last note.
+((bass || [4]) : 28, [0 | 4]) * [-7]
+!32
+// Violin 1
+(vars, v26, v27, [-3 | 4]) * [7]
+!64
+// Violin 2, two bars later
+(vars, v26, [2 | 4]) * [7]
+!96
+// Violin 3, two bars later again
+(vars, [0 | 4]) * [7]

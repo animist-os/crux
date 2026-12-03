@@ -161,7 +161,7 @@ function reprRhythm(voice) {
 }
 
 function reprExpression(name, edge) {
-  let expr = edge.invert ? `(${name} m [0])` : name;
+  let expr = edge.invert ? `(${name} ^ [-1])` : name;
   if (edge.reverse || edge.offset !== 0 || !near(edge.scale, 1)) {
     expr = `(${expr} * [${reprNumber(edge.offset)} | ${reprNumber(edge.reverse ? -edge.scale : edge.scale)}])`;
   }

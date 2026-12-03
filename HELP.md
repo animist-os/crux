@@ -19,11 +19,11 @@
 - Jam: `j` (fan), `.j` (cog). Replace steps with RHS. A RHS timeScale of 1 keeps the left duration; any other sets it. Pipe-only entries (`| 3`, `|`) keep the step and set the duration.
 - Steps (fan): `s` — for each k in RHS, emit LHS transposed by 0..k and concatenate. k is a distance, not a target. (Before 6.0 this was `->`.)
 - Steps (cog): `.s` — per-position run for each LHS value up to k (cycled). (Before 6.0 this was `.->`.)
-- Mirror: `m` (fan), `.m` (cog) — reflect steps around anchor k.
+- Inversion: `^ [-1]` turns a mot upside down about 0. About k: `X ^ [-1] * [2k]`. (`m` and `.m`, mirror, were removed in 7.0.)
 - Lens: `l` (fan), `.l` (cog) — sliding window emission.
 - Tie: `t` (postfix unary), `.t` (cog) — `t` merges adjacent equal-step pips; `.t` uses mask.
 - Fold: `f` (fan) — the mot followed by its reverse, transposed by each RHS value.
-- At-index: `@`. Apply operators at given positions only: `X @ [@2 * -7, @-1 j 7, @1..3 m 2]`. Each entry is `@index` or `@first..last` (inclusive, negative from the end), then one or more operators with their arguments. An entry with no operator (`[@2 -7]`, the 3.x form) is a parse error.
+- At-index: `@`. Apply operators at given positions only: `X @ [@2 * -7, @-1 j 7, @1..3 ^ -1 * 4]`. Each entry is `@index` or `@first..last` (inclusive, negative from the end), then one or more operators with their arguments. An entry with no operator (`[@2 -7]`, the 3.x form) is a parse error.
 - Displace: `>` — shift a mot forward in time by prepending rest; negative values trim from front (anticipation).
 - Mot TimeScale: `||` — scale all pip durations in a mot by a factor.
 
@@ -61,8 +61,8 @@ Pips:
 | Rotate (cog) `.~` | `[0,1,2,3] .~ [1,2]` | `[1, 3, 3, 1]` |
 | Steps (fan) `s` | `[0, 3] s [2]` | `[0, 3, 1, 4, 2, 5]` |
 | Steps (cog) `.s` | `[0, 3] .s [2]` | `[0,1,2, 3,4,5]` |
-| Mirror (fan) `m` | `[0, 2, 4] m [2]` | `[4, 2, 0]` |
-| Mirror (cog) `.m` | `[0, 2, 4] .m [1]` | `[2, 0, -2]` |
+| Inversion `^ [-1]` | `[0, 2, 4] ^ [-1]` | `[0, -2, -4]` |
+| Inversion about 2 | `[0, 2, 4] ^ [-1] * [4]` | `[4, 2, 0]` |
 | Lens (fan) `l` | `[0,1,2,3] l [2]` | `[0,1, 1,2, 2,3]` |
 | Lens (cog) `.l` | `[0,1,2] .l [2]` | `[0,1, 1,2, 2,0]` |
 | Jam (fan) `j` | `[0,1,2,3] j [0,7]` | `[0,0,0,0, 7,7,7,7]` |

@@ -496,7 +496,7 @@ test('findAllPipsWithPositions: returns all pips with positions', () => {
 });
 
 test('findAllPipsWithPositions: includes depth information', () => {
-  const src = '[1, 2] m [3, 4]';
+  const src = '[1, 2] * [3, 4]';
   const results = findAllPipsWithPositions(src);
   assert.ok(results.every(r => typeof r.depth === 'number'));
   // All pips at same depth in this case
@@ -589,17 +589,17 @@ test('findNumericValueIndicesAtDepth: includes negative plain numeric pips', () 
 });
 
 test('findNumericValueIndicesAtDepth: plain pips in complex expression', () => {
-  const src = 'A = [-3, 1, 7, 1] m [2, 10]';
+  const src = 'A = [-3, 1, 7, 1] * [2, 10]';
   const indices = findNumericValueIndicesAtDepth(src, 1);
-  // Should find all numeric pips at depth 1 (children of m operation)
+  // Should find all numeric pips at depth 1 (children of the * operation)
   assert.ok(indices.length >= 4);
   assert.ok(indices.includes(src.indexOf('-3')));
   assert.ok(indices.includes(src.indexOf('7')));
 });
 
 test('findNumericValueIndicesAtDepth: plain pips with operations', () => {
-  const src = 'A = [-3, 1, 7, 1] m [2, 10] j [| 1, | /2, | /2]';
-  // The m and j operations create depth 2 (two binary transforms)
+  const src = 'A = [-3, 1, 7, 1] * [2, 10] j [| 1, | /2, | /2]';
+  // The * and j operations create depth 2 (two binary transforms)
   const indices = findNumericValueIndicesAtDepth(src, 2);
   assert.ok(indices.length >= 4);
   // Check that plain numeric pips from the first mot are found
@@ -609,7 +609,7 @@ test('findNumericValueIndicesAtDepth: plain pips with operations', () => {
 });
 
 test('findNumericValueIndicesAtDepth: user example case', () => {
-  const src = `A = [-3, 1, 7, 1] m [2, 10] j [| 1, | /2, | /2] .j [| 1, | /2, | /2]
+  const src = `A = [-3, 1, 7, 1] * [2, 10] j [| 1, | /2, | /2] .j [| 1, | /2, | /2]
 A * [0, 0, 0, 0, 0]
 !
 [r,r,r,r,r,r], A * [7] * [0, 0, 0]`;
@@ -635,7 +635,7 @@ test('findNumericValueIndicesAtDepth: excludes tagged pips like r', () => {
 });
 
 test('findNumericValueIndicesAtDepthOrAbove: includes plain numeric pips', () => {
-  const src = '[1, 2] m [3, 4]';
+  const src = '[1, 2] * [3, 4]';
   const indices = findNumericValueIndicesAtDepthOrAbove(src, 1);
   // Should find pips at depth 0 and 1
   assert.ok(indices.length >= 4);

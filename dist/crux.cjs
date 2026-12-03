@@ -1,7 +1,7 @@
 // Crux - Musical Motif DSL
 // Bundled Distribution
-// Version:   6.0.1 (source 72df3ed2bbb3)
-// Generated: 2026-12-03T15:24:02.271Z
+// Version:   7.0.0 (source e3fec92296ca)
+// Generated: 2026-12-03T19:59:51.449Z
 //
 // NOTE: This bundle requires ohm-js as a peer dependency
 
@@ -77,7 +77,7 @@ const g = ohm.grammar(String.raw`
       | MulExpr dotStepsOp PostfixExpr -- dotSteps
       | MulExpr ".->" PostfixExpr -- oldDotSteps
       | MulExpr ".j" PostfixExpr -- dotJam
-      | MulExpr ".m" PostfixExpr  -- dotMirror
+      | MulExpr ".m" PostfixExpr  -- dotMirror   // removed in 7.0: parses only to give an error
       | MulExpr ".l" PostfixExpr  -- dotLens
       | MulExpr ".t" PostfixExpr  -- dotTie
       | MulExpr ".," PostfixExpr  -- dotZip
@@ -86,7 +86,7 @@ const g = ohm.grammar(String.raw`
       | MulExpr zipOp PostfixExpr  -- zip
 
       | MulExpr "j" PostfixExpr   -- jam
-      | MulExpr "m" PostfixExpr   -- mirror
+      | MulExpr "m" PostfixExpr   -- mirror      // removed in 7.0: parses only to give an error
       | MulExpr "l" PostfixExpr   -- lens
       | MulExpr "f" PostfixExpr   -- fold
       | MulExpr "*" PostfixExpr  -- mul
@@ -620,12 +620,13 @@ const s = g.createSemantics().addOperation('parse', {
 
   
 
-  MulExpr_mirror(x, _m, y) {
-    return new Mirror(x.parse(), y.parse());
+  // m and .m were removed in 7.0. They still parse, to give this error.
+  MulExpr_mirror(_x, op, _y) {
+    throw mirrorRemovedError(op, 'm');
   },
 
-  MulExpr_dotMirror(x, _dotm, y) {
-    return new DotMirror(x.parse(), y.parse());
+  MulExpr_dotMirror(_x, op, _y) {
+    throw mirrorRemovedError(op, '.m');
   },
 
   MulExpr_lens(x, _l, y) {
@@ -2314,52 +2315,6 @@ class DotSteps {
 
 // Neighbor, DotNeighbor, and Anticip operators removed
 
-class Mirror {
-  constructor(x, y) {
-    this.x = x;
-    this.y = y;
-  }
-
-  eval(env) {
-    const left = requireMot(this.x.eval(env));
-    const right = requireMot(this.y.eval(env));
-    const out = [];
-    for (const r of right.values) {
-      const anchor = r.step;
-      for (const a of left.values) {
-
-        const combinedTag = a.tag ?? r.tag ?? null;
-        const mirrored = 2 * anchor - a.step;
-        out.push(carryKey(new Pip(mirrored, a.timeScale * r.timeScale, combinedTag), a));
-      }
-    }
-    return new Mot(out);
-  }
-}
-
-class DotMirror {
-  constructor(x, y) {
-    this.x = x;
-    this.y = y;
-  }
-
-  eval(env) {
-    const left = requireMot(this.x.eval(env));
-    const right = requireMot(this.y.eval(env));
-    const out = [];
-    for (let i = 0; i < left.values.length; i++) {
-      const a = left.values[i];
-      const r = right.values[i % right.values.length];
-
-
-      const combinedTag = a.tag ?? r.tag ?? null;
-      const mirrored = 2 * r.step - a.step;
-      out.push(carryKey(new Pip(mirrored, a.timeScale * r.timeScale, combinedTag), a));
-    }
-    return new Mot(out);
-  }
-}
-
 class Lens {
   constructor(x, y) {
     this.x = x;
@@ -3483,7 +3438,8 @@ class Pip {
 
   expand(that) {
     const combinedTag = this.tag ?? that.tag ?? null;
-    const out = new Pip(this.step * that.step, this.timeScale * that.timeScale, combinedTag, this.sourcePos);
+    // + 0 turns -0 into 0, so [0] ^ [-1] is [0].
+    const out = new Pip(this.step * that.step + 0, this.timeScale * that.timeScale, combinedTag, this.sourcePos);
     carryKey(out, this.key ? this : that);
     // Propagate diad: multiply each diad voice independently
     if (this.diad || that.diad) {
@@ -3495,14 +3451,14 @@ class Pip {
         for (let i = 0; i < maxLen; i++) {
           const ls = i < leftSteps.length ? leftSteps[i] : leftSteps[0];
           const rs = i < rightSteps.length ? rightSteps[i] : rightSteps[0];
-          combined.push(ls * rs);
+          combined.push(ls * rs + 0);
         }
         out.step = combined[0];
         out.diad = combined.length > 1 ? combined.slice(1) : null;
       } else if (this.diad) {
-        out.diad = this.diad.map(s => s * that.step);
+        out.diad = this.diad.map(s => s * that.step + 0);
       } else {
-        out.diad = that.diad.map(s => this.step * s);
+        out.diad = that.diad.map(s => this.step * s + 0);
       }
     }
     return out;
@@ -3564,6 +3520,11 @@ const _atTargets = [];
 // so that -> means one thing: a range to a target, inside a mot.
 function stepsArrowError(node, was, now) {
   return atEntryError(node, `"${was}" between mots is no longer the steps operator. Write "${now}": [0, 3] ${now} [2]. Inside a mot, -> is a range: [0 -> 3]. tools/migrate-steps.js rewrites old programs.`);
+}
+
+function mirrorRemovedError(node, was) {
+  const now = was === 'm' ? 'X ^ [-1] * [2c]' : 'X ^ [-1] . [2c]';
+  return atEntryError(node, `"${was}" (mirror) was removed in Crux 7.0. To mirror X about c, write ${now}. About 0 that is X ^ [-1]. tools/migrate-mirror.js rewrites old programs.`);
 }
 
 function atEntryError(node, message) {
@@ -4012,7 +3973,7 @@ function stringToSeed(str) {
 
 const BINARY_TRANSFORMS = new Set([
   Mul, Expand, Dot, DotExpand, Steps, DotSteps,
-  Mirror, DotMirror, Lens, DotLens, DotTie, JamOp, DotJam,
+  Lens, DotLens, DotTie, JamOp, DotJam,
   RotateOp, DotRotate, DotZip,
   DisplaceOp, MotTimeScaleOp,
 ]);
@@ -4597,8 +4558,8 @@ golden.crux_env = function (input, seedEnv) {
 // Internals for src/fold/trace.js (crux_trace). Not a public API.
 golden._cruxInternals = {
   preprocessSource, Pip, Mot, NestedMot, NestedMotExpr, Ref, GlobalPlaceholder,
-  FollowedBy, Mul, Expand, RepeatByCount, Dot, Mirror, MotTimeScaleOp,
-  JamOp, DotJam, DotExpand, RotateOp, DotRotate, Steps, DotSteps, DotMirror,
+  FollowedBy, Mul, Expand, RepeatByCount, Dot, MotTimeScaleOp,
+  JamOp, DotJam, DotExpand, RotateOp, DotRotate, Steps, DotSteps,
   Lens, DotLens, DotZip, ZipColumns, ZipInfix, FoldOp, DisplaceOp, Subdivide,
   TieOp, DotTie, AtIndexOp, DropTransform, KeyOp,
   // Number of at-index entries being evaluated: inside one, the trace adds no frames.
@@ -4757,9 +4718,9 @@ golden.findAllPipsWithPositions = function(source) {
 
 
 // === Version (stamped by crux/build.js from crux/package.json) ===
-golden.cruxVersion = "6.0.1";
-golden.cruxBuiltAt = "2026-12-03T15:24:02.271Z";
-golden.cruxSourceHash = "72df3ed2bbb3";
+golden.cruxVersion = "7.0.0";
+golden.cruxBuiltAt = "2026-12-03T19:59:51.449Z";
+golden.cruxSourceHash = "e3fec92296ca";
 
 // === Decomposition Engine ===
 // Crux Decomposition Engine
@@ -6008,10 +5969,10 @@ golden.decompose = function (input, options = {}) {
 // The trace works by wrapping the evaluator's methods for the length of one
 // call. crux_interp is not changed and does no extra work. Pips that the
 // evaluator shares between uses are never changed: a frame is added to a copy.
-const EXACT = { FollowedBy: ',', Mul: '*', Expand: '^', RepeatByCount: ':', Dot: '.', Mirror: 'm', MotTimeScaleOp: '||' };
+const EXACT = { FollowedBy: ',', Mul: '*', Expand: '^', RepeatByCount: ':', Dot: '.', MotTimeScaleOp: '||' };
 const GENERIC = {
   JamOp: 'j', DotJam: '.j', DotExpand: '.^', RotateOp: '~', DotRotate: '.~', Steps: 's', DotSteps: '.s',
-  DotMirror: '.m', Lens: 'l', DotLens: '.l', DotZip: '.,', ZipColumns: 'zip', ZipInfix: 'z',
+  Lens: 'l', DotLens: '.l', DotZip: '.,', ZipColumns: 'zip', ZipInfix: 'z',
   FoldOp: 'f', DisplaceOp: '>>', Subdivide: '/', TieOp: 't',
   DotTie: '.t', AtIndexOp: '@', DropTransform: '\\',
 };
@@ -6093,16 +6054,6 @@ function exactMap(name, node, out, cap) {
     const m = x ? x.values.length : 0;
     if (!m || n % m !== 0) return null;
     for (let k = 0; k < n; k++) put(k, x.values[k % m], { copy: Math.floor(k / m), index: k % m, arg: null });
-    return res;
-  }
-  if (name === 'Mirror') {
-    const [x, y] = kids;
-    if (!x || !y || x.values.length * y.values.length !== n) return null;
-    const m = x.values.length;
-    for (let k = 0; k < n; k++) {
-      const r = y.values[Math.floor(k / m)];
-      put(k, x.values[k % m], { copy: Math.floor(k / m), index: k % m, arg: { step: r.step, ts: r.timeScale } });
-    }
     return res;
   }
   if (name === 'Dot' || name === 'MotTimeScaleOp') {
@@ -6994,8 +6945,6 @@ function apply(f, s, d, mode) {
   const ts = Math.abs(a.ts ?? 1);
   if (f.op === '*' || f.op === '.') {
     if (mode.transpose) s += a.step;
-  } else if (f.op === 'm') {
-    if (mode.mirror) s = mode.transpose ? 2 * a.step - s : -s;
   } else if (f.op === '^') {
     if (mode.mirror) s = s * a.step;
   }

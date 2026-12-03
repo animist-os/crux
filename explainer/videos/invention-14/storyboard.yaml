@@ -22,7 +22,7 @@ program: |
   tt = [4, 2, 7, 4] || [1/4]
   T9 = H, tt
   T  = T9, [2 | 1/4]
-  Hi = H m [0]
+  Hi = H ^ -1
   th = (H \ 2) ^ 2 .j [|1/4]
   A  = Hi, ((tt \ 1) ^ -1), ((H \ -3) * -6 .j [|1/4])
   XT = ((th * 5) z (th * 3)) \ 1
@@ -114,8 +114,8 @@ beats:
   - do: apply
     copy: A4
     expr: "Hi, tt"
-    code: "Hi = H m [0]"
-    caption: "m [0] mirrors the turn around step 0. The last D is dropped."
+    code: "Hi = H ^ -1"
+    caption: "^ -1 turns the turn upside down around step 0. The last D is dropped."
     dur: 1.6
     hold: 1.4
 

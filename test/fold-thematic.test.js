@@ -296,7 +296,7 @@ test('cells: a partial statement (A \\ 1) joins the full entry', () => {
 
 test('cells: an edited statement (A @ [@1 * 5]) is A with a bent note', () => {
   // The second copy is mirrored before the edit: the bend is taken back into A's frame.
-  const m = fold('A = [0, 4, 2, 1]\nT = A, (A @ [@1 * 5]), ((A m [0]) @ [@1 * 5])\nT, (T * [2]), (T * [4])');
+  const m = fold('A = [0, 4, 2, 1]\nT = A, (A @ [@1 * 5]), ((A ^ [-1]) @ [@1 * 5])\nT, (T * [2]), (T * [4])');
   const [a, ed, mir] = [m.notes.slice(0, 4), m.notes.slice(4, 8), m.notes.slice(8, 12)];
   assert.deepEqual(ed.map(n => n.step), [0, 9, 2, 1]);
   // Stops 3 to 5 do not change: the changed note is edited and T owns it.
@@ -377,7 +377,7 @@ test('cells split: a split of a bent note adds the bend', () => {
   assert.equal(at(p0, 9), at(m.notes[1], 9));
   assert.deepEqual(cellsOf(m), [['entry', 'A', 4, 27]]);
   // Through a mirror, the bend is taken back into A's frame.
-  const mir = splitOf('((A * [3]) m [1]) @ [@1 * [0, 2]/]');
+  const mir = splitOf('((A * [3]) ^ [-1] * [2]) @ [@1 * [0, 2]/]');
   assert.deepEqual(mir.notes.slice(5, 7).map(n => [n.step, n.cellBent]), [[-5, 0], [-3, -2]]);
   assert.deepEqual(cellsOf(mir), [['entry', 'A', 4, 27]]);
 });

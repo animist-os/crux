@@ -26,10 +26,10 @@
 // evaluator shares between uses are never changed: a frame is added to a copy.
 import '../index.js';
 
-const EXACT = { FollowedBy: ',', Mul: '*', Expand: '^', RepeatByCount: ':', Dot: '.', Mirror: 'm', MotTimeScaleOp: '||' };
+const EXACT = { FollowedBy: ',', Mul: '*', Expand: '^', RepeatByCount: ':', Dot: '.', MotTimeScaleOp: '||' };
 const GENERIC = {
   JamOp: 'j', DotJam: '.j', DotExpand: '.^', RotateOp: '~', DotRotate: '.~', Steps: 's', DotSteps: '.s',
-  DotMirror: '.m', Lens: 'l', DotLens: '.l', DotZip: '.,', ZipColumns: 'zip', ZipInfix: 'z',
+  Lens: 'l', DotLens: '.l', DotZip: '.,', ZipColumns: 'zip', ZipInfix: 'z',
   FoldOp: 'f', DisplaceOp: '>>', Subdivide: '/', TieOp: 't',
   DotTie: '.t', AtIndexOp: '@', DropTransform: '\\',
 };
@@ -111,16 +111,6 @@ function exactMap(name, node, out, cap) {
     const m = x ? x.values.length : 0;
     if (!m || n % m !== 0) return null;
     for (let k = 0; k < n; k++) put(k, x.values[k % m], { copy: Math.floor(k / m), index: k % m, arg: null });
-    return res;
-  }
-  if (name === 'Mirror') {
-    const [x, y] = kids;
-    if (!x || !y || x.values.length * y.values.length !== n) return null;
-    const m = x.values.length;
-    for (let k = 0; k < n; k++) {
-      const r = y.values[Math.floor(k / m)];
-      put(k, x.values[k % m], { copy: Math.floor(k / m), index: k % m, arg: { step: r.step, ts: r.timeScale } });
-    }
     return res;
   }
   if (name === 'Dot' || name === 'MotTimeScaleOp') {

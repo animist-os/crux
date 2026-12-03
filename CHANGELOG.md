@@ -9,6 +9,28 @@ Bump the version for any change a host can notice: grammar, evaluation, the
 `golden.*` API, or directives. Patch for fixes, minor for additions, major for
 changes that can break existing programs or hosts.
 
+## 7.0.0 (2026-12-03)
+
+Breaking. The mirror operators `m` and `.m` are removed. `^` and `*` say the
+same thing: `X m [c]` is `X ^ [-1] * [2c]`, and `X m [0]` is `X ^ [-1]`.
+`X .m Y` is `X ^ [-1] . (Y ^ [2])`. See `docs/plans/remove-mirror.md`.
+
+- `m` and `.m` still parse, to give an error that names the rewrite. A program
+  that uses them no longer runs. `tools/migrate-mirror.js` rewrites old
+  programs (files, or with `--json` the programs inside JSON files).
+- `^ [-1]` keeps both steps of a diad. `m` dropped the second one:
+  `[1 & 3] m [0]` gave `[-1]`, `[1 & 3] ^ [-1]` gives `[-1 & -3]`.
+- `^` with a negative timeScale reverses, as `*` does. `m` did not.
+- `^` gives `0`, not `-0`, so `[0] ^ [-1]` is `[0]`.
+- Cost model: a `-1` that is the only argument of `^` is free. `^ [-1]` costs
+  6 bits (`m [0]` was 7) and `^ -1` costs 4 (`m 0` was 5). Reduction scores of
+  programs with inversions go down a little.
+- The kernel, the representations and the refactor grammar now write
+  `(M ^ [-1])` for an inverted reference.
+- The fold has no `m` frames. `^` was already undone at stop 3.
+- `examples/` and `corpus/` are rewritten (770 operators in 106 files). No
+  program changes its output.
+
 ## 6.0.1 (2026-12-03)
 
 Fix. A name used in its own definition, as in `A = [0, 1] s [-3]` then

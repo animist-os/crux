@@ -191,12 +191,13 @@ const s = g.createSemantics().addOperation('parse', {
 
   
 
-  MulExpr_mirror(x, _m, y) {
-    return new Mirror(x.parse(), y.parse());
+  // m and .m were removed in 7.0. They still parse, to give this error.
+  MulExpr_mirror(_x, op, _y) {
+    throw mirrorRemovedError(op, 'm');
   },
 
-  MulExpr_dotMirror(x, _dotm, y) {
-    return new DotMirror(x.parse(), y.parse());
+  MulExpr_dotMirror(_x, op, _y) {
+    throw mirrorRemovedError(op, '.m');
   },
 
   MulExpr_lens(x, _l, y) {
@@ -1885,52 +1886,6 @@ class DotSteps {
 
 // Neighbor, DotNeighbor, and Anticip operators removed
 
-class Mirror {
-  constructor(x, y) {
-    this.x = x;
-    this.y = y;
-  }
-
-  eval(env) {
-    const left = requireMot(this.x.eval(env));
-    const right = requireMot(this.y.eval(env));
-    const out = [];
-    for (const r of right.values) {
-      const anchor = r.step;
-      for (const a of left.values) {
-
-        const combinedTag = a.tag ?? r.tag ?? null;
-        const mirrored = 2 * anchor - a.step;
-        out.push(carryKey(new Pip(mirrored, a.timeScale * r.timeScale, combinedTag), a));
-      }
-    }
-    return new Mot(out);
-  }
-}
-
-class DotMirror {
-  constructor(x, y) {
-    this.x = x;
-    this.y = y;
-  }
-
-  eval(env) {
-    const left = requireMot(this.x.eval(env));
-    const right = requireMot(this.y.eval(env));
-    const out = [];
-    for (let i = 0; i < left.values.length; i++) {
-      const a = left.values[i];
-      const r = right.values[i % right.values.length];
-
-
-      const combinedTag = a.tag ?? r.tag ?? null;
-      const mirrored = 2 * r.step - a.step;
-      out.push(carryKey(new Pip(mirrored, a.timeScale * r.timeScale, combinedTag), a));
-    }
-    return new Mot(out);
-  }
-}
-
 class Lens {
   constructor(x, y) {
     this.x = x;
@@ -3054,7 +3009,8 @@ class Pip {
 
   expand(that) {
     const combinedTag = this.tag ?? that.tag ?? null;
-    const out = new Pip(this.step * that.step, this.timeScale * that.timeScale, combinedTag, this.sourcePos);
+    // + 0 turns -0 into 0, so [0] ^ [-1] is [0].
+    const out = new Pip(this.step * that.step + 0, this.timeScale * that.timeScale, combinedTag, this.sourcePos);
     carryKey(out, this.key ? this : that);
     // Propagate diad: multiply each diad voice independently
     if (this.diad || that.diad) {
@@ -3066,14 +3022,14 @@ class Pip {
         for (let i = 0; i < maxLen; i++) {
           const ls = i < leftSteps.length ? leftSteps[i] : leftSteps[0];
           const rs = i < rightSteps.length ? rightSteps[i] : rightSteps[0];
-          combined.push(ls * rs);
+          combined.push(ls * rs + 0);
         }
         out.step = combined[0];
         out.diad = combined.length > 1 ? combined.slice(1) : null;
       } else if (this.diad) {
-        out.diad = this.diad.map(s => s * that.step);
+        out.diad = this.diad.map(s => s * that.step + 0);
       } else {
-        out.diad = that.diad.map(s => this.step * s);
+        out.diad = that.diad.map(s => this.step * s + 0);
       }
     }
     return out;
@@ -3135,6 +3091,11 @@ const _atTargets = [];
 // so that -> means one thing: a range to a target, inside a mot.
 function stepsArrowError(node, was, now) {
   return atEntryError(node, `"${was}" between mots is no longer the steps operator. Write "${now}": [0, 3] ${now} [2]. Inside a mot, -> is a range: [0 -> 3]. tools/migrate-steps.js rewrites old programs.`);
+}
+
+function mirrorRemovedError(node, was) {
+  const now = was === 'm' ? 'X ^ [-1] * [2c]' : 'X ^ [-1] . [2c]';
+  return atEntryError(node, `"${was}" (mirror) was removed in Crux 7.0. To mirror X about c, write ${now}. About 0 that is X ^ [-1]. tools/migrate-mirror.js rewrites old programs.`);
 }
 
 function atEntryError(node, message) {
@@ -3583,7 +3544,7 @@ function stringToSeed(str) {
 
 const BINARY_TRANSFORMS = new Set([
   Mul, Expand, Dot, DotExpand, Steps, DotSteps,
-  Mirror, DotMirror, Lens, DotLens, DotTie, JamOp, DotJam,
+  Lens, DotLens, DotTie, JamOp, DotJam,
   RotateOp, DotRotate, DotZip,
   DisplaceOp, MotTimeScaleOp,
 ]);
@@ -4168,8 +4129,8 @@ golden.crux_env = function (input, seedEnv) {
 // Internals for src/fold/trace.js (crux_trace). Not a public API.
 golden._cruxInternals = {
   preprocessSource, Pip, Mot, NestedMot, NestedMotExpr, Ref, GlobalPlaceholder,
-  FollowedBy, Mul, Expand, RepeatByCount, Dot, Mirror, MotTimeScaleOp,
-  JamOp, DotJam, DotExpand, RotateOp, DotRotate, Steps, DotSteps, DotMirror,
+  FollowedBy, Mul, Expand, RepeatByCount, Dot, MotTimeScaleOp,
+  JamOp, DotJam, DotExpand, RotateOp, DotRotate, Steps, DotSteps,
   Lens, DotLens, DotZip, ZipColumns, ZipInfix, FoldOp, DisplaceOp, Subdivide,
   TieOp, DotTie, AtIndexOp, DropTransform, KeyOp,
   // Number of at-index entries being evaluated: inside one, the trace adds no frames.

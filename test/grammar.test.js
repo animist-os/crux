@@ -139,8 +139,8 @@ test('repeat postfix Expr : N multiplies zero-mot (with and without spaces)', ()
 
 test('postfix :N has higher precedence than binary operators', () => {
   // : binds tighter than m, so [0,1] : 3 m [1] parses as ([0,1] : 3) m [1]
-  const withoutParens = evalToString('[0,1] : 3 m [1]');
-  const withParens = evalToString('([0,1] : 3) m [1]');
+  const withoutParens = evalToString('[0,1] : 3 ^ [-1] * [2]');
+  const withParens = evalToString('([0,1] : 3) ^ [-1] * [2]');
   assert.equal(withoutParens, withParens);
   assert.equal(withoutParens, '[2, 1, 2, 1, 2, 1]');
 });
@@ -242,11 +242,11 @@ test('a name may start with s', () => {
 // neighbor and anticip operators removed
 
 test('mirror spread around anchor', () => {
-  assert.equal(evalToString('[0, 2, 4] m [2]'), '[4, 2, 0]');
+  assert.equal(evalToString('[0, 2, 4] ^ [-1] * [4]'), '[4, 2, 0]');
 });
 
 test('mirror tile per-position', () => {
-  assert.equal(evalToString('[0, 2, 4] .m [1]'), '[2, 0, -2]');
+  assert.equal(evalToString('[0, 2, 4] ^ [-1] . [2]'), '[2, 0, -2]');
 });
 
 test('lens spread sliding window size', () => {
@@ -1380,7 +1380,7 @@ test('@ 4.0: the examples of the plan', () => {
   assert.equal(evalToString(`${X} @ [@0 j 3]`), '[3 | 2, 1, 2 | /2, 3, 4, 5, 6]');
   assert.equal(evalToString(`${X} @ [@1 * | 2]`), '[0 | 2, 1 | 2, 2 | /2, 3, 4, 5, 6]');
   assert.equal(evalToString(`${X} @ [@5 * [4, 3]/]`), '[0 | 2, 1, 2 | /2, 3, 4, 9 | /2, 8 | /2, 6]');
-  assert.equal(evalToString(`${X} @ [@1..3 m 2]`), '[0 | 2, 3, 2 | /2, 1, 4, 5, 6]');
+  assert.equal(evalToString(`${X} @ [@1..3 ^ -1 * 4]`), '[0 | 2, 3, 2 | /2, 1, 4, 5, 6]');
   assert.equal(evalToString(`${X} @ [@1..3 * | -1]`), '[0 | 2, 3, 2 | /2, 1, 4, 5, 6]');
   // An argument with more than one value needs brackets, as outside @: [3] || 2.
   assert.equal(evalToString(`${X} @ [@1 * [3] || 2, @-1 j r]`), '[0 | 2, 4 | 2, 2 | /2, 3, 4, 5, r]');
@@ -1407,8 +1407,8 @@ test('@ 4.0: indices are original positions when an entry changes the length', (
 });
 
 test('@ 4.0: chains run left to right; dotted operators work', () => {
-  assert.equal(evalToString('[0, 1, 2] @ [@1 * 3 m 0]'), '[0, -4, 2]');
-  assert.equal(evalToString('[0, 1, 2] @ [@1 m 0 * 3]'), '[0, 2, 2]');
+  assert.equal(evalToString('[0, 1, 2] @ [@1 * 3 ^ -1]'), '[0, -4, 2]');
+  assert.equal(evalToString('[0, 1, 2] @ [@1 ^ -1 * 3]'), '[0, 2, 2]');
   assert.equal(evalToString('[0, 1, 2, 3] @ [@0..3 .j [7, |]]'), '[7, 1, 7, 3]');
   assert.equal(evalToString('[0, 1, 2] @ [@1 z [7]]'), '[0, 1, 7, 2]');
 });
@@ -2134,4 +2134,18 @@ test('a locked name keeps its choices when a new definition uses it', () => {
 
 test('a name used in its own first definition is undeclared', () => {
   assert.throws(() => evalToString('A = A * [1]'), /undeclared identifier: A/);
+});
+
+// m and .m were removed in 7.0: ^ [-1] and * say the same thing.
+test('m and .m are removed, with an error that names the rewrite', () => {
+  assert.throws(() => evalToString('[0, 2, 4] m [2]'), /"m" \(mirror\) was removed in Crux 7\.0.*X \^ \[-1\] \* \[2c\]/);
+  assert.throws(() => evalToString('[0, 2, 4] .m [1]'), /"\.m" \(mirror\) was removed in Crux 7\.0.*X \^ \[-1\] \. \[2c\]/);
+  assert.throws(() => evalToString('[0, 1] @ [@1 m 0]'), /Line 1, col 14: "m" \(mirror\) was removed/);
+});
+
+test('^ [-1] inverts, keeps both steps of a diad, and gives 0 (not -0)', () => {
+  assert.equal(evalToString('[0, 2, 4] ^ [-1] * [4]'), '[4, 2, 0]');
+  assert.equal(evalToString('[0, 2, 4] ^ [-1] . [2]'), '[2, 0, -2]');
+  assert.equal(evalToString('[1 & 3, 2] ^ [-1]'), '[-1 & -3, -2]');
+  assert.ok(Object.is(golden.crux_interp('[0] ^ [-1]').sections[0].values[0].step, 0));
 });

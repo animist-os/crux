@@ -55,7 +55,7 @@ function transformListBits(ts) {
 /** Bits of a rendered reference (no separating comma). Offsets are relative to the anchor. */
 function refBits(t, nameBits, anchor = 0) {
   let bits = nameBits;
-  if (t.invert) bits += 2 + 4 + 2 + 1; // (M m [0])
+  if (t.invert) bits += 2 + 4 + 2; // (M ^ [-1]): the -1 is free
   const offset = round9(t.offset - anchor);
   if (hasTimeEntry(t) || offset !== 0) bits += 2 + 4 + transformListBits([{ ...t, offset }]);
   if (t.edits?.length) bits += editBits(t.edits);
@@ -71,7 +71,7 @@ function editText(e) {
 }
 function fanBits(item, nameBits, anchor = 0) {
   const ts = item.ts.map(t => ({ ...t, offset: round9(t.offset - anchor) }));
-  const base = nameBits + (item.invert ? 2 + 4 + 2 + 1 : 0);
+  const base = nameBits + (item.invert ? 2 + 4 + 2 : 0);
   if (ts.every(t => t.offset === 0 && !hasTimeEntry(t))) return base + 4 + integerBits(ts.length); // M:k
   return base + 2 + 4 + transformListBits(ts);
 }
@@ -718,7 +718,7 @@ function renderTransformList(ts) {
     : cruxNumber(t.offset)).join(', ') + ']';
 }
 function renderRef(name, t) {
-  let expr = t.invert ? `(${name} m [0])` : name;
+  let expr = t.invert ? `(${name} ^ [-1])` : name;
   if (hasTimeEntry(t) || t.offset !== 0) expr = `(${expr} * ${renderTransformList([t])})`;
   if (t.edits?.length) expr = `(${expr} @ [${t.edits.map(editText).join(', ')}])`;
   return expr;
@@ -740,7 +740,7 @@ function renderItems(items, names) {
     flush();
     const name = names.get(item.def);
     if (item.kind === 'ref') { parts.push(renderRef(name, item.t)); continue; }
-    const base = item.invert ? `(${name} m [0])` : name;
+    const base = item.invert ? `(${name} ^ [-1])` : name;
     const allZero = item.ts.every(t => t.offset === 0 && !hasTimeEntry(t));
     parts.push(allZero ? `${base}:${item.ts.length}` : `(${base} * ${renderTransformList(item.ts)})`);
   }

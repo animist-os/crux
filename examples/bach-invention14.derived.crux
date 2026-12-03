@@ -15,7 +15,7 @@ H  = [0, 1, 2, 1, 0 | 2] || [1/8]
 tt = [4, 2, 7, 4] || [1/4]              // the broken chord
 T9 = H, tt                              // theme without its last note
 T  = T9, [2 | 1/4]                      // the ten-note theme
-Hi = H m [0]                            // inverted turn
+Hi = H ^ [-1]                            // inverted turn
 Tu = T9, [9 | 1/4]                      // theme, last note an octave higher
 
 // Thirds: the turn's rise stretched with ^ 2, in sixteenths.

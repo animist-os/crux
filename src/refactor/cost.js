@@ -6,7 +6,8 @@
 //   fraction p/q         cost(p) + cost(q)
 //   decimal              cost of its exact fraction
 //   defined name         log2(names + 1)
-//   operator symbol      4 bits  (* m . @ .. .j || : ~ > ^ f etc.)
+//   operator symbol      4 bits  (* . @ .. .j || : ~ > ^ f etc.)
+//   inversion            ^ -1 and ^ [-1]: the -1 is free (0 bits)
 //   '|' and rest 'r'     1 bit   (a duration follows / a rest)
 //   key numeral          5 bits  (in a key context path, X k [I | 4, V]: 3 for the
 //                                 degree, 2 for the mode, as a key lane entry's key)
@@ -21,12 +22,12 @@ const gamma = k => 2 * Math.floor(Math.log2(k)) + 1;
 export const integerBits = n => (n === 0 ? 1 : 1 + gamma(Math.abs(n)));
 
 // `..` is the range of an at-index entry, [@1..3 m 2]: one operator symbol.
-const MULTI = ['.s', '..', '.*', '.^', '.j', '.m', '.l', '.t', '.c', '.,', '.g', '.r', '.~', '->', '||', ':='];
+const MULTI = ['.s', '..', '.*', '.^', '.j', '.l', '.t', '.c', '.,', '.g', '.r', '.~', '->', '||', ':='];
 // A seed after a curly: $name or ?name, the name touching the sigil.
 const SEED = /^[$?][A-Za-z0-9_]+/;
 const SINGLE_OPS = new Set(['*', '^', '.', '~', '@', '>', ':', '/', '\\', '{', '}', '$', '+', '-']);
 const STRUCTURE = new Set(['[', ']', '(', ')', ',', '=', '&']);
-const LETTER_OPS = new Set(['j', 'm', 'l', 'c', 'g', 'r', 'p', 'f', 's', 't', 'z', 'k']);
+const LETTER_OPS = new Set(['j', 'l', 'c', 'g', 'r', 'p', 'f', 's', 't', 'z', 'k']);
 // A Roman numeral key inside a key context path: k [I | 4, bVI, ii~].
 const KEY_NUMERAL = /^[b#]?(?:vii|iii|ii|iv|vi|v|i|VII|III|II|IV|VI|V|I)[+~-]?(?![A-Za-z0-9_])/;
 
@@ -96,6 +97,17 @@ function numberBits(text) {
   return integerBits(Number(p)) + (q === undefined ? 0 : integerBits(Number(q)));
 }
 
+// The inversion: a -1 that is the only argument of ^ (`^ -1` or `^ [-1]`).
+// Its number is free, so `^ [-1]` costs 6 bits and `^ -1` 4.
+function isInversion(tokens, k) {
+  if (tokens[k].text !== '-1') return false;
+  const prev = tokens[k - 1];
+  if (prev?.type === 'op' && prev.text === '^') return true;
+  return prev?.type === 'struct' && prev.text === '['
+    && tokens[k - 2]?.type === 'op' && tokens[k - 2].text === '^'
+    && tokens[k + 1]?.type === 'struct' && tokens[k + 1].text === ']';
+}
+
 /**
  * Bits for a whole program. Returns { bits, breakdown }.
  * options.external: names defined elsewhere (a shared library); options.extraNames:
@@ -113,8 +125,8 @@ export function programBits(code, options = {}) {
   });
   const nameBits = Math.log2(Math.max(2, defined.size + (options.extraNames ?? 0) + 1));
   const breakdown = { numbers: 0, names: 0, operators: 0, structure: 0, durations: 0, rests: 0, keys: 0 };
-  for (const t of tokens) {
-    if (t.type === 'num') breakdown.numbers += numberBits(t.text);
+  tokens.forEach((t, k) => {
+    if (t.type === 'num') breakdown.numbers += isInversion(tokens, k) ? 0 : numberBits(t.text);
     else if (t.type === 'id') {
       if (defined.has(t.text) || external.has(t.text)) breakdown.names += nameBits;
       else if (t.text === 'r') breakdown.rests += 1;
@@ -125,7 +137,7 @@ export function programBits(code, options = {}) {
     else if (t.type === 'pipe') breakdown.durations += 1;
     else if (t.type === 'struct') breakdown.structure += t.text === '?=' ? 2 : 1;
     else if (t.type === 'seed') breakdown.operators += 4 + 4 * (t.text.length - 1);
-  }
+  });
   const bits = Object.values(breakdown).reduce((a, b) => a + b, 0);
   return { bits, breakdown, names: defined.size };
 }

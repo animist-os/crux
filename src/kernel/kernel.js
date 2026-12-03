@@ -193,7 +193,7 @@ function clusterClass(members, k, invert) {
  *   k1, k2     codebook sizes for beat figures (A) and measure shapes (B).
  *              k2 = 0 (default) skips measure shapes, so phrases keep their pickups.
  *   k3, group3 optional level C over groups of `group3` measures (k3 = 0: off)
- *   invert     a chunk may match a prototype upside down: (A1 m [0])
+ *   invert     a chunk may match a prototype upside down: (A1 ^ [-1])
  *   harmony    voices read a shared bass line: (H . [intervals]) . [B...]. Needs k2 > 0.
  *   phrases    exact transposing Re-Pair over the top level (default on; off with harmony)
  *   lossy      price (numbers per quarter of extra error) for approximate repeats
@@ -553,9 +553,9 @@ function figureText(fig) {
   }).join(', ') + ']';
 }
 
-// A reference: B3, (B3 * [2]), (B3 m [0]) upside down, (B3 m [0] * [2]).
+// A reference: B3, (B3 * [2]), (B3 ^ [-1]) upside down, (B3 ^ [-1] * [2]).
 function symRef(sym, rel, inv = false) {
-  const flip = inv ? ' m [0]' : '';
+  const flip = inv ? ' ^ [-1]' : '';
   return rel === 0 ? (inv ? `(${sym}${flip})` : sym) : `(${sym}${flip} * [${num(rel)}])`;
 }
 
@@ -596,7 +596,7 @@ function renderKernel(levels, units, voiceInfo, phrases, harmony) {
       let j = i + 1;
       while (j < us.length && us[j].sym === us[i].sym && us[j].inv === us[i].inv) j++;
       const offs = us.slice(i, j).map(u => u.offset ?? 0);
-      parts.push(offs.length === 1 ? symRef(us[i].sym, offs[0], us[i].inv) : `(${us[i].sym}${us[i].inv ? ' m [0]' : ''} * [${offs.map(num).join(', ')}])`);
+      parts.push(offs.length === 1 ? symRef(us[i].sym, offs[0], us[i].inv) : `(${us[i].sym}${us[i].inv ? ' ^ [-1]' : ''} * [${offs.map(num).join(', ')}])`);
       i = j;
     }
     return `// ${voiceInfo[v].label}\n${parts.join(', ')}`;

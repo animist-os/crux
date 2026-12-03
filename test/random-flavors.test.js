@@ -91,7 +91,7 @@ test('a seed name must touch its sigil', () => {
   assert.throws(() => golden.crux_interp('[{0, 1}? beef]'));
   assert.throws(() => golden.crux_interp('[{0, 1}?]'));
   // a bare $ then the mirror operator, not the seed "m"
-  const r = run('[{0 -> 9}$ ] m [0, 1]', 'a1');
+  const r = run('[{0 -> 9}$ ] ^ [-1] * [0, 2]', 'a1');
   assert.equal(steps(r).length, 2);
 });
 
@@ -124,8 +124,8 @@ test('only open and frozen choices are unseeded for the trace', () => {
 });
 
 test('freeze seeds keeps each flavor and leaves seeded curlies alone', () => {
-  const out = golden.CruxRewriteCurlySeeds('[{0, 1}, {0, 1}$, {0, 1}$beef, {0, 1}?cafe] m [{0, 1}$ ]');
-  assert.match(out, /^\[\{0, 1\}\?[0-9a-f]{4}, \{0, 1\}\$[0-9a-f]{4}, \{0, 1\}\$beef, \{0, 1\}\?cafe\] m \[\{0, 1\}\$[0-9a-f]{4} \]$/);
+  const out = golden.CruxRewriteCurlySeeds('[{0, 1}, {0, 1}$, {0, 1}$beef, {0, 1}?cafe] ^ [{0, 1}$ ]');
+  assert.match(out, /^\[\{0, 1\}\?[0-9a-f]{4}, \{0, 1\}\$[0-9a-f]{4}, \{0, 1\}\$beef, \{0, 1\}\?cafe\] \^ \[\{0, 1\}\$[0-9a-f]{4} \]$/);
   // The rewritten program plays the same kind of thing: seeded curlies vary,
   // frozen-seeded ones do not.
   const frozen = golden.CruxRewriteCurlySeeds('A ?= [{0 -> 99}$]\nA, A, A, A');

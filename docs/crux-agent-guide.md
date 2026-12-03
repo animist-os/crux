@@ -45,8 +45,8 @@ the host sets.
   expression statements are discarded.
 - **Names**: a single letter, or a letter or `_` followed by letters, digits or
   `_`. A bare `_` is reserved. An unknown name is an error. The letters
-  `f j k l m t z` are also operators and `r` is the rest, so prefer
-  upper-case or longer names.
+  `f j k l m t z` are also operators (`m` only to give its removal error)
+  and `r` is the rest, so prefer upper-case or longer names.
 - **Parenthesise operator expressions inside a concatenation**:
   `A, (B * [2]), C`.
 
@@ -103,11 +103,13 @@ then `,`, then assignment. When in doubt, add parentheses.
 | `*` with a timeScale (stretch) | `[0, 1, 2] * [0 \| 2]` | `[0 \| 2, 1 \| 2, 2 \| 2]` |
 | `^` fan multiply steps | `[0, 1, 2] ^ [2]` | `[0, 2, 4]` |
 | `.` cog add | `[0, 1, 2, 3] . [10, 20]` | `[10, 21, 12, 23]` |
-| `m` mirror about a step | `[0, 2, 4] m [2]` | `[4, 2, 0]` |
+| `^ [-1]` inversion | `[0, 2, 4] ^ [-1]` | `[0, -2, -4]` |
+| inversion about a step | `[0, 2, 4] ^ [-1] * [4]` | `[4, 2, 0]` |
 | `\|\|` scale all durations | `[0, 1, 2] \|\| [1/2]` | three pips of 1/2 |
 | `>` delay / trim | `[0, 1, 2] > [1]` | `[r, 0, 1, 2]` |
 | `~` rotate | `[0, 1, 2, 3] ~ [1]` | `[1, 2, 3, 0]` |
 | `\ N` drop from the end | `[0, 1, 2, 3] \ 1` | `[0, 1, 2]` |
+| `\ -N` drop from the start | `[0, 1, 2, 3] \ -1` | `[1, 2, 3]` |
 | `l` lens (sliding window) | `[0 -> 5] l [3]` | `[0, 1, 2, 1, 2, 3, 2, 3, 4, 3, 4, 5]` |
 | `f` fold (palindrome) | `[0, 1, 2] f [0]` | `[0, 1, 2, 2, 1, 0]` |
 | `s` steps (k is a distance) | `[0, 3] s [2]` | `[0, 3, 1, 4, 2, 5]` |
@@ -116,24 +118,27 @@ then `,`, then assignment. When in doubt, add parentheses.
 | `.j` cog jam (apply a rhythm) | `[0, 1, 2, 3] .j [\|, \| /2]` | `[0, 1 \| 1/2, 2, 3 \| 1/2]` |
 | `@` edit at an index | `[0 -> 5] @ [@2 * -7]` | `[0, 1, -5, 3, 4, 5]` |
 | `@` overwrite one pip | `[0 \| 2, 1] @ [@0 j 7]` | `[7 \| 2, 1]` |
-| `@` a range of pips | `[0, 1, 2, 3] @ [@1..2 m 0]` | `[0, -1, -2, 3]` |
+| `@` a range of pips | `[0, 1, 2, 3] @ [@1..2 ^ -1]` | `[0, -1, -2, 3]` |
 | `t` tie equal neighbours | `[0, 0, 1]t` | `[0 \| 2, 1]` |
 | `/` subdivide | `[[0, 1, 2]]/` | three pips of 1/3 |
 
-Also available, see `GRAMMAR.md`: `.^`, `.,`, `.m`, `.l`, `.t`, `.s`,
+Also available, see `GRAMMAR.md`: `.^`, `.,`, `.l`, `.t`, `.s`,
 `.~`, `z` (zip: postfix `(A, B)z` or binary `A z B`).
 
 Facts worth remembering:
 
 - With `*` and `.`, steps add and timeScales multiply. `A * [3]` is "A a
   fourth higher" in a seven-note scale. `A * [0, -1, -2]` is a falling sequence.
-- Inversion is `A m [0]`, then transpose: `(A m [0]) * [4]`.
-- There is no slice operator. Use
-  `\ N`, remove pips with `@` (`A @ [@0..1 * []]`), or define the fragment by itself.
+- Inversion is `A ^ [-1]`, then transpose: `(A ^ [-1]) * [4]`. `A ^ [-1] * [2c]`
+  is A upside down about step c. `m` (mirror) was removed in 7.0.0; it is an
+  error, and `tools/migrate-mirror.js` rewrites old programs.
+- A slice is two drops: `(A \ -a) \ b` keeps A without its first a and last
+  b pips. `toon \ -4` is toon without its first four pips. To remove pips in
+  the middle, use `@` (`A @ [@2..3 * []]`), or define the fragment by itself.
 - A rhythm can be kept apart from pitches: `R = T ^ [0]` gives T's durations
   on step 0, and `[5, 6, 7] . R` puts new pitches on that rhythm.
 - `@` edits pips in place. Each entry is `@index` or `@first..last`, then one
-  or more operators with their arguments: `X @ [@1 * -3, @4..6 m 2, @-1 j r]`.
+  or more operators with their arguments: `X @ [@1 * -3, @4..6 ^ -1 * 4, @-1 j r]`.
   The target (one pip, or the pips of the range) is a mot, and the operators
   apply to it as anywhere else, left to right. An argument with more than one
   value needs brackets: `@1 * [3] || 2`. Indices are positions in the original
@@ -267,7 +272,7 @@ a new pip from nothing the trace can follow.
 - `index` is the pip's place in the operand (op) or in the definition's value
   (ref). `copy` is the fan copy. `arg` is the right-hand pip that applied
   (`{ step, ts }`). `reverse: true` marks a copy played backwards.
-- `exact: true` for `*`, `^`, `.`, `m`, `||`, `,` and `:` with a random count.
+- `exact: true` for `*`, `^`, `.`, `||`, `,` and `:` with a random count.
   `: N` with a number is `* [0, ...]` and writes a `*` frame. The fold can undo
   these.
 - Every other operator writes one frame with `exact: false`. If the pip went
@@ -281,7 +286,7 @@ a new pip from nothing the trace can follow.
   0) and the length of the run. `index` stays -1 and `next` does not change.
   `X @ [@5 * [4, 3]/]` gives two pips with `from.index` 5. Two splits side by
   side (`@1 ..., @2 ...`) are one run over two operand pips: no `from`.
-  The operators inside an `@` entry (`@1..3 m 2`) add no frames of their own:
+  The operators inside an `@` entry (`@1..3 ^ -1`) add no frames of their own:
   each pip of the entry has the one `@` frame, as if the `@` had made it.
 - A `_` global statement adds an `op: '_'` frame, with the frames of its
   operators outside it.
@@ -391,7 +396,7 @@ definition, and an edited statement (`A @ [@1 * 5]`) stays with the definition
 as a bent note when the operator kept the duration, made one pip from one
 pip, and the frames inside it lead to a literal through a definition.
 `cellBent` is the bend in the definition's own frame (an operator such as
-`m` between the definition and the edit changes its sign). The bend has no
+`^ [-1]` between the definition and the edit changes its sign). The bend has no
 limit: the program states it. An edit that changes a duration stays edited.
 
 - Splits: a pip with `from` (`X @ [@5 * [4, 3]/]`) is analysed as the pip it
@@ -738,7 +743,7 @@ Wad is a native DAW. The facts below are from its `DESIGN.md` and
    `tools/score-to-crux.js` converts MusicXML and MIDI. `tools/survey-kern.js`
    reads kern.
 2. Find the theme. Define it once, then express entries as transpositions
-   (`T * [k]`) and inversions (`(T m [0]) * [k]`).
+   (`T * [k]`) and inversions (`(T ^ [-1]) * [k]`).
 3. Split a theme into the parts that recur alone, for example a head and a
    tail, and build the theme from them.
 4. Name recurring cells and use fans for sequences: `Q * [-3, -4, -5, -6]`.

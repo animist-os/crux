@@ -18,6 +18,15 @@ const check = (voices, settings) => {
   return r;
 };
 
+test('cost model: the inversion ^ [-1] is cheap; its -1 is free', () => {
+  assert.equal(programBits('[0] ^ [-1]').bits - programBits('[0]').bits, 4 + 1 + 1);
+  assert.equal(programBits('[0] ^ -1').bits - programBits('[0]').bits, 4);
+  // Only as the one argument of ^: elsewhere -1 costs as a number.
+  assert.equal(programBits('[0] * [-1]').bits - programBits('[0]').bits, 4 + 1 + 2 + 1);
+  assert.equal(programBits('[0] ^ [1, -1]').bits - programBits('[0]').bits, 4 + 1 + 2 + 1 + 2 + 1);
+  assert.equal(programBits('[0] ^ [-1 | 2]').bits - programBits('[0]').bits, 4 + 1 + 2 + 1 + 4 + 1);
+});
+
 test('cost model: integers, fractions, names, operators', () => {
   assert.equal(integerBits(0), 1);
   assert.equal(integerBits(1), 2);
@@ -25,8 +34,8 @@ test('cost model: integers, fractions, names, operators', () => {
   assert.equal(integerBits(7), 6);
   assert.equal(programBits('[0, 1, 2]').bits, 11);
   assert.equal(programBits('[0 | 1/2]').bits, 1 + 1 + 2 + 4 + 2);
-  const t = tokenize('M = [0, -1]\n(M m [0]) * [3 | -1]');
-  assert.ok(t.some(x => x.type === 'id' && x.text === 'm'));
+  const t = tokenize('M = [0, -1]\n(M ^ [-1]) * [3 | -1]');
+  assert.ok(t.some(x => x.type === 'op' && x.text === '^'));
   assert.ok(t.some(x => x.type === 'num' && x.text === '-1'));
   assert.throws(() => programBits('[0] * Q'), /undefined name/);
   // Comments and directives are free.
@@ -36,7 +45,7 @@ test('cost model: integers, fractions, names, operators', () => {
 test('transforms compose as Crux evaluates them', () => {
   const pips = [{ step: 0, timeScale: 1 }, { step: 2, timeScale: 1 / 2 }, { step: 1, timeScale: 2 }];
   const t = { invert: true, retro: true, offset: 5, scale: 2 };
-  const code = 'M = [0, 2 | 1/2, 1 | 2]\n(M m [0]) * [5 | -2]';
+  const code = 'M = [0, 2 | 1/2, 1 | 2]\n(M ^ [-1]) * [5 | -2]';
   assert.equal(verifyProgram(code, [applyTransform(pips, t)]), true);
 });
 
@@ -124,6 +133,6 @@ test('cost model reads a negative at-index value as a signed number', () => {
 test('cost model: an at-index entry costs its operator; a range costs one operator symbol', () => {
   const one = programBits('[0, 1] @ [@1 * 1]').breakdown;
   assert.equal(one.operators, 3 * 4); // @, @ and *
-  const range = programBits('[0, 1, 2] @ [@0..2 m 1]').breakdown;
-  assert.equal(range.operators, 4 * 4); // @, @, .. and m
+  const range = programBits('[0, 1, 2] @ [@0..2 ^ -1]').breakdown;
+  assert.equal(range.operators, 4 * 4); // @, @, .. and ^
 });

@@ -66,8 +66,6 @@ function apply(f, s, d, mode) {
   const ts = Math.abs(a.ts ?? 1);
   if (f.op === '*' || f.op === '.') {
     if (mode.transpose) s += a.step;
-  } else if (f.op === 'm') {
-    if (mode.mirror) s = mode.transpose ? 2 * a.step - s : -s;
   } else if (f.op === '^') {
     if (mode.mirror) s = s * a.step;
   }

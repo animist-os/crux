@@ -31,8 +31,10 @@ test('Piano Phase: the pattern, both voices, and pb gaining one note per round',
   const starts = v2.filter(p => p.pos === 0).map(p => +p.t.toFixed(4));
   assert.deepEqual(starts.slice(4, 9), [36, 41.875, 47.75, 53.625, 59.5]);
   const pans = new Set(tl.events.map(e => e.pan));
-  assert.deepEqual([...pans].sort(), [-0.7, 0.7]);
+  assert.deepEqual([...pans].sort(), [-0.3, 0.3]);
   assert.equal(tl.notesCount, 2412);
+  // both parts at the same pitch
+  assert.deepEqual(v2.slice(0, 12).map(p => p.midi), tl.pattern.map(p => p.midi));
 });
 
 test('Clapping Music: thirteen rotations, read from the trace', () => {

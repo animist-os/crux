@@ -40,6 +40,28 @@ function piano(buf, start, midi, dur) {
   }
 }
 
+function marimba(buf, start, midi) {
+  // A struck bar: the fundamental, the partial tuned two octaves up and a
+  // high one that dies fast, plus a short mallet knock. Low bars ring longer.
+  const f = 440 * Math.pow(2, (midi - 69) / 12);
+  const decay = 0.55 * Math.pow(0.5, (midi - 60) / 18);
+  const n0 = Math.floor(start * RATE), len = Math.floor(Math.min(decay * 6, 3) * RATE);
+  const parts = [[1, 1, decay], [3.98, 0.32, decay / 4], [9.85, 0.08, decay / 14]];
+  for (let i = 0; i < len && n0 + i < buf.length; i++) {
+    const t = i / RATE;
+    const att = Math.min(1, t / 0.0015);
+    let v = 0;
+    for (const [m, a, d] of parts) {
+      const fh = f * m;
+      if (fh > RATE / 2.2) continue;
+      v += a * Math.sin(2 * Math.PI * fh * t) * Math.exp(-t / d);
+    }
+    // the mallet: a soft, low knock in the first few ms
+    v += 0.25 * Math.sin(2 * Math.PI * f * 0.5 * t) * Math.exp(-t / 0.006);
+    buf[n0 + i] += 0.3 * att * v;
+  }
+}
+
 let seed = 12345;
 const noise = () => ((seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff) * 2 - 1;
 
@@ -106,6 +128,7 @@ export function renderWav(events, duration) {
     if (!groups.has(pan)) groups.set(pan, new Float32Array(len));
     const buf = groups.get(pan);
     if (e.inst === 'piano') piano(buf, e.t, e.midi, e.dur);
+    else if (e.inst === 'marimba') marimba(buf, e.t, e.midi);
     else if (e.inst === 'clap') clap(buf, e.t, e.midi);
     else organ(buf, e.t, e.midi, e.dur);
   }

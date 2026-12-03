@@ -10,7 +10,7 @@ fps: 30
 # "Steve Reich Piano Phase" from the Crux library, with its quanta (16n) and
 # tempo. Changes for the video: the tonic is D4 (62) instead of D3 (50), to sit
 # on the staff, and the Golden-only directives (#preset, #eval, #loop, ...) are
-# left out. Both pianos use the same sound; pan places them left and right.
+# left out. Both pianos are played with the same marimba sound; pan places them left and right.
 program: |
   // #quanta 16n
   // #bpm 110
@@ -34,8 +34,8 @@ refLabels:
   bar: "the pattern once"
 
 voices:
-  - { name: Piano 1, color: "#c8742b", instrument: piano, plays: "p, then bar", pan: -0.7 }
-  - { name: Piano 2, color: "#3f6fb5", instrument: piano, clef: G8, plays: "p and pb in turn, an octave lower", pan: 0.7 }
+  - { name: Piano 1, color: "#c8742b", instrument: marimba, plays: "p, then bar", pan: -0.7 }
+  - { name: Piano 2, color: "#3f6fb5", instrument: marimba, clef: G8, plays: "p and pb in turn, an octave lower", pan: 0.7 }
 
 viewEighths: 18
 scoreWidth: 800

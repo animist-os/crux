@@ -89,7 +89,7 @@ For phase and rotation music, where one pattern is played against itself, a stor
 - `program`: the Crux program, inline. `#bpm` sets the tempo; `#meter` the pattern's bar.
 - `pattern`: the definition the dial shows. A pip's place on the dial is the index of the `pattern` it came through, read from the trace, modulo `cycle` (default: the pattern's length).
 - `refs`: definitions a pip can be "played as", checked from the outside in (`pb` before `p`). `refLabels` adds text to the status line for each.
-- `voices`: `name`, `color`, `instrument` (`piano`, `clap` or `organ`), `plays` (status text when a pip comes through none of `refs`), `soundShift` (semitones added to the sound only; for a clap it sets brightness) and `pan` (-1 left to 1 right).
+- `voices`: `name`, `color`, `instrument` (`piano`, `marimba`, `clap` or `organ`), `plays` (status text when a pip comes through none of `refs`), `soundShift` (semitones added to the sound only; for a clap it sets brightness) and `pan` (-1 left to 1 right).
 - `intro`: beats before the music, with `highlight` (definition names to light, or `"*out"` for the voices' own lines) and `caption`. `{notes}` in a caption is the number of notes the program makes.
 - `captions`: `{ at, text }` with `at` in eighths of music time. Under them, a second line says where voice 2 is against voice 1: in unison, in step so many notes ahead, or moving ahead.
 - `dialLabels`, `keyFifths` (0 for no key signature), `viewEighths`, `scoreWidth`.

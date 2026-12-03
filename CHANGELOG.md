@@ -9,6 +9,23 @@ Bump the version for any change a host can notice: grammar, evaluation, the
 `golden.*` API, or directives. Patch for fixes, minor for additions, major for
 changes that can break existing programs or hosts.
 
+## 8.2.0 (2026-12-03)
+
+New: `src/fold/tiers.js`, the tier count for `// #core`. Golden's strip and
+`tools/fold-report.js` use it, so they give the same numbers. Wad can use it
+once its bundle is 8.2.0. No program changes.
+
+- `golden.crux_read_core(text, names)` reads `#core` as written: with `/`,
+  the last group is the core and the groups before it are levels. Unlike the
+  fold, no level is derived.
+- `golden.crux_tier_notes(trace, source)` gives, for each note that sounds,
+  the definitions it passed through and the definition that wrote its pip.
+- `golden.crux_tiers(notes, core)` counts `via`, `own`, `levelVia`,
+  `levelAll`, `rest`, `restRoots` and `restCounts`.
+- `golden.crux_program_tiers(source)` does the three for one program text.
+- `tools/fold-report.js` prints a tiers line under the ladder, and
+  `--json` has `tiers`.
+
 ## 8.1.0 (2026-12-03)
 
 New: pick, `X p I`. For each pip of I in order, it takes the pip of X at

@@ -329,6 +329,14 @@ the innermost definition outside that operator.
 Stops 6 to 8 (`src/fold/thematic.js`) find what the program does not state.
 They are analysis, and their rules will change.
 
+`golden.crux_program_tiers(source)` (`src/fold/tiers.js`, since 8.2.0)
+divides the notes between the core, the levels and the rest of `// #core`,
+as written. It gives `via` (through a core name), `own` (written by a core
+name), `levelVia` (through a level, not the core), `levelAll` (through a
+level), `rest`, and `restRoots` and `restCounts`. Every host reports these
+numbers, so they agree. Unlike the fold, it derives no levels.
+`crux_read_core`, `crux_tier_notes` and `crux_tiers` are the steps.
+
 They work at the theme level, not on the innermost definitions of stop 5:
 
 - A definition that is never used by itself goes to the definition around it

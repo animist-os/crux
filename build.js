@@ -63,7 +63,7 @@ const version = pkg.version || '0.0.0';
 // nobody bumped the version.
 const HASHED_SOURCES = [
   'src/grammar.js', 'src/index.js', 'src/decompose.js',
-  'src/fold/trace.js', 'src/fold/thematic.js', 'src/fold/model.js',
+  'src/fold/trace.js', 'src/fold/thematic.js', 'src/fold/model.js', 'src/fold/tiers.js',
 ];
 const sourceHash = (() => {
   const h = createHash('sha256');
@@ -107,10 +107,11 @@ decomposeContent = decomposeContent.replace(/^import ['"]\.\/index\.js['"];?\s*\
 
 // Fold view (src/fold): trace and model. Each file runs in its own function
 // scope in the bundle, so its top-level names do not meet index.js's. They
-// attach their API to golden (crux_trace, crux_fold_model, crux_fold).
+// attach their API to golden (crux_trace, crux_fold_model, crux_fold,
+// crux_tiers and the other tiers.js functions).
 // thematic.js is imported by model.js: its scope returns thematicFolds.
-console.log('📝 Reading src/fold/{trace,thematic,model}.js...');
-const foldContent = ['trace.js', 'thematic.js', 'model.js'].map(file => {
+console.log('📝 Reading src/fold/{trace,thematic,model,tiers}.js...');
+const foldContent = ['trace.js', 'thematic.js', 'model.js', 'tiers.js'].map(file => {
   const body = fs.readFileSync(path.join(__dirname, 'src/fold', file), 'utf8')
     .replace(/^import .*;\s*\n/gm, '')
     .replace(/^export const .*;\s*\n/gm, '')

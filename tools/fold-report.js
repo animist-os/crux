@@ -13,12 +13,15 @@
 // it, and the notes hidden at each) or, without `#core`, the cells the themes
 // are made of (stop 9); a summary of the instance tree; and the numbers from
 // tools/reduction-score.js. The stop table has every stop of the model; the
-// stops a host's slider does not show (model.shown) are marked. See
+// stops a host's slider does not show (model.shown) are marked. With
+// `#core`, a tiers line gives the shares that Golden's strip and mot view
+// give (src/fold/tiers.js): the levels as written, none derived. See
 // docs/crux-agent-guide.md.
 import fs from 'node:fs';
 import { parseArgs } from 'node:util';
 import '../src/index.js';
 import { foldModel } from '../src/fold/model.js';
+import { programTiers } from '../src/fold/tiers.js';
 import { reductionScore } from './reduction-score.js';
 
 export function foldReport(code, { treeDepth = 3, minLength } = {}) {
@@ -43,6 +46,16 @@ export function foldReport(code, { treeDepth = 3, minLength } = {}) {
           (a.height != null ? `  height ${a.height}` : a.real ? '  not a level (share below 1/2)' : '  not a level'));
       }
     }
+  }
+  const tiers = programTiers(code);
+  if (tiers) {
+    const pc = k => Math.round(100 * k / Math.max(1, tiers.notes));
+    const lv = tiers.core.levels.flat();
+    const rest = tiers.restRoots.slice(0, 8).map((r, i) => `${r} ${tiers.restCounts[i]}`).join(', ') + (tiers.restRoots.length > 8 ? ', ...' : '');
+    lines.push(`  tiers (#core as written): ${pc(tiers.via + tiers.levelVia)}% through the core ${tiers.core.names.join(' ')}` +
+      (lv.length ? ` or the levels ${lv.join(' ')}, ${pc(tiers.levelAll)}% through the levels` : '') +
+      `, ${pc(tiers.own)}% its own pips` + (tiers.rest ? `, ${pc(tiers.rest)}% elsewhere: ${rest}` : ''));
+    if (tiers.core.missing.length) lines.push(`  #core: no definition ${tiers.core.missing.join(' ')}`);
   }
   lines.push('', 'dictionary (source order)');
   for (const e of m.dictionary) {
@@ -136,7 +149,7 @@ export function foldReport(code, { treeDepth = 3, minLength } = {}) {
   m.instances.forEach(root => walk(root, 0));
   const r = reductionScore(code);
   lines.push('', `reduction score: saving ${(100 * r.saving).toFixed(1)}%, leverage ${r.leverage.toFixed(2)} (${r.pips} pips, operator arguments included)`);
-  return { text: lines.join('\n'), model: m, score: r };
+  return { text: lines.join('\n'), model: m, score: r, tiers };
 }
 
 function fmt(x) {
@@ -148,6 +161,6 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   if (positionals.length !== 1) throw new Error('Usage: node tools/fold-report.js program.crux [--tree-depth N] [--min-length N] [--json]');
   const minLength = values['min-length'] != null ? Number(values['min-length']) : undefined;
   const out = foldReport(fs.readFileSync(positionals[0], 'utf8'), { treeDepth: Number(values['tree-depth'] ?? 3), minLength });
-  if (values.json) console.log(JSON.stringify({ counts: out.model.counts, dictionary: out.model.dictionary, thematic: out.model.thematic, score: out.score }, null, 1));
+  if (values.json) console.log(JSON.stringify({ counts: out.model.counts, dictionary: out.model.dictionary, thematic: out.model.thematic, score: out.score, tiers: out.tiers }, null, 1));
   else console.log(`${positionals[0]}\n${out.text}`);
 }

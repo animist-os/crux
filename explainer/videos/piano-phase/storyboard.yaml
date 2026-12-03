@@ -7,14 +7,16 @@ title: "Crux: Piano Phase (Steve Reich, 1967)"
 size: [1920, 1080]
 fps: 30
 
-# Andy's program. Changes for the video: pb's time scale is written inline
-# (a name cannot follow |), and the tonic is D4 (62) instead of D3 (50).
+# "Steve Reich Piano Phase" from the Crux library, with its quanta (16n) and
+# tempo. Changes for the video: the tonic is D4 (62) instead of D3 (50), to sit
+# on the staff, and the Golden-only directives (#preset, #eval, #loop, ...) are
+# left out. Both pianos use the same sound; pan places them left and right.
 program: |
-  // #quanta 8n
+  // #quanta 16n
   // #bpm 110
   // #tonic 62
   // #pitchRegime Lydian
-  // #meter 12/8
+  // #meter 12/16
   lh = [1,5,7] : 2
   rh = [2,6] : 3
   bar = lh ., rh
@@ -27,15 +29,15 @@ program: |
 pattern: bar          # the dial shows each voice's place in this
 refs: [pb, p, bar]    # what a pip is played as, read from the outside in
 refLabels:
-  p: "48 notes in 48 eighths"
-  pb: "48 notes in 47 eighths"
+  p: "48 notes in 48 sixteenths"
+  pb: "48 notes in 47 sixteenths"
   bar: "the pattern once"
 
 voices:
-  - { name: Piano 1, color: "#c8742b", instrument: piano }
-  - { name: Piano 2, color: "#3f6fb5", instrument: piano, clef: G8 }
+  - { name: Piano 1, color: "#c8742b", instrument: piano, plays: "p, then bar", pan: -0.7 }
+  - { name: Piano 2, color: "#3f6fb5", instrument: piano, clef: G8, plays: "p and pb in turn, an octave lower", pan: 0.7 }
 
-viewEighths: 36
+viewEighths: 18
 scoreWidth: 800
 
 intro:
@@ -52,7 +54,7 @@ intro:
     dur: 1
     hold: 3
   - highlight: [pb]
-    caption: "pb is p squeezed into 47 eighths. Played against p, it gains one note in four bars."
+    caption: "pb is p squeezed into 47 sixteenths. Played against p, it gains one note in four bars."
     dur: 1
     hold: 4.5
   - highlight: ["*out"]
@@ -63,11 +65,11 @@ intro:
     dur: 1
     hold: 3
 
-# Captions during the music, by time in eighths.
+# Captions during the music, by time in eighths (a sixteenth is 0.5).
 captions:
   - { at: 0, text: "Piano 1 starts alone." }
-  - { at: 24, text: "Piano 2 comes in with p, in unison." }
-  - { at: 72, text: "pb: piano 2 plays a little faster and pulls ahead." }
-  - { at: 119, text: "One note ahead. With p again, the two pianos lock in step." }
-  - { at: 214, text: "Each round of p and pb moves piano 2 one note further." }
-  - { at: 1164, text: "After twelve rounds, piano 2 is back in unison." }
+  - { at: 12, text: "Piano 2 comes in with p, in unison." }
+  - { at: 36, text: "pb: piano 2 plays a little faster and pulls ahead." }
+  - { at: 59.5, text: "One note ahead. With p again, the two pianos lock in step." }
+  - { at: 107, text: "Each round of p and pb moves piano 2 one note further." }
+  - { at: 582, text: "After twelve rounds, piano 2 is back in unison." }

@@ -258,9 +258,15 @@ A z B z C             -> [0, 1, 2, 0, 1, 2, 0, 1, 2]   (A, B, C as above)
      - For each right value `k`, output the left mot transposed by all integers from 0 to `k` (sign supported), concatenated.
      - `k` is a distance, not a target: `[2] s [3] -> [2, 3, 4, 5]`.
      - Example: `[0, 3] s [4] -> [0, 3, 1, 4, 2, 5, 3, 6, 4, 7]`
+     - `A s [k | t]` is `A * [0 | t, 1 | t, ..., k | t]` (since 8.0.0). So diads move with each copy
+       (`[0 & 4] s [1] -> [0 & 4, 1 & 5]`), durations multiply by `|t|`, and a negative `t` reverses
+       `A` in each copy (`[0, 1] s [2 | -1] -> [1, 0, 2, 1, 3, 2]`).
+     - A fractional `k` is cut toward zero. A rest on the right is `k = 0`.
    - `.s` steps (cog). Before 6.0 this was `.->`:
      - For each position `i`, expand `left[i]` into a run up to `right[i%|right|]`.
      - Example: `[0, 3] .s [4] -> [0, 1, 2, 3, 4, 3, 4, 5, 6, 7]`
+     - Each run is `[left[i]] s [k]`: diads are kept, durations multiply by `|t|`. A negative `t`
+       does not reverse anything, since one pip reversed is the same pip.
    - `~` rotate (fan) / `.~` (cog):
      - Fan: For each value k in the right mot, rotate the left mot left by k (negative k rotates right), appending results in order.
      - Cog: Apply rotation per-position using RHS values cyclically.

@@ -19,16 +19,19 @@ test('Piano Phase: the pattern, both voices, and pb gaining one note per round',
   const tl = buildProcess(load('piano-phase'));
   assert.equal(tl.cycle, 12);
   assert.deepEqual(tl.pattern.map(p => p.midi), [64, 66, 71, 73, 74, 66, 64, 73, 71, 66, 74, 73]);
-  assert.equal(tl.voices[0].length, 1212);
-  assert.ok(Math.abs(tl.voices[1].length - 1212) < 1e-6);
+  // 16n: a note is half an eighth
+  assert.equal(tl.voices[0].length, 606);
+  assert.ok(Math.abs(tl.voices[1].length - 606) < 1e-6);
   const v2 = tl.voices[1].pips.filter(p => !p.rest);
   assert.equal(v2[0].as, 'p');
   const firstPb = v2.find(p => p.as === 'pb');
-  assert.ok(Math.abs(firstPb.t - 72) < 1e-9);
-  assert.ok(Math.abs(firstPb.w - 47 / 48) < 1e-9);
-  // after one round of p and pb, piano 2 starts its pattern one eighth early against piano 1
-  const starts = v2.filter(p => p.pos === 0).map(p => +p.t.toFixed(3));
-  assert.deepEqual(starts.slice(4, 9), [72, 83.75, 95.5, 107.25, 119]);
+  assert.ok(Math.abs(firstPb.t - 36) < 1e-9);
+  assert.ok(Math.abs(firstPb.w - 47 / 96) < 1e-9);
+  // after one round of p and pb, piano 2 starts its pattern one sixteenth early against piano 1
+  const starts = v2.filter(p => p.pos === 0).map(p => +p.t.toFixed(4));
+  assert.deepEqual(starts.slice(4, 9), [36, 41.875, 47.75, 53.625, 59.5]);
+  const pans = new Set(tl.events.map(e => e.pan));
+  assert.deepEqual([...pans].sort(), [-0.7, 0.7]);
   assert.equal(tl.notesCount, 2412);
 });
 

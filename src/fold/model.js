@@ -743,7 +743,7 @@ export function foldModel(trace, options = {}) {
   //    in source order. Past options.maxLevels (4) heights, the ones nearest
   //    the core are kept.
   function deriveLadder(C, given) {
-    const coreNames = new Set(C.names);
+    const coreNames = new Set([...C.names, ...(C.cells || [])]);
     const recs = all.filter(rec => rec.sounding);
     const chainOf = rec => rec.cl.chain || rec.cl.frames;
     const paths = recs.map((rec, j) => {
@@ -906,7 +906,7 @@ export function foldModel(trace, options = {}) {
     for (const U of order) { U.positions = U.keys.size; delete U.keys; }
     const at = place.map(h => ({ kind: h.kind, unit: h.U ? h.U.id : null, entry: h.U && h.U.kind === 'entry' ? h.U.id : null, host: h.host ?? null }));
     const hidden = place.filter(h => h.kind === 'hidden').length;
-    const info = { names: Lv.names, missing: Lv.missing, kind: Lv.kind, units: order, shown: place.length - hidden,
+    const info = { names: Lv.names, ...(Lv.cells && Lv.cells.length ? { cells: Lv.cells } : {}), missing: Lv.missing, kind: Lv.kind, units: order, shown: place.length - hidden,
       attached: place.filter(h => h.kind === 'attached').length, hidden };
     return { kind: Lv.kind, title: Lv.title, at, units: order, info, counts: Lv.counts };
   }
@@ -968,13 +968,27 @@ export function foldModel(trace, options = {}) {
     return { kind: 'shapes', place, units, names: found, missing: names.filter(name => !found.includes(name)), counts: null };
   }
 
+  // A core name whose definition writes no pips of its own (`S = a, b, c`)
+  // is a composite core. It has no cell-level entry; its notes sit on the
+  // entries that they reach (here a, b, rn and c). A note is a core note of
+  // a composite when it passed through it: other uses of the same entries
+  // are not. `cells` lists the entries a composite reaches, by name, and
+  // `missing` only the names that are not definitions.
   function coreLevel(L, given) {
-    const names = [], missing = [];
-    for (const name of given) (L.entryList.some(E => E.name === name) ? names : missing).push(name);
     const recs = all.filter(rec => rec.sounding);
     const entryOf = rec => L.info.get(rec).I.entry;
-    const isCore = rec => names.includes(entryOf(rec).name);
     const chainOf = rec => rec.cl.chain || rec.cl.frames;
+    const refTo = (rec, set) => chainOf(rec).some(f => f.kind === 'ref' && set.has(f.name));
+    const names = [], composite = [], missing = [];
+    for (const name of given) {
+      if (L.entryList.some(E => E.name === name)) names.push(name);
+      else if (recs.some(rec => refTo(rec, new Set([name])))) composite.push(name);
+      else missing.push(name);
+    }
+    const comp = new Set(composite);
+    const viaEntries = new Set(comp.size ? recs.filter(rec => refTo(rec, comp)).map(entryOf) : []);
+    const isCore = rec => names.includes(entryOf(rec).name) || (viaEntries.has(entryOf(rec)) && refTo(rec, comp));
+    const cells = [...new Set([...viaEntries].map(E => E.name).filter(name => name != null && !names.includes(name)))];
     // The key of a definition use: the voice and every frame from the use
     // outward (as in usesOf).
     const useKey = (rec, i) => rec.voice + '|' + chainOf(rec).slice(i).map(frameKey).join('/');
@@ -991,7 +1005,7 @@ export function foldModel(trace, options = {}) {
         break;
       }
     }
-    const { units, unitOf } = packUnits(L.entryList.filter(E => names.includes(E.name)));
+    const { units, unitOf } = packUnits(L.entryList.filter(E => names.includes(E.name) || viaEntries.has(E)));
     const own = rec => ({ U: unitOf.get(entryOf(rec)), r: slotPos(L, rec, rec.cl) });
     const counts = { stated: 0, bent: 0, split: 0, attached: 0, hidden: 0 };
     const place = recs.map(rec => {
@@ -1013,7 +1027,7 @@ export function foldModel(trace, options = {}) {
       counts.attached++;
       return { kind: 'attached', ...own(best), host: rec.cl.owner.name };
     });
-    return { kind: 'core', place, units, names, missing, counts };
+    return { kind: 'core', place, units, names: [...names, ...composite], cells, missing, counts };
   }
 }
 

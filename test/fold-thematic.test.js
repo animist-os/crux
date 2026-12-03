@@ -540,12 +540,12 @@ test('focus core: a note in no named shape is hidden and keeps its stop 7 positi
 
 test('focus: a missing name is listed; a level of missing names hides every note', () => {
   const m = fold(CORE_SRC.replace('// #core / A', '// #core / B A Q'));
-  assert.deepEqual(m.inward.levels[0].names, ['A']);
-  assert.deepEqual(m.inward.levels[0].missing, ['B', 'Q']);
+  assert.deepEqual(m.inward.levels[0].names, ['A', 'B']);
+  assert.deepEqual(m.inward.levels[0].missing, ['Q']);
   assert.equal(m.stops[9], 'B A Q');
   assert.equal(m.counts.shapes[9], 1);
-  const m2 = fold(CORE_SRC.replace('// #core / A', '// #core / B'));
-  assert.deepEqual([m2.inward.levels[0].names, m2.inward.levels[0].missing], [[], ['B']]);
+  const m2 = fold(CORE_SRC.replace('// #core / A', '// #core / Q'));
+  assert.deepEqual([m2.inward.levels[0].names, m2.inward.levels[0].missing], [[], ['Q']]);
   assert.equal(m2.stops.length, 10);
   assert.deepEqual(m2.counts.core, { stated: 0, bent: 0, split: 0, attached: 0, hidden: m2.counts.notes });
   assert.equal(m2.counts.positions[9], 0);
@@ -553,6 +553,32 @@ test('focus: a missing name is listed; a level of missing names hides every note
   // In a shape level, a name that no note passed through is missing.
   const m3 = fold(CORE_SRC.replace('// #core / A', '// #core H Q / A'));
   assert.deepEqual([m3.inward.levels[0].names, m3.inward.levels[0].missing], [['H'], ['Q']]);
+});
+
+test('focus: a composite core sits on the entries it reaches, through it only', () => {
+  // B writes no pips of its own: it is A a step up with a bent note. As the
+  // core it shows A's entry, with the notes that passed through B: the two A
+  // in H and H * [2]. The A in S is hidden, and H's [7] attaches.
+  const m = fold(CORE_SRC.replace('// #core / A', '// #core / B'));
+  const L = m.inward.levels[0];
+  assert.deepEqual([L.names, L.cells, L.missing], [['B'], ['A'], []]);
+  assert.deepEqual(m.counts.core, { stated: 8, bent: 2, split: 0, attached: 2, hidden: 6 });
+  assert.deepEqual(coreUnits(m), [['entry', 'A', 4, 10, 2]]);
+  assert.ok(m.notes.filter(n => n.owner === 'S').every(n => n.focus[0].kind === 'hidden'));
+  // Derived: the cells of a composite are core, not ancestors.
+  const m2 = fold(CORE_SRC.replace('// #core / A', '// #core B'));
+  assert.equal(m2.inward.ladder.line, 'H / B');
+  assert.ok(!m2.inward.ladder.ancestors.some(a => a.name === 'A'));
+});
+
+test('focus: a composite core of three parts (S = a, b, c)', () => {
+  const src = ['// #core / S', 'a = [0, 2]', 'b = [4, 3]', 'c = [7]', 'S = a, b, c', 'S, (S * [3]), a, [9]'].join('\n');
+  const m = fold(src);
+  const L = m.inward.levels[0];
+  assert.deepEqual([L.names, L.cells, L.missing], [['S'], ['a', 'b', 'c'], []]);
+  // Two statements of S are core; the third a and the [9] are not.
+  assert.equal(m.counts.core.stated, 10);
+  assert.equal(m.counts.core.hidden, 3);
 });
 
 test('focus: no core gives 10 stops, the last the cells stop', () => {

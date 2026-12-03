@@ -1842,16 +1842,18 @@ class Steps {
     const left = requireMot(this.x.eval(env));
     const right = requireMot(this.y.eval(env));
     const out = [];
-    // Fan semantics: for each right value r, emit left shifted by t for t in [0..k]
+    // Fan semantics: A s [k | ts] is A * [0 | ts, 1 | ts, ..., k | ts]. Each copy
+    // goes through Pip.mul, so diads and keys move as with *, and a negative
+    // timeScale reverses the left mot in each copy.
     for (const r of right.values) {
       const k = Math.trunc(r.step);
       const dir = k >= 0 ? 1 : -1;
       const count = Math.abs(k);
+      const ts = Math.abs(r.timeScale);
+      const base = r.timeScale < 0 ? [...left.values].reverse() : left.values;
       for (let t = 0; t <= count; t++) {
-        const delta = dir * t;
-        for (const v of left.values) {
-          out.push(carryKey(new Pip(v.step + delta, v.timeScale * r.timeScale, v.tag), v, delta));
-        }
+        const shift = new Pip(dir * t + 0, ts);
+        for (const v of base) out.push(v.mul(shift));
       }
     }
     return new Mot(out);
@@ -1875,9 +1877,10 @@ class DotSteps {
       const k = Math.trunc(ri.step);
       const dir = k >= 0 ? 1 : -1;
       const count = Math.abs(k);
+      // As [li] s [ri]: one pip reversed is the same pip, so only |ts| is used.
+      const ts = Math.abs(ri.timeScale);
       for (let t = 0; t <= count; t++) {
-        const delta = dir * t;
-        out.push(carryKey(new Pip(li.step + delta, li.timeScale * ri.timeScale, li.tag), li, delta));
+        out.push(li.mul(new Pip(dir * t + 0, ts)));
       }
     }
     return new Mot(out);

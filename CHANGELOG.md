@@ -9,6 +9,41 @@ Bump the version for any change a host can notice: grammar, evaluation, the
 `golden.*` API, or directives. Patch for fixes, minor for additions, major for
 changes that can break existing programs or hosts.
 
+## 8.0.0 (2026-12-03)
+
+Breaking, in a small way. `s` now does what `*` does with a run of steps on
+the right: `A s [k | t]` is `A * [0 | t, 1 | t, ..., k | t]`. Programs that
+use `s` or `.s` on diads, or with a negative timeScale on the right, play
+different notes. All 285 programs in `examples/` and `corpus/` give the same
+pips as in 7.0.0. The program library on unet.run was not checked.
+
+- Diads are kept. `[0 & 4] s [1]` is `[0 & 4, 1 & 5]`; before, `[0, 1]`.
+  The same holds for `.s`.
+- A negative timeScale on the right of `s` reverses the left mot in each
+  copy, as with `*`. `[0, 1] s [2 | -1]` is `[1, 0, 2, 1, 3, 2]`. Before, it
+  kept the order and wrote a negative duration into every pip.
+- `.s` uses the size of a negative timeScale and reverses nothing: each run
+  is one pip, and one pip reversed is the same pip.
+- Each output pip keeps the source position of its left pip, as with `*`.
+  Before, `s` dropped it.
+
+## 7.1.0 (2026-12-03)
+
+The fold accepts a composite core: a `#core` name whose definition writes no
+pips of its own, such as `S = a, b, c` or `B = (A * [1]) @ [@1 * 5]`.
+
+- The core stop shows the cell-level entries that the composite's notes
+  reach. A note is a core note when it passed through the composite. Other
+  uses of the same entries are hidden, as before.
+- The level info of the core stop has `cells`: the entries that a composite
+  reaches, by name. `names` lists the composite itself. `missing` now holds
+  only names that are not definitions. Before, a composite was listed as
+  missing and every note was hidden.
+- A derived ladder counts the composite and its cells as core, not as
+  ancestors.
+- `tools/fold-report.js` says "no definition" for a missing core name and
+  lists the cells of a composite.
+
 ## 7.0.0 (2026-12-03)
 
 Breaking. The mirror operators `m` and `.m` are removed. `^` and `*` say the

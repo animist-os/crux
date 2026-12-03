@@ -227,6 +227,27 @@ test('dotSteps tile operator builds per-pip runs', () => {
   assert.equal(evalToString('[0, 3] .s [4]'), '[0, 1, 2, 3, 4, 3, 4, 5, 6, 7]');
 });
 
+test('s is * with a run of steps on the right (8.0.0)', () => {
+  // Diads move with the copy, as with *.
+  assert.equal(evalToString('[0 & 4] s [1]'), '[0 & 4, 1 & 5]');
+  assert.equal(evalToString('[0 & 4] s [1]'), evalToString('[0 & 4] * [0, 1]'));
+  // A negative timeScale reverses the left mot in each copy, as with *.
+  assert.equal(evalToString('[0, 1] s [2 | -1]'), '[1, 0, 2, 1, 3, 2]');
+  assert.equal(evalToString('[0, 1] s [2 | -1]'), evalToString('[0, 1] * [0 | -1, 1 | -1, 2 | -1]'));
+  assert.equal(evalToString('[0, 1 | 2] s [1 | -2]'), evalToString('[0, 1 | 2] * [0 | -2, 1 | -2]'));
+  // Other right values: durations multiply, a fraction is cut toward zero, a rest is k = 0.
+  assert.equal(evalToString('[0, 1] s [1 | 2]'), '[0 | 2, 1 | 2, 1 | 2, 2 | 2]');
+  assert.equal(evalToString('[0, 1] s [-3/2]'), '[0, 1, -1, 0]');
+  assert.equal(evalToString('[0, 1] s [r]'), '[0, 1]');
+  assert.equal(evalToString('[0 | 2, r] s [1]'), '[0 | 2, r, 1 | 2, r]');
+});
+
+test('.s keeps diads; a negative timeScale only sets the duration (8.0.0)', () => {
+  assert.equal(evalToString('[0 & 2, 5] .s [1]'), '[0 & 2, 1 & 3, 5, 6]');
+  assert.equal(evalToString('[0, 3] .s [1 | -2]'), evalToString('[0, 3] .s [1 | 2]'));
+  assert.equal(evalToString('[0, 3] .s [1 | -2]'), '[0 | 2, 1 | 2, 3 | 2, 4 | 2]');
+});
+
 test('-> and .-> between mots are errors that name s and .s', () => {
   assert.throws(() => evalToString('[0, 3] -> [4]'), /Line 1, col 8: "->" between mots is no longer the steps operator\. Write "s"/);
   assert.throws(() => evalToString('[0, 3] .-> [4]'), /"\.->" between mots is no longer the steps operator\. Write "\.s"/);

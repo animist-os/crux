@@ -17,8 +17,8 @@
 - Tile zip: `.,` — elementwise interleave with RHS cycling (RHS mod/rotates through LHS length).
 - Rotate: `~` (fan), `.~` (cog) — rotate LHS by k positions for each k in RHS.
 - Jam: `j` (fan), `.j` (cog). Replace steps with RHS. A RHS timeScale of 1 keeps the left duration; any other sets it. Pipe-only entries (`| 3`, `|`) keep the step and set the duration.
-- Steps (fan): `s` — for each k in RHS, emit LHS transposed by 0..k and concatenate. k is a distance, not a target. (Before 6.0 this was `->`.)
-- Steps (cog): `.s` — per-position run for each LHS value up to k (cycled). (Before 6.0 this was `.->`.)
+- Steps (fan): `s` — for each k in RHS, emit LHS transposed by 0..k and concatenate. k is a distance, not a target. `A s [k | t]` is `A * [0 | t, ..., k | t]`: diads are kept and a negative t reverses LHS in each copy (since 8.0). (Before 6.0 this was `->`.)
+- Steps (cog): `.s` — per-position run for each LHS value up to k (cycled). Diads are kept; only |t| is used. (Before 6.0 this was `.->`.)
 - Inversion: `^ [-1]` turns a mot upside down about 0. About k: `X ^ [-1] * [2k]`. (`m` and `.m`, mirror, were removed in 7.0.)
 - Lens: `l` (fan), `.l` (cog) — sliding window emission.
 - Tie: `t` (postfix unary), `.t` (cog) — `t` merges adjacent equal-step pips; `.t` uses mask.

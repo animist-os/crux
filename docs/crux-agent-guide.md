@@ -113,6 +113,7 @@ then `,`, then assignment. When in doubt, add parentheses.
 | `l` lens (sliding window) | `[0 -> 5] l [3]` | `[0, 1, 2, 1, 2, 3, 2, 3, 4, 3, 4, 5]` |
 | `f` fold (palindrome) | `[0, 1, 2] f [0]` | `[0, 1, 2, 2, 1, 0]` |
 | `s` steps (k is a distance) | `[0, 3] s [2]` | `[0, 3, 1, 4, 2, 5]` |
+| `s` is `*` with a run | `[0, 1] s [2 \| -1]` | `[1, 0, 2, 1, 3, 2]` |
 | `j` jam (replace) | `[0, 1, 2, 3] j [0, 7]` | `[0, 0, 0, 0, 7, 7, 7, 7]` |
 | `j` jam keeps the duration | `[1 \| 2, 2] j [7]` | `[7 \| 2, 7]` |
 | `.j` cog jam (apply a rhythm) | `[0, 1, 2, 3] .j [\|, \| /2]` | `[0, 1 \| 1/2, 2, 3 \| 1/2]` |

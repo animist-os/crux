@@ -100,7 +100,8 @@ export function foldReport(code, { treeDepth = 3, minLength } = {}) {
     }
     const last = L.kind === 'core';
     lines.push('', `stop ${k}: ${last ? 'core' : 'shapes'} ${m.stops[k]}` +
-      (L.missing.length ? ` (${last ? 'no cell-level entry' : 'no note'} for ${L.missing.join(' ')})` : '') +
+      (L.missing.length ? ` (${last ? 'no definition' : 'no note'} for ${L.missing.join(' ')})` : '') +
+      (L.cells && L.cells.length ? ` (cells: ${L.cells.join(' ')})` : '') +
       (last ? '; attached: notes the core\'s hosts write' : '') + '; hidden: notes in no named shape');
     for (const u of L.units) {
       let text = `  ${String(u.id).padEnd(12)} ${('x' + u.count).padEnd(5)} ${String(u.positions).padStart(3)} positions`;

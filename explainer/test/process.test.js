@@ -15,7 +15,7 @@ test('Lydian steps from D', () => {
   assert.deepEqual([1, 2, 5, 6, 7].map(s => stepToMidi(s, 62, mode)), [64, 66, 71, 73, 74]);
 });
 
-test('Piano Phase: the pattern, both voices, and pb gaining one note per round', () => {
+test('Piano Phase: the pattern, both voices, and p_faster gaining one note per round', () => {
   const tl = buildProcess(load('piano-phase'));
   assert.equal(tl.cycle, 12);
   assert.deepEqual(tl.pattern.map(p => p.midi), [64, 66, 71, 73, 74, 66, 64, 73, 71, 66, 74, 73]);
@@ -24,10 +24,10 @@ test('Piano Phase: the pattern, both voices, and pb gaining one note per round',
   assert.ok(Math.abs(tl.voices[1].length - 606) < 1e-6);
   const v2 = tl.voices[1].pips.filter(p => !p.rest);
   assert.equal(v2[0].as, 'p');
-  const firstPb = v2.find(p => p.as === 'pb');
+  const firstPb = v2.find(p => p.as === 'p_faster');
   assert.ok(Math.abs(firstPb.t - 36) < 1e-9);
   assert.ok(Math.abs(firstPb.w - 47 / 96) < 1e-9);
-  // after one round of p and pb, piano 2 starts its pattern one sixteenth early against piano 1
+  // after one round of p and p_faster, piano 2 starts its pattern one sixteenth early against piano 1
   const starts = v2.filter(p => p.pos === 0).map(p => +p.t.toFixed(4));
   assert.deepEqual(starts.slice(4, 9), [36, 41.875, 47.75, 53.625, 59.5]);
   const pans = new Set(tl.events.map(e => e.pan));

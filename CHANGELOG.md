@@ -9,6 +9,37 @@ Bump the version for any change a host can notice: grammar, evaluation, the
 `golden.*` API, or directives. Patch for fixes, minor for additions, major for
 changes that can break existing programs or hosts.
 
+## 9.0.0 (2026-12-03)
+
+Breaking. The operator letters `j`, `l`, `f`, `t` and `m` (and `.j`, `.l`,
+`.t`, `.m`) are lexical, as `k`, `s`, `p` and `z` already were: the letter must
+not touch a letter, digit or `_` after it. `B l3` (lens 3) is now written
+`B l 3`. Before, these letters were read as operators wherever they stood, so
+`[2] jam` silently meant `[2] j am`; now it is a parse error.
+
+- Names that start with these letters (`jam`, `lens`, `tie`, `fold`) are
+  names in every position.
+- A parse error at a glued operator names the fix: `"l" is an operator and
+  must not touch what follows it. Write "l 3", not "l3" ...`. The same message
+  now shows for `k`, `s`, `p` and `z` (`x s2`).
+- `tools/migrate-glued-ops.js` puts the space in old programs, where the old
+  grammar read the operator, so the notes do not change. `x .j3` is the case
+  the parse cannot find (in 9.0 it is `x . j3`, the dot operator and a name),
+  so the tool spaces `.j .l .t .m` before a letter or digit first.
+- Of the 285 programs in `examples/` and `corpus/`, none changes. In the
+  program library, one row does (`Etude 3`, `nug l3`): 1 of 197 rows on
+  unet.run on 2026-12-03, and the same row in Golden's test fixture.
+
+New: warnings. An assignment to `r` or to an operator letter
+(`f j k l m p s t z`) parses and runs, but a later use can be read as the rest
+or the operator, so the parse records a warning.
+
+- `crux_interp(src).warnings` and the parse result's `warnings`: a list of
+  `{ kind, name, message, position, line, column }`. Positions are in the
+  source as given.
+- `golden.CruxWarnings(src)` gives the same list without running the program
+  (`[]` when it does not parse).
+
 ## 8.2.0 (2026-12-03)
 
 New: `src/fold/tiers.js`, the tier count for `// #core`. Golden's strip and

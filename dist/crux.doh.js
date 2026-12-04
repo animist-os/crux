@@ -16,8 +16,8 @@
 // the result back here. See docs/crux-rebuild.md in the disrupterbox repo.
 //
 // Source:    crux/src/{grammar,index,decompose}.js, crux/src/fold/{trace,thematic,model}.js
-// Version:   8.2.0 (source 4bd3d4560309)
-// Generated: 2026-12-04T01:20:38.323Z
+// Version:   9.0.0 (source 071574da564f)
+// Generated: 2026-12-04T01:55:13.153Z
 // =============================================================================
 Doh.Module('crux', [
   'ohm',
@@ -89,19 +89,19 @@ const g = ohm.grammar(String.raw`
       | MulExpr ".^" PostfixExpr -- dotExpand
       | MulExpr dotStepsOp PostfixExpr -- dotSteps
       | MulExpr ".->" PostfixExpr -- oldDotSteps
-      | MulExpr ".j" PostfixExpr -- dotJam
-      | MulExpr ".m" PostfixExpr  -- dotMirror   // removed in 7.0: parses only to give an error
-      | MulExpr ".l" PostfixExpr  -- dotLens
-      | MulExpr ".t" PostfixExpr  -- dotTie
+      | MulExpr dotJamOp PostfixExpr -- dotJam
+      | MulExpr dotMirrorOp PostfixExpr  -- dotMirror   // removed in 7.0: parses only to give an error
+      | MulExpr dotLensOp PostfixExpr  -- dotLens
+      | MulExpr dotTieOp PostfixExpr  -- dotTie
       | MulExpr ".," PostfixExpr  -- dotZip
       | MulExpr stepsOp PostfixExpr  -- steps
       | MulExpr "->" PostfixExpr  -- oldSteps
       | MulExpr zipOp PostfixExpr  -- zip
 
-      | MulExpr "j" PostfixExpr   -- jam
-      | MulExpr "m" PostfixExpr   -- mirror      // removed in 7.0: parses only to give an error
-      | MulExpr "l" PostfixExpr   -- lens
-      | MulExpr "f" PostfixExpr   -- fold
+      | MulExpr jamOp PostfixExpr   -- jam
+      | MulExpr mirrorOp PostfixExpr   -- mirror      // removed in 7.0: parses only to give an error
+      | MulExpr lensOp PostfixExpr   -- lens
+      | MulExpr foldOp PostfixExpr   -- fold
       | MulExpr pickOp PostfixExpr -- pick
       | MulExpr "*" PostfixExpr  -- mul
       | MulExpr "^" PostfixExpr  -- expand
@@ -120,7 +120,7 @@ const g = ohm.grammar(String.raw`
   PostfixExpr
       = PostfixExpr "/"                          -- subdivide
       | PostfixExpr zipOp ~PriExpr               -- zipColumns
-      | PostfixExpr "t"                          -- tiePostfix
+      | PostfixExpr tieOp                        -- tiePostfix
       | PostfixExpr hspaces? ":" hspaces? RandNum  -- repeatPostRand
       | PostfixExpr hspaces? ":" hspaces? number   -- repeatPost
       | PostfixExpr hspaces? "\\" hspaces? RandNum  -- dropRand
@@ -409,6 +409,19 @@ const g = ohm.grammar(String.raw`
     // target; -> between mots now gives an error that names s.
     stepsOp = "s" ~(alnum | "_")
     dotStepsOp = ".s" ~(alnum | "_")
+
+    // Jam, lens, fold, tie and the removed mirror. Lexical like the letters
+    // above (9.0): "jam", "lens" and "tie" stay names, and the letter must not
+    // touch what follows it, so lens 3 is written l 3, not l3.
+    jamOp = "j" ~(alnum | "_")
+    lensOp = "l" ~(alnum | "_")
+    foldOp = "f" ~(alnum | "_")
+    tieOp = "t" ~(alnum | "_")
+    mirrorOp = "m" ~(alnum | "_")
+    dotJamOp = ".j" ~(alnum | "_")
+    dotLensOp = ".l" ~(alnum | "_")
+    dotTieOp = ".t" ~(alnum | "_")
+    dotMirrorOp = ".m" ~(alnum | "_")
 
     ident = (letter | "_") (alnum | "_")+  -- withChars
           | letter                             -- single
@@ -4503,11 +4516,29 @@ function preprocessSource(input) {
 }
 
 // Internal helper: parse with optional preprocessing
+// The parser's message for a failed match. One case is made plainer: an
+// operator letter written against what follows it (l3, s2, x jam). The guard
+// on the letter fails right after it, and Ohm's reason ("Expected not (an
+// alpha-numeric character ...)") does not say why.
+const GLUED_OP_REASON = 'Expected not (an alpha-numeric character or "_")';
+function parseFailureMessage(matchResult, source) {
+  const msg = matchResult.message;
+  if (!msg.endsWith(GLUED_OP_REASON)) return msg;
+  const pos = matchResult.getRightmostFailurePosition();
+  const m = /(\.?[a-z])$/.exec(source.slice(Math.max(0, pos - 2), pos));
+  const word = /^[A-Za-z0-9_]+/.exec(source.slice(pos));
+  if (!m || !word) return msg;
+  const op = m[1].length === 2 && source[pos - 2] === '.' ? m[1] : m[1].slice(-1);
+  const glued = op + word[0];
+  const hint = `"${op}" is an operator and must not touch what follows it. Write "${op} ${word[0]}", not "${glued}", or use another name if "${glued}" is a name.`;
+  return msg.slice(0, msg.length - GLUED_OP_REASON.length) + hint;
+}
+
 function parseInternal(input, preprocess = true) {
   if (!preprocess) {
     const matchResult = g.match(input);
     if (matchResult.failed()) {
-      throw new Error(matchResult.message);
+      throw new Error(parseFailureMessage(matchResult, input));
     }
     const ast = parseWithWarnings(matchResult, input, null);
     return { ast, positionMap: null };
@@ -4516,7 +4547,7 @@ function parseInternal(input, preprocess = true) {
   const { source, positionMap } = preprocessSource(input);
   const matchResult = g.match(source);
   if (matchResult.failed()) {
-    throw new Error(matchResult.message);
+    throw new Error(parseFailureMessage(matchResult, source));
   }
   const ast = parseWithWarnings(matchResult, input, positionMap);
   return { ast, positionMap };
@@ -4846,9 +4877,9 @@ golden.findAllPipsWithPositions = function(source) {
 
 
 // === Version (stamped by crux/build.js from crux/package.json) ===
-golden.cruxVersion = "8.2.0";
-golden.cruxBuiltAt = "2026-12-04T01:20:38.323Z";
-golden.cruxSourceHash = "4bd3d4560309";
+golden.cruxVersion = "9.0.0";
+golden.cruxBuiltAt = "2026-12-04T01:55:13.153Z";
+golden.cruxSourceHash = "071574da564f";
 
 // === Decomposition Engine ===
 // Crux Decomposition Engine

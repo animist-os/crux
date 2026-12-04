@@ -46,7 +46,9 @@ the host sets.
 - **Names**: a single letter, or a letter or `_` followed by letters, digits or
   `_`. A bare `_` is reserved. An unknown name is an error. The letters
   `f j k l m p s t z` are also operators (`m` only to give its removal error)
-  and `r` is the rest, so prefer upper-case or longer names.
+  and `r` is the rest, so prefer upper-case or longer names. Assigning to one
+  of these letters gives a warning. An operator letter must not touch what
+  follows it: `B l 3`, not `B l3`.
 - **Parenthesise operator expressions inside a concatenation**:
   `A, (B * [2]), C`.
 

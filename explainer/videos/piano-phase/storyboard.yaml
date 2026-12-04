@@ -5,7 +5,7 @@
 mode: process
 title: "Crux: Piano Phase (Steve Reich, 1967)"
 size: [1920, 1080]
-fps: 30
+fps: 60
 
 # "Steve Reich Piano Phase" from the Crux library, with its quanta (16n) and
 # tempo. Changes for the video: the tonic is D4 (62) instead of D3 (50), to sit
@@ -24,19 +24,19 @@ program: |
   p = bar : 4
   p : 25, bar
   !
-  pb = p * [0 | (p.length - 1)/p.length]
-  r:24, (p, pb): 12, p
+  p_faster = p * [0 | (p.length - 1)/p.length]
+  r:24, (p, p_faster): 12, p
 
 pattern: bar          # the dial shows each voice's place in this
-refs: [pb, p, bar]    # what a pip is played as, read from the outside in
+refs: [p_faster, p, bar]    # what a pip is played as, read from the outside in
 refLabels:
   p: "48 notes in 48 sixteenths"
-  pb: "48 notes in 47 sixteenths"
+  p_faster: "48 notes in 47 sixteenths"
   bar: "the pattern once"
 
 voices:
   - { name: Piano 1, color: "#c8742b", instrument: marimba, plays: "p, then bar", pan: -0.3 }
-  - { name: Piano 2, color: "#3f6fb5", instrument: marimba, plays: "p and pb in turn", pan: 0.3 }
+  - { name: Piano 2, color: "#3f6fb5", instrument: marimba, plays: "p and p_faster in turn", pan: 0.3 }
 
 viewEighths: 18
 scoreWidth: 800
@@ -54,12 +54,12 @@ intro:
     caption: "p is the pattern four times: 48 notes."
     dur: 1
     hold: 3
-  - highlight: [pb]
-    caption: "pb is p squeezed into 47 sixteenths. Played against p, it gains one note in four bars."
+  - highlight: [p_faster]
+    caption: "p_faster is p squeezed into 47 sixteenths. Played against p, it gains one note in four bars."
     dur: 1
     hold: 4.5
   - highlight: ["*out"]
-    caption: "Piano 1 plays p 25 times. Piano 2 plays p then pb, twelve times."
+    caption: "Piano 1 plays p 25 times. Piano 2 plays p then p_faster, twelve times."
     dur: 1
     hold: 4.5
   - caption: "These lines make all {notes} notes of the piece."
@@ -70,7 +70,7 @@ intro:
 captions:
   - { at: 0, text: "Piano 1 starts alone." }
   - { at: 12, text: "Piano 2 comes in with p, in unison." }
-  - { at: 36, text: "pb: piano 2 plays a little faster and pulls ahead." }
+  - { at: 36, text: "With p_faster, piano 2 plays a little faster and pulls ahead." }
   - { at: 59.5, text: "One note ahead. With p again, the two pianos lock in step." }
-  - { at: 107, text: "Each round of p and pb moves piano 2 one note further." }
+  - { at: 107, text: "Each round of p and p_faster moves piano 2 one note further." }
   - { at: 582, text: "After twelve rounds, piano 2 is back in unison." }

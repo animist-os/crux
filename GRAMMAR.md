@@ -477,6 +477,8 @@ From highest to lowest binding:
 - A name is either a single letter, or starts with a letter or `_` followed by one or more `(alnum | "_")` characters (`ident = (letter | "_") (alnum | "_")+ | letter`).
 - A bare `_` is **not** an identifier — it's reserved as the global placeholder.
 - Referencing an unknown name is an error: "undeclared identifier: Name".
+- The letters `r` (rest) and `f j k l m p s t z` (operators) can be assigned to, but a later use can be read as the rest or the operator. An assignment to one of them gives a warning (`warnings` on the result of `crux_interp`, or `golden.CruxWarnings(source)`). The program still runs.
+- An operator letter must not touch what follows it: `B l 3`, not `B l3` (since 9.0 for `j l f t m`). `tools/migrate-glued-ops.js` adds the space to old programs.
 
 ### Errors and constraints
 
@@ -679,16 +681,16 @@ Crux {
     = MulExpr ".*" PostfixExpr     -- dotStar
     | MulExpr ".^" PostfixExpr     -- dotExpand
     | MulExpr dotStepsOp PostfixExpr -- dotSteps   // .s
-    | MulExpr ".j" PostfixExpr     -- dotJam
-    | MulExpr ".m" PostfixExpr     -- dotMirror  // removed in 7.0: parses only to give an error
-    | MulExpr ".l" PostfixExpr     -- dotLens
-    | MulExpr ".t" PostfixExpr     -- dotTie
+    | MulExpr dotJamOp PostfixExpr    -- dotJam     // .j
+    | MulExpr dotMirrorOp PostfixExpr -- dotMirror  // .m, removed in 7.0: parses only to give an error
+    | MulExpr dotLensOp PostfixExpr   -- dotLens    // .l
+    | MulExpr dotTieOp PostfixExpr    -- dotTie     // .t
     | MulExpr ".," PostfixExpr     -- dotZip
     | MulExpr stepsOp PostfixExpr  -- steps      // s
-    | MulExpr "j" PostfixExpr      -- jam
-    | MulExpr "m" PostfixExpr      -- mirror     // removed in 7.0: parses only to give an error
-    | MulExpr "l" PostfixExpr      -- lens
-    | MulExpr "f" PostfixExpr      -- fold
+    | MulExpr jamOp PostfixExpr    -- jam        // j
+    | MulExpr mirrorOp PostfixExpr -- mirror     // m, removed in 7.0: parses only to give an error
+    | MulExpr lensOp PostfixExpr   -- lens       // l
+    | MulExpr foldOp PostfixExpr   -- fold       // f
     | MulExpr pickOp PostfixExpr   -- pick       // p, lexical: "pip" is a name
     | MulExpr "*" PostfixExpr      -- mul
     | MulExpr "^" PostfixExpr      -- expand
@@ -705,7 +707,7 @@ Crux {
   PostfixExpr
     = PostfixExpr "/"                            -- subdivide
     | PostfixExpr "z"                            -- zipColumns
-    | PostfixExpr "t"                            -- tiePostfix
+    | PostfixExpr tieOp                          -- tiePostfix // t
     | PostfixExpr hspaces? ":" hspaces? RandNum  -- repeatPostRand
     | PostfixExpr hspaces? ":" hspaces? number   -- repeatPost
     | PostfixExpr hspaces? "\\" hspaces? RandNum -- dropRand
@@ -934,7 +936,23 @@ Crux {
     | specialChar hspaces? "|" hspaces? "/" hspaces? RandNum -- restDiv
     | specialChar                                           -- rest
 
+  // Operator letters are lexical: the letter must not touch a letter, digit
+  // or _ after it, so "key", "pip" and "jam" are names and lens 3 is "l 3",
+  // not "l3" (j, l, f, t and m since 9.0).
   kOp = "k" ~(alnum | "_")
+  zipOp = "z" ~(alnum | "_")
+  pickOp = "p" ~(alnum | "_")
+  stepsOp = "s" ~(alnum | "_")
+  dotStepsOp = ".s" ~(alnum | "_")
+  jamOp = "j" ~(alnum | "_")
+  lensOp = "l" ~(alnum | "_")
+  foldOp = "f" ~(alnum | "_")
+  tieOp = "t" ~(alnum | "_")
+  mirrorOp = "m" ~(alnum | "_")
+  dotJamOp = ".j" ~(alnum | "_")
+  dotLensOp = ".l" ~(alnum | "_")
+  dotTieOp = ".t" ~(alnum | "_")
+  dotMirrorOp = ".m" ~(alnum | "_")
   keyChromatic = "c" ~(alnum | "_")
   keyNumeral = ("b" | "#")? keyRoman ("+" | "-" | "~")? ~(alnum | "_")
   keyRoman = "vii" | "iii" | "ii" | "iv" | "vi" | "v" | "i"

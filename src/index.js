@@ -4059,11 +4059,29 @@ function preprocessSource(input) {
 }
 
 // Internal helper: parse with optional preprocessing
+// The parser's message for a failed match. One case is made plainer: an
+// operator letter written against what follows it (l3, s2, x jam). The guard
+// on the letter fails right after it, and Ohm's reason ("Expected not (an
+// alpha-numeric character ...)") does not say why.
+const GLUED_OP_REASON = 'Expected not (an alpha-numeric character or "_")';
+function parseFailureMessage(matchResult, source) {
+  const msg = matchResult.message;
+  if (!msg.endsWith(GLUED_OP_REASON)) return msg;
+  const pos = matchResult.getRightmostFailurePosition();
+  const m = /(\.?[a-z])$/.exec(source.slice(Math.max(0, pos - 2), pos));
+  const word = /^[A-Za-z0-9_]+/.exec(source.slice(pos));
+  if (!m || !word) return msg;
+  const op = m[1].length === 2 && source[pos - 2] === '.' ? m[1] : m[1].slice(-1);
+  const glued = op + word[0];
+  const hint = `"${op}" is an operator and must not touch what follows it. Write "${op} ${word[0]}", not "${glued}", or use another name if "${glued}" is a name.`;
+  return msg.slice(0, msg.length - GLUED_OP_REASON.length) + hint;
+}
+
 function parseInternal(input, preprocess = true) {
   if (!preprocess) {
     const matchResult = g.match(input);
     if (matchResult.failed()) {
-      throw new Error(matchResult.message);
+      throw new Error(parseFailureMessage(matchResult, input));
     }
     const ast = parseWithWarnings(matchResult, input, null);
     return { ast, positionMap: null };
@@ -4072,7 +4090,7 @@ function parseInternal(input, preprocess = true) {
   const { source, positionMap } = preprocessSource(input);
   const matchResult = g.match(source);
   if (matchResult.failed()) {
-    throw new Error(matchResult.message);
+    throw new Error(parseFailureMessage(matchResult, source));
   }
   const ast = parseWithWarnings(matchResult, input, positionMap);
   return { ast, positionMap };

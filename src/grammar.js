@@ -64,19 +64,19 @@ export const g = ohm.grammar(String.raw`
       | MulExpr ".^" PostfixExpr -- dotExpand
       | MulExpr dotStepsOp PostfixExpr -- dotSteps
       | MulExpr ".->" PostfixExpr -- oldDotSteps
-      | MulExpr ".j" PostfixExpr -- dotJam
-      | MulExpr ".m" PostfixExpr  -- dotMirror   // removed in 7.0: parses only to give an error
-      | MulExpr ".l" PostfixExpr  -- dotLens
-      | MulExpr ".t" PostfixExpr  -- dotTie
+      | MulExpr dotJamOp PostfixExpr -- dotJam
+      | MulExpr dotMirrorOp PostfixExpr  -- dotMirror   // removed in 7.0: parses only to give an error
+      | MulExpr dotLensOp PostfixExpr  -- dotLens
+      | MulExpr dotTieOp PostfixExpr  -- dotTie
       | MulExpr ".," PostfixExpr  -- dotZip
       | MulExpr stepsOp PostfixExpr  -- steps
       | MulExpr "->" PostfixExpr  -- oldSteps
       | MulExpr zipOp PostfixExpr  -- zip
 
-      | MulExpr "j" PostfixExpr   -- jam
-      | MulExpr "m" PostfixExpr   -- mirror      // removed in 7.0: parses only to give an error
-      | MulExpr "l" PostfixExpr   -- lens
-      | MulExpr "f" PostfixExpr   -- fold
+      | MulExpr jamOp PostfixExpr   -- jam
+      | MulExpr mirrorOp PostfixExpr   -- mirror      // removed in 7.0: parses only to give an error
+      | MulExpr lensOp PostfixExpr   -- lens
+      | MulExpr foldOp PostfixExpr   -- fold
       | MulExpr pickOp PostfixExpr -- pick
       | MulExpr "*" PostfixExpr  -- mul
       | MulExpr "^" PostfixExpr  -- expand
@@ -95,7 +95,7 @@ export const g = ohm.grammar(String.raw`
   PostfixExpr
       = PostfixExpr "/"                          -- subdivide
       | PostfixExpr zipOp ~PriExpr               -- zipColumns
-      | PostfixExpr "t"                          -- tiePostfix
+      | PostfixExpr tieOp                        -- tiePostfix
       | PostfixExpr hspaces? ":" hspaces? RandNum  -- repeatPostRand
       | PostfixExpr hspaces? ":" hspaces? number   -- repeatPost
       | PostfixExpr hspaces? "\\" hspaces? RandNum  -- dropRand
@@ -384,6 +384,19 @@ export const g = ohm.grammar(String.raw`
     // target; -> between mots now gives an error that names s.
     stepsOp = "s" ~(alnum | "_")
     dotStepsOp = ".s" ~(alnum | "_")
+
+    // Jam, lens, fold, tie and the removed mirror. Lexical like the letters
+    // above (9.0): "jam", "lens" and "tie" stay names, and the letter must not
+    // touch what follows it, so lens 3 is written l 3, not l3.
+    jamOp = "j" ~(alnum | "_")
+    lensOp = "l" ~(alnum | "_")
+    foldOp = "f" ~(alnum | "_")
+    tieOp = "t" ~(alnum | "_")
+    mirrorOp = "m" ~(alnum | "_")
+    dotJamOp = ".j" ~(alnum | "_")
+    dotLensOp = ".l" ~(alnum | "_")
+    dotTieOp = ".t" ~(alnum | "_")
+    dotMirrorOp = ".m" ~(alnum | "_")
 
     ident = (letter | "_") (alnum | "_")+  -- withChars
           | letter                             -- single

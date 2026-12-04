@@ -33,6 +33,11 @@ const RESERVED_OPERATOR_NAMES = {
   p: ['the pick operator (X p I)', 'the operator'],
   s: ['the steps operator (A s k)', 'the operator'],
   z: ['the zip operator (A z B)', 'the operator'],
+  j: ['the jam operator (A j B)', 'the operator'],
+  l: ['the lens operator (A l B)', 'the operator'],
+  f: ['the fold operator (A f B)', 'the operator'],
+  t: ['the tie operator (A t)', 'the operator'],
+  m: ['the removed mirror operator (A m B), which still gives an error', 'the operator'],
 };
 
 // Warnings found by the parse in progress. parseInternal resets it.

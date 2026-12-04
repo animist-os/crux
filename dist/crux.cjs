@@ -1,7 +1,7 @@
 // Crux - Musical Motif DSL
 // Bundled Distribution
-// Version:   8.2.0 (source c91de7154141)
-// Generated: 2026-12-04T00:43:32.605Z
+// Version:   8.2.0 (source 4bd3d4560309)
+// Generated: 2026-12-04T01:20:38.323Z
 //
 // NOTE: This bundle requires ohm-js as a peer dependency
 
@@ -467,6 +467,11 @@ const RESERVED_OPERATOR_NAMES = {
   p: ['the pick operator (X p I)', 'the operator'],
   s: ['the steps operator (A s k)', 'the operator'],
   z: ['the zip operator (A z B)', 'the operator'],
+  j: ['the jam operator (A j B)', 'the operator'],
+  l: ['the lens operator (A l B)', 'the operator'],
+  f: ['the fold operator (A f B)', 'the operator'],
+  t: ['the tie operator (A t)', 'the operator'],
+  m: ['the removed mirror operator (A m B), which still gives an error', 'the operator'],
 };
 
 // Warnings found by the parse in progress. parseInternal resets it.
@@ -4832,8 +4837,8 @@ golden.findAllPipsWithPositions = function(source) {
 
 // === Version (stamped by crux/build.js from crux/package.json) ===
 golden.cruxVersion = "8.2.0";
-golden.cruxBuiltAt = "2026-12-04T00:43:32.605Z";
-golden.cruxSourceHash = "c91de7154141";
+golden.cruxBuiltAt = "2026-12-04T01:20:38.323Z";
+golden.cruxSourceHash = "4bd3d4560309";
 
 // === Decomposition Engine ===
 // Crux Decomposition Engine

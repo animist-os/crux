@@ -19,7 +19,7 @@ test('assigning to r gives a warning, and the program still runs', () => {
 });
 
 test('each operator letter and each assignment form warns', () => {
-  for (const name of ['r', 'k', 'p', 's', 'z']) {
+  for (const name of ['r', 'k', 'p', 's', 'z', 'j', 'l', 'f', 't', 'm']) {
     for (const op of ['=', ':=', '?=']) {
       const ws = golden.CruxWarnings(`${name} ${op} [0]\n[1]`);
       assert.equal(ws.length, 1, `${name} ${op}`);
@@ -38,7 +38,7 @@ test('positions are in the original source, across semicolons and lines', () => 
 
 test('ordinary names, and names that start with an operator letter, do not warn', () => {
   for (const src of ['x = [0 -> -2]\nx', 'rr = [0]\nrr', 'rest = [0]\nrest', 'key = [0]\nkey',
-    'pip = [0]\npip', 'steps = [0]\nsteps', 'zeta = [0]\nzeta', 'c = [0]\nc', '[r, 1, 2]']) {
+    'pip = [0]\npip', 'steps = [0]\nsteps', 'zeta = [0]\nzeta', 'jam = [0]\njam', 'lens = [0]\nlens', 'fold = [0]\nfold', 'tie = [0]\ntie', 'mm = [0]\nmm', 'c = [0]\nc', '[r, 1, 2]']) {
     assert.deepEqual(golden.CruxWarnings(src), [], src);
   }
   assert.deepEqual(golden.crux_interp('[0, 1]').warnings, []);

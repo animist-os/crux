@@ -623,14 +623,26 @@ and reused. Inflection is applied afterwards, like the tonic.
   `tuning`, `loop`, `swing`, `seed`, `minVel`, `maxVel`, `minDur`,
   `metricPattern`, `eval`, `keyLane`, and per
   section or sampler: `preset`, `octave`, `transposition`, `volume`, `reverb`,
-  `delay`, `filterVerb`, `target`.
+  `delay`, `delay2`, `filterVerb` (also written `filtVerb`), `target`.
 - `// #noviz` (no value, on a line of its own) sets Golden's ambient
   visualization to `Absolutely None`. Golden finds it in the source text; it
   is not in `result.directives`, which needs a value.
-- `preset`, `octave` and `reverb` also take a comma-separated list, one value
-  per sampler in order: `// #octave -1, 0, 1` is `#octave -1 1`,
+- `preset`, `octave`, `reverb`, `delay`, `delay2` and `filterVerb`
+  (`filtVerb`) also take a comma-separated list, one value per sampler in
+  order: `// #octave -1, 0, 1` is `#octave -1 1`,
   `#octave 0 2`, `#octave 1 3`. An empty entry (`0.2, , 0.8`) leaves that
   sampler alone. A sampler-scoped line for the same name wins over the list.
+- `// #looper a.wav, b.wav` loads one file per looper panel in order (Looper-1,
+  Looper-2, ...). `// #looperVolume 1.2, 0.8` sets their volumes (the panel's
+  post gain). One value needs no comma. An empty entry leaves that looper
+  alone. A file loads only when it differs from the looper's file. A missing
+  looper is spawned when its entry names a file. These lines do not turn on
+  polyphonic mode. The panel applies them; `CruxerPanel` does not.
+- The menu entry "insert directives" adds `#bpm` when the tempo is not 120,
+  `#preset`, `#octave`, `#reverb`, `#delay`, `#delay2` and `#filtVerb` for the
+  sampler panels, and `#looper` and `#looperVolume` for the looper
+  panels that have a file, to the end of the code
+  (`golden.CruxEnvironmentDirectiveLines`).
 - `// #loop 20m` sets the loop length in bars of the transport's meter. In
   4/4, a piece of 80 quarter notes with `#quanta 4n` needs `#loop 20m`.
 - A new Doh module, or a new dependency on one, needs a Doh server restart

@@ -16,8 +16,8 @@
 // the result back here. See docs/crux-rebuild.md in the disrupterbox repo.
 //
 // Source:    crux/src/{grammar,index,decompose}.js, crux/src/fold/{trace,thematic,model}.js
-// Version:   8.2.0 (source 415caca3bed4)
-// Generated: 2026-12-03T23:24:39.518Z
+// Version:   8.2.0 (source c91de7154141)
+// Generated: 2026-12-04T00:43:32.605Z
 // =============================================================================
 Doh.Module('crux', [
   'ohm',
@@ -468,6 +468,31 @@ function wrapArithNode(node) {
 
 let _hasGlobalPlaceholder = false;
 
+// Single letters that the grammar reads as operators. A program may still
+// assign to one (r = [0 -> -2] parses), but later uses of the name can be read
+// as the operator, so the parse records a warning for each such assignment.
+const RESERVED_OPERATOR_NAMES = {
+  r: ['the rest', 'a rest'],
+  k: ['the key context operator (X k K)', 'the operator'],
+  p: ['the pick operator (X p I)', 'the operator'],
+  s: ['the steps operator (A s k)', 'the operator'],
+  z: ['the zip operator (A z B)', 'the operator'],
+};
+
+// Warnings found by the parse in progress. parseInternal resets it.
+let _parseWarnings = [];
+
+function noteReservedName(nameNode) {
+  const name = nameNode.sourceString;
+  if (!Object.prototype.hasOwnProperty.call(RESERVED_OPERATOR_NAMES, name)) return;
+  _parseWarnings.push({
+    kind: 'reserved-name',
+    name,
+    position: nameNode.source.startIdx,
+    message: `"${name}" is ${RESERVED_OPERATOR_NAMES[name][0]}. Assigning to it makes a name that later code can read as ${RESERVED_OPERATOR_NAMES[name][1]}. Use another name.`,
+  });
+}
+
 const s = g.createSemantics().addOperation('parse', {
   Prog_empty(_leadingNls, _trailingNls) {
     return new Prog([], []);
@@ -516,14 +541,17 @@ const s = g.createSemantics().addOperation('parse', {
   },
 
   EvalAssignStmt(name, _colonEquals, expr) {
+    noteReservedName(name);
     return new EvalAssign(name.sourceString, expr.parse());
   },
 
   MacroAssignStmt(name, _equals, expr) {
+    noteReservedName(name);
     return new MacroAssign(name.sourceString, expr.parse());
   },
 
   UnlockedAssignStmt(name, _equals, expr) {
+    noteReservedName(name);
     return new MacroAssign(name.sourceString, expr.parse(), false);
   },
 
@@ -4476,7 +4504,8 @@ function parseInternal(input, preprocess = true) {
     if (matchResult.failed()) {
       throw new Error(matchResult.message);
     }
-    return { ast: s(matchResult).parse(), positionMap: null };
+    const ast = parseWithWarnings(matchResult, input, null);
+    return { ast, positionMap: null };
   }
 
   const { source, positionMap } = preprocessSource(input);
@@ -4484,7 +4513,29 @@ function parseInternal(input, preprocess = true) {
   if (matchResult.failed()) {
     throw new Error(matchResult.message);
   }
-  return { ast: s(matchResult).parse(), positionMap };
+  const ast = parseWithWarnings(matchResult, input, positionMap);
+  return { ast, positionMap };
+}
+
+// Run the parse semantics and attach the warnings it found to the AST as
+// ast.warnings. Positions are in the original input; line and column are
+// 1-based.
+function parseWithWarnings(matchResult, input, positionMap) {
+  _parseWarnings = [];
+  let ast;
+  let found;
+  try {
+    ast = s(matchResult).parse();
+  } finally {
+    found = _parseWarnings;
+    _parseWarnings = [];
+  }
+  ast.warnings = found.map(w => {
+    const position = positionMap ? (positionMap[w.position] ?? w.position) : w.position;
+    const before = String(input).slice(0, position).split('\n');
+    return { ...w, position, line: before.length, column: before[before.length - 1].length + 1 };
+  });
+  return ast;
 }
 
 // Parse raw source with semicolon support - preserves source positions for utility functions.
@@ -4501,6 +4552,16 @@ function parse(input) {
 }
 
 golden.parse = parse;
+
+// Warnings for a source without running it: the parse warnings, as in
+// crux_interp's result. Returns [] when the source does not parse.
+golden.CruxWarnings = function (input) {
+  try {
+    return parse(input).warnings || [];
+  } catch (_) {
+    return [];
+  }
+};
 
 // Extract `// #name value...` directives from source.
 //
@@ -4588,6 +4649,9 @@ golden.crux_interp = function (input, seedEnv) {
   // random: the run drew from the run generator (an open or frozen choice was
   // made). A host can skip running the program again when it is false.
   value.random = runState().draws > 0;
+  // warnings: problems that do not stop the run, such as an assignment to a
+  // reserved operator letter. Each is { kind, name, message, position, line, column }.
+  value.warnings = prog.warnings || [];
   const { routing, samplers, directives } = extractDirectives(input);
 
   // Fill in default routing for any section without an explicit #target.
@@ -4778,8 +4842,8 @@ golden.findAllPipsWithPositions = function(source) {
 
 // === Version (stamped by crux/build.js from crux/package.json) ===
 golden.cruxVersion = "8.2.0";
-golden.cruxBuiltAt = "2026-12-03T23:24:39.518Z";
-golden.cruxSourceHash = "415caca3bed4";
+golden.cruxBuiltAt = "2026-12-04T00:43:32.605Z";
+golden.cruxSourceHash = "c91de7154141";
 
 // === Decomposition Engine ===
 // Crux Decomposition Engine

@@ -1,0 +1,39 @@
+// J. S. Bach, The Musical Offering, BWV 1079, Canon a 2 cancrizans
+// #pitchRegime 12Tone
+// #tonic 0
+// #quanta 8n
+// #meter 4/4
+// Source: Werner Icking Music Archive, score JK982.06.10, violin parts.
+// https://s9.imslp.org/files/imglnks/usimg/d/d3/IMSLP221414-WIMA.a89c-BWV_1079_3a-part.pdf
+// Steps are semitones from middle C. A tied note is one pip.
+
+// Bars 1-9. The C-minor arpeggio opens the Royal Theme. The descent
+// from G crosses three barlines before it quickens on D, D-flat, C.
+third = [0, 3]
+triad = third, [7]
+head = (triad, [8, -1]) || [4]
+descent = ([7 -> 3] || [4]), ([2 -> 0] || [2])
+turn = [-1, -5, 0, 5] || [2]
+theme = head, [r | 2], descent, turn, ([3, 2] || [4]), (third || [4])
+
+// Bars 10-13. The eighth notes take over exactly halfway through the canon.
+b10 = [7, 5, 7, 12, 7, 3, 2, 3]
+b11 = [5, 7, 9, 11, 12, 3, 5, 7]
+b12 = [8, 2, 3, 5, 7, 5, 3, 2]
+b13 = [3, 5, 7, 8, 10, 8, 7, 5]
+
+// Bars 14-16. Three arches rise in sequence. Each skips the fourth
+// note of its ascent on the way down. The third arch breaks off to G.
+arch = [7, 8, 10, 12, 13, 10, 8, 7]
+b15 = (arch * [2]) @ [@1 * 1, @6 * 1]
+b16 = (arch * [4]) @ [@3 * -1, @6 j 7, @7 j 14]
+
+// Bars 17-18. The final arpeggio gives the backward player the same
+// C-minor triad as the opening, at twice its speed and reaching high C.
+b17 = [12, 14, 15, 17, 15, 14, 12, 11]
+cadence = (triad, [12]) * [0 | -2]
+line = theme, b10, b11, b12, b13, arch, b15, b16, b17, cadence
+
+line
+!
+line * [0 | -1]

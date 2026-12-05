@@ -65,3 +65,12 @@ test('tiers: Invention 8 with levels X Y', () => {
   assert.equal(q.levelVia, 0);
   assert.equal(q.levelAll, 30);
 });
+
+test('tiers: notes split by a dot still pass through the core', () => {
+  const src = '// #core bug\nbug = [0, 2]\nnug = bug * 2 . [[0, 1]/, [0, 0]], r\nnug, nug * 3, bug';
+  const t = programTiers(src);
+  assert.equal(t.notes, 10);
+  assert.equal(t.via, 10);
+  assert.equal(t.own, 10);
+  assert.equal(t.rest, 0);
+});

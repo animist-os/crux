@@ -229,3 +229,26 @@ test('trace: a definition picked from a theme folds onto the theme', async () =>
   assert.deepEqual(turn.map(n => [n.focus[0].kind, n.pos[9].t, n.pos[9].step]),
     [['core', 4, -2], ['core', 5, -3], ['core', 6, -2], ['core', 7, -1]]);
 });
+
+test('trace: a dot whose right side splits pips keeps the left pip lineage', () => {
+  // `.` with a nested mot on the right turns one left pip into several. Each
+  // part reaches the left pip (and the definition it came from), and gets the
+  // split frame that `@` gives its parts.
+  const src = 'bug = [0, 2]\nnug = bug * 2 . [[0, 1]/, [0, 0]]\nnug';
+  const traced = golden.crux_trace(src);
+  const ps = traced.sections[0].values;
+  assert.deepEqual(ps.map(p => p.step), [2, 3, 4, 4]);
+  for (const p of ps) {
+    assert.ok(frames(p).some(f => f.kind === 'ref' && f.name === 'bug'), chain(p));
+    assert.equal(frames(p)[0].kind, 'lit', chain(p));
+  }
+  const dots = ps.map(p => frames(p).find(f => f.kind === 'op' && f.op === '.'));
+  assert.deepEqual(dots.map(f => [f.exact, f.index, f.from.part, f.from.parts]),
+    [[false, 0, 0, 2], [false, 0, 1, 2], [false, 1, 0, 2], [false, 1, 1, 2]]);
+  // A group of one stays an exact frame.
+  const one = golden.crux_trace('a = [0, 2]\na . [[0, 1]/, 3]').sections[0].values;
+  assert.deepEqual(one.map(p => p.step), [0, 1, 5]);
+  const f2 = frames(one[2]).find(f => f.kind === 'op' && f.op === '.');
+  assert.equal(f2.exact, true);
+  assert.deepEqual(f2.arg, { step: 3, ts: 1 });
+});

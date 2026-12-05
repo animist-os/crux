@@ -136,6 +136,7 @@ function exactMap(name, node, out, cap) {
     for (let k = 0; k < n; k++) put(k, x.values[k % m], { copy: Math.floor(k / m), index: k % m, arg: null });
     return res;
   }
+  if (name === 'Dot' && kids[0] && kids[0].values.length !== n) return dotSplitMap(node, out, kids, app);
   if (name === 'Dot' || name === 'MotTimeScaleOp') {
     const [x] = kids;
     if (!x || x.values.length !== n) return null;
@@ -148,6 +149,51 @@ function exactMap(name, node, out, cap) {
     return res;
   }
   return null;
+}
+
+// Dot whose right side splits pips: `X . [[0,1]/, [0,0]]`. A nested mot on
+// the right (a subdivision group) turns one left pip into one pip per pip of
+// the group. The kids after X are the right side as Dot evaluated it: one mot
+// for a bare nested mot, or one mot per entry of a mot literal. Output pips of
+// a group of one keep the exact frame. The pips of a larger group get the
+// frame that `@` gives the parts of a split: not exact, `out`, `next` the left
+// pip's origin and `from` (the left pip, its index, the part and the number of
+// parts), so the fold model reads them as split notes and the lineage reaches
+// the definitions the left pip came from. Returns null when the group sizes do
+// not add up to the output.
+function dotSplitMap(node, out, kids, app) {
+  const I = golden._cruxInternals;
+  const isGroup = a => a instanceof I.NestedMot || a instanceof I.NestedMotExpr;
+  const [x, ...ys] = kids;
+  const y = node && node.y;
+  let per = null;
+  if (isGroup(y) && ys.length === 1) per = [ys[0].values.length || 1];
+  else if (y instanceof I.Mot && Array.isArray(y.values) && ys.length === y.values.length) {
+    per = y.values.map((e, k) => (isGroup(e) ? ys[k].values.length || 1 : 1));
+  }
+  if (!per || !per.length) return null;
+  const n = out.values.length;
+  const sizes = x.values.map((_, i) => per[i % per.length]);
+  if (sizes.reduce((a, b) => a + b, 0) !== n) return null;
+  const res = new Array(n);
+  let k = 0;
+  x.values.forEach((a, i) => {
+    for (let j = 0; j < sizes[i]; j++, k++) {
+      const b = out.values[k];
+      if (sizes[i] === 1) {
+        const arg = { step: b.step - a.step, ts: a.timeScale ? b.timeScale / a.timeScale : 1 };
+        res[k] = clonePip(b, { kind: 'op', op: '.', app, exact: true, copy: 0, index: i, arg, next: originOf(a) });
+        continue;
+      }
+      const next = originOf(a);
+      res[k] = clonePip(b, {
+        kind: 'op', op: '.', app, exact: false, kept: false, copy: 0, index: i, arg: null,
+        out: { step: b.step, ts: b.timeScale }, next,
+        from: { origin: next, index: i, part: j, parts: sizes[i] },
+      });
+    }
+  });
+  return res;
 }
 
 function sameValue(a, b) {

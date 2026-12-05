@@ -9,6 +9,17 @@ Bump the version for any change a host can notice: grammar, evaluation, the
 `golden.*` API, or directives. Patch for fixes, minor for additions, major for
 changes that can break existing programs or hosts.
 
+## 9.0.1 (2026-12-05)
+
+Fix in the trace (`src/fold/trace.js`). A `.` whose right side splits pips
+(`X . [[0,1]/, [0,0]]`) makes more pips than its left side. The trace gave
+those pips no history, so `#core` shares, the mot view and the fold counted
+them as written in the voice line. Now each pip of a group keeps the history
+of the left pip it came from, with the split frame that `@` gives its parts.
+A group of one pip keeps the exact frame. No output changes. Of the programs
+in `examples/` and `corpus/`, one fold count changes (`bwv1.6.atoms`: one
+note less edited at stop 7).
+
 ## 9.0.0 (2026-12-03)
 
 Breaking. The operator letters `j`, `l`, `f`, `t` and `m` (and `.j`, `.l`,

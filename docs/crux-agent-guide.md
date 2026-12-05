@@ -639,8 +639,8 @@ and reused. Inflection is applied afterwards, like the tonic.
   looper is spawned when its entry names a file. These lines do not turn on
   polyphonic mode. The panel applies them; `CruxerPanel` does not.
 - The menu entry "insert directives" adds `#bpm` when the tempo is not 120,
-  `#preset`, `#octave`, `#reverb`, `#delay`, `#delay2` and `#filtVerb` for the
-  sampler panels, and `#looper` and `#looperVolume` for the looper
+  `#preset`, `#octave`, `#volume`, `#reverb`, `#delay`, `#delay2` and
+  `#filtVerb` for the sampler panels, and `#looper` and `#looperVolume` for the looper
   panels that have a file, to the end of the code
   (`golden.CruxEnvironmentDirectiveLines`).
 - `// #loop 20m` sets the loop length in bars of the transport's meter. In

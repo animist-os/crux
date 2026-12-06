@@ -39,6 +39,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 await import(path.join(HERE, '..', 'src', 'index.js'));
 const golden = globalThis.golden;
 
+const VERSION = '0.1.0'; // raise when the search or the scoring rules change
 const W_ELITE = 4, W_BASE = 1, MAX_L = 6, MAX_WIN = 8;
 let MIN_L = 3;
 const editFactor = (e, L) => Math.max(0, 1 - (2 * e) / L);
@@ -347,6 +348,7 @@ function evalRoots(roots) { // roots: array -> {real, surrMean, excess}
 const fmt = x => x.toFixed(3);
 const line = (r, ev) => `${r.label.padEnd(22)} score ${fmt(ev.real.score)}  surrogate ${fmt(ev.surrMean)}  excess ${fmt(ev.excess)}  coverage ${(100 * ev.real.coverage).toFixed(0)}% (surr ${(100 * ev.surrCoverage).toFixed(0)}%)  longest run ${ev.real.longest}`;
 
+console.log(`root-first ${VERSION}`);
 console.log(`${path.basename(file)}: ${real.N} notes, ${voices.length} voices, ${opt.surrogates} Markov surrogates, seed ${opt.seed}, null model from ${opt.corpus ? path.basename(opt.corpus) + ' (' + model.notes + ' notes)' : 'the piece'}`);
 if (opt.weave) view(voices).forEach((l, i) => console.log(`  stream ${i + 1}: ${l.length} notes: ${l.slice(0, 16).map(p => p.step).join(' ')}${l.length > 16 ? ' ...' : ''}`));
 const t0 = Date.now();
@@ -401,7 +403,7 @@ R.perRoot.forEach((p, i) => console.log(`   ${set[i].label}: ${p.forms} forms, $
 
 if (opt.out) {
   const slim = ev => ({ score: ev.real.score, surrogate: ev.surrMean, spread: ev.surrSd, excess: ev.excess, coverage: ev.real.coverage, longest: ev.real.longest });
-  fs.writeFileSync(opt.out, JSON.stringify({ file, notes: real.N, options: opt, solo: solo.map(x => ({ root: x.r.steps, ...slim(x.ev) })), randomExcess: randomEx,
+  fs.writeFileSync(opt.out, JSON.stringify({ tool: 'root-first', version: VERSION, file, notes: real.N, options: opt, solo: solo.map(x => ({ root: x.r.steps, ...slim(x.ev) })), randomExcess: randomEx,
     set: set.map(r => r.steps), setResult: { ...slim(cur), ops: R.ops, perRoot: R.perRoot,
       cover: R.chosen.map(o => ({ root: o.root, voice: real.segs[o.seg].voice, onset: real.segs[o.seg].onsets[o.start], notes: o.L, edits: o.e, ops: o.f.ops, timescale: o.ts, repeat: o.repeat })) } }, null, 1));
   console.log('\nwrote', opt.out);

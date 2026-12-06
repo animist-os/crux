@@ -22,10 +22,12 @@ import { parseArgs } from 'node:util';
 import '../src/index.js';
 import { foldModel } from '../src/fold/model.js';
 import { programTiers } from '../src/fold/tiers.js';
+import { reductionMetrics } from '../src/fold/metrics.js';
 import { reductionScore } from './reduction-score.js';
 
 export function foldReport(code, { treeDepth = 3, minLength } = {}) {
-  const m = foldModel(globalThis.golden.crux_trace(code), { minLength });
+  const trace = globalThis.golden.crux_trace(code);
+  const m = foldModel(trace, { minLength });
   const c = m.counts;
   const lines = [];
   lines.push(`notes ${c.notes}, pips written ${c.pipsWritten}, leverage ${c.leverage.toFixed(2)} notes per pip` +
@@ -148,8 +150,17 @@ export function foldReport(code, { treeDepth = 3, minLength } = {}) {
   };
   m.instances.forEach(root => walk(root, 0));
   const r = reductionScore(code);
+  const rm = reductionMetrics(trace, code);
+  const pc = k => Math.round(100 * k / Math.max(1, rm.notes));
   lines.push('', `reduction score: saving ${(100 * r.saving).toFixed(1)}%, leverage ${r.leverage.toFixed(2)} (${r.pips} pips, operator arguments included)`);
-  return { text: lines.join('\n'), model: m, score: r, tiers };
+  const fidText = rm.struct ? `${Math.round(100 * rm.fidelity)}%` : '-';
+  let mLine = `reduction metrics: ${pc(rm.struct)}% structural, ${pc(rm.small)}% transposed/rhythmic/pedal, ${pc(rm.rep)}% repeated, ${pc(rm.lit)}% literal · ${rm.shapes} shapes · depth ${rm.meanGen}/${rm.maxGen} · fidelity ${fidText}`;
+  if (typeof rm.coreStruct === 'number') {
+    const cfid = rm.coreStruct ? `${Math.round(100 * rm.coreFidelity)}%` : '-';
+    mLine += ` (core: ${pc(rm.coreStruct)}% structural, ${pc(rm.coreSmall)}% small, ${rm.coreShapes} shapes, depth ${rm.coreMeanGen}/${rm.coreMaxGen}, fidelity ${cfid})`;
+  }
+  lines.push(mLine);
+  return { text: lines.join('\n'), model: m, score: r, tiers, metrics: rm };
 }
 
 function fmt(x) {
@@ -161,6 +172,6 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   if (positionals.length !== 1) throw new Error('Usage: node tools/fold-report.js program.crux [--tree-depth N] [--min-length N] [--json]');
   const minLength = values['min-length'] != null ? Number(values['min-length']) : undefined;
   const out = foldReport(fs.readFileSync(positionals[0], 'utf8'), { treeDepth: Number(values['tree-depth'] ?? 3), minLength });
-  if (values.json) console.log(JSON.stringify({ counts: out.model.counts, dictionary: out.model.dictionary, thematic: out.model.thematic, score: out.score, tiers: out.tiers }, null, 1));
+  if (values.json) console.log(JSON.stringify({ counts: out.model.counts, dictionary: out.model.dictionary, thematic: out.model.thematic, score: out.score, tiers: out.tiers, metrics: out.metrics }, null, 1));
   else console.log(`${positionals[0]}\n${out.text}`);
 }

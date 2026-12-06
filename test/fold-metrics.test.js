@@ -1,0 +1,217 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { reductionMetrics, programMetrics } from '../src/fold/metrics.js';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+
+test('direct repetition scores zero structural derivation and zero shapes', () => {
+  const src = [
+    '// #core verse',
+    'verse = [0, 4, 2, 1, 5, 3, 2, 0]',
+    'verse : 4',
+  ].join('\n');
+  const m = programMetrics(src);
+  assert.equal(m.notes, 32);
+  assert.equal(m.struct, 0);
+  assert.equal(m.small, 0);
+  assert.equal(m.rep, 32);
+  assert.equal(m.lit, 0);
+  assert.equal(m.shapes, 0);
+  assert.equal(m.maxGen, 0);
+  assert.equal(m.fidelity, 0);
+  assert.equal(m.coreStruct, 0);
+  assert.equal(m.coreShapes, 0);
+});
+
+test('transposition sits in the smaller tier below structural ops', () => {
+  const src = [
+    '// #core m',
+    'm = [0, 4, 2, 1]',
+    'm, m * 1, m * 2, m * 3',
+  ].join('\n');
+  const m = programMetrics(src);
+  assert.equal(m.notes, 16);
+  assert.equal(m.struct, 0);
+  assert.equal(m.small, 12);
+  assert.equal(m.rep, 4);
+  assert.equal(m.lit, 0);
+  assert.equal(m.shapes, 0);
+  assert.equal(m.coreStruct, 0);
+  assert.equal(m.coreSmall, 12);
+  assert.equal(m.coreRaw, 4);
+});
+
+test('trivial 1-note core A = [0] earns zero structural or core credit', () => {
+  const whole = [
+    '// #core A',
+    'A = [0]',
+    'A * [0, 4, 2, 1, 5, 3, 2, 0]',
+  ].join('\n');
+  const m = programMetrics(whole);
+  assert.equal(m.notes, 8);
+  assert.equal(m.struct, 0);
+  assert.equal(m.small, 0);
+  assert.equal(m.lit, 8);
+  assert.equal(m.coreStruct, 0);
+  assert.equal(m.coreShapes, 0);
+
+  // Even when a real hierarchy sits above A = [0], A itself gets zero core credit.
+  const wrapped = [
+    '// #core A',
+    'A = [0]',
+    'nug = A * [0, 4, 2, 1]',
+    'nugb = (nug * |-1) ~ -1 @[@3 * -3]',
+    'nug, nugb, nugb * 2',
+  ].join('\n');
+  const w = programMetrics(wrapped);
+  assert.equal(w.coreStruct, 0);
+  assert.equal(w.coreSmall, 0);
+  assert.equal(w.coreRaw, 0);
+  assert.equal(w.coreShapes, 0);
+  assert.equal(w.struct, 8);
+});
+
+test('constant-pitch pedal mot (hold = [0 : 4]) is placed in the smaller tier when zipped, but rejects melody smuggling', () => {
+  const honest = [
+    '// #core nug',
+    'nug = [0, 4, 2, 1]',
+    'hold = [0 : 4]',
+    'ped = (nug * |-1, hold * 4)z',
+    'ped, ped * 2',
+  ].join('\n');
+  const h = programMetrics(honest);
+  assert.equal(h.notes, 16);
+  assert.equal(h.struct, 8);
+  assert.equal(h.small, 8);
+  assert.equal(h.lit, 0);
+  assert.equal(h.coreStruct, 8);
+
+  const smuggled = [
+    '// #core H',
+    'H = [0 : 4]',
+    'mel = H . [0, 4, 2, 1]',
+    'mel, mel * 2',
+  ].join('\n');
+  const s = programMetrics(smuggled);
+  assert.equal(s.struct, 0);
+  assert.equal(s.lit, 8);
+  assert.equal(s.coreStruct, 0);
+});
+
+test('per-hop fidelity gate rejects heavy @ rewrites and rewards faithful chains', () => {
+  const smuggle = [
+    '// #core nug',
+    'nug = [0, 4, 2, 1]',
+    'bad = nug @[@0 * 3, @1 * -2, @2 * 5, @3 * -1]',
+    'nug, bad, bad * 2',
+  ].join('\n');
+  const m = programMetrics(smuggle);
+  assert.equal(m.struct, 0);
+  assert.equal(m.coreStruct, 0);
+  assert.equal(m.shapes, 0);
+
+  // Even on a 2-note mot repeated 5x, editing 1 of 2 notes leaves only 1 kept slot (< 2).
+  const twoNoteBad = [
+    '// #core bug',
+    'bug = [0, 2]',
+    'bad = bug @[@1 * 5]',
+    'bad : 5',
+  ].join('\n');
+  const tb = programMetrics(twoNoteBad);
+  assert.equal(tb.struct, 0);
+  assert.equal(tb.coreStruct, 0);
+
+  // Faithful multi-hop chain (1 bend of 4 per hop): each hop keeps 3/4 = 0.75.
+  const chain = [
+    '// #core nug',
+    'nug = [0, 4, 2, 1]',
+    'nugb = (nug * |-1) ~ -1 @[@3 * -3]',
+    'nugd = nugb * 1 ~ 2 @[@3 * -2]',
+    'nugf = nugb ~ -1',
+    'nugb, nugd, nugf',
+  ].join('\n');
+  const c = programMetrics(chain);
+  assert.equal(c.struct, 12);
+  assert.equal(c.coreStruct, 12);
+  assert.equal(c.coreMaxGen, 2);
+  assert.equal(c.coreShapes, 3);
+  // nugb: 0.75, nugd: (0.75+0.75)/2 = 0.75, nugf: (0.75+1.0)/2 = 0.875 -> mean = 0.792
+  assert.ok(c.coreFidelity > 0.75 && c.coreFidelity < 0.85, `expected ~0.792, got ${c.coreFidelity}`);
+});
+
+test('rhythm-only . sits in the smaller tier while pitched . sits in structural', () => {
+  const rhythmOnly = [
+    '// #core a',
+    'a = [0, 4, 2, 1]',
+    'ar = a . [|2, |2, |3, |]',
+    'ar, ar * 2',
+  ].join('\n');
+  const r = programMetrics(rhythmOnly);
+  assert.equal(r.struct, 0);
+  assert.equal(r.small, 8);
+  assert.equal(r.coreSmall, 8);
+
+  const pitched = [
+    '// #core a',
+    'a = [0, 4, 2, 1]',
+    'ap = a . [0, -2, 0, -2]',
+    'ap, ap * 2',
+  ].join('\n');
+  const p = programMetrics(pitched);
+  assert.equal(p.struct, 8);
+  assert.equal(p.coreStruct, 8);
+  assert.equal(p.coreShapes, 1);
+});
+
+test('2-note melodic core bug = [0, 2] works with pitched split dot and scaling', () => {
+  const src = [
+    '// #pitchRegime Major',
+    '// #core bug',
+    'bug = [0,2]',
+    'nug = bug * 2 . [[0,1]/,[0,0]], r',
+    'phrase1 = nug, nug * 3, nug, (nug ^ -1) * 7',
+    'phrase2 = bug * 2, bug, bug * 1,r,(bug * -2) ^ 0.5, r | 2,  (bug ^ -1.5)',
+    'phrase1, phrase2',
+  ].join('\n');
+  const m = programMetrics(src);
+  assert.equal(m.notes, 26);
+  assert.equal(m.struct + m.small + m.rep + m.lit, m.notes);
+  assert.equal(m.coreStruct, 20);
+  assert.equal(m.coreSmall, 4);
+  assert.equal(m.coreRaw, 2);
+  assert.equal(m.coreShapes, 4);
+  assert.equal(m.coreMaxGen, 2);
+  assert.equal(m.coreFidelity, 1);
+});
+
+test('one structural op repeated 25x has high reach but only 1 derived shape and depth 1', () => {
+  const src = [
+    '// #core nug',
+    'nug = [0, 4, 2, 1]',
+    'b = nug ^ -1',
+    'b : 25',
+  ].join('\n');
+  const m = programMetrics(src);
+  assert.equal(m.coreStruct, 100);
+  assert.equal(m.coreShapes, 1);
+  assert.equal(m.coreMaxGen, 1);
+});
+
+test('BWV 578 hand reduction shows deep, diverse, faithful derivation from nug', () => {
+  const src = fs.readFileSync(path.join(here, '../examples/bach-bwv578.keylane.crux'), 'utf8');
+  const m = programMetrics('// #core nug\n' + src);
+  assert.equal(m.notes, 1669);
+  assert.equal(m.struct + m.small + m.rep + m.lit, m.notes);
+  assert.ok(m.coreStruct / m.notes > 0.5, `coreStruct ratio ${m.coreStruct / m.notes}`);
+  assert.ok(m.coreShapes >= 20, `coreShapes ${m.coreShapes}`);
+  assert.ok(m.coreMaxGen >= 4, `coreMaxGen ${m.coreMaxGen}`);
+  assert.ok(m.coreMeanGen >= 2, `coreMeanGen ${m.coreMeanGen}`);
+  assert.ok(m.coreFidelity >= 0.75 && m.coreFidelity <= 1, `coreFidelity ${m.coreFidelity}`);
+
+  // Precomputed trace path matches programMetrics.
+  const trace = globalThis.golden.crux_trace('// #core nug\n' + src);
+  assert.deepEqual(reductionMetrics(trace, '// #core nug\n' + src), m);
+});

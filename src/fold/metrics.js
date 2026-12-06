@@ -1,0 +1,483 @@
+// Crux reduction metrics: how well a program derives its music from melodic
+// roots (or `#core`) through faithful, hierarchical structural transformations.
+//
+//   golden.crux_reduction_metrics(trace, source, options) -> metrics
+//     trace is the result of golden.crux_trace(source).
+//     options (all optional, to avoid redundant work when the caller already
+//     evaluated definitions or parsed `#core`):
+//       defs   [{ name, value: [{ s, d }] }]  (evaluated definition values)
+//       core   { names, levels, missing }     (result of golden.crux_read_core)
+//
+//   golden.crux_program_metrics(source) -> metrics
+//     Runs golden.crux_trace(source) and returns reductionMetrics(trace, source).
+//
+// Rules:
+// - Melodic floor: a definition carries melodic structure only when it has at
+//   least 2 sounding notes and at least 2 distinct pitch steps (at least 1
+//   non-zero interval). 1-note mots (A = [0]) and scalar constants (P = 3)
+//   carry zero melodic lineage.
+// - Constant-pitch repeated mots (len >= 2, 1 distinct pitch, e.g. hold = [0:4]
+//   or a single-note ground bass) cannot originate structural melodic credit,
+//   but honest placement via `*`, `||`, `z` or rhythm-only `.` lands in the
+//   smaller tier (transposed / rhythmic / pedal) rather than literal residue.
+//   Attempting to smuggle a melody onto a pedal mot via pitched `.` or heavy
+//   `@` edits lands in literal.
+// - Structural ops (full tier): `^` (excluding `^ 0`), retrograde (`reverse`),
+//   `~`, `\`, `z`/`zip`/`.,`, `>>`, `/`, `f`, `s`, `l`, pitched `.` (1-to-1
+//   non-zero step delta or pitched split), and faithful `@` bends.
+// - Smaller tier: `*` (transposition / sequence fan), `|` / `||` (uniform
+//   scaling), rhythm-only `.`, and honest pedal/ostinato placement.
+// - Non-transformative (zero credit): verbatim repetition (`:`, bare `,`,
+//   unchanged `ref`).
+// - Per-hop fidelity gate: an `@` application is faithful only when at least 2
+//   distinct operand slots survive unedited (`keptSlots >= 2`) and at least
+//   50% of the notes in that application are kept (`kept / total >= 0.5`).
+//   Unfaithful `@` edits or `^ 0` break melodic lineage at that hop.
+// - Per-hop fidelity metric: mean survival ratio across faithful structural
+//   generations (1.0 for a generation with no `@` bends, `kept / total` for a
+//   faithful `@` hop).
+//
+// Shared by Golden (golden.CruxMot.stats), tools/fold-report.js, and
+// scripts/backfill_crux_program_stats.mjs so every host reports the same
+// numbers.
+import '../index.js';
+import './trace.js';
+import './tiers.js';
+
+const DEF_LINE = /^([A-Za-z_][A-Za-z0-9_]*)\s*:?=\s*(.*?)\s*(\/\/\s*(.*))?$/;
+const STRUCT_OPS = new Set(['^', '~', '\\', 'z', 'zip', '.,', '>>', 'f', 's', 'l', '/']);
+const INLINE_SHAPE_OPS = new Set(['^', '~', '\\', 'z', 'zip', '.,', '>>', 'f', 's', 'l', '/', '.', '@']);
+
+function roundTo(x, places) {
+  const f = Math.pow(10, places);
+  return Math.round(x * f) / f;
+}
+
+function contourOf(steps) {
+  if (!steps.length) return '';
+  const base = steps[0];
+  return steps.map(s => String(roundTo(s - base, 3))).join(',');
+}
+
+function parseDefLines(source) {
+  const defs = [], lines = [];
+  for (const line of String(source).split('\n')) {
+    const m = line.match(DEF_LINE);
+    if (m) {
+      defs.push({ name: m[1], expr: m[2] });
+      lines.push(line);
+    }
+  }
+  return { defs, lines };
+}
+
+function evaluateDefs(source) {
+  const { defs, lines } = parseDefLines(source);
+  if (!defs.length) return defs;
+  try {
+    const r = golden.crux_interp(lines.join('\n') + '\n' + defs.map(d => d.name).join('\n!\n'));
+    if (r.sections.length === defs.length) {
+      defs.forEach((d, k) => {
+        d.value = r.sections[k].values.map(p => ({ s: p.tag === 'r' || p.tag === 'x' ? null : p.step, d: p.timeScale }));
+      });
+      return defs;
+    }
+  } catch (e) { /* fall back to per-definition evaluation */ }
+  for (let k = 0; k < defs.length; k++) {
+    try {
+      const r = golden.crux_interp(lines.slice(0, k + 1).join('\n') + '\n' + defs[k].name);
+      defs[k].value = r.sections[0].values.map(p => ({ s: p.tag === 'r' || p.tag === 'x' ? null : p.step, d: p.timeScale }));
+    } catch (e) {
+      defs[k].value = [];
+    }
+  }
+  return defs;
+}
+
+function buildDefInfo(rawDefs) {
+  const map = new Map();
+  for (const d of rawDefs) {
+    const steps = (d.value || []).filter(p => p && p.s != null).map(p => p.s);
+    const len = steps.length;
+    const distinctSteps = new Set(steps.map(s => roundTo(s, 4))).size;
+    map.set(d.name, {
+      name: d.name,
+      len,
+      steps,
+      distinctSteps,
+      isMelodic: len >= 2 && distinctSteps >= 2,
+      isPedal: len >= 2 && distinctSteps === 1,
+      contour: contourOf(steps),
+    });
+  }
+  return map;
+}
+
+export function reductionMetrics(trace, source, options = {}) {
+  const rawDefs = Array.isArray(options.defs) ? options.defs : evaluateDefs(source);
+  const defMap = buildDefInfo(rawDefs);
+
+  let core = options.core;
+  if (core === undefined) {
+    const text = trace.directives && trace.directives.core;
+    core = typeof golden.crux_read_core === 'function'
+      ? golden.crux_read_core(text, [...defMap.keys()])
+      : null;
+  }
+  const hasCore = Boolean(core && Array.isArray(core.names) && core.names.length > 0);
+  const coreNames = new Set(hasCore ? core.names : []);
+  const validCoreNames = new Set([...coreNames].filter(n => {
+    const d = defMap.get(n);
+    return d && d.isMelodic;
+  }));
+
+  // Pre-pass: gather all sounding notes with their frames, plus per-app stats
+  // for `@` (per-instance fidelity), `.` (pitched vs rhythm-only), def reuse,
+  // and inline structural op contours.
+  const allNotes = [];
+  const defUses = new Map();       // defName -> Set<useId>
+  const atStats = new Map();       // app -> { total, kept, keptSlots: Set<index> }
+  const dotStats = new Map();      // app -> { pitched, split, splitSteps: Map<index, Set<step>> }
+  const opInstances = new Map();   // `${app}|${outerUse}` -> number[] (steps)
+
+  for (const sec of trace.sections || []) {
+    for (const p of sec.values || []) {
+      if (p.tag === 'r' || p.tag === 'x') continue;
+      const frames = golden.crux_trace_frames(p);
+      allNotes.push({ p, frames });
+      for (let i = 0; i < frames.length; i++) {
+        const f = frames[i];
+        if (f.kind === 'ref') {
+          let s = defUses.get(f.name);
+          if (!s) { s = new Set(); defUses.set(f.name, s); }
+          s.add(f.use);
+        } else if (f.kind === 'op') {
+          if (f.op === '@') {
+            let st = atStats.get(f.app);
+            if (!st) { st = { total: 0, kept: 0, keptSlots: new Set() }; atStats.set(f.app, st); }
+            st.total++;
+            if (f.kept) {
+              st.kept++;
+              if (typeof f.index === 'number' && f.index >= 0) st.keptSlots.add(f.index);
+            }
+          } else if (f.op === '.') {
+            let st = dotStats.get(f.app);
+            if (!st) { st = { pitched: false, split: false, splitSteps: new Map() }; dotStats.set(f.app, st); }
+            if (f.exact && f.arg && Math.abs(f.arg.step) > 1e-6) {
+              st.pitched = true;
+            } else if (!f.exact) {
+              st.split = true;
+              if (f.out && typeof f.out.step === 'number') {
+                const idx = typeof f.index === 'number' ? f.index : -1;
+                let ss = st.splitSteps.get(idx);
+                if (!ss) { ss = new Set(); st.splitSteps.set(idx, ss); }
+                ss.add(roundTo(f.out.step, 4));
+                if (ss.size > 1) st.pitched = true;
+              }
+            }
+          }
+          if (f.reverse || INLINE_SHAPE_OPS.has(f.op)) {
+            // Find outermost ref above this op to distinguish repeated evaluations of the enclosing def.
+            let outerUse = 0;
+            for (let k = i + 1; k < frames.length; k++) {
+              if (frames[k].kind === 'ref') outerUse = frames[k].use;
+            }
+            const key = f.app + '|' + outerUse;
+            let arr = opInstances.get(key);
+            if (!arr) { arr = []; opInstances.set(key, arr); }
+            arr.push(p.step);
+          }
+        }
+      }
+    }
+  }
+
+  const isFaithfulAt = app => {
+    const st = atStats.get(app);
+    if (!st || !st.total) return true;
+    return st.keptSlots.size >= 2 && (st.kept / st.total) >= 0.5;
+  };
+  const atFidelity = app => {
+    const st = atStats.get(app);
+    return st && st.total ? st.kept / st.total : 1;
+  };
+  const isPitchedDot = app => {
+    const st = dotStats.get(app);
+    return Boolean(st && st.pitched);
+  };
+
+  // Root contours so identity-equivalent transforms (e.g. retrograde of a
+  // palindrome) do not inflate the distinct derived shape count.
+  const rootContours = new Set();
+  const coreContours = new Set();
+  for (const [name, d] of defMap) {
+    if (validCoreNames.has(name)) coreContours.add(d.contour);
+  }
+
+  let total = allNotes.length;
+  let struct = 0, small = 0, rep = 0, lit = 0;
+  let sumGen = 0, maxGen = 0;
+  let sumNoteFid = 0, fidNotes = 0;
+  const derivedShapes = new Set();
+
+  let coreStruct = 0, coreSmall = 0, coreRaw = 0;
+  let coreSumGen = 0, coreMaxGen = 0;
+  let coreSumNoteFid = 0, coreFidNotes = 0;
+  const coreDerivedShapes = new Set();
+
+  // Helper: record contour for an inline structural op (one not already captured
+  // as its own small/reused derived definition).
+  const recordInlineShape = (frames, opIdx, targetSet, excludeSet) => {
+    const f = frames[opIdx];
+    let outerUse = 0;
+    for (let k = opIdx + 1; k < frames.length; k++) {
+      if (frames[k].kind === 'ref') outerUse = frames[k].use;
+    }
+    const steps = opInstances.get(f.app + '|' + outerUse);
+    if (!steps || steps.length < 2) return;
+    const c = contourOf(steps);
+    if (c && (!excludeSet || !excludeSet.has(c))) targetSet.add(c);
+  };
+
+  for (const { frames } of allNotes) {
+    const firstRefIdx = frames.findIndex(f => f.kind === 'ref' && defMap.has(f.name));
+    if (firstRefIdx < 0) { lit++; continue; }
+    const firstDef = defMap.get(frames[firstRefIdx].name);
+
+    // Case 1: note originates in a constant-pitch repeated mot (e.g. hold = [0:4]).
+    if (firstDef.isPedal) {
+      let smuggled = false;
+      let placed = false;
+      for (let i = firstRefIdx + 1; i < frames.length; i++) {
+        const f = frames[i];
+        if (f.kind !== 'op') continue;
+        if (f.op === '.' && isPitchedDot(f.app)) { smuggled = true; break; }
+        if (f.op === '@' && !isFaithfulAt(f.app)) { smuggled = true; break; }
+        if (f.op === '*' || f.op === '||' || f.op === 'z' || f.op === 'zip' || f.op === '.,' || f.op === '.') {
+          placed = true;
+        }
+      }
+      if (smuggled) lit++;
+      else if (placed) small++;
+      else rep++;
+      continue;
+    }
+
+    // Case 2: find the first melodic definition along the note's lineage
+    // (skipping 1-note constants like A = [0] or P = 3).
+    let startIdx = -1;
+    for (let i = 0; i < frames.length; i++) {
+      if (frames[i].kind === 'ref') {
+        const d = defMap.get(frames[i].name);
+        if (d && d.isMelodic) { startIdx = i; break; }
+      }
+    }
+    if (startIdx < 0) { lit++; continue; }
+
+    const rootName = frames[startIdx].name;
+    const rootDef = defMap.get(rootName);
+    rootContours.add(rootDef.contour);
+
+    let structHops = 0, smallHops = 0;
+    let genStruct = 0;
+    let hopFids = [];
+    let curHopHasStruct = false;
+    let curHopFid = 1;
+    let lastStructOpIdx = -1;
+
+    let passedCore = validCoreNames.has(rootName);
+    let cStructHops = 0, cSmallHops = 0;
+    let cGenStruct = 0;
+    let cHopFids = [];
+    let cCurHopHasStruct = false;
+    let cCurHopFid = 1;
+    let cLastStructOpIdx = -1;
+
+    for (let i = startIdx + 1; i < frames.length; i++) {
+      const f = frames[i];
+      if (f.kind === 'op') {
+        if (f.op === ',' || f.op === '_' || f.op === ':') continue;
+        if (f.op === '@') {
+          if (!isFaithfulAt(f.app)) {
+            // Unfaithful overwrite: reset lineage at this hop.
+            structHops = 0; smallHops = 0; genStruct = 0; hopFids = [];
+            curHopHasStruct = false; curHopFid = 1; lastStructOpIdx = -1;
+            passedCore = false;
+            cStructHops = 0; cSmallHops = 0; cGenStruct = 0; cHopFids = [];
+            cCurHopHasStruct = false; cCurHopFid = 1; cLastStructOpIdx = -1;
+            continue;
+          }
+          const fid = atFidelity(f.app);
+          if (fid < 1) {
+            structHops++;
+            curHopHasStruct = true;
+            curHopFid = Math.min(curHopFid, fid);
+            lastStructOpIdx = i;
+            if (passedCore) {
+              cStructHops++;
+              cCurHopHasStruct = true;
+              cCurHopFid = Math.min(cCurHopFid, fid);
+              cLastStructOpIdx = i;
+            }
+          }
+        } else if (f.op === '.') {
+          if (isPitchedDot(f.app)) {
+            structHops++;
+            curHopHasStruct = true;
+            lastStructOpIdx = i;
+            if (passedCore) {
+              cStructHops++;
+              cCurHopHasStruct = true;
+              cLastStructOpIdx = i;
+            }
+          } else {
+            smallHops++;
+            if (passedCore) cSmallHops++;
+          }
+        } else if (f.reverse || STRUCT_OPS.has(f.op)) {
+          if (f.op === '^' && f.arg && f.arg.step === 0) {
+            // `^ 0` flattens pitch contour to a constant: breaks melodic lineage.
+            structHops = 0; smallHops = 0; genStruct = 0; hopFids = [];
+            curHopHasStruct = false; curHopFid = 1; lastStructOpIdx = -1;
+            passedCore = false;
+            cStructHops = 0; cSmallHops = 0; cGenStruct = 0; cHopFids = [];
+            cCurHopHasStruct = false; cCurHopFid = 1; cLastStructOpIdx = -1;
+            continue;
+          }
+          structHops++;
+          curHopHasStruct = true;
+          lastStructOpIdx = i;
+          if (passedCore) {
+            cStructHops++;
+            cCurHopHasStruct = true;
+            cLastStructOpIdx = i;
+          }
+        } else if (f.op === '*' || f.op === '||') {
+          const nonTrivial =
+            (f.op === '*' && f.arg && (Math.abs(f.arg.step) > 1e-6 || Math.abs(f.arg.ts - 1) > 1e-6)) ||
+            (f.op === '||' && f.arg && Math.abs(f.arg.ts - 1) > 1e-6);
+          if (nonTrivial) {
+            smallHops++;
+            if (passedCore) cSmallHops++;
+          }
+        }
+      } else if (f.kind === 'ref') {
+        const d = defMap.get(f.name);
+        if (!d || !d.isMelodic) continue;
+
+        const uses = (defUses.get(f.name) || new Set()).size;
+        // A named definition is treated as a shape unit (rather than a one-off
+        // voice-section concatenation) when it is reused or short (<= 16 notes)
+        // AND its own contour actually reflects the op rather than a giant
+        // multi-phrase assembly like `phrase1` or `s1`.
+        const opSteps = lastStructOpIdx >= 0 ? (() => {
+          let outerUse = 0;
+          for (let k = lastStructOpIdx + 1; k < frames.length; k++) {
+            if (frames[k].kind === 'ref') outerUse = frames[k].use;
+          }
+          return opInstances.get(frames[lastStructOpIdx].app + '|' + outerUse);
+        })() : null;
+        const isDirectDerivedDef = Boolean(opSteps && d.len <= Math.max(16, opSteps.length + 2) && (uses >= 2 || d.len === opSteps.length));
+
+        if (curHopHasStruct) {
+          genStruct++;
+          hopFids.push(curHopFid);
+          if (isDirectDerivedDef) {
+            if (d.contour && d.contour !== rootDef.contour) derivedShapes.add(d.contour);
+          } else if (lastStructOpIdx >= 0) {
+            recordInlineShape(frames, lastStructOpIdx, derivedShapes, rootContours);
+          }
+          curHopHasStruct = false;
+          curHopFid = 1;
+          lastStructOpIdx = -1;
+        }
+        if (passedCore && cCurHopHasStruct) {
+          cGenStruct++;
+          cHopFids.push(cCurHopFid);
+          if (isDirectDerivedDef) {
+            if (d.contour && !coreContours.has(d.contour)) coreDerivedShapes.add(d.contour);
+          } else if (cLastStructOpIdx >= 0) {
+            recordInlineShape(frames, cLastStructOpIdx, coreDerivedShapes, coreContours);
+          }
+          cCurHopHasStruct = false;
+          cCurHopFid = 1;
+          cLastStructOpIdx = -1;
+        }
+        if (!passedCore && validCoreNames.has(f.name)) {
+          passedCore = true;
+        }
+      }
+    }
+
+    if (curHopHasStruct) {
+      genStruct++;
+      hopFids.push(curHopFid);
+      if (lastStructOpIdx >= 0) recordInlineShape(frames, lastStructOpIdx, derivedShapes, rootContours);
+    }
+    if (passedCore && cCurHopHasStruct) {
+      cGenStruct++;
+      cHopFids.push(cCurHopFid);
+      if (cLastStructOpIdx >= 0) recordInlineShape(frames, cLastStructOpIdx, coreDerivedShapes, coreContours);
+    }
+
+    if (structHops > 0) {
+      struct++;
+      sumGen += genStruct;
+      if (genStruct > maxGen) maxGen = genStruct;
+      const meanNoteFid = hopFids.length ? hopFids.reduce((a, b) => a + b, 0) / hopFids.length : 1;
+      sumNoteFid += meanNoteFid;
+      fidNotes++;
+    } else if (smallHops > 0) {
+      small++;
+    } else {
+      const uses = (defUses.get(rootName) || new Set()).size;
+      if (uses > 1) rep++;
+      else lit++;
+    }
+
+    if (passedCore) {
+      if (cStructHops > 0) {
+        coreStruct++;
+        coreSumGen += cGenStruct;
+        if (cGenStruct > coreMaxGen) coreMaxGen = cGenStruct;
+        const cMeanFid = cHopFids.length ? cHopFids.reduce((a, b) => a + b, 0) / cHopFids.length : 1;
+        coreSumNoteFid += cMeanFid;
+        coreFidNotes++;
+      } else if (cSmallHops > 0) {
+        coreSmall++;
+      } else {
+        coreRaw++;
+      }
+    }
+  }
+
+  const out = {
+    notes: total,
+    struct,
+    small,
+    rep,
+    lit,
+    shapes: derivedShapes.size,
+    meanGen: struct ? roundTo(sumGen / struct, 2) : 0,
+    maxGen,
+    fidelity: fidNotes ? roundTo(sumNoteFid / fidNotes, 3) : 0,
+  };
+  if (hasCore) {
+    out.coreStruct = coreStruct;
+    out.coreSmall = coreSmall;
+    out.coreRaw = coreRaw;
+    out.coreShapes = coreDerivedShapes.size;
+    out.coreMeanGen = coreStruct ? roundTo(coreSumGen / coreStruct, 2) : 0;
+    out.coreMaxGen = coreMaxGen;
+    out.coreFidelity = coreFidNotes ? roundTo(coreSumNoteFid / coreFidNotes, 3) : 0;
+  }
+  return out;
+}
+
+export function programMetrics(source) {
+  const trace = golden.crux_trace(source);
+  return reductionMetrics(trace, source);
+}
+
+golden.crux_reduction_metrics = reductionMetrics;
+golden.crux_program_metrics = programMetrics;

@@ -4,4 +4,4 @@
 fig = [0, 2, 4, 5]
 fast = fig || [3/4]
 slow = fig || [4/3]
-(fig, fast)z
+fig z fast

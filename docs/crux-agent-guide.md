@@ -100,6 +100,7 @@ then `,`, then assignment. When in doubt, add parentheses.
 |---|---|---|
 | `,` concatenate | `[0, 1], [2 \| 1/2, r]` | `[0, 1, 2 \| 1/2, r]` |
 | `: N` repeat | `[0, 1, 2] : 2` | `[0, 1, 2, 0, 1, 2]` |
+| `: name` repeat | `n = 2` then `[0, 1] : n` | `[0, 1, 0, 1]` |
 | `*` fan add (transpose) | `[0, 1, 2] * [0, 3]` | `[0, 1, 2, 3, 4, 5]` |
 | `*` with negative timeScale (reverse) | `[0, 1, 2] * [0 \| -1]` | `[2, 1, 0]` |
 | `*` with a timeScale (stretch) | `[0, 1, 2] * [0 \| 2]` | `[0 \| 2, 1 \| 2, 2 \| 2]` |
@@ -127,8 +128,8 @@ then `,`, then assignment. When in doubt, add parentheses.
 | `/` subdivide | `[[0, 1, 2]]/` | three pips of 1/3 |
 
 Also available, see `GRAMMAR.md`: `.^`, `.,`, `.l`, `.t`, `.s`,
-`.~`, `z` (zip: postfix `(A, B)z` or binary `A z B`; binary `z` binds looser
-than the other binary operators, so `A * 2 z B * 3` needs no parentheses).
+`.~`, `z` (zip, `A z B z C`; it binds looser than the other binary operators,
+so `A * 2 z B * 3` needs no parentheses. Postfix `(A, B)z` was removed in 10.0).
 
 Facts worth remembering:
 

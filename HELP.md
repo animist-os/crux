@@ -6,10 +6,10 @@
 
 ### Operators (fan vs cog)
 - Concatenation: `,` — concatenate mots.
-- Repeat: `Expr : N` — repeat a mot N times, unpacks to a fan add followed by an identity mot of length N
+- Repeat: `Expr : N` — repeat a mot N times, unpacks to a fan add followed by an identity mot of length N. N may be a name bound to a number (`X : n`)
 - Subdivide: `/` (postfix) — scale the mot to one unit of time: divide each pip's timeScale by the mot's total duration.
 - Drop: `Expr \ N` (postfix) — drop N pips from the end; a negative N drops from the start.
-- Zip: `z` — round-robin interleave. Postfix `(A, B)z` or binary `A z B`; `A z B z C` is one three-way zip. Binary `z` binds looser than the other binary operators: `A * 2 z B * 3` is `(A * 2) z (B * 3)`.
+- Zip: `A z B` — round-robin interleave; `A z B z C` is one three-way zip. `z` binds looser than the other binary operators: `A * 2 z B * 3` is `(A * 2) z (B * 3)`. Postfix `(A, B)z` was removed in 10.0.
 - Spread add: `*` — outer/cartesian combine; steps add, timeScales multiply (RHS ts < 0 reverses LHS for that r).
 - Spread mul (expand): `^` — outer/cartesian with step multiply.
 - Tile add: `.` or `.*` — elementwise add with RHS cycled.
@@ -50,8 +50,7 @@ Pips:
 | Subdivide `/` (unequal) | `[[0, 1\|2]]/` | `[0\|/3, 1\|0.666667]` |
 | Drop `\` | `[0,1,2,3,4] \ 1` | `[0, 1, 2, 3]` |
 | Drop `\` (from start) | `[0,1,2,3,4] \ -2` | `[2, 3, 4]` |
-| Zip `z` | `([0,0,0], [1,1,1])z` | `[0,1,0,1,0,1]` |
-| Binary zip `z` | `[0,0,0] z [1,1,1]` | `[0,1,0,1,0,1]` |
+| Zip `z` | `[0,0,0] z [1,1,1]` | `[0,1,0,1,0,1]` |
 | Spread add `*` | `[1,2,3] * [0\|-1]` | `[3, 2, 1]` |
 | Spread mul `^` | `[1, 2] ^ [2]` | `[2, 4]` |
 | Tile add `.` | `[0,1,2] . [10,20]` | `[10, 21, 12]` |

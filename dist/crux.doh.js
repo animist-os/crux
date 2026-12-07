@@ -16,8 +16,8 @@
 // the result back here. See docs/crux-rebuild.md in the disrupterbox repo.
 //
 // Source:    crux/src/{grammar,index,decompose}.js, crux/src/fold/{trace,thematic,model}.js
-// Version:   10.0.0 (source e52eb0d72a52)
-// Generated: 2026-12-07T14:03:06.970Z
+// Version:   10.1.0 (source db8fafc82b57)
+// Generated: 2026-12-07T18:46:13.409Z
 // =============================================================================
 Doh.Module('crux', [
   'ohm',
@@ -121,12 +121,14 @@ const g = ohm.grammar(String.raw`
 
   // Postfix operators (tie, repeat, subdivide, zip, drop) at higher precedence than binary operators
   // These apply to their immediate left operand.
-  // Postfix z only applies when no operand follows; "A z B" is the binary zip in ZipExpr.
+  // zipColumns: postfix z, removed in 10.0. It parses only to give an error that
+  // names the binary form; "A z B" is the binary zip in ZipExpr.
   PostfixExpr
       = PostfixExpr "/"                          -- subdivide
-      | PostfixExpr zipOp ~PriExpr               -- zipColumns
+      | PostfixExpr zipOp ~PriExpr               -- zipColumns   // removed in 10.0: parses only to give an error
       | PostfixExpr tieOp                        -- tiePostfix
       | PostfixExpr hspaces? ":" hspaces? RandNum  -- repeatPostRand
+      | PostfixExpr hspaces? ":" hspaces? NumRef   -- repeatPostName
       | PostfixExpr hspaces? ":" hspaces? number   -- repeatPost
       | PostfixExpr hspaces? "\\" hspaces? RandNum  -- dropRand
       | PostfixExpr hspaces? "\\" hspaces? number   -- drop
@@ -610,9 +612,8 @@ const s = g.createSemantics().addOperation('parse', {
     return new TieOp(x);
   },
 
-  PostfixExpr_zipColumns(expr, _z) {
-    const x = expr.parse();
-    return new ZipColumns(x);
+  PostfixExpr_zipColumns(_expr, z) {
+    throw atEntryError(z, 'postfix z was removed in Crux 10.0. Write (A, B, C)z as A z B z C. Binary z binds looser than the other binary operators, so (A * 2, B)z is A * 2 z B. tools/migrate-postfix-zip.js rewrites old programs.');
   },
 
   // Binary zip: A z B is (A, B)z. A z B z C is one three-way zip.
@@ -643,6 +644,11 @@ const s = g.createSemantics().addOperation('parse', {
       return new Mul(parsedExpr, zeroMot);
     }
     return new RepeatByCount(parsedExpr, randSpec);
+  },
+
+  // X : name repeats X as many times as the number bound to name.
+  PostfixExpr_repeatPostName(expr, _h1, _colon, _h2, ref) {
+    return new RepeatByCount(expr.parse(), ref.parse());
   },
 
   MulExpr_mul(x, _times, y) {
@@ -1480,6 +1486,7 @@ const repeatRewriteSem = g.createSemantics().addOperation('collectRepeatSuffixRe
     const end = n.source.startIdx + n.sourceString.length;
     return [{ start, end, text: ' * ' + zeros }];
   },
+  PostfixExpr_repeatPostName(x, _h1, _colon, _h2, _ref) { return x.collectRepeatSuffixRewrites(); },
   PostfixExpr_repeatPostRand(_expr, h1, _colon, _h2, rn) {
     const raw = String(rn.sourceString).trim();
     // Only rewrite when RN is plainly numeric; leave curly/refs as-is
@@ -1582,6 +1589,7 @@ const tsSemantics = g.createSemantics().addOperation('collectTs', {
   PostfixExpr_tiePostfix(x, _t) { return x.collectTs(); },
   PostfixExpr_repeatPost(expr, _h1, _colon, _h2, _n) { return expr.collectTs(); },
   PostfixExpr_repeatPostRand(expr, _h1, _colon, _h2, rn) { return [...expr.collectTs(), ...rn.collectTs()]; },
+  PostfixExpr_repeatPostName(expr, _h1, _colon, _h2, _ref) { return expr.collectTs(); },
   PostfixExpr_drop(x, _h1, _bs, _h2, _n) { return x.collectTs(); },
   PostfixExpr_dropRand(x, _h1, _bs, _h2, rn) { return [...x.collectTs(), ...rn.collectTs()]; },
   PriExpr_globalPlaceholder(_underscore) { return []; },
@@ -2091,7 +2099,9 @@ class RepeatByCount {
     // Evaluate left to get its Mot (for RNG continuity)
     const leftMot = requireMot(this.expr.eval(env));
     const rng = leftMot._rng || Math.random;
-    const count = resolveRandNumToNumber(this.randSpec, rng, env);
+    const raw = resolveRandNumToNumber(this.randSpec, rng, env);
+    if (!Number.isFinite(raw)) throw new Error('repeat count must be a finite number');
+    const count = Math.max(0, Math.trunc(raw));
     const zeroMot = new Mot(Array(count).fill(new Pip(0, 1)));
     // Multiply the realized leftMot by zeroMot
     return new Mul(new Mot(leftMot.values, leftMot.rng_seed), zeroMot).eval(env);
@@ -2487,30 +2497,6 @@ class DotZip {
   }
 }
 
-// ZipColumns: Takes a comma-concatenation and interleaves the parts in round-robin fashion
-// Example: ([A], [B], [C])z where A=[0,0,0], B=[1,1,1], C=[2,2,2] -> [0,1,2,0,1,2,0,1,2]
-class ZipColumns {
-  constructor(x) {
-    this.x = x;
-  }
-
-  // Collect all parts from FollowedBy chain into an array
-  collectParts(expr, env) {
-    if (expr instanceof FollowedBy) {
-      return [...this.collectParts(expr.x, env), ...this.collectParts(expr.y, env)];
-    } else {
-      // It's a single mot
-      const mot = requireMot(expr.eval(env));
-      return [mot.values];
-    }
-  }
-
-  eval(env) {
-    // Collect all comma-separated parts
-    return interleaveColumns(this.collectParts(this.x, env));
-  }
-}
-
 // Round-robin interleave of value lists; shorter lists drop out when exhausted.
 function interleaveColumns(parts) {
   if (parts.length === 0) return new Mot([]);
@@ -2526,7 +2512,7 @@ function interleaveColumns(parts) {
 }
 
 // ZipInfix: A z B z C. Each operand is evaluated whole (a comma list in
-// parentheses is one operand), then the results are interleaved like (A, B, C)z.
+// parentheses is one operand), then the results are interleaved round-robin.
 class ZipInfix {
   constructor(parts) {
     this.parts = parts;
@@ -4726,7 +4712,7 @@ golden._cruxInternals = {
   preprocessSource, Pip, Mot, NestedMot, NestedMotExpr, Ref, GlobalPlaceholder,
   FollowedBy, Mul, Expand, RepeatByCount, Dot, MotTimeScaleOp,
   JamOp, DotJam, DotExpand, RotateOp, DotRotate, Steps, DotSteps,
-  Lens, DotLens, DotZip, ZipColumns, ZipInfix, FoldOp, DisplaceOp, Subdivide,
+  Lens, DotLens, DotZip, ZipInfix, FoldOp, DisplaceOp, Subdivide,
   PickOp, pickIndex,
   TieOp, DotTie, AtIndexOp, DropTransform, KeyOp,
   // Number of at-index entries being evaluated: inside one, the trace adds no frames.
@@ -4885,9 +4871,9 @@ golden.findAllPipsWithPositions = function(source) {
 
 
 // === Version (stamped by crux/build.js from crux/package.json) ===
-golden.cruxVersion = "10.0.0";
-golden.cruxBuiltAt = "2026-12-07T14:03:06.970Z";
-golden.cruxSourceHash = "e52eb0d72a52";
+golden.cruxVersion = "10.1.0";
+golden.cruxBuiltAt = "2026-12-07T18:46:13.409Z";
+golden.cruxSourceHash = "db8fafc82b57";
 
 // === Decomposition Engine ===
 // Crux Decomposition Engine
@@ -6139,7 +6125,7 @@ golden.decompose = function (input, options = {}) {
 const EXACT = { FollowedBy: ',', Mul: '*', Expand: '^', RepeatByCount: ':', Dot: '.', MotTimeScaleOp: '||', PickOp: 'p' };
 const GENERIC = {
   JamOp: 'j', DotJam: '.j', DotExpand: '.^', RotateOp: '~', DotRotate: '.~', Steps: 's', DotSteps: '.s',
-  Lens: 'l', DotLens: '.l', DotZip: '.,', ZipColumns: 'zip', ZipInfix: 'z',
+  Lens: 'l', DotLens: '.l', DotZip: '.,', ZipInfix: 'z',
   FoldOp: 'f', DisplaceOp: '>>', Subdivide: '/', TieOp: 't',
   DotTie: '.t', AtIndexOp: '@', DropTransform: '\\',
 };
@@ -8371,8 +8357,8 @@ golden.crux_program_tiers = programTiers;
 // scripts/backfill_crux_program_stats.mjs so every host reports the same
 // numbers.
 const DEF_LINE = /^([A-Za-z_][A-Za-z0-9_]*)\s*:?=\s*(.*?)\s*(\/\/\s*(.*))?$/;
-const STRUCT_OPS = new Set(['^', '~', '\\', 'z', 'zip', '.,', '>>', 'f', 's', 'l', '/']);
-const INLINE_SHAPE_OPS = new Set(['^', '~', '\\', 'z', 'zip', '.,', '>>', 'f', 's', 'l', '/', '.', '@']);
+const STRUCT_OPS = new Set(['^', '~', '\\', 'z', '.,', '>>', 'f', 's', 'l', '/']);
+const INLINE_SHAPE_OPS = new Set(['^', '~', '\\', 'z', '.,', '>>', 'f', 's', 'l', '/', '.', '@']);
 
 function roundTo(x, places) {
   const f = Math.pow(10, places);
@@ -8579,7 +8565,7 @@ function reductionMetrics(trace, source, options = {}) {
         if (f.kind !== 'op') continue;
         if (f.op === '.' && isPitchedDot(f.app)) { smuggled = true; break; }
         if (f.op === '@' && !isFaithfulAt(f.app)) { smuggled = true; break; }
-        if (f.op === '*' || f.op === '||' || f.op === 'z' || f.op === 'zip' || f.op === '.,' || f.op === '.') {
+        if (f.op === '*' || f.op === '||' || f.op === 'z' || f.op === '.,' || f.op === '.') {
           placed = true;
         }
       }

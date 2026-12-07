@@ -79,7 +79,7 @@ test('constant-pitch pedal mot (hold = [0 : 4]) is placed in the smaller tier wh
     '// #core nug',
     'nug = [0, 4, 2, 1]',
     'hold = [0 : 4]',
-    'ped = (nug * |-1, hold * 4)z',
+    'ped = nug * |-1 z hold * 4',
     'ped, ped * 2',
   ].join('\n');
   const h = programMetrics(honest);

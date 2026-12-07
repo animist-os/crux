@@ -169,24 +169,21 @@ Operators are left-associative unless otherwise noted.
 [0 | 2, r, 1]/           -> [0 | /2, r | /4, 1 | /4] // total 4
 ```
 
-**Postfix zip columns** `z`: round-robin interleaving of comma-separated expressions.
-   - Takes multiple mots and interleaves them element by element
-   - Example:
-```text
-(A, B, C)z where A=[0,0,0], B=[1,1,1], C=[2,2,2]  -> [0, 1, 2, 0, 1, 2, 0, 1, 2]
-```
-
-**Binary zip** `A z B`: the same interleave written between operands (since 2.2.0).
-   - `A z B` is `(A, B)z`. A chain `A z B z C` is one three-way zip, the same as `(A, B, C)z`.
+**Zip** `A z B`: round-robin interleave of its operands, pip by pip. When a mot runs out, it drops out and the others go on.
+   - A chain `A z B z C` is one three-way zip.
    - A parenthesised zip is one operand: `(A z B) z C` zips the two-way result with `C`.
    - Each operand is evaluated whole, so `A z (B, C)` zips `A` with the concatenation of `B` and `C`.
    - It binds looser than every other binary operator and tighter than `,` (since 10.0.0). So `A * 2 z B * 3` is `(A * 2) z (B * 3)`, and `A z B, C` is `(A z B), C`. To apply an operator to the whole zip, use parentheses: `(A z B) * C`.
    - In an at-index entry, `z` applies to the result of the operators before it: `[0, 1, 2] @ [@1 * 3 z [7]]` gives `[0, 4, 7, 2]`.
-   - Postfix `z` applies only when no operand follows it. `z` followed by a letter or digit is part of a name, so `zeta` and `z2` stay names.
+   - `z` followed by a letter, digit or `_` is part of a name, so `zeta` and `z2` stay names.
+   - Postfix zip `(A, B, C)z` was removed in 10.0.0. It parses only to give an error that names the binary form. `tools/migrate-postfix-zip.js` rewrites old programs.
 ```text
+A = [0, 0, 0]
+B = [1, 1, 1]
+C = [2, 2, 2]
+A z B z C             -> [0, 1, 2, 0, 1, 2, 0, 1, 2]
 b1 = [0, 1, 2]
 b1 z b1 * -2          -> [0, -2, 1, -1, 2, 0]
-A z B z C             -> [0, 1, 2, 0, 1, 2, 0, 1, 2]   (A, B, C as above)
 ```
 
 **Postfix tie** `t`: merges adjacent equal-step pips by adding timeScales.
@@ -194,7 +191,7 @@ A z B z C             -> [0, 1, 2, 0, 1, 2, 0, 1, 2]   (A, B, C as above)
 [0, 0, 1]t -> [0 | 2, 1]
 ```
 
-**Repeat**: `Expr : N` repeats a mot `N` times (N must be a non-negative finite number or RandNum).
+**Repeat**: `Expr : N` repeats a mot `N` times. N is a non-negative number, a RandNum, or a name bound to a single number (`n = 4` then `X : n`). A fractional count is cut toward zero.
 ```text
 [1] : 3 -> [1, 1, 1]
 [1] : {2, 3, 4} -> [1, 1] or [1, 1, 1] or [1, 1, 1, 1]
@@ -467,7 +464,7 @@ _ .j R
 ### Precedence summary
 
 From highest to lowest binding:
-1. Postfix operators: drop (`\`), subdivide (`/`), zip (`z`), tie (`t`), repeat (`:`)
+1. Postfix operators: drop (`\`), subdivide (`/`), tie (`t`), repeat (`:`)
 2. Binary operators: `.*`, `.^`, `.s`, `.j`, `.l`, `.t`, `.,`, `.~`, `s`, `j`, `l`, `f`, `p`, `*`, `^`, `.`, `~`, `k`, `@`, `>`, `||` (all left-associative)
 3. Binary zip: `z` (a chain `A z B z C` is one zip)
 4. Concatenation: `,` (left-associative)
@@ -713,9 +710,10 @@ Crux {
   // Postfix operators (tighter than binary; apply to immediate left operand)
   PostfixExpr
     = PostfixExpr "/"                            -- subdivide
-    | PostfixExpr "z"                            -- zipColumns
+    | PostfixExpr zipOp ~PriExpr                 -- zipColumns // removed in 10.0: parses only to give an error
     | PostfixExpr tieOp                          -- tiePostfix // t
     | PostfixExpr hspaces? ":" hspaces? RandNum  -- repeatPostRand
+    | PostfixExpr hspaces? ":" hspaces? NumRef   -- repeatPostName
     | PostfixExpr hspaces? ":" hspaces? number   -- repeatPost
     | PostfixExpr hspaces? "\\" hspaces? RandNum -- dropRand
     | PostfixExpr hspaces? "\\" hspaces? number  -- drop

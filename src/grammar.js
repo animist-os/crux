@@ -96,12 +96,14 @@ export const g = ohm.grammar(String.raw`
 
   // Postfix operators (tie, repeat, subdivide, zip, drop) at higher precedence than binary operators
   // These apply to their immediate left operand.
-  // Postfix z only applies when no operand follows; "A z B" is the binary zip in ZipExpr.
+  // zipColumns: postfix z, removed in 10.0. It parses only to give an error that
+  // names the binary form; "A z B" is the binary zip in ZipExpr.
   PostfixExpr
       = PostfixExpr "/"                          -- subdivide
-      | PostfixExpr zipOp ~PriExpr               -- zipColumns
+      | PostfixExpr zipOp ~PriExpr               -- zipColumns   // removed in 10.0: parses only to give an error
       | PostfixExpr tieOp                        -- tiePostfix
       | PostfixExpr hspaces? ":" hspaces? RandNum  -- repeatPostRand
+      | PostfixExpr hspaces? ":" hspaces? NumRef   -- repeatPostName
       | PostfixExpr hspaces? ":" hspaces? number   -- repeatPost
       | PostfixExpr hspaces? "\\" hspaces? RandNum  -- dropRand
       | PostfixExpr hspaces? "\\" hspaces? number   -- drop

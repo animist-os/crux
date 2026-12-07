@@ -277,7 +277,7 @@ test('comprehensive: user example with comments before section separator', () =>
 T = [4 -> 7] . [[0,0], [0,0], [0,0,0,0]]
 B = [0] * [1, 1, 1, 0, 0, 1, 0, 1, 1, 1]
 
-woven = (B, T, S, T, S, T) z
+woven = B z T z S z T z S z T
 
 woven . [0, 0, [0,-1,0], 0, 0, 0]
 

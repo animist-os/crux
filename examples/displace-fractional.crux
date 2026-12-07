@@ -3,4 +3,4 @@
 // — useful for Reich-style phasing or syncopated grooves.
 
 riff = [0, 3, 5, 7]
-(riff, riff > [1/2])z
+riff z riff > [1/2]

@@ -861,7 +861,7 @@ test('3-way zip using z operator with assignments', () => {
     A = [0,0,0]
     B = [1,1,1]
     C = [2,2,2]
-    (A, B, C)z
+    A z B z C
   `;
   const result = evalToString(program);
   const expected = '[0, 1, 2, 0, 1, 2, 0, 1, 2]';
@@ -869,13 +869,13 @@ test('3-way zip using z operator with assignments', () => {
 });
 
 test('z operator with inline mots', () => {
-  const result = evalToString('([0,0,0], [1,1,1], [2,2,2])z');
+  const result = evalToString('[0,0,0] z [1,1,1] z [2,2,2]');
   const expected = '[0, 1, 2, 0, 1, 2, 0, 1, 2]';
   assert.equal(result, expected);
 });
 
 test('z operator with unequal lengths', () => {
-  const result = evalToString('([0,0], [1,1,1], [2])z');
+  const result = evalToString('[0,0] z [1,1,1] z [2]');
   const expected = '[0, 1, 2, 0, 1, 1]';
   assert.equal(result, expected);
 });
@@ -1961,12 +1961,12 @@ test('multi-pip identifier as range endpoint is an error', () => {
 
 test('parenthesised expression in a mot is still an expression', () => {
   assert.equal(evalToString('b1 = [3, 2]\n[(b1 * [-2])]'), '[1, 0]');
-  assert.equal(evalToString('b1 = [3, 2]\n[b1, (b1 * [-2])] z'), '[3, 2, 1, 0]');
+  assert.equal(evalToString('b1 = [3, 2]\n[b1, (b1 * [-2])]'), '[3, 2, 1, 0]');
   assert.equal(evalToString('P = 3\n[(P * 2)]'), '[6]');
 });
 
 test('zip of identifier ranges', () => {
-  assert.equal(evalToString('P = 3\nb1 = [P -> (P - 1)]\n(b1, b1 * -2)z'), '[3, 1, 2, 0]');
+  assert.equal(evalToString('P = 3\nb1 = [P -> (P - 1)]\nb1 z b1 * -2'), '[3, 1, 2, 0]');
 });
 
 test('parenthesised identifier expression is a mot expression, not arithmetic', () => {
@@ -2037,8 +2037,7 @@ test('member access is still available for length', () => {
 
 // ---- Binary zip: A z B ----
 
-test('binary zip: A z B equals (A, B)z', () => {
-  assert.equal(evalToString('b1 = [0, 1, 2]\nb1 z (b1 * -2)'), evalToString('b1 = [0, 1, 2]\n(b1, b1 * -2)z'));
+test('binary zip: A z B interleaves round-robin', () => {
   assert.equal(evalToString('b1 = [0, 1, 2]\nb1 z (b1 * -2)'), '[0, -2, 1, -1, 2, 0]');
 });
 
@@ -2073,8 +2072,10 @@ test('binary zip: in an at-index entry, z applies to the result of the operators
   assert.equal(evalToString('[0, 1, 2] @ [@1 * 3 z [7]]'), '[0, 4, 7, 2]');
 });
 
-test('binary zip: postfix z still works at end of line', () => {
-  assert.equal(evalToString('A = [0, 1]\nB = [5]\n(A, B)z'), '[0, 5, 1]');
+test('postfix z is removed (10.0): the error names the binary form', () => {
+  for (const src of ['A = [0, 1]\nB = [5]\n(A, B)z', 'A = [0, 1]\nB = [5]\n(A, B) z * 2', 'A = [0, 1]\nA z']) {
+    assert.throws(() => evalToString(src), /postfix z was removed in Crux 10\.0\. Write \(A, B, C\)z as A z B z C/, src);
+  }
 });
 
 test('binary zip: names starting with z are not the operator', () => {
@@ -2244,4 +2245,27 @@ test('p is lexical: names that start with p, and a name p, still parse', () => {
   assert.equal(evalToString('pip = [1]\np2 = [2]\npip, p2'), '[1, 2]');
   assert.equal(evalToString('p = [5, 6]\np p [1]'), '[6]');
   assert.equal(evalToString('p = [5, 6]\n[0] * p'), '[5, 6]');
+});
+
+test('postfix : takes a name bound to a number', () => {
+  assert.equal(evalToString('n = 3\n[1, 2] : n'), '[1, 2, 1, 2, 1, 2]');
+  assert.equal(evalToString('n = 3\n[1, 2]:n'), evalToString('[1, 2] : 3'));
+  assert.equal(evalToString('n = 0\n[1] : n'), '[]');
+  assert.equal(evalToString('n = [2]\n([0] : n) * [5, 7]'), '[5, 5, 7, 7]');
+});
+
+test('postfix : with a name: errors and edge cases', () => {
+  assert.throws(() => evalToString('n = [1, 2]\n[0] : n'), /single number/);
+  assert.throws(() => evalToString('[0] : nope'), /undeclared/);
+  assert.equal(evalToString('n = 2\nnumbers = [1]\nnumbers : n'), '[1, 1]');
+});
+
+test('walking window with repetition, written with p', () => {
+  const src = [
+    'window_size = 3', 'window_repeats = 2', 'window_walk = 2', 'foo = [0 -> 6]',
+    'window = [0 -> window_size - 1]',
+    'starts = [0 -> (foo.length - window_size) / window_walk] ^ window_walk',
+    'foo p (window * ([0] : window_repeats) * starts)',
+  ].join('\n');
+  assert.equal(evalToString(src), '[0, 1, 2, 0, 1, 2, 2, 3, 4, 2, 3, 4, 4, 5, 6, 4, 5, 6]');
 });

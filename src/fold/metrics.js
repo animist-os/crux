@@ -45,8 +45,8 @@ import './trace.js';
 import './tiers.js';
 
 const DEF_LINE = /^([A-Za-z_][A-Za-z0-9_]*)\s*:?=\s*(.*?)\s*(\/\/\s*(.*))?$/;
-const STRUCT_OPS = new Set(['^', '~', '\\', 'z', 'zip', '.,', '>>', 'f', 's', 'l', '/']);
-const INLINE_SHAPE_OPS = new Set(['^', '~', '\\', 'z', 'zip', '.,', '>>', 'f', 's', 'l', '/', '.', '@']);
+const STRUCT_OPS = new Set(['^', '~', '\\', 'z', '.,', '>>', 'f', 's', 'l', '/']);
+const INLINE_SHAPE_OPS = new Set(['^', '~', '\\', 'z', '.,', '>>', 'f', 's', 'l', '/', '.', '@']);
 
 function roundTo(x, places) {
   const f = Math.pow(10, places);
@@ -253,7 +253,7 @@ export function reductionMetrics(trace, source, options = {}) {
         if (f.kind !== 'op') continue;
         if (f.op === '.' && isPitchedDot(f.app)) { smuggled = true; break; }
         if (f.op === '@' && !isFaithfulAt(f.app)) { smuggled = true; break; }
-        if (f.op === '*' || f.op === '||' || f.op === 'z' || f.op === 'zip' || f.op === '.,' || f.op === '.') {
+        if (f.op === '*' || f.op === '||' || f.op === 'z' || f.op === '.,' || f.op === '.') {
           placed = true;
         }
       }

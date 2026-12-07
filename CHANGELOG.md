@@ -9,10 +9,18 @@ Bump the version for any change a host can notice: grammar, evaluation, the
 `golden.*` API, or directives. Patch for fixes, minor for additions, major for
 changes that can break existing programs or hosts.
 
+## 10.1.0 (2026-12-07)
+
+Postfix repeat takes a name: `n = 4` then `X : n` repeats `X` four times. The
+name must hold a single number, as in other numeric places. A fractional
+count from a name or an expression is now cut toward zero instead of failing.
+No existing program changes its output. Pip-level repeat inside a mot
+(`[0 : n]`) still takes only a number or a curly.
+
 ## 10.0.0 (2026-12-07)
 
-Breaking. Binary `z` binds looser than the other binary operators and tighter
-than `,`. `A * 2 z B * 3` is now `(A * 2) z (B * 3)`. Before, `z` had the
+Breaking. Postfix zip `(A, B, C)z` is removed: write `A z B z C`. Binary `z`
+binds looser than the other binary operators and tighter than `,`. `A * 2 z B * 3` is now `(A * 2) z (B * 3)`. Before, `z` had the
 precedence of `*`, so `A z B * C` meant `(A z B) * C`; now it means
 `A z (B * C)`. Write `(A z B) * C` for the old meaning.
 
@@ -23,7 +31,18 @@ precedence of `*`, so `A z B * C` meant `(A z B) * C`; now it means
   `(A) z B z C` is now one three-way zip, as `A z B z C` is.
 - In an at-index entry, `z` applies to the result of the operators before it:
   `[0, 1, 2] @ [@1 * 3 z [7]]` gives `[0, 4, 7, 2]`.
-- Postfix `(A, B)z` is unchanged.
+- Postfix `z` still parses, to give an error that names the binary form. A
+  program that uses it no longer runs. `tools/migrate-postfix-zip.js` rewrites
+  old programs (files, or with `--json` the programs inside JSON files):
+  `(A, B, C)z` becomes `A z B z C`, and `(A, B * 2)z * |/2` becomes
+  `(A z B * 2) * |/2`. `scripts/migrate_crux_postfix_zip.cjs` in disrupterbox
+  does the same for the program library.
+- Rewritten with the tool: 12 zips in `examples/` and `test/fixtures/`, 4 in
+  Golden's program fixture. Each gives the same pips as before. The library
+  has 5 postfix zips in 3 rows (BWV 578, Cello Suite BWV 1007, Invention 1);
+  the dry run gives the same pips for each.
+- `ZipColumns` is gone from the interpreter and the trace (op `zip`); a zip is
+  always `ZipInfix` (op `z`).
 
 ## 9.0.1 (2026-12-05)
 

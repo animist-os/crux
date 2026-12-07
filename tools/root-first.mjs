@@ -16,6 +16,8 @@
 //                          A note joins the stream whose last note is nearest; a leap of more than
 //                          --leap steps (default 2) opens a new stream. Surrogates are split the same way
 //        [--both K]        run the surface reading and the woven reading (K streams) and report both
+//        [--model FILE]    the same, from a saved model: { uni: {interval: count}, bi: {'prev>interval': count} }.
+//                          corpora/cut-windows.mjs writes one per corpus
 //        [--minL 3]        shortest root and shortest form, in notes (2 for small pieces)
 //
 // It does not write a Crux program yet. It reports a cover and a score.
@@ -39,7 +41,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 await import(path.join(HERE, '..', 'src', 'index.js'));
 const golden = globalThis.golden;
 
-const VERSION = '0.1.0'; // raise when the search or the scoring rules change
+const VERSION = '0.1.1'; // raise when the search or the scoring rules change
 const W_ELITE = 4, W_BASE = 1, MAX_L = 6, MAX_WIN = 8;
 let MIN_L = 3;
 const editFactor = (e, L) => Math.max(0, 1 - (2 * e) / L);
@@ -117,8 +119,13 @@ function makePiece(voices) {
 }
 
 // first-order Markov model of the piece's intervals: bits(rel) = surprise of an interval run
-function makeModel(seqs) {
+function makeModel(seqs, counts) {
   const uni = new Map(), bi = new Map(), trans = new Map(), bag = []; let n = 0;
+  if (counts) { // a saved model: { uni: { interval: count }, bi: { 'prev>interval': count } }
+    for (const [d, c] of Object.entries(counts.uni)) { uni.set(Number(d), c); n += c; for (let i = 0; i < c; i++) bag.push(Number(d)); }
+    for (const [k, c] of Object.entries(counts.bi)) { bi.set(k, c); const [prev, d] = k.split('>').map(Number); if (!trans.has(prev)) trans.set(prev, []); const t = trans.get(prev); for (let i = 0; i < c; i++) t.push(d); }
+    seqs = [];
+  }
   for (const s of seqs) {
     for (let i = 1; i < s.length; i++) { const d = s[i] - s[i - 1]; uni.set(d, (uni.get(d) || 0) + 1); n++; bag.push(d);
       if (i > 1) { const prev = s[i - 1] - s[i - 2], k = prev + '>' + d; bi.set(k, (bi.get(k) || 0) + 1);
@@ -144,7 +151,7 @@ function surrogate(voices, rand, model) {
       if (p.rest) return p;
       if (k > 0) {
         let d;
-        if (k === 1) d = opt.corpus ? uni[Math.floor(rand() * uni.length)] : s[1] - s[0];
+        if (k === 1) d = (opt.corpus || opt.model) ? uni[Math.floor(rand() * uni.length)] : s[1] - s[0];
         else { const bag = trans.get(prev) || uni; d = bag[Math.floor(rand() * bag.length)]; }
         cur += d; prev = d;
       }
@@ -329,7 +336,8 @@ function corpusSeqs(f) {
   }
   return out;
 }
-const model = makeModel(opt.corpus ? corpusSeqs(opt.corpus) : voices.map(v => v.filter(p => !p.rest).map(p => p.step)));
+const model = opt.model ? makeModel([], JSON.parse(fs.readFileSync(opt.model, 'utf8')))
+  : makeModel(opt.corpus ? corpusSeqs(opt.corpus) : voices.map(v => v.filter(p => !p.rest).map(p => p.step)));
 let bitsOf = model.bits;
 const rand = rng(opt.seed);
 const surrVoices = Array.from({ length: opt.surrogates }, () => view(surrogate(voices, rand, model)));
@@ -349,12 +357,18 @@ const fmt = x => x.toFixed(3);
 const line = (r, ev) => `${r.label.padEnd(22)} score ${fmt(ev.real.score)}  surrogate ${fmt(ev.surrMean)}  excess ${fmt(ev.excess)}  coverage ${(100 * ev.real.coverage).toFixed(0)}% (surr ${(100 * ev.surrCoverage).toFixed(0)}%)  longest run ${ev.real.longest}`;
 
 console.log(`root-first ${VERSION}`);
-console.log(`${path.basename(file)}: ${real.N} notes, ${voices.length} voices, ${opt.surrogates} Markov surrogates, seed ${opt.seed}, null model from ${opt.corpus ? path.basename(opt.corpus) + ' (' + model.notes + ' notes)' : 'the piece'}`);
+console.log(`${path.basename(file)}: ${real.N} notes, ${voices.length} voices, ${opt.surrogates} Markov surrogates, seed ${opt.seed}, null model from ${opt.model ? path.basename(opt.model) : opt.corpus ? path.basename(opt.corpus) + ' (' + model.notes + ' notes)' : 'the piece'}`);
 if (opt.weave) view(voices).forEach((l, i) => console.log(`  stream ${i + 1}: ${l.length} notes: ${l.slice(0, 16).map(p => p.step).join(' ')}${l.length > 16 ? ' ...' : ''}`));
 const t0 = Date.now();
 const cands = candidates(real);
 const solo = cands.map(r => ({ r, ev: evalRoots([r]) }));
 solo.sort((a, b) => b.ev.excess - a.ev.excess);
+if (!solo.length) {
+  // nothing to search: one repeated pitch, or no run of MIN_L notes between rests
+  console.log('no candidate root: the piece has no run of notes with a changing pitch');
+  if (opt.out) fs.writeFileSync(opt.out, JSON.stringify({ tool: 'root-first', version: VERSION, file, notes: real.N, options: opt, noRoot: true, solo: [], set: [], setResult: null }, null, 1));
+  process.exit(0);
+}
 console.log(`${cands.length} candidate roots (windows of ${MIN_L} to ${MAX_L} notes, one per orbit), ${((Date.now() - t0) / 1000).toFixed(0)} s`);
 console.log(`\nTop ${opt.top} single roots by excess`);
 solo.slice(0, opt.top).forEach((x, i) => console.log(String(i + 1).padStart(3), line(x.r, x.ev)));

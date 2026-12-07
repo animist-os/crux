@@ -127,7 +127,8 @@ then `,`, then assignment. When in doubt, add parentheses.
 | `/` subdivide | `[[0, 1, 2]]/` | three pips of 1/3 |
 
 Also available, see `GRAMMAR.md`: `.^`, `.,`, `.l`, `.t`, `.s`,
-`.~`, `z` (zip: postfix `(A, B)z` or binary `A z B`).
+`.~`, `z` (zip: postfix `(A, B)z` or binary `A z B`; binary `z` binds looser
+than the other binary operators, so `A * 2 z B * 3` needs no parentheses).
 
 Facts worth remembering:
 

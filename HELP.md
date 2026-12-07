@@ -9,7 +9,7 @@
 - Repeat: `Expr : N` — repeat a mot N times, unpacks to a fan add followed by an identity mot of length N
 - Subdivide: `/` (postfix) — scale the mot to one unit of time: divide each pip's timeScale by the mot's total duration.
 - Drop: `Expr \ N` (postfix) — drop N pips from the end; a negative N drops from the start.
-- Zip: `z` — round-robin interleave. Postfix `(A, B)z` or binary `A z B`; `A z B z C` is one three-way zip.
+- Zip: `z` — round-robin interleave. Postfix `(A, B)z` or binary `A z B`; `A z B z C` is one three-way zip. Binary `z` binds looser than the other binary operators: `A * 2 z B * 3` is `(A * 2) z (B * 3)`.
 - Spread add: `*` — outer/cartesian combine; steps add, timeScales multiply (RHS ts < 0 reverses LHS for that r).
 - Spread mul (expand): `^` — outer/cartesian with step multiply.
 - Tile add: `.` or `.*` — elementwise add with RHS cycled.

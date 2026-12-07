@@ -55,7 +55,13 @@ export const g = ohm.grammar(String.raw`
       = FollowedByExpr
 
   FollowedByExpr
-      = FollowedByExpr "," MulExpr   -- fby
+      = FollowedByExpr "," ZipExpr   -- fby
+      | ZipExpr
+
+  // Binary zip: below the other binary operators, above ",". So
+  // A * 2 z B * 3 is (A * 2) z (B * 3), and A z B, C is (A z B), C.
+  ZipExpr
+      = ZipExpr zipOp MulExpr   -- zip
       | MulExpr
 
   // Binary operators at lower precedence than postfix operators
@@ -71,7 +77,6 @@ export const g = ohm.grammar(String.raw`
       | MulExpr ".," PostfixExpr  -- dotZip
       | MulExpr stepsOp PostfixExpr  -- steps
       | MulExpr "->" PostfixExpr  -- oldSteps
-      | MulExpr zipOp PostfixExpr  -- zip
 
       | MulExpr jamOp PostfixExpr   -- jam
       | MulExpr mirrorOp PostfixExpr   -- mirror      // removed in 7.0: parses only to give an error
@@ -91,7 +96,7 @@ export const g = ohm.grammar(String.raw`
 
   // Postfix operators (tie, repeat, subdivide, zip, drop) at higher precedence than binary operators
   // These apply to their immediate left operand.
-  // Postfix z only applies when no operand follows; "A z B" is the binary zip in MulExpr.
+  // Postfix z only applies when no operand follows; "A z B" is the binary zip in ZipExpr.
   PostfixExpr
       = PostfixExpr "/"                          -- subdivide
       | PostfixExpr zipOp ~PriExpr               -- zipColumns
@@ -126,7 +131,7 @@ export const g = ohm.grammar(String.raw`
   // The 3.x form with no operator (@3 -3) matches the bare case only to give a clear
   // error.
   AtIndexEntry
-      = &"@" MulExpr &(atIndexSep | "]")          -- chain
+      = &"@" ZipExpr &(atIndexSep | "]")          -- chain
       | "@" hspaces? index hspaces? SingleValue   -- bare
 
   // The pips an entry works on: one index, or an inclusive range. A negative

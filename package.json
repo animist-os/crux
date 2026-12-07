@@ -1,6 +1,6 @@
 {
   "name": "crux",
-  "version": "9.0.1",
+  "version": "10.0.0",
   "main": "./src/index.js",
   "type": "module",
   "license": "MIT",

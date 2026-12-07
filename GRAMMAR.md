@@ -180,11 +180,12 @@ Operators are left-associative unless otherwise noted.
    - `A z B` is `(A, B)z`. A chain `A z B z C` is one three-way zip, the same as `(A, B, C)z`.
    - A parenthesised zip is one operand: `(A z B) z C` zips the two-way result with `C`.
    - Each operand is evaluated whole, so `A z (B, C)` zips `A` with the concatenation of `B` and `C`.
-   - It is a binary operator, so it has the same precedence as `*` and the others and groups left to right: `A z B * C` is `(A z B) * C`.
+   - It binds looser than every other binary operator and tighter than `,` (since 10.0.0). So `A * 2 z B * 3` is `(A * 2) z (B * 3)`, and `A z B, C` is `(A z B), C`. To apply an operator to the whole zip, use parentheses: `(A z B) * C`.
+   - In an at-index entry, `z` applies to the result of the operators before it: `[0, 1, 2] @ [@1 * 3 z [7]]` gives `[0, 4, 7, 2]`.
    - Postfix `z` applies only when no operand follows it. `z` followed by a letter or digit is part of a name, so `zeta` and `z2` stay names.
 ```text
 b1 = [0, 1, 2]
-b1 z (b1 * -2)        -> [0, -2, 1, -1, 2, 0]
+b1 z b1 * -2          -> [0, -2, 1, -1, 2, 0]
 A z B z C             -> [0, 1, 2, 0, 1, 2, 0, 1, 2]   (A, B, C as above)
 ```
 
@@ -467,10 +468,11 @@ _ .j R
 
 From highest to lowest binding:
 1. Postfix operators: drop (`\`), subdivide (`/`), zip (`z`), tie (`t`), repeat (`:`)
-2. Binary operators: `.*`, `.^`, `.s`, `.j`, `.l`, `.t`, `.,`, `.~`, `s`, `z`, `j`, `l`, `f`, `p`, `*`, `^`, `.`, `~`, `k`, `@`, `>`, `||` (all left-associative)
-3. Concatenation: `,` (left-associative)
-4. Assignment: `=`, `?=`, `:=`
-5. Section/voice separator: `!`, `!N` (top-level only)
+2. Binary operators: `.*`, `.^`, `.s`, `.j`, `.l`, `.t`, `.,`, `.~`, `s`, `j`, `l`, `f`, `p`, `*`, `^`, `.`, `~`, `k`, `@`, `>`, `||` (all left-associative)
+3. Binary zip: `z` (a chain `A z B z C` is one zip)
+4. Concatenation: `,` (left-associative)
+5. Assignment: `=`, `?=`, `:=`
+6. Section/voice separator: `!`, `!N` (top-level only)
 
 ### Identifiers
 
@@ -673,7 +675,12 @@ Crux {
     = FollowedByExpr
 
   FollowedByExpr
-    = FollowedByExpr "," MulExpr   -- fby
+    = FollowedByExpr "," ZipExpr   -- fby
+    | ZipExpr
+
+  // Binary zip (lower precedence than the other binary operators, since 10.0)
+  ZipExpr
+    = ZipExpr zipOp MulExpr        -- zip        // z, lexical: "zeta" is a name
     | MulExpr
 
   // Binary operators (lower precedence than postfix operators)
@@ -735,7 +742,7 @@ Crux {
   // MulExpr whose leftmost operand is the AtTarget. The bare case is the 3.x
   // form; it matches only to give an error.
   AtIndexEntry
-    = &"@" MulExpr &(atIndexSep | "]")          -- chain
+    = &"@" ZipExpr &(atIndexSep | "]")          -- chain
     | "@" hspaces? index hspaces? SingleValue   -- bare
 
   AtTarget

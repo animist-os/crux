@@ -155,10 +155,11 @@ const s = g.createSemantics().addOperation('parse', {
 
   // Binary zip: A z B is (A, B)z. A z B z C is one three-way zip.
   // A parenthesised zip on the left, (A z B) z C, stays a single operand.
-  MulExpr_zip(x, _z, y) {
+  ZipExpr_zip(x, _z, y) {
     const left = x.parse();
     const right = y.parse();
-    const leftIsBareZip = left instanceof ZipInfix && x.sourceString.trim()[0] !== '(';
+    // Flatten only an unparenthesised chain: the left node is itself a zip.
+    const leftIsBareZip = left instanceof ZipInfix && x.numChildren === 1 && x.child(0).ctorName === 'ZipExpr_zip';
     return new ZipInfix(leftIsBareZip ? [...left.parts, right] : [left, right]);
   },
 
@@ -365,9 +366,9 @@ const s = g.createSemantics().addOperation('parse', {
     let ops = 0;
     let n = expr;
     for (;;) {
-      if ((n.ctorName === 'MulExpr' || n.ctorName === 'PostfixExpr' || n.ctorName === 'PriExpr') && n.numChildren === 1) {
+      if ((n.ctorName === 'ZipExpr' || n.ctorName === 'MulExpr' || n.ctorName === 'PostfixExpr' || n.ctorName === 'PriExpr') && n.numChildren === 1) {
         n = n.child(0);
-      } else if (n.ctorName.startsWith('MulExpr_')) {
+      } else if (n.ctorName.startsWith('MulExpr_') || n.ctorName === 'ZipExpr_zip') {
         ops++;
         n = n.child(0);
       } else {
@@ -972,6 +973,7 @@ const repeatRewriteSem = g.createSemantics().addOperation('collectRepeatSuffixRe
   FollowedByExpr_fby(x, _comma, y) { return [...x.collectRepeatSuffixRewrites(), ...y.collectRepeatSuffixRewrites()]; },
   PostfixExpr(x) { return x.collectRepeatSuffixRewrites(); },
   MulExpr(x) { return x.collectRepeatSuffixRewrites(); },
+  ZipExpr(x) { return x.collectRepeatSuffixRewrites(); },
   // Explicit handlers for MulExpr variants to ensure traversal
   MulExpr_dotStar(x, _op, y) { return [...x.collectRepeatSuffixRewrites(), ...y.collectRepeatSuffixRewrites()]; },
   MulExpr_dotExpand(x, _op, y) { return [...x.collectRepeatSuffixRewrites(), ...y.collectRepeatSuffixRewrites()]; },
@@ -983,7 +985,7 @@ const repeatRewriteSem = g.createSemantics().addOperation('collectRepeatSuffixRe
   MulExpr_dotLens(x, _op, y) { return [...x.collectRepeatSuffixRewrites(), ...y.collectRepeatSuffixRewrites()]; },
   MulExpr_dotTie(x, _op, y) { return [...x.collectRepeatSuffixRewrites(), ...y.collectRepeatSuffixRewrites()]; },
   MulExpr_dotZip(x, _op, y) { return [...x.collectRepeatSuffixRewrites(), ...y.collectRepeatSuffixRewrites()]; },
-  MulExpr_zip(x, _op, y) { return [...x.collectRepeatSuffixRewrites(), ...y.collectRepeatSuffixRewrites()]; },
+  ZipExpr_zip(x, _op, y) { return [...x.collectRepeatSuffixRewrites(), ...y.collectRepeatSuffixRewrites()]; },
   MulExpr_steps(x, _op, y) { return [...x.collectRepeatSuffixRewrites(), ...y.collectRepeatSuffixRewrites()]; },
   MulExpr_mirror(x, _op, y) { return [...x.collectRepeatSuffixRewrites(), ...y.collectRepeatSuffixRewrites()]; },
   MulExpr_jam(x, _op, y) { return [...x.collectRepeatSuffixRewrites(), ...y.collectRepeatSuffixRewrites()]; },
@@ -1082,6 +1084,7 @@ const tsSemantics = g.createSemantics().addOperation('collectTs', {
   FollowedByExpr_fby(x, _comma, y) { return [...x.collectTs(), ...y.collectTs()]; },
   PostfixExpr(x) { return x.collectTs(); },
   MulExpr(x) { return x.collectTs(); },
+  ZipExpr(x) { return x.collectTs(); },
   // Explicit handlers for each MulExpr variant to satisfy environments that don't use defaults
   MulExpr_dotStar(x, _op, y) { return [...x.collectTs(), ...y.collectTs()]; },
   MulExpr_dotExpand(x, _op, y) { return [...x.collectTs(), ...y.collectTs()]; },
@@ -1093,7 +1096,7 @@ const tsSemantics = g.createSemantics().addOperation('collectTs', {
   MulExpr_dotLens(x, _op, y) { return [...x.collectTs(), ...y.collectTs()]; },
   MulExpr_dotTie(x, _op, y) { return [...x.collectTs(), ...y.collectTs()]; },
   MulExpr_dotZip(x, _op, y) { return [...x.collectTs(), ...y.collectTs()]; },
-  MulExpr_zip(x, _op, y) { return [...x.collectTs(), ...y.collectTs()]; },
+  ZipExpr_zip(x, _op, y) { return [...x.collectTs(), ...y.collectTs()]; },
   MulExpr_steps(x, _op, y) { return [...x.collectTs(), ...y.collectTs()]; },
 
   MulExpr_mirror(x, _op, y) { return [...x.collectTs(), ...y.collectTs()]; },

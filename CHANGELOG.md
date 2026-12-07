@@ -9,6 +9,22 @@ Bump the version for any change a host can notice: grammar, evaluation, the
 `golden.*` API, or directives. Patch for fixes, minor for additions, major for
 changes that can break existing programs or hosts.
 
+## 10.0.0 (2026-12-07)
+
+Breaking. Binary `z` binds looser than the other binary operators and tighter
+than `,`. `A * 2 z B * 3` is now `(A * 2) z (B * 3)`. Before, `z` had the
+precedence of `*`, so `A z B * C` meant `(A z B) * C`; now it means
+`A z (B * C)`. Write `(A z B) * C` for the old meaning.
+
+- No program in the library, `examples/`, `corpus/` or `test/` changes its
+  output: every binary zip in them already had parentheses around compound
+  operands. Checked by running all 447 programs before and after.
+- A zip chain flattens by the shape of the parse, not by the first character:
+  `(A) z B z C` is now one three-way zip, as `A z B z C` is.
+- In an at-index entry, `z` applies to the result of the operators before it:
+  `[0, 1, 2] @ [@1 * 3 z [7]]` gives `[0, 4, 7, 2]`.
+- Postfix `(A, B)z` is unchanged.
+
 ## 9.0.1 (2026-12-05)
 
 Fix in the trace (`src/fold/trace.js`). A `.` whose right side splits pips

@@ -2054,8 +2054,23 @@ test('binary zip: unequal lengths drop out when exhausted', () => {
   assert.equal(evalToString('A = [0, 1, 2]\nB = [9]\nA z B'), '[0, 9, 1, 2]');
 });
 
-test('binary zip: same precedence as other binary operators (left to right)', () => {
-  assert.equal(evalToString('A = [0, 1]\nB = [7, 8]\nA z B * [0, 12]'), '[0, 7, 1, 8, 12, 19, 13, 20]');
+test('binary zip: binds looser than the other binary operators (10.0)', () => {
+  assert.equal(evalToString('A = [0, 1]\nB = [7, 8]\nA z B * [0, 12]'), '[0, 7, 1, 8, 19, 20]');
+  assert.equal(evalToString('A = [0, 1]\nB = [7, 8]\n(A z B) * [0, 12]'), '[0, 7, 1, 8, 12, 19, 13, 20]');
+  assert.equal(evalToString('A = [0, 1]\nB = [7, 8]\nC = [3, 4]\nA * 1 z B * -7 z C'), '[1, 0, 3, 2, 1, 4]');
+});
+
+test('binary zip: binds tighter than comma (10.0)', () => {
+  assert.equal(evalToString('A = [0, 1]\nB = [7, 8]\nA z B, [5]'), '[0, 7, 1, 8, 5]');
+});
+
+test('binary zip: a chain flattens unless the left part is in parentheses (10.0)', () => {
+  assert.equal(evalToString('A = [0, 0]\nB = [1, 1]\nC = [2, 2]\n(A) z B z C'), '[0, 1, 2, 0, 1, 2]');
+  assert.equal(evalToString('A = [0, 0]\nB = [1, 1]\nC = [2, 2]\n(A z B) z C'), '[0, 2, 1, 2, 0, 1]');
+});
+
+test('binary zip: in an at-index entry, z applies to the result of the operators before it (10.0)', () => {
+  assert.equal(evalToString('[0, 1, 2] @ [@1 * 3 z [7]]'), '[0, 4, 7, 2]');
 });
 
 test('binary zip: postfix z still works at end of line', () => {

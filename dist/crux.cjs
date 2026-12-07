@@ -1,7 +1,7 @@
 // Crux - Musical Motif DSL
 // Bundled Distribution
-// Version:   9.0.1 (source 86a0527598aa)
-// Generated: 2026-12-06T02:52:59.059Z
+// Version:   10.0.0 (source e52eb0d72a52)
+// Generated: 2026-12-07T14:03:06.970Z
 //
 // NOTE: This bundle requires ohm-js as a peer dependency
 
@@ -67,7 +67,13 @@ const g = ohm.grammar(String.raw`
       = FollowedByExpr
 
   FollowedByExpr
-      = FollowedByExpr "," MulExpr   -- fby
+      = FollowedByExpr "," ZipExpr   -- fby
+      | ZipExpr
+
+  // Binary zip: below the other binary operators, above ",". So
+  // A * 2 z B * 3 is (A * 2) z (B * 3), and A z B, C is (A z B), C.
+  ZipExpr
+      = ZipExpr zipOp MulExpr   -- zip
       | MulExpr
 
   // Binary operators at lower precedence than postfix operators
@@ -83,7 +89,6 @@ const g = ohm.grammar(String.raw`
       | MulExpr ".," PostfixExpr  -- dotZip
       | MulExpr stepsOp PostfixExpr  -- steps
       | MulExpr "->" PostfixExpr  -- oldSteps
-      | MulExpr zipOp PostfixExpr  -- zip
 
       | MulExpr jamOp PostfixExpr   -- jam
       | MulExpr mirrorOp PostfixExpr   -- mirror      // removed in 7.0: parses only to give an error
@@ -103,7 +108,7 @@ const g = ohm.grammar(String.raw`
 
   // Postfix operators (tie, repeat, subdivide, zip, drop) at higher precedence than binary operators
   // These apply to their immediate left operand.
-  // Postfix z only applies when no operand follows; "A z B" is the binary zip in MulExpr.
+  // Postfix z only applies when no operand follows; "A z B" is the binary zip in ZipExpr.
   PostfixExpr
       = PostfixExpr "/"                          -- subdivide
       | PostfixExpr zipOp ~PriExpr               -- zipColumns
@@ -138,7 +143,7 @@ const g = ohm.grammar(String.raw`
   // The 3.x form with no operator (@3 -3) matches the bare case only to give a clear
   // error.
   AtIndexEntry
-      = &"@" MulExpr &(atIndexSep | "]")          -- chain
+      = &"@" ZipExpr &(atIndexSep | "]")          -- chain
       | "@" hspaces? index hspaces? SingleValue   -- bare
 
   // The pips an entry works on: one index, or an inclusive range. A negative
@@ -602,10 +607,11 @@ const s = g.createSemantics().addOperation('parse', {
 
   // Binary zip: A z B is (A, B)z. A z B z C is one three-way zip.
   // A parenthesised zip on the left, (A z B) z C, stays a single operand.
-  MulExpr_zip(x, _z, y) {
+  ZipExpr_zip(x, _z, y) {
     const left = x.parse();
     const right = y.parse();
-    const leftIsBareZip = left instanceof ZipInfix && x.sourceString.trim()[0] !== '(';
+    // Flatten only an unparenthesised chain: the left node is itself a zip.
+    const leftIsBareZip = left instanceof ZipInfix && x.numChildren === 1 && x.child(0).ctorName === 'ZipExpr_zip';
     return new ZipInfix(leftIsBareZip ? [...left.parts, right] : [left, right]);
   },
 
@@ -812,9 +818,9 @@ const s = g.createSemantics().addOperation('parse', {
     let ops = 0;
     let n = expr;
     for (;;) {
-      if ((n.ctorName === 'MulExpr' || n.ctorName === 'PostfixExpr' || n.ctorName === 'PriExpr') && n.numChildren === 1) {
+      if ((n.ctorName === 'ZipExpr' || n.ctorName === 'MulExpr' || n.ctorName === 'PostfixExpr' || n.ctorName === 'PriExpr') && n.numChildren === 1) {
         n = n.child(0);
-      } else if (n.ctorName.startsWith('MulExpr_')) {
+      } else if (n.ctorName.startsWith('MulExpr_') || n.ctorName === 'ZipExpr_zip') {
         ops++;
         n = n.child(0);
       } else {
@@ -1419,6 +1425,7 @@ const repeatRewriteSem = g.createSemantics().addOperation('collectRepeatSuffixRe
   FollowedByExpr_fby(x, _comma, y) { return [...x.collectRepeatSuffixRewrites(), ...y.collectRepeatSuffixRewrites()]; },
   PostfixExpr(x) { return x.collectRepeatSuffixRewrites(); },
   MulExpr(x) { return x.collectRepeatSuffixRewrites(); },
+  ZipExpr(x) { return x.collectRepeatSuffixRewrites(); },
   // Explicit handlers for MulExpr variants to ensure traversal
   MulExpr_dotStar(x, _op, y) { return [...x.collectRepeatSuffixRewrites(), ...y.collectRepeatSuffixRewrites()]; },
   MulExpr_dotExpand(x, _op, y) { return [...x.collectRepeatSuffixRewrites(), ...y.collectRepeatSuffixRewrites()]; },
@@ -1430,7 +1437,7 @@ const repeatRewriteSem = g.createSemantics().addOperation('collectRepeatSuffixRe
   MulExpr_dotLens(x, _op, y) { return [...x.collectRepeatSuffixRewrites(), ...y.collectRepeatSuffixRewrites()]; },
   MulExpr_dotTie(x, _op, y) { return [...x.collectRepeatSuffixRewrites(), ...y.collectRepeatSuffixRewrites()]; },
   MulExpr_dotZip(x, _op, y) { return [...x.collectRepeatSuffixRewrites(), ...y.collectRepeatSuffixRewrites()]; },
-  MulExpr_zip(x, _op, y) { return [...x.collectRepeatSuffixRewrites(), ...y.collectRepeatSuffixRewrites()]; },
+  ZipExpr_zip(x, _op, y) { return [...x.collectRepeatSuffixRewrites(), ...y.collectRepeatSuffixRewrites()]; },
   MulExpr_steps(x, _op, y) { return [...x.collectRepeatSuffixRewrites(), ...y.collectRepeatSuffixRewrites()]; },
   MulExpr_mirror(x, _op, y) { return [...x.collectRepeatSuffixRewrites(), ...y.collectRepeatSuffixRewrites()]; },
   MulExpr_jam(x, _op, y) { return [...x.collectRepeatSuffixRewrites(), ...y.collectRepeatSuffixRewrites()]; },
@@ -1529,6 +1536,7 @@ const tsSemantics = g.createSemantics().addOperation('collectTs', {
   FollowedByExpr_fby(x, _comma, y) { return [...x.collectTs(), ...y.collectTs()]; },
   PostfixExpr(x) { return x.collectTs(); },
   MulExpr(x) { return x.collectTs(); },
+  ZipExpr(x) { return x.collectTs(); },
   // Explicit handlers for each MulExpr variant to satisfy environments that don't use defaults
   MulExpr_dotStar(x, _op, y) { return [...x.collectTs(), ...y.collectTs()]; },
   MulExpr_dotExpand(x, _op, y) { return [...x.collectTs(), ...y.collectTs()]; },
@@ -1540,7 +1548,7 @@ const tsSemantics = g.createSemantics().addOperation('collectTs', {
   MulExpr_dotLens(x, _op, y) { return [...x.collectTs(), ...y.collectTs()]; },
   MulExpr_dotTie(x, _op, y) { return [...x.collectTs(), ...y.collectTs()]; },
   MulExpr_dotZip(x, _op, y) { return [...x.collectTs(), ...y.collectTs()]; },
-  MulExpr_zip(x, _op, y) { return [...x.collectTs(), ...y.collectTs()]; },
+  ZipExpr_zip(x, _op, y) { return [...x.collectTs(), ...y.collectTs()]; },
   MulExpr_steps(x, _op, y) { return [...x.collectTs(), ...y.collectTs()]; },
 
   MulExpr_mirror(x, _op, y) { return [...x.collectTs(), ...y.collectTs()]; },
@@ -4867,9 +4875,9 @@ golden.findAllPipsWithPositions = function(source) {
 
 
 // === Version (stamped by crux/build.js from crux/package.json) ===
-golden.cruxVersion = "9.0.1";
-golden.cruxBuiltAt = "2026-12-06T02:52:59.059Z";
-golden.cruxSourceHash = "86a0527598aa";
+golden.cruxVersion = "10.0.0";
+golden.cruxBuiltAt = "2026-12-07T14:03:06.970Z";
+golden.cruxSourceHash = "e52eb0d72a52";
 
 // === Decomposition Engine ===
 // Crux Decomposition Engine

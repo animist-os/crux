@@ -41,7 +41,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 await import(path.join(HERE, '..', 'src', 'index.js'));
 const golden = globalThis.golden;
 
-const VERSION = '0.1.1'; // raise when the search or the scoring rules change
+const VERSION = '0.1.2'; // raise when the search or the scoring rules change
 const W_ELITE = 4, W_BASE = 1, MAX_L = 6, MAX_WIN = 8;
 let MIN_L = 3;
 const editFactor = (e, L) => Math.max(0, 1 - (2 * e) / L);
@@ -299,10 +299,22 @@ function cover(piece, roots, occLists) {
   const seen = new Set(); let credit = 0, repeatNotes = 0, covered = 0, edited = 0, eliteNotes = 0, baseNotes = 0;
   const perRoot = roots.map(() => ({ credit: 0, notes: 0, forms: 0, repeats: 0 }));
   const ops = { fill: 0, repeatedNote: 0, truncation: 0, scale: 0, inversion: 0, retrograde: 0, rotation: 0, timescale: 0, edited: 0 };
+  // profile: where the credit comes from. kinds are exclusive, transforms are not.
+  //   return    = the same root at the same pitches as an earlier form, with another rhythm
+  //   top       = a top-tier form (inversion, retrograde, rotation, fill, timescale)
+  //   statement = the first plain statement of a root
+  //   second    = the rest (transposition, truncation, interval scaling, a repeated note)
+  const mk = () => ({ forms: 0, notes: 0, credit: 0 });
+  const prof = { kinds: { return: mk(), top: mk(), statement: mk(), second: mk() },
+    transforms: { inversion: mk(), retrograde: mk(), rotation: mk(), fill: mk(), timescale: mk(), truncation: mk(), scale: mk(), repeatedNote: mk(), edited: mk() } };
+  const pitchSeen = new Set(), stated = new Set();
+  const bump = (b, o) => { b.forms++; b.notes += o.L - o.e; b.credit += o.w; };
   for (const o of chosen) {
     const seg = piece.segs[o.seg];
-    const key = o.root + '|' + seg.steps.slice(o.start, o.start + o.L).join(',') + '|' + seg.durs.slice(o.start, o.start + o.L).join(',');
+    const pk = o.root + '|' + seg.steps.slice(o.start, o.start + o.L).join(',');
+    const key = pk + '|' + seg.durs.slice(o.start, o.start + o.L).join(',');
     o.repeat = seen.has(key); seen.add(key);
+    const isReturn = pitchSeen.has(pk); pitchSeen.add(pk);
     if (o.repeat) { repeatNotes += o.L; perRoot[o.root].repeats++; continue; }
     credit += o.w; covered += o.L - o.e; edited += o.e;
     if (o.elite) eliteNotes += o.L - o.e; else baseNotes += o.L - o.e;
@@ -310,6 +322,13 @@ function cover(piece, roots, occLists) {
     const p = o.f.ops; const tsNew = o.ts !== null && Math.abs(o.ts - 1) > 1e-9;
     if (p.I) ops.inversion++; if (p.R) ops.retrograde++; if (p.rot) ops.rotation++; if (tsNew) ops.timescale++;
     if (p.fill) ops.fill++; if (p.rep) ops.repeatedNote++; if (p.trunc) ops.truncation++; if (p.scale !== 1) ops.scale++; if (o.e) ops.edited++;
+    const plain = !o.elite && !p.trunc && p.scale === 1 && !p.rep && !o.e;
+    const kind = isReturn ? 'return' : o.elite ? 'top' : plain && !stated.has(o.root) ? 'statement' : 'second';
+    if (plain) stated.add(o.root);
+    bump(prof.kinds[kind], o);
+    const T = prof.transforms;
+    if (p.I) bump(T.inversion, o); if (p.R) bump(T.retrograde, o); if (p.rot) bump(T.rotation, o); if (p.fill) bump(T.fill, o); if (tsNew) bump(T.timescale, o);
+    if (p.trunc) bump(T.truncation, o); if (p.scale !== 1) bump(T.scale, o); if (p.rep) bump(T.repeatedNote, o); if (o.e) bump(T.edited, o);
   }
   // longest run of notes covered by forms (repeats included) inside one segment
   let longest = 0;
@@ -319,7 +338,8 @@ function cover(piece, roots, occLists) {
     let run = 0; for (const x of c) { run = x ? run + 1 : 0; if (run > longest) longest = run; }
   });
   const nEff = piece.N - repeatNotes;
-  return { score: credit / nEff, credit, nEff, repeatNotes, coverage: covered / nEff, covered, edited, eliteNotes, baseNotes, longest, forms: chosen.length, perRoot, ops, chosen };
+  prof.forms = chosen.filter(o => !o.repeat).length; prof.nEff = nEff;
+  return { profile: prof, score: credit / nEff, credit, nEff, repeatNotes, coverage: covered / nEff, covered, edited, eliteNotes, baseNotes, longest, forms: chosen.length, perRoot, ops, chosen };
 }
 
 // ---------- run ----------
@@ -351,7 +371,12 @@ function evalRoots(roots) { // roots: array -> {real, surrMean, excess}
   const res = pieces.map(p => cover(p, roots, roots.map((r, i) => matchRoot(r, p, i))));
   const sm = res.slice(1).reduce((a, r) => a + r.score, 0) / Math.max(1, surr.length);
   const sd = Math.sqrt(res.slice(1).reduce((a, r) => a + (r.score - sm) ** 2, 0) / Math.max(1, surr.length - 1));
-  return { real: res[0], surrMean: sm, surrSd: sd, excess: res[0].score - sm, surrCoverage: res.slice(1).reduce((a, r) => a + r.coverage, 0) / Math.max(1, surr.length) };
+  // rates per kind and per transform, for the piece and as a mean over the surrogates:
+  //   formShare = share of the non-repeat forms, noteRate = notes in such forms per note, creditRate = credit per note
+  const rates = P => { const out = {}; for (const grp of ['kinds', 'transforms']) { out[grp] = {}; for (const [k, b] of Object.entries(P[grp])) out[grp][k] = { formShare: P.forms ? b.forms / P.forms : 0, noteRate: b.notes / P.nEff, creditRate: b.credit / P.nEff }; } return out; };
+  const realRates = rates(res[0].profile), surrRates = res.slice(1).map(r => rates(r.profile)), meanRates = {};
+  for (const grp of ['kinds', 'transforms']) { meanRates[grp] = {}; for (const k of Object.keys(realRates[grp])) { meanRates[grp][k] = {}; for (const f of ['formShare', 'noteRate', 'creditRate']) meanRates[grp][k][f] = surrRates.length ? surrRates.reduce((a, r) => a + r[grp][k][f], 0) / surrRates.length : 0; } }
+  return { profile: { piece: realRates, surrogate: meanRates, pieceForms: res[0].profile.forms }, real: res[0], surrMean: sm, surrSd: sd, excess: res[0].score - sm, surrCoverage: res.slice(1).reduce((a, r) => a + r.coverage, 0) / Math.max(1, surr.length) };
 }
 const fmt = x => x.toFixed(3);
 const line = (r, ev) => `${r.label.padEnd(22)} score ${fmt(ev.real.score)}  surrogate ${fmt(ev.surrMean)}  excess ${fmt(ev.excess)}  coverage ${(100 * ev.real.coverage).toFixed(0)}% (surr ${(100 * ev.surrCoverage).toFixed(0)}%)  longest run ${ev.real.longest}`;
@@ -418,7 +443,7 @@ R.perRoot.forEach((p, i) => console.log(`   ${set[i].label}: ${p.forms} forms, $
 if (opt.out) {
   const slim = ev => ({ score: ev.real.score, surrogate: ev.surrMean, spread: ev.surrSd, excess: ev.excess, coverage: ev.real.coverage, longest: ev.real.longest });
   fs.writeFileSync(opt.out, JSON.stringify({ tool: 'root-first', version: VERSION, file, notes: real.N, options: opt, solo: solo.map(x => ({ root: x.r.steps, ...slim(x.ev) })), randomExcess: randomEx,
-    set: set.map(r => r.steps), setResult: { ...slim(cur), ops: R.ops, perRoot: R.perRoot,
+    set: set.map(r => r.steps), setResult: { ...slim(cur), profile: cur.profile, ops: R.ops, perRoot: R.perRoot,
       cover: R.chosen.map(o => ({ root: o.root, voice: real.segs[o.seg].voice, onset: real.segs[o.seg].onsets[o.start], notes: o.L, edits: o.e, ops: o.f.ops, timescale: o.ts, repeat: o.repeat })) } }, null, 1));
   console.log('\nwrote', opt.out);
 }

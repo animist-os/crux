@@ -90,6 +90,13 @@ A                      voice 2  -> [r | 2, 0, 2]
 - `_` means "each voice's output". A statement that contains `_` is applied to
   every voice after evaluation and adds no voice: `_ . [10]` transposes all
   voices by 10. Write `_ t`, not `_t`.
+- A global op runs once per voice, with `_` bound to that voice. `_.length`
+  is that voice's pip count. An assignment that uses `_` (or a name defined
+  with `_`) is deferred: it adds no voice and is worked out per voice when a
+  global op uses it: `starts = [0 -> _.length - 3]`, then `_ p starts`.
+- A voice is the value of its last line, and an assignment counts. Put
+  definitions above a voice's expression, not after it (warning
+  `assignment-after-output`).
 
 ### 1.5 Operators
 

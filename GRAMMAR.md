@@ -421,6 +421,9 @@ A                                     -> three-voice canon, entries at 0, 4, 8
    - Multiple global op statements compose in declaration order (first applied first, result feeds into next).
    - A section containing only global ops produces no output.
    - `_` can appear in any section, alongside regular statements.
+   - `_.length` is the number of pips in the voice the global op is working on. It can be used wherever a number can, including inside a mot: `_ p [0 -> _.length - 1]`.
+   - An assignment whose expression uses `_`, or a name defined that way, is **deferred**. It is bound without being evaluated, adds nothing to its voice, and is worked out again for each voice whenever a global op uses it. `:=` with `_` is deferred like `=`. Using a deferred name outside a global op is an error.
+   - A voice's output is the value of its last statement that is not a global op or a deferred assignment, and an ordinary assignment counts. Definitions written after a voice's expression therefore replace it. This gives a warning (`assignment-after-output`); put definitions above the voice's expression.
    - Note: `_` must be separated from postfix single-letter operators by a space (`_ t`, not `_t`) to avoid being parsed as an identifier.
    - Examples:
 ```text
@@ -459,6 +462,16 @@ R = [|, |/2, |/2]
 [3, 4, 5]
 !
 _ .j R
+
+// Per-voice values: a walking window, each window played 4 times
+window  = [0 -> 2]
+repeats = [0 -> 3] ^ 0
+starts  = [0 -> (_.length - 3) / 2] ^ 2    // deferred: uses _
+[0 -> 6]
+!
+[0 -> 10]
+!
+_ p (window * repeats * starts)
 ```
 
 ### Precedence summary
@@ -905,6 +918,7 @@ Crux {
 
   MemberAccess
     = ident "." ident  -- prop
+    | "_" "." memberProp  -- placeholder   // _.length, in a global op
 
   // Lexical: a seed name must touch its sigil
   seedSuffix

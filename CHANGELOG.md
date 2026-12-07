@@ -9,6 +9,23 @@ Bump the version for any change a host can notice: grammar, evaluation, the
 `golden.*` API, or directives. Patch for fixes, minor for additions, major for
 changes that can break existing programs or hosts.
 
+## 10.2.0 (2026-12-07)
+
+Per-voice values in global ops.
+
+- `_.length` is the number of pips in the voice a global op is working on.
+  Before, `_.length` parsed as `_ . length` (the cog dot with a mot named
+  `length`). No program in the library, `examples/` or `test/` used that.
+- An assignment whose expression uses `_`, or a name defined that way, is
+  deferred: bound with no evaluation, it adds nothing to its voice, and it is
+  worked out for each voice when a global op uses it. Before, such an
+  assignment was an error.
+- New warning `assignment-after-output`: an ordinary assignment after a
+  voice's expression becomes the voice's output, and the expression is not
+  played. Behaviour is unchanged; only the warning is new.
+
+No program in the library changes its output.
+
 ## 10.1.0 (2026-12-07)
 
 Postfix repeat takes a name: `n = 4` then `X : n` repeats `X` four times. The

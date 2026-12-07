@@ -110,7 +110,7 @@ export const g = ohm.grammar(String.raw`
       | PriExpr
 
   PriExpr
-      = globalPlaceholder             -- globalPlaceholder
+      = globalPlaceholder ~("." memberProp)  -- globalPlaceholder
       | AtTarget                     -- atTarget
       | Pip                          -- pipAsMot
       | ident                          -- ref
@@ -323,8 +323,10 @@ export const g = ohm.grammar(String.raw`
       | MemberAccess  -- member
       | ident   -- ref
 
+    // _.length is the length of the voice a global op is working on.
     MemberAccess
       = ident "." memberProp  -- prop
+      | "_" "." memberProp    -- placeholder
 
     // Only known properties, so x . y stays a tile-add of two mots.
     memberProp = "length" ~(letter | digit | "_")

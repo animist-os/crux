@@ -1,7 +1,7 @@
 // Crux - Musical Motif DSL
 // Bundled Distribution
-// Version:   10.1.0 (source db8fafc82b57)
-// Generated: 2026-12-07T18:46:13.409Z
+// Version:   10.2.0 (source b551e26a37af)
+// Generated: 2026-12-07T20:44:55.242Z
 //
 // NOTE: This bundle requires ohm-js as a peer dependency
 
@@ -122,7 +122,7 @@ const g = ohm.grammar(String.raw`
       | PriExpr
 
   PriExpr
-      = globalPlaceholder             -- globalPlaceholder
+      = globalPlaceholder ~("." memberProp)  -- globalPlaceholder
       | AtTarget                     -- atTarget
       | Pip                          -- pipAsMot
       | ident                          -- ref
@@ -335,8 +335,10 @@ const g = ohm.grammar(String.raw`
       | MemberAccess  -- member
       | ident   -- ref
 
+    // _.length is the length of the voice a global op is working on.
     MemberAccess
       = ident "." memberProp  -- prop
+      | "_" "." memberProp    -- placeholder
 
     // Only known properties, so x . y stays a tile-add of two mots.
     memberProp = "length" ~(letter | digit | "_")
@@ -497,6 +499,74 @@ const RESERVED_OPERATOR_NAMES = {
 // Warnings found by the parse in progress. parseInternal resets it.
 let _parseWarnings = [];
 
+// The env key a global op binds to the voice it is working on (_).
+const GLOBAL_PLACEHOLDER_KEY = '__globalPlaceholder__';
+
+// Names whose assignments are deferred, in the parse in progress (reset by
+// parseWithWarnings). A name is deferred when its expression uses _, or uses a
+// name that is deferred: wl = _.length, then n = wl - 1.
+let _deferredNames = new Set();
+
+// True if the AST names one of `names` (as a Ref, a NumRef or name.length).
+function usesAnyName(ast, names) {
+  if (names.size === 0) return false;
+  const seen = new Set();
+  const walk = node => {
+    if (!node || typeof node !== 'object' || seen.has(node)) return false;
+    seen.add(node);
+    if ((node instanceof Ref || node instanceof NumRef) && names.has(node.name)) return true;
+    if (node instanceof MemberAccess && names.has(node.objName)) return true;
+    if (Array.isArray(node)) return node.some(walk);
+    if (node instanceof Map || node instanceof Set) return false;
+    for (const k of Object.keys(node)) if (walk(node[k])) return true;
+    return false;
+  };
+  return walk(ast);
+}
+
+// Parse an assignment's expression and report whether it is deferred: it uses
+// _, or a deferred name. Records the name as deferred or not.
+function parseNotingPlaceholder(expr, name) {
+  const outer = _hasGlobalPlaceholder;
+  _hasGlobalPlaceholder = false;
+  const parsed = expr.parse();
+  const usesPlaceholder = _hasGlobalPlaceholder || usesAnyName(parsed, _deferredNames);
+  _hasGlobalPlaceholder = outer;
+  if (usesPlaceholder) _deferredNames.add(name);
+  else _deferredNames.delete(name);
+  return { parsed, usesPlaceholder };
+}
+
+// A section's output is the value of its last statement that is not a global
+// op (an assignment counts). Warn when that statement is an assignment that
+// follows an expression in the same section: the expression was probably meant
+// to be the output. Deferred assignments (those using _) add nothing and are
+// skipped.
+function noteAssignmentAfterOutput(stmtNodes, stmts) {
+  let lastIdx = -1;
+  for (let i = stmts.length - 1; i >= 0; i--) {
+    const st = stmts[i];
+    if (st instanceof GlobalOpStmt) continue;
+    if (st instanceof MacroAssign && st.deferred) continue;
+    lastIdx = i;
+    break;
+  }
+  if (lastIdx < 0) return;
+  const last = stmts[lastIdx];
+  if (!(last instanceof EvalAssign || last instanceof MacroAssign)) return;
+  for (let i = 0; i < lastIdx; i++) {
+    const st = stmts[i];
+    if (st instanceof GlobalOpStmt || st instanceof EvalAssign || st instanceof MacroAssign) continue;
+    _parseWarnings.push({
+      kind: 'assignment-after-output',
+      name: last.name,
+      position: stmtNodes[lastIdx].source.startIdx,
+      message: `This voice plays the value of "${last.name}", because a voice is the value of its last line. The expression on an earlier line of the voice is not played. Move the definitions above it.`,
+    });
+    return;
+  }
+}
+
 function noteReservedName(nameNode) {
   const name = nameNode.sourceString;
   if (!Object.prototype.hasOwnProperty.call(RESERVED_OPERATOR_NAMES, name)) return;
@@ -552,22 +622,32 @@ const s = g.createSemantics().addOperation('parse', {
   },
 
   Section(_leadingNls, stmts) {
-    return stmts.parse();
+    const parsed = stmts.parse();
+    noteAssignmentAfterOutput(stmts.asIteration().children, parsed);
+    return parsed;
   },
 
+  // An assignment whose expression uses _ depends on the voice a global op is
+  // working on. It is deferred: bound with no evaluation, it adds nothing to
+  // its section, and it is worked out each time a global op uses it. := with
+  // _ is deferred the same way as =.
   EvalAssignStmt(name, _colonEquals, expr) {
     noteReservedName(name);
-    return new EvalAssign(name.sourceString, expr.parse());
+    const { parsed, usesPlaceholder } = parseNotingPlaceholder(expr, name.sourceString);
+    if (usesPlaceholder) return new MacroAssign(name.sourceString, parsed, true, true);
+    return new EvalAssign(name.sourceString, parsed);
   },
 
   MacroAssignStmt(name, _equals, expr) {
     noteReservedName(name);
-    return new MacroAssign(name.sourceString, expr.parse());
+    const { parsed, usesPlaceholder } = parseNotingPlaceholder(expr, name.sourceString);
+    return new MacroAssign(name.sourceString, parsed, true, usesPlaceholder);
   },
 
   UnlockedAssignStmt(name, _equals, expr) {
     noteReservedName(name);
-    return new MacroAssign(name.sourceString, expr.parse(), false);
+    const { parsed, usesPlaceholder } = parseNotingPlaceholder(expr, name.sourceString);
+    return new MacroAssign(name.sourceString, parsed, false, usesPlaceholder);
   },
 
   ExprStmt(expr) {
@@ -1150,6 +1230,11 @@ const s = g.createSemantics().addOperation('parse', {
 
   MemberAccess_prop(obj, _dot, prop) {
     return new MemberAccess(obj.sourceString, prop.sourceString);
+  },
+
+  MemberAccess_placeholder(_underscore, _dot, prop) {
+    _hasGlobalPlaceholder = true;
+    return new MemberAccess(GLOBAL_PLACEHOLDER_KEY, prop.sourceString, '_');
   },
 
   // Parenthesized arithmetic expression
@@ -1756,6 +1841,10 @@ function getFinalRootAstAndEnv(prog, seedEnv) {
   for (const stmts of prog.sections) {
     for (const stmt of stmts) {
       if (stmt instanceof GlobalOpStmt) continue;
+      if (stmt instanceof MacroAssign && stmt.deferred) {
+        env.set(stmt.name, stmt.expr);
+        continue;
+      }
       last = stmt;
       if (stmt instanceof EvalAssign || stmt instanceof MacroAssign) {
         env.set(stmt.name, stmt.expr);
@@ -1797,6 +1886,7 @@ class Prog {
           globalOps.push(result);
           continue;
         }
+        if (result === DEFERRED_ASSIGN) continue;
         lastValue = result;
         hasNonGlobalStmt = true;
       }
@@ -1889,10 +1979,13 @@ class EvalAssign {
 // the current context. A locked name makes the same choices at every use in a
 // run (see enterLock).
 class MacroAssign {
-  constructor(name, expr, locked = true) {
+  constructor(name, expr, locked = true, deferred = false) {
     this.name = name;
     this.expr = expr;
     this.locked = locked;
+    // deferred: the expression uses _, so it has a value only inside a global
+    // op. Bound with no evaluation; the statement adds nothing to its section.
+    this.deferred = deferred;
   }
 
   eval(env) {
@@ -1905,6 +1998,7 @@ class MacroAssign {
       : null;
     const binding = new MacroBinding(this.expr, this.locked, self, this.name);
     env.set(this.name, binding);
+    if (this.deferred) return DEFERRED_ASSIGN;
     // Evaluate once to return the "preview" value, but don't store that.
     // For a locked name this is the first use: it makes the record.
     return withLock(binding, () => this.expr.eval(binding.envFor(env)));
@@ -1985,8 +2079,8 @@ function macroBindingOf(ast, env) {
 
 class GlobalPlaceholder {
   eval(env) {
-    if (env.has('__globalPlaceholder__')) {
-      return env.get('__globalPlaceholder__');
+    if (env.has(GLOBAL_PLACEHOLDER_KEY)) {
+      return env.get(GLOBAL_PLACEHOLDER_KEY);
     }
     throw new Error('_ placeholder used outside of a global operation');
   }
@@ -2000,6 +2094,10 @@ class GlobalOpStmt {
     return new GlobalOpMarker(this.expr);
   }
 }
+
+// What a deferred assignment (one that uses _) returns: it adds nothing to its
+// section.
+const DEFERRED_ASSIGN = Object.freeze({ deferredAssign: true });
 
 class GlobalOpMarker {
   constructor(expr) {
@@ -3118,13 +3216,17 @@ function arithUsesName(node) {
 }
 
 class MemberAccess {
-  constructor(objName, propName) {
+  constructor(objName, propName, displayName = null) {
     this.objName = objName;
     this.propName = propName;
+    this.displayName = displayName || objName; // '_' for _.length
   }
 
   eval(env) {
     if (!env.has(this.objName)) {
+      if (this.objName === GLOBAL_PLACEHOLDER_KEY) {
+        throw new Error('_.length used outside of a global operation');
+      }
       throw new Error('undeclared identifier: ' + this.objName);
     }
     let obj = env.get(this.objName);
@@ -3141,7 +3243,7 @@ class MemberAccess {
         const evaluated = obj.eval(env);
         return evaluated.values.length;
       }
-      throw new Error(`Property 'length' not supported on ${this.objName}`);
+      throw new Error(`Property 'length' not supported on ${this.displayName}`);
     }
 
     throw new Error(`Unknown property: ${this.propName}`);
@@ -4542,6 +4644,7 @@ function parseInternal(input, preprocess = true) {
 // 1-based.
 function parseWithWarnings(matchResult, input, positionMap) {
   _parseWarnings = [];
+  _deferredNames = new Set();
   let ast;
   let found;
   try {
@@ -4861,9 +4964,9 @@ golden.findAllPipsWithPositions = function(source) {
 
 
 // === Version (stamped by crux/build.js from crux/package.json) ===
-golden.cruxVersion = "10.1.0";
-golden.cruxBuiltAt = "2026-12-07T18:46:13.409Z";
-golden.cruxSourceHash = "db8fafc82b57";
+golden.cruxVersion = "10.2.0";
+golden.cruxBuiltAt = "2026-12-07T20:44:55.242Z";
+golden.cruxSourceHash = "b551e26a37af";
 
 // === Decomposition Engine ===
 // Crux Decomposition Engine

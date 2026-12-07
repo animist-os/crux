@@ -2269,3 +2269,37 @@ test('walking window with repetition, written with p', () => {
   ].join('\n');
   assert.equal(evalToString(src), '[0, 1, 2, 0, 1, 2, 2, 3, 4, 2, 3, 4, 4, 5, 6, 4, 5, 6]');
 });
+
+test('_.length is the length of the voice a global op works on', () => {
+  const r = golden.crux_interp('[0, 1, 2]\n!\n[5, 6, 7, 8]\n[_.length] \\ 0');
+  assert.deepEqual(r.sections.map(s => s.values.map(p => p.step)), [[3], [4]]);
+  assert.equal(evalToString('[0, 1, 2]\n_ p [0 -> _.length - 1]'), '[0, 1, 2]');
+});
+
+test('_ . name is still the cog dot when the name is not length', () => {
+  assert.equal(evalToString('ten = [10]\n[1, 2]\n_ . ten'), '[11, 12]');
+});
+
+test('an assignment that uses _ is deferred and worked out per voice', () => {
+  const src = '[0, 1, 2]\n!\nn = _.length\nless = [n - 1]\n[5, 6, 7, 8]\n_ : less';
+  const r = golden.crux_interp(src);
+  assert.deepEqual(r.sections.map(s => s.values.length), [6, 12]);
+  assert.deepEqual(r.warnings, []);
+  // := with _ is deferred the same way
+  const r2 = golden.crux_interp('[1, 2]\nw := _.length\n_ : w');
+  assert.equal(r2.sections[0].values.length, 4);
+});
+
+test('a deferred name outside a global op gives a clear error', () => {
+  assert.throws(() => evalToString('n = _.length\n[1] : n'), /outside of a global operation/);
+});
+
+test('warning: an assignment after a voice expression becomes the voice', () => {
+  const w = golden.CruxWarnings('[5, 6]\nn = 3');
+  assert.equal(w.length, 1);
+  assert.equal(w[0].kind, 'assignment-after-output');
+  assert.equal(w[0].line, 2);
+  assert.deepEqual(golden.CruxWarnings('n = 3\n[5, 6]'), []);
+  assert.deepEqual(golden.CruxWarnings('A = [1]'), []);
+  assert.deepEqual(golden.CruxWarnings('[5, 6]\nn = _.length\n_ : n'), []);
+});

@@ -171,23 +171,23 @@ Facts worth remembering:
 
 ### 1.6 Directives
 
-A line `// #name value` is a directive. The parser treats it as a comment and
-returns it beside the result. Any name is allowed. The host decides what it
-means.
+A line `// #name value` is a comment to Crux. The language does not read it.
 
-- If the value has two or more tokens and the last is a positive integer, the
-  directive is scoped to that sampler: `// #preset Marimba 2`.
-- `// #target SECTION SAMPLER` routes a section to a sampler.
-- The last directive of a name wins.
-- The fold view reads two global directives: `// #theme A B` (the themes of
-  stops 6 to 8) and `// #core` (the focus levels, stops 9 and on). Both take
-  definition names. `// #core nug` (names, no `/`) names the core, and the
-  fold derives the levels before it (1.8, derived ladder). With a `/` the
-  levels are as written and the last is the core: `// #core a nugb / nug`.
-  `// #core / nug` is the core alone.
-  By the rule above, a list whose last token is a positive integer is scoped
-  to a sampler, and the fold does not see it. Definition names start with a
-  letter, so this does not happen with names and `/` only.
+Directives are a convention of the hosts. They are not part of Crux. The hosts
+today are Golden and Wad, and the convention is still changing. The current
+forms, with examples, are in the disrupterbox repo:
+`modules/golden/crux_directives.js` and its tests,
+`modules/golden/crux_directives.test.js`. Ask Andy about anything they do not
+cover.
+
+Before 11.0.0 the interpreter returned `directives`, `routing` and `samplers`
+from these lines. It does not now. A host reads the lines itself. To tell
+which section a line is in, it uses `section_ranges` (1.7).
+
+The fold (1.8) does not read comments either. Its themes and core are the
+options `themes` and `core`. Golden reads them from `// #theme A B` and
+`// #core a nugb / nug` and passes them. In 1.8, "`#core`" means the core
+given this way.
 
 ### 1.7 Calling the interpreter
 
@@ -198,9 +198,17 @@ const result = golden.crux_interp(source);
 
 `result.sections[i].values` is the list of pips of voice i. Each pip has
 `step`, `timeScale`, `tag` (`'r'` for a rest, else null), `diad` (extra steps
-or null) and `sourcePos`. The result also has `directives` (name to string),
-`routing` (section to sampler, default N to N) and `samplers`. A syntax error
-throws with "Line L, col C".
+or null) and `sourcePos`. A syntax error throws with "Line L, col C".
+
+The result also has `section_ranges`, one entry per section of the source, in
+order: `{ start, end, line_start, line_end, voice }`. `start` and `end` are
+character offsets into the source as given (end exclusive). Section 1 starts
+at 0. Each later section starts at its `!`, so a comment line after a `!` is
+in the next section and one before it is in the section it follows. A `!` in
+a comment starts no section. Lines are 1-based. `voice` is the 1-based index
+of the section in `sections`, or null for a section that plays nothing (for
+example one of global ops only). `golden.CruxSectionRanges(source)` gives the
+same ranges without a run. These are new in 11.0.0.
 
 In ES modules: `import './src/index.js'` then `globalThis.golden.crux_interp`.
 
@@ -340,9 +348,11 @@ the innermost definition outside that operator.
 Stops 6 to 8 (`src/fold/thematic.js`) find what the program does not state.
 They are analysis, and their rules will change.
 
-`golden.crux_program_tiers(source)` (`src/fold/tiers.js`, since 8.2.0)
-divides the notes between the core, the levels and the rest of `// #core`,
-as written. It gives `via` (through a core name), `own` (written by a core
+`golden.crux_program_tiers(source, { core })` (`src/fold/tiers.js`, since
+8.2.0) divides the notes between the core, the levels and the rest of the
+core text `core` (the value of `// #core`), as written. Without `core` it
+returns null.
+`golden.crux_program_metrics(source, { core })` takes the core the same way. It gives `via` (through a core name), `own` (written by a core
 name), `levelVia` (through a level, not the core), `levelAll` (through a
 level), `rest`, and `restRoots` and `restCounts`. Every host reports these
 numbers, so they agree. Unlike the fold, it derives no levels.
@@ -356,8 +366,8 @@ They work at the theme level, not on the innermost definitions of stop 5:
   small cells is one shape. A definition that is used freely (a turn that is
   in many themes) stays a shape by itself, and so does a shape under an
   operator that makes a sequence of it (`D * [4, 2, 0]`).
-- `// #theme subject CS` in the program picks the themes by hand. So does the
-  option `themes: ['subject', 'CS']`. The outermost named definition that a
+- The option `themes: ['subject', 'CS']` picks the themes by hand. Golden
+  reads it from `// #theme subject CS`. The outermost named definition that a
   note passed through owns it.
 - Each note has `theme`, the id of its shape at this level.
 
@@ -384,10 +394,10 @@ They work at the theme level, not on the innermost definitions of stop 5:
 
 After stop 8 there is one stop for each focus level of `// #core` (stops 9
 and on): the levels as written, or the core and the levels derived from it.
-Without `#core` there is one stop, 9, cells. The option `core` of
-`crux_fold` wins over the directive: a string is read as the directive, an
-array of names is the core and derives (as a value with no `/`), an array of
-arrays is as written, and `[]` turns the directive off. The option
+Without `#core` there is one stop, 9, cells. The levels come from the option
+`core` of `crux_fold` only: a string is read as a `#core` value is written,
+an array of names is the core and derives (as a value with no `/`), an array
+of arrays is as written, and `[]` or no option gives no level. The option
 `maxLevels` (default 4) is the most derived levels before the core. The model has `9 + levels`
 stops with `#core`, and 10 without.
 
@@ -607,6 +617,9 @@ and reused. Inflection is applied afterwards, like the tonic.
 |---|---|
 | `modules/golden/golden_crux.js` | `golden.RenderMotToNotes`: pips to notes |
 | `modules/golden/golden_crux_ui.js` | The Crux panel: editor, directives, sections, playback |
+| `modules/golden/crux_directives.js` | The directive reader Golden and Wad share (`golden.CruxDirectives`): `#voice`, `#instrument`, old forms, the converter |
+| `modules/golden/golden_crux_voices.js` | Voices and their targets: claim or spawn, settings, ready before play (`golden.CruxVoices`) |
+| `modules/golden/golden_cruxer.js` | `CruxerPanel`, a playback panel with perturb and a new run each loop |
 | `modules/golden/golden_crux_keylane.js` | Key lane logic (`golden.CruxKeyLane`) |
 | `modules/golden/golden_crux_library.js`, `golden_crux_programs_server.js`, `golden_crux_programs_store.js` | The Crux program library: the `crux_programs` table on unet.run, edited in the Crux panel (see `docs/plans/crux-programs-db.md`) |
 | `modules/golden/golden_crux_global.js` | Shared globals `golden.MomentaryTonic` and `golden.METRIC_STRONG_BEATS` |
@@ -626,32 +639,53 @@ and reused. Inflection is applied afterwards, like the tonic.
   (`golden.CruxKeyLane.halfStep`). Other fractional steps round to the nearest
   integer.
 - Tag `r` is a rest. Tag `x` omits the pip without advancing time.
-- Section 1 plays the panel's instrument target. Section N plays `Sampler-N`
-  unless a `#target` line says otherwise.
+- A voice is a section that plays (`section_ranges[i].voice`). Voice 1 plays
+  the panel's instrument target. Voice N > 1 plays a Sampler of its own,
+  claimed or spawned. `// #voice N TARGET [PRESET] [name value]...` changes
+  that: TARGET is a species (`Sampler`, `FM`, `PolySynth`, `Chaos`, `Mini`,
+  ...; claimed or spawned) or the name of a target (`FM-1`; two voices can
+  share one). An unknown name is an error on the line and the voice is
+  silent. `// #instrument SPECIES [PRESET]` sets what the voices with no
+  `#voice` line get.
+- Each panel also has a default instrument for those voices: a species and
+  a preset, chosen from the small square beside its target chip and saved
+  with the panel. The order is: `#instrument` in the program, the panel's
+  default, `#instrument` in `crux_defaults.crux` (with `// #useDefaults`),
+  then a Sampler. A program that must sound the same in any panel should
+  write its own `#instrument` or `#voice` lines.
+- Claim or spawn: a voice keeps the instrument it had at the last run. Else it
+  takes a free one of the species (no other Crux voice holds it, no keyboard,
+  picker or Gattling points at it), or a new one is made. Playback waits for a
+  new instrument or preset to load, at most 8 seconds. When the program has
+  fewer voices, the instruments stay and are free again.
+- `CruxerPanel` plays voices in the same way, with the same code. On a
+  Cruxer, claiming, spawning and settings happen on Execute only. A perturb,
+  a new run each loop or a pip offset builds new notes on the targets of the
+  last Execute.
 - Directives the panel reads: `bpm`, `quanta`, `pitchRegime`, `tonic`,
   `tuning`, `loop`, `swing`, `seed`, `minVel`, `maxVel`, `minDur`,
-  `metricPattern`, `eval`, `keyLane`, and per
-  section or sampler: `preset`, `octave`, `transposition`, `volume`, `reverb`,
-  `delay`, `delay2`, `filterVerb` (also written `filtVerb`), `target`.
+  `metricPattern`, `eval`, `keyLane`, `voice`, `instrument`, and per section
+  (for the voice of that section): `preset`, `octave`, `transposition`,
+  `volume`, `reverb`, `delay`, `delay2`, `filterVerb` (also written
+  `filtVerb`). A `#voice` line wins over a section line. A setting that the
+  instrument does not have is a warning.
 - `// #noviz` (no value, on a line of its own) sets Golden's ambient
-  visualization to `Absolutely None`. Golden finds it in the source text; it
-  is not in `result.directives`, which needs a value.
-- `preset`, `octave`, `reverb`, `delay`, `delay2` and `filterVerb`
-  (`filtVerb`) also take a comma-separated list, one value per sampler in
-  order: `// #octave -1, 0, 1` is `#octave -1 1`,
-  `#octave 0 2`, `#octave 1 3`. An empty entry (`0.2, , 0.8`) leaves that
-  sampler alone. A sampler-scoped line for the same name wins over the list.
+  visualization to `Absolutely None`. Golden finds it in the source text.
+- Old forms have no effect and are errors on their lines: `// #target`, comma
+  lists of the sound settings (`// #octave -1, 0, 1`) and lines that end in a
+  sampler number (`// #octave -1 2`). The menu entry "convert directives to
+  #voice" rewrites them as `#voice` lines. On a Cruxer, a "convert directives"
+  button shows while the program has old forms.
 - `// #looper a.wav, b.wav` loads one file per looper panel in order (Looper-1,
   Looper-2, ...). `// #looperVolume 1.2, 0.8` sets their volumes (the panel's
   post gain). One value needs no comma. An empty entry leaves that looper
   alone. A file loads only when it differs from the looper's file. A missing
-  looper is spawned when its entry names a file. These lines do not turn on
-  polyphonic mode. The panel applies them; `CruxerPanel` does not.
+  looper is spawned when its entry names a file. A looper list is not an old
+  form. The panel applies them; `CruxerPanel` does not.
 - The menu entry "insert directives" adds `#bpm` when the tempo is not 120,
-  `#preset`, `#octave`, `#volume`, `#reverb`, `#delay`, `#delay2` and
-  `#filtVerb` for the sampler panels, and `#looper` and `#looperVolume` for the looper
-  panels that have a file, to the end of the code
-  (`golden.CruxEnvironmentDirectiveLines`).
+  a `#voice` line for each voice (its target by name, its preset and
+  settings), and `#looper` and `#looperVolume` for the looper panels that
+  have a file, to the end of the code (`golden.CruxEnvironmentDirectiveLines`).
 - `// #loop 20m` sets the loop length in bars of the transport's meter. In
   4/4, a piece of 80 quarter notes with `#quanta 4n` needs `#loop 20m`.
 - A new Doh module, or a new dependency on one, needs a Doh server restart
@@ -744,13 +778,14 @@ Wad is a native DAW. The facts below are from its `DESIGN.md` and
   1 is the `#quanta` value (default `8n`). Regimes are a port of Golden's
   (`Regime.swift`). Base pitch 48, `#tonic` mod 12. Steps of exactly one half
   round down. `r` rests, `x` omits, diads sound together.
-- **Sections and tracks.** Section k renders to the k-th track from voice 1's,
-  or to track T with `// #target k T`. In `// #octave -1 2` the last number is
-  the section number.
-- **Directives used:** `quanta`, `pitchRegime`, `tonic`, `octave`,
-  `transposition`, `minVel`, `maxVel`, `seed`, `target`. **Ignored:** `bpm`,
-  `swing`, `loop`, `eval` and sampler directives. Tempo and meter come from the
-  project.
+- **Sections and tracks.** Section k renders to its own track, the k-th track
+  from voice 1's. Wad does not route sections to other tracks.
+- **Directives used:** `quanta`, `pitchRegime`, `tonic`, `minVel`, `maxVel`,
+  `seed`, and per section only `octave` and `transposition`. **Ignored:**
+  `bpm`, `swing`, `loop`, `eval` and the other sound directives. Tempo and
+  meter come from the project. Wad still runs the Crux 10 bundle; when it
+  takes Crux 11 it reads these through `crux_directives.js` (`#voice N`
+  settings `octave` and `transposition`).
 - **Project key.** With Follow Project Key on, each note takes the project's
   key at its start, and `#pitchRegime` and `#tonic` are ignored. Wad's key
   changes are stored by bar.

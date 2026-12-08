@@ -1,7 +1,7 @@
 // Crux - Musical Motif DSL
 // Bundled Distribution
-// Version:   10.2.0 (source b551e26a37af)
-// Generated: 2026-12-07T20:44:55.242Z
+// Version:   11.0.0 (source 167b5cc3ea51)
+// Generated: 2026-12-08T20:30:08.752Z
 //
 // NOTE: This bundle requires ohm-js as a peer dependency
 
@@ -557,11 +557,13 @@ function noteAssignmentAfterOutput(stmtNodes, stmts) {
   for (let i = 0; i < lastIdx; i++) {
     const st = stmts[i];
     if (st instanceof GlobalOpStmt || st instanceof EvalAssign || st instanceof MacroAssign) continue;
+    const exprPos = stmtNodes[i].source.startIdx;
     _parseWarnings.push({
       kind: 'assignment-after-output',
       name: last.name,
       position: stmtNodes[lastIdx].source.startIdx,
-      message: `This voice plays the value of "${last.name}", because a voice is the value of its last line. The expression on an earlier line of the voice is not played. Move the definitions above it.`,
+      exprPosition: exprPos,
+      message: `"${last.name}" is defined after this voice's expression, so the voice plays "${last.name}" instead. A voice plays its last line, and a definition counts as a line. Move the definitions above the voice.`,
     });
     return;
   }
@@ -586,16 +588,23 @@ const s = g.createSemantics().addOperation('parse', {
   Prog_withContent(_leadingNls, firstSection, rests, _trailingNls) {
     const sections = [firstSection.parse()];
     const offsets = [0];
+    // Where each section after the first starts: the position of its "!", in
+    // the parsed text. parseWithWarnings maps them to the original source.
+    const starts = [0];
     for (const r of rests.children) {
-      const { offset, stmts } = r.parse();
+      const { offset, stmts, start } = r.parse();
       sections.push(stmts);
       offsets.push(offset);
+      starts.push(start);
     }
-    return new Prog(sections, offsets);
+    const prog = new Prog(sections, offsets);
+    prog.sectionStarts = starts;
+    return prog;
   },
 
   ProgRest(sep, section) {
-    return { offset: sep.parse(), stmts: section.parse() };
+    // sep.child(1) is the "!" of the separator.
+    return { offset: sep.parse(), stmts: section.parse(), start: sep.child(1).source.startIdx };
   },
 
   SectionSep(_pre, _bang, offsetOpt, _post) {
@@ -4658,7 +4667,48 @@ function parseWithWarnings(matchResult, input, positionMap) {
     const before = String(input).slice(0, position).split('\n');
     return { ...w, position, line: before.length, column: before[before.length - 1].length + 1 };
   });
+  ast.sectionRanges = sectionRanges(ast, String(input), positionMap);
   return ast;
+}
+
+// The place of each section in the source, from the parse. One entry per
+// section, in order: { start, end, line_start, line_end, voice }.
+//   start, end   character offsets into the source as given (end exclusive).
+//                Section 1 starts at 0. Each later section starts at its "!",
+//                so the "!" and its offset belong to the section they begin.
+//                A section ends where the next one starts; the last ends at
+//                the end of the source. The ranges cover the source with no
+//                gap and no overlap.
+//   line_start, line_end
+//                1-based lines of the first and last character (a line ends
+//                at "\n"). A line that holds code and a "!" is in two
+//                sections.
+//   voice        the 1-based index of the section in the result's sections,
+//                or null for a section that plays nothing (only definitions
+//                that use _, global ops, or nothing at all).
+// A comment is not a statement, so a "!" in a comment starts no section. A
+// comment line between the last statement of a section and the next "!" is in
+// the earlier section; one after the "!" is in the later section.
+function sectionRanges(prog, input, positionMap) {
+  if (!prog || !Array.isArray(prog.sections) || prog.sections.length === 0) return [];
+  const starts = (prog.sectionStarts || [0]).map((p, i) => {
+    if (i === 0) return 0;
+    return positionMap ? (positionMap[p] ?? p) : p;
+  });
+  const lineAt = pos => {
+    let line = 1;
+    for (let i = input.indexOf('\n'); i !== -1 && i < pos; i = input.indexOf('\n', i + 1)) line++;
+    return line;
+  };
+  let voice = 0;
+  return prog.sections.map((stmts, i) => {
+    const start = starts[i];
+    const end = i + 1 < starts.length ? starts[i + 1] : input.length;
+    const plays = stmts.some(st => !(st instanceof GlobalOpStmt) && !(st instanceof MacroAssign && st.deferred));
+    const line_start = lineAt(start);
+    const line_end = end > start ? lineAt(end - 1) : line_start;
+    return { start, end, line_start, line_end, voice: plays ? ++voice : null };
+  });
 }
 
 // Parse raw source with semicolon support - preserves source positions for utility functions.
@@ -4686,84 +4736,13 @@ golden.CruxWarnings = function (input) {
   }
 };
 
-// Extract `// #name value...` directives from source.
-//
-// Each directive is a comment line of the form `// #name value-tokens...` where
-// value-tokens are whitespace-separated. If two or more tokens are present and
-// the LAST token is a positive integer, the line is treated as sampler-scoped:
-// the trailing integer is the sampler index, and the remaining tokens (joined
-// with spaces) are the value. Otherwise the directive is global with the full
-// token sequence as its value.
-//
-// Three directive names get structural treatment:
-//   #target SECTION SAMPLER   - routes section SECTION to Sampler-SAMPLER
-//   #preset NAME SAMPLER      - preset for Sampler-SAMPLER (same shape, no special handling beyond sampler scoping)
-//   #octave VALUE SAMPLER     - octave offset for Sampler-SAMPLER (same)
-//
-// Out-of-range section indices on #target are recorded verbatim (no error).
-// Duplicate directives are last-wins. Unknown directive names follow the same
-// sampler-scoping rule and live alongside the known ones in the result.
-//
-// Returns { routing, samplers, directives } where:
-//   routing    = { sectionIndex: samplerIndex }  (1-based, from #target)
-//   samplers   = { samplerIndex: { name: value, ... } }  (sampler-scoped)
-//   directives = { name: value }  (global, sampler-less)
-function extractDirectives(source) {
-  const routing = {};
-  const samplers = {};
-  const directives = {};
-  if (typeof source !== 'string') return { routing, samplers, directives };
-
-  // Match a directive line: optional leading whitespace, //, optional space,
-  // #, word name, whitespace, value (lazy up to optional trailing comment or
-  // end of line).
-  const pattern = /^\s*\/\/\s*#(\w+)\s+(.+?)\s*$/;
-
-  for (const line of source.split('\n')) {
-    const m = line.match(pattern);
-    if (!m) continue;
-    const name = m[1];
-    const rest = m[2];
-    const tokens = rest.split(/\s+/).filter(t => t.length > 0);
-    if (tokens.length === 0) continue;
-
-    // Decide whether this is sampler-scoped (2+ tokens, trailing positive int).
-    let samplerIdx = null;
-    let valueTokens = tokens;
-    if (tokens.length >= 2) {
-      const last = tokens[tokens.length - 1];
-      if (/^[1-9]\d*$/.test(last)) {
-        samplerIdx = Number(last);
-        valueTokens = tokens.slice(0, -1);
-      }
-    }
-    const value = valueTokens.join(' ');
-
-    if (name === 'target' && samplerIdx !== null) {
-      // #target SECTION SAMPLER - value is the section index.
-      const sectionIdx = Number(value);
-      if (Number.isFinite(sectionIdx) && Number.isInteger(sectionIdx) && sectionIdx >= 1) {
-        routing[sectionIdx] = samplerIdx;
-      }
-      // Out-of-range or non-integer section: silently ignored (no-error policy).
-      continue;
-    }
-
-    if (samplerIdx !== null) {
-      if (!samplers[samplerIdx]) samplers[samplerIdx] = {};
-      samplers[samplerIdx][name] = value;
-    } else {
-      directives[name] = value;
-    }
-  }
-
-  return { routing, samplers, directives };
-}
-
-golden.CruxExtractDirectives = extractDirectives;
-// Stable alias — see modules/golden/crux.js for rationale (legacy
-// CruxExtractDirectives override-safety).
-golden.CruxExtractDirectivesPoly = extractDirectives;
+// The place of each section in the source, without running the program:
+// prog.sectionRanges, as crux_interp returns it in section_ranges. Throws when
+// the source does not parse. Hosts read their comment directives before a run
+// and use this to tell which section a line is in.
+golden.CruxSectionRanges = function (input) {
+  return parse(input).sectionRanges;
+};
 
 golden.crux_interp = function (input, seedEnv) {
   const prog = parse(input);
@@ -4775,15 +4754,10 @@ golden.crux_interp = function (input, seedEnv) {
   // warnings: problems that do not stop the run, such as an assignment to a
   // reserved operator letter. Each is { kind, name, message, position, line, column }.
   value.warnings = prog.warnings || [];
-  const { routing, samplers, directives } = extractDirectives(input);
-
-  // Fill in default routing for any section without an explicit #target.
-  // Sections are 1-based externally to match the Sampler-N naming scheme.
-  for (let i = 1; i <= value.sections.length; i++) {
-    if (!(i in routing)) routing[i] = i;
-  }
-
-  return { ...value, routing, samplers, directives };
+  // section_ranges: where each section is in the source (see sectionRanges).
+  // Comments, directive lines among them, are not read: a host reads them
+  // itself.
+  return { ...value, section_ranges: prog.sectionRanges || [] };
 }
 
 // Parse and evaluate a source for its bindings only, and return the populated
@@ -4964,9 +4938,9 @@ golden.findAllPipsWithPositions = function(source) {
 
 
 // === Version (stamped by crux/build.js from crux/package.json) ===
-golden.cruxVersion = "10.2.0";
-golden.cruxBuiltAt = "2026-12-07T20:44:55.242Z";
-golden.cruxSourceHash = "b551e26a37af";
+golden.cruxVersion = "11.0.0";
+golden.cruxBuiltAt = "2026-12-08T20:30:08.752Z";
+golden.cruxSourceHash = "167b5cc3ea51";
 
 // === Decomposition Engine ===
 // Crux Decomposition Engine
@@ -7219,8 +7193,8 @@ return thematicFolds;
 //   9+ one stop for each level after stop 8, laid out in the order (and, at
 //      the cells stop, the place) the shapes had at the stop before on the
 //      slider (see `shown` below):
-//      - with `// #core a b / c` (or options.core), one focus level for each
-//        level named there. A level before the last shows the named
+//      - with options.core ('a b / c'; a host reads it from `// #core`), one
+//        focus level for each level named there. A level before the last shows the named
 //        definitions whole; the last shows the cell-level entries of its
 //        names, with the notes their hosts write stacked on them. At these
 //        stops a note that belongs to no named shape is hidden.
@@ -7231,7 +7205,7 @@ return thematicFolds;
 //        on that pip (note.split)
 //
 // The model keeps every stop. `shown` lists the stops a host's slider shows:
-// all but 5 (nesting), and 8 (themes) only when the program has no `#core`
+// all but 5 (nesting), and 8 (themes) only when options.core gives no
 // level. options.shown (an array of stop numbers) replaces the rule. "The
 // stop before" of a level is the last shown stop under it.
 //
@@ -7668,8 +7642,8 @@ function foldModel(trace, options = {}) {
 
   // Theme level, for stops 6 to 8. A definition that is used mostly inside
   // a larger one belongs to it, so a theme built from smaller definitions is
-  // one shape (analysePip). `// #theme A B` in the program, or
-  // options.themes, picks the themes by hand.
+  // one shape (analysePip). options.themes (a host reads it from
+  // `// #theme A B`) picks the themes by hand.
   const usesOf = new Map(); // name -> Map(instance key -> names of the definitions around it)
   for (const rec of all) {
     if (!rec.sounding) continue;
@@ -7703,7 +7677,7 @@ function foldModel(trace, options = {}) {
     if (!partMemo.has(C)) partMemo.set(C, [...usesOf.get(C).values()].every(around => [...around].some(used)));
     return partMemo.get(C);
   };
-  const picked = options.themes ?? String((trace.directives && trace.directives.theme) || '').split(/[\s,]+/).filter(Boolean);
+  const picked = options.themes ?? [];
   const level = { named: new Set(picked.filter(name => usesOf.has(name))), inside, part, fan: f => (f.op === '*' || f.op === '^' || f.op === 's') && (copies.get(f.app) || 0) >= 1, uses: name => (usesOf.get(name) || { size: 0 }).size };
   for (const rec of all) {
     rec.th = analysePip(rec.pip, level);
@@ -7796,9 +7770,9 @@ function foldModel(trace, options = {}) {
     if (rec.cl.split) n.split = { ...rec.cl.split };
   }
 
-  // Stops 9 and on: the focus levels that `// #core a b / c` in the
-  // program, or options.core, names by hand, one stop for each level; or,
-  // without them, the cells stop.
+  // Stops 9 and on: the focus levels that options.core (`// #core a b / c`
+  // to a host) names by hand, one stop for each level; or, without them, the
+  // cells stop.
   const themed = th.summary.units[8].some(u => u.kind === 'theme');
   let shown = null; // set by focusLevels, before the levels are laid out
   let ladder = null; // set by focusLevels: { derived, line, ancestors }
@@ -7847,13 +7821,14 @@ function foldModel(trace, options = {}) {
       'no unstated repeats', 'near-misses folded', 'themes only', ...levels.map(Lv => Lv.title)],
   };
 
-  // Stops 9 and on, one stop for each level. The program names focus levels
-  // by hand, `// #core a nugb / nug`, or names only the core, `// #core nug`,
-  // and the fold derives the levels before it (deriveLadder). options.core
-  // does the same: a string is read as the directive, an array of names
-  // derives, an array of arrays is as written, and [] turns the directive
-  // off. `/ nug` is the core alone. Each level is one stop, in order. Only
-  // what the program states is used.
+  // Stops 9 and on, one stop for each level. options.core names focus levels
+  // by hand, 'a nugb / nug', or names only the core, 'nug', and the fold
+  // derives the levels before it (deriveLadder). A string is read as the
+  // `// #core` directive is written, an array of names derives, an array of
+  // arrays is as written, and [] or no option means no focus level. The fold
+  // does not read comments: the host reads `// #core` and passes it.
+  // '/ nug' is the core alone. Each level is one stop, in order. Only what
+  // the option states is used.
   // At a focus level a note that belongs to no named shape is hidden: it
   // keeps its position of the stop before on the slider (pos.hidden is true),
   // and counts do not count it.
@@ -7876,7 +7851,7 @@ function foldModel(trace, options = {}) {
   // Every level is laid out by layOut: the order of the shapes, and at the
   // cells stop their place, come from the stop before.
   function focusLevels(L) {
-    const { lists: given, derive } = readCore(options.core ?? (trace.directives && trace.directives.core) ?? '');
+    const { lists: given, derive } = readCore(options.core ?? '');
     let lists = given, core = null, ancestors = null;
     if (derive) {
       core = coreLevel(L, given[0]);
@@ -7890,7 +7865,7 @@ function foldModel(trace, options = {}) {
     return made.map((Lv, i) => layOut(Lv, 9 + i));
   }
 
-  // The levels that `#core` or options.core give, as lists of names, and
+  // The levels that options.core gives, as lists of names, and
   // whether the levels before the core are to be derived. A value with `/`
   // (or an array of arrays) is as written; empty levels are dropped, so
   // `/ nug` is the core alone. A value with names and no `/` (or an array of
@@ -8315,8 +8290,10 @@ golden.crux_fold = function (source, options) {
 //                  the homes of the rest and their counts, largest first,
 //                  then by name; '(voice)' for pips written in a voice line
 //
-//   golden.crux_program_tiers(source) -> { notes, core, ...counts } or null
-//     The three above for one program text. null without `// #core`.
+//   golden.crux_program_tiers(source, options) -> { notes, core, ...counts } or null
+//     The three above for one program text. options.core is the text of the
+//     `// #core` line; the host reads it, since Crux does not read comments.
+//     null without options.core.
 //
 // Golden (golden.CruxMot.stats), tools/fold-report.js and Wad report these
 // numbers, so they agree. See docs/crux-fold.md in Disrupterbox.
@@ -8389,9 +8366,10 @@ function tiers(notes, core) {
   return out;
 }
 
-function programTiers(source) {
+function programTiers(source, options = {}) {
+  const text = options.core;
+  if (!text || !String(text).trim()) return null;
   const trace = golden.crux_trace(source);
-  const text = trace.directives && trace.directives.core;
   const core = readCore(text, defLines(source).map(d => d.name));
   if (!core || !core.names.length) return null;
   const notes = tierNotes(trace, source);
@@ -8412,13 +8390,16 @@ golden.crux_program_tiers = programTiers;
 //
 //   golden.crux_reduction_metrics(trace, source, options) -> metrics
 //     trace is the result of golden.crux_trace(source).
-//     options (all optional, to avoid redundant work when the caller already
-//     evaluated definitions or parsed `#core`):
+//     options (all optional):
 //       defs   [{ name, value: [{ s, d }] }]  (evaluated definition values)
-//       core   { names, levels, missing }     (result of golden.crux_read_core)
+//       core   { names, levels, missing }     (result of golden.crux_read_core),
+//              or the text of a `// #core` line, read with crux_read_core.
+//              Without it there is no core. The metrics do not read
+//              comments: a host reads `// #core` and passes it.
 //
-//   golden.crux_program_metrics(source) -> metrics
-//     Runs golden.crux_trace(source) and returns reductionMetrics(trace, source).
+//   golden.crux_program_metrics(source, options) -> metrics
+//     Runs golden.crux_trace(source) and returns
+//     reductionMetrics(trace, source, options).
 //
 // Rules:
 // - Melodic floor: a definition carries melodic structure only when it has at
@@ -8522,11 +8503,10 @@ function reductionMetrics(trace, source, options = {}) {
   const rawDefs = Array.isArray(options.defs) ? options.defs : evaluateDefs(source);
   const defMap = buildDefInfo(rawDefs);
 
-  let core = options.core;
-  if (core === undefined) {
-    const text = trace.directives && trace.directives.core;
+  let core = options.core ?? null;
+  if (typeof core === 'string') {
     core = typeof golden.crux_read_core === 'function'
-      ? golden.crux_read_core(text, [...defMap.keys()])
+      ? golden.crux_read_core(core, [...defMap.keys()])
       : null;
   }
   const hasCore = Boolean(core && Array.isArray(core.names) && core.names.length > 0);
@@ -8879,9 +8859,9 @@ function reductionMetrics(trace, source, options = {}) {
   return out;
 }
 
-function programMetrics(source) {
+function programMetrics(source, options = {}) {
   const trace = golden.crux_trace(source);
-  return reductionMetrics(trace, source);
+  return reductionMetrics(trace, source, options);
 }
 
 golden.crux_reduction_metrics = reductionMetrics;

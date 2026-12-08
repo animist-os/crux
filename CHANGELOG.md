@@ -9,6 +9,44 @@ Bump the version for any change a host can notice: grammar, evaluation, the
 `golden.*` API, or directives. Patch for fixes, minor for additions, major for
 changes that can break existing programs or hosts.
 
+## 11.0.0 (2026-12-08)
+
+Breaking for hosts. Directives leave the core. A line `// #name value` is
+only a comment to Crux now. Directives are a convention of the hosts (Golden,
+Wad); the shared reader is in the disrupterbox repo,
+`modules/golden/crux_directives.js`.
+
+Removed:
+- `routing`, `samplers` and `directives` on the `crux_interp` result (and so
+  on the `crux_trace` result).
+- `golden.CruxExtractDirectives` and `golden.CruxExtractDirectivesPoly`.
+- The fold's fallback to `// #theme` and `// #core` in the program:
+  `crux_fold`, `crux_fold_model`, `crux_program_tiers`,
+  `crux_program_metrics` and `crux_reduction_metrics` take themes and the
+  core from options only.
+
+Added:
+- `section_ranges` on the `crux_interp` result: one entry per section,
+  `{ start, end, line_start, line_end, voice }`. Offsets are into the source
+  as given; each section after the first starts at its `!`. `voice` is the
+  index in `sections` (1-based), or null for a section that plays nothing.
+- `golden.CruxSectionRanges(source)`: the same, from a parse with no run.
+- `crux_program_tiers(source, options)` and `crux_program_metrics(source,
+  options)` take `options.core`, the text of a `#core` line.
+  `crux_reduction_metrics` takes that text as `options.core` too, as well as
+  the parsed core.
+
+What a host must do:
+- Read its directive lines itself, for example with
+  `crux_directives.js`. Use `section_ranges` to tell which section a line is
+  in.
+- Pass `themes` (an array of names) and `core` (the `#core` text) to the
+  fold. Without them the fold has no themes picked by hand and no focus
+  levels.
+
+No program changes its notes. `tools/fold-report.js` reads `#theme` and
+`#core` itself, so its report is the same.
+
 ## 10.2.0 (2026-12-07)
 
 Per-voice values in global ops.

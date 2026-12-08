@@ -501,72 +501,23 @@ From highest to lowest binding:
 
 ### Directives
 
-Lines of the form `// #name value...` are *directives* — convention-based
-metadata extracted from comments and returned alongside the program's
-sections. The Crux interpreter ignores them syntactically (they sit inside
-comments) and the directive system is open: any `#name` is recognized.
+A line `// #name value` is a comment to the language. Crux does not read it.
 
-**Sampler-scoping rule.** Tokens after `#name` are split on whitespace. If
-there are two or more tokens **and** the last token is a positive integer
-(matching `[1-9]\d*`), the directive is sampler-scoped: the trailing integer
-is the sampler index, and the prior tokens (joined with spaces) are the
-value. Otherwise the directive is global and the value is the full
-post-name remainder.
+Directives are a convention of the hosts. They are not part of Crux. The hosts
+today are Golden and Wad, and the convention is still changing. The current
+forms, with examples, are in the disrupterbox repo:
+`modules/golden/crux_directives.js` and `modules/golden/crux_directives.test.js`.
+Ask Andy about anything they do not cover.
 
-Three names get structural treatment:
+Before 11.0.0, `golden.crux_interp` returned `directives`, `routing` (from
+`#target`) and `samplers` (lines that end in a sampler number). It does not
+now. It returns `section_ranges`: where each section is in the source, so a
+host can tell which section a comment line is in. See
+`docs/crux-agent-guide.md` (1.6 and 1.7).
 
-- `// #target SECTION SAMPLER` — routes section `SECTION` (1-based) to
-  `Sampler-SAMPLER`. Out-of-range sections are recorded without error.
-- `// #preset NAME SAMPLER` — preset name for `Sampler-SAMPLER`.
-- `// #octave VALUE SAMPLER` — octave offset for `Sampler-SAMPLER`.
-
-The latter two follow the generic sampler-scoping rule; they are not
-special-cased beyond appearing in `samplers` rather than `directives`. Any
-future directive that follows the same shape (e.g. `// #volume 0.7 2`,
-`// #pan -0.5 3`) lands in `samplers` automatically.
-
-**Output shape.** `golden.crux_interp(source)` returns the existing fields
-plus:
-
-```text
-{
-  routing:    { 1: 4, 2: 2, 3: 3, ... },   // sectionIndex -> samplerIndex
-  samplers:   { 2: { preset: 'Marimba', octave: '-1' } },
-  directives: { bpm: '90', ... },          // global, sampler-less
-  ...
-}
-```
-
-`routing` is populated for every section that exists. Sections without an
-explicit `#target` get the default mapping `N -> N` (section 1 to Sampler-1,
-etc.). Explicit `#target` entries for non-existent sections are kept as-is.
-
-**Last-wins.** Duplicate directives (`#target 1 4` then `#target 1 7`)
-overwrite — the last one in source order takes effect. This is intentional;
-it lets you override a header directive from later in the file.
-
-**Examples.**
-
-```text
-// #target 1 4              -> routing: { 1: 4 }
-// #preset Marimba 2        -> samplers: { 2: { preset: 'Marimba' } }
-// #octave -1 2             -> samplers: { 2: { octave: '-1' } }
-// #bpm 90                  -> directives: { bpm: '90' }
-// #preset Grand Piano      -> directives: { preset: 'Grand Piano' }  (no trailing int)
-// #volume 0.7 3            -> samplers: { 3: { volume: '0.7' } }     (unknown name, same rule)
-// #octave -1               -> directives: { octave: '-1' }           (one token; -1 is not positive)
-```
-
-Values are returned as raw strings; downstream renderers parse them however
-they need. Crux itself only enforces the sampler-scoping rule and the
-`#target` routing semantics.
-
-**Fold view.** The fold view (the fold panel in Golden) reads two global
-directives. `// #theme subject CS` names the themes. `// #core nug` names the
-core, and the fold finds the levels before it from the definitions around
-it. `// #core a nugb nugc nugd / nug` writes the levels, separated by `/`; the
-last is the core. `// #core / nug` is the core alone. See
-`docs/crux-agent-guide.md` (1.6 and 1.8).
+The fold takes its themes and core as options (`themes`, `core`). Golden reads
+them from `// #theme` and `// #core` lines. See `docs/crux-agent-guide.md`
+(1.8).
 
 ### Mixed examples
 

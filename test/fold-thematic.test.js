@@ -14,7 +14,19 @@ const example = name => fs.readFileSync(path.join(here, '..', 'examples', name),
 // before its refactor (e3deaea): they need its #theme and #core directives
 // and its names (subject, CS). The example itself is free to change.
 const fixture = name => fs.readFileSync(path.join(here, 'fixtures', name), 'utf8');
-const fold = (src, options) => foldModel(golden.crux_trace(src), options);
+// Crux does not read comments (11.0.0). These tests read `// #theme` and
+// `// #core` from the program as a host does, and pass them as options. An
+// option given by the test wins.
+const hostOptions = src => {
+  const o = {};
+  for (const line of src.split('\n')) {
+    const m = /^\s*\/\/\s*#(theme|core)\s+(.+?)\s*$/.exec(line);
+    if (m && m[1] === 'theme') o.themes = m[2].split(/[\s,]+/).filter(Boolean);
+    if (m && m[1] === 'core') o.core = m[2];
+  }
+  return o;
+};
+const fold = (src, options) => foldModel(golden.crux_trace(src), { ...hostOptions(src), ...options });
 const at = (n, s) => `${n.pos[s].t}/${n.pos[s].step}`;
 
 test('fold 6: an unstated transposed repeat stacks on its first copy', () => {
@@ -604,6 +616,15 @@ test('focus: the core option wins over the directive; arrays of arrays are level
   assert.deepEqual(m2.inward.levels.map(L => L.kind), ['shapes', 'core']);
   const m3 = fold(CORE_SRC, { core: 'H S / A' });
   assert.deepEqual(m3.stops.slice(9), ['H S', 'A']);
+});
+
+test('focus: the fold does not read #theme or #core lines itself', () => {
+  const src = CORE_SRC.replace('// #core / A', '// #theme H\n// #core H S / A');
+  const own = foldModel(golden.crux_trace(src));
+  const none = foldModel(golden.crux_trace(CORE_SRC.replace('// #core / A\n', '')));
+  assert.deepEqual(own.stops, none.stops);
+  assert.equal(own.inward.ladder, null);
+  assert.deepEqual(own.shown, none.shown);
 });
 
 test('focus: the directive changes no stop before 9', () => {

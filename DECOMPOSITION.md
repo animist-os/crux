@@ -131,7 +131,7 @@ Each program includes Crux directive comments:
 // #pitchRegime Major
 // #tonic 0
 ```
-These are parsed by `golden.CruxExtractDirectives()` and tell the player what scale and root pitch to use. The tonic value is stored as pitch class (0-11, i.e., `tonic % 12`).
+The host reads them (Crux does not; see `docs/crux-agent-guide.md` 1.6). They tell the player what scale and root pitch to use. The tonic value is stored as pitch class (0-11, i.e., `tonic % 12`).
 
 ### Output Format
 

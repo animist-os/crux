@@ -3,13 +3,16 @@
 //
 //   golden.crux_reduction_metrics(trace, source, options) -> metrics
 //     trace is the result of golden.crux_trace(source).
-//     options (all optional, to avoid redundant work when the caller already
-//     evaluated definitions or parsed `#core`):
+//     options (all optional):
 //       defs   [{ name, value: [{ s, d }] }]  (evaluated definition values)
-//       core   { names, levels, missing }     (result of golden.crux_read_core)
+//       core   { names, levels, missing }     (result of golden.crux_read_core),
+//              or the text of a `// #core` line, read with crux_read_core.
+//              Without it there is no core. The metrics do not read
+//              comments: a host reads `// #core` and passes it.
 //
-//   golden.crux_program_metrics(source) -> metrics
-//     Runs golden.crux_trace(source) and returns reductionMetrics(trace, source).
+//   golden.crux_program_metrics(source, options) -> metrics
+//     Runs golden.crux_trace(source) and returns
+//     reductionMetrics(trace, source, options).
 //
 // Rules:
 // - Melodic floor: a definition carries melodic structure only when it has at
@@ -117,11 +120,10 @@ export function reductionMetrics(trace, source, options = {}) {
   const rawDefs = Array.isArray(options.defs) ? options.defs : evaluateDefs(source);
   const defMap = buildDefInfo(rawDefs);
 
-  let core = options.core;
-  if (core === undefined) {
-    const text = trace.directives && trace.directives.core;
+  let core = options.core ?? null;
+  if (typeof core === 'string') {
     core = typeof golden.crux_read_core === 'function'
-      ? golden.crux_read_core(text, [...defMap.keys()])
+      ? golden.crux_read_core(core, [...defMap.keys()])
       : null;
   }
   const hasCore = Boolean(core && Array.isArray(core.names) && core.names.length > 0);
@@ -474,9 +476,9 @@ export function reductionMetrics(trace, source, options = {}) {
   return out;
 }
 
-export function programMetrics(source) {
+export function programMetrics(source, options = {}) {
   const trace = golden.crux_trace(source);
-  return reductionMetrics(trace, source);
+  return reductionMetrics(trace, source, options);
 }
 
 golden.crux_reduction_metrics = reductionMetrics;

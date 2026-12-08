@@ -25,9 +25,26 @@ import { programTiers } from '../src/fold/tiers.js';
 import { reductionMetrics } from '../src/fold/metrics.js';
 import { reductionScore } from './reduction-score.js';
 
+// The value of the last `// #name value` line, or null. Crux does not read
+// comments, so this tool reads `#theme` and `#core` itself, as a host does.
+function directive(code, name) {
+  let value = null;
+  for (const line of code.split('\n')) {
+    const m = /^\s*\/\/\s*#(\w+)\s+(.+?)\s*$/.exec(line);
+    if (m && m[1] === name) value = m[2];
+  }
+  return value;
+}
+
 export function foldReport(code, { treeDepth = 3, minLength } = {}) {
   const trace = globalThis.golden.crux_trace(code);
-  const m = foldModel(trace, { minLength });
+  const theme = directive(code, 'theme');
+  const core = directive(code, 'core');
+  const m = foldModel(trace, {
+    minLength,
+    ...(theme ? { themes: theme.split(/[\s,]+/).filter(Boolean) } : {}),
+    ...(core ? { core } : {}),
+  });
   const c = m.counts;
   const lines = [];
   lines.push(`notes ${c.notes}, pips written ${c.pipsWritten}, leverage ${c.leverage.toFixed(2)} notes per pip` +
@@ -49,7 +66,7 @@ export function foldReport(code, { treeDepth = 3, minLength } = {}) {
       }
     }
   }
-  const tiers = programTiers(code);
+  const tiers = programTiers(code, { core });
   if (tiers) {
     const pc = k => Math.round(100 * k / Math.max(1, tiers.notes));
     const lv = tiers.core.levels.flat();
@@ -150,7 +167,7 @@ export function foldReport(code, { treeDepth = 3, minLength } = {}) {
   };
   m.instances.forEach(root => walk(root, 0));
   const r = reductionScore(code);
-  const rm = reductionMetrics(trace, code);
+  const rm = reductionMetrics(trace, code, { core: core ?? undefined });
   const pc = k => Math.round(100 * k / Math.max(1, rm.notes));
   lines.push('', `reduction score: saving ${(100 * r.saving).toFixed(1)}%, leverage ${r.leverage.toFixed(2)} (${r.pips} pips, operator arguments included)`);
   const fidText = rm.struct ? `${Math.round(100 * rm.fidelity)}%` : '-';

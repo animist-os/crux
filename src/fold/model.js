@@ -21,8 +21,8 @@
 //   9+ one stop for each level after stop 8, laid out in the order (and, at
 //      the cells stop, the place) the shapes had at the stop before on the
 //      slider (see `shown` below):
-//      - with `// #core a b / c` (or options.core), one focus level for each
-//        level named there. A level before the last shows the named
+//      - with options.core ('a b / c'; a host reads it from `// #core`), one
+//        focus level for each level named there. A level before the last shows the named
 //        definitions whole; the last shows the cell-level entries of its
 //        names, with the notes their hosts write stacked on them. At these
 //        stops a note that belongs to no named shape is hidden.
@@ -33,7 +33,7 @@
 //        on that pip (note.split)
 //
 // The model keeps every stop. `shown` lists the stops a host's slider shows:
-// all but 5 (nesting), and 8 (themes) only when the program has no `#core`
+// all but 5 (nesting), and 8 (themes) only when options.core gives no
 // level. options.shown (an array of stop numbers) replaces the rule. "The
 // stop before" of a level is the last shown stop under it.
 //
@@ -474,8 +474,8 @@ export function foldModel(trace, options = {}) {
 
   // Theme level, for stops 6 to 8. A definition that is used mostly inside
   // a larger one belongs to it, so a theme built from smaller definitions is
-  // one shape (analysePip). `// #theme A B` in the program, or
-  // options.themes, picks the themes by hand.
+  // one shape (analysePip). options.themes (a host reads it from
+  // `// #theme A B`) picks the themes by hand.
   const usesOf = new Map(); // name -> Map(instance key -> names of the definitions around it)
   for (const rec of all) {
     if (!rec.sounding) continue;
@@ -509,7 +509,7 @@ export function foldModel(trace, options = {}) {
     if (!partMemo.has(C)) partMemo.set(C, [...usesOf.get(C).values()].every(around => [...around].some(used)));
     return partMemo.get(C);
   };
-  const picked = options.themes ?? String((trace.directives && trace.directives.theme) || '').split(/[\s,]+/).filter(Boolean);
+  const picked = options.themes ?? [];
   const level = { named: new Set(picked.filter(name => usesOf.has(name))), inside, part, fan: f => (f.op === '*' || f.op === '^' || f.op === 's') && (copies.get(f.app) || 0) >= 1, uses: name => (usesOf.get(name) || { size: 0 }).size };
   for (const rec of all) {
     rec.th = analysePip(rec.pip, level);
@@ -602,9 +602,9 @@ export function foldModel(trace, options = {}) {
     if (rec.cl.split) n.split = { ...rec.cl.split };
   }
 
-  // Stops 9 and on: the focus levels that `// #core a b / c` in the
-  // program, or options.core, names by hand, one stop for each level; or,
-  // without them, the cells stop.
+  // Stops 9 and on: the focus levels that options.core (`// #core a b / c`
+  // to a host) names by hand, one stop for each level; or, without them, the
+  // cells stop.
   const themed = th.summary.units[8].some(u => u.kind === 'theme');
   let shown = null; // set by focusLevels, before the levels are laid out
   let ladder = null; // set by focusLevels: { derived, line, ancestors }
@@ -653,13 +653,14 @@ export function foldModel(trace, options = {}) {
       'no unstated repeats', 'near-misses folded', 'themes only', ...levels.map(Lv => Lv.title)],
   };
 
-  // Stops 9 and on, one stop for each level. The program names focus levels
-  // by hand, `// #core a nugb / nug`, or names only the core, `// #core nug`,
-  // and the fold derives the levels before it (deriveLadder). options.core
-  // does the same: a string is read as the directive, an array of names
-  // derives, an array of arrays is as written, and [] turns the directive
-  // off. `/ nug` is the core alone. Each level is one stop, in order. Only
-  // what the program states is used.
+  // Stops 9 and on, one stop for each level. options.core names focus levels
+  // by hand, 'a nugb / nug', or names only the core, 'nug', and the fold
+  // derives the levels before it (deriveLadder). A string is read as the
+  // `// #core` directive is written, an array of names derives, an array of
+  // arrays is as written, and [] or no option means no focus level. The fold
+  // does not read comments: the host reads `// #core` and passes it.
+  // '/ nug' is the core alone. Each level is one stop, in order. Only what
+  // the option states is used.
   // At a focus level a note that belongs to no named shape is hidden: it
   // keeps its position of the stop before on the slider (pos.hidden is true),
   // and counts do not count it.
@@ -682,7 +683,7 @@ export function foldModel(trace, options = {}) {
   // Every level is laid out by layOut: the order of the shapes, and at the
   // cells stop their place, come from the stop before.
   function focusLevels(L) {
-    const { lists: given, derive } = readCore(options.core ?? (trace.directives && trace.directives.core) ?? '');
+    const { lists: given, derive } = readCore(options.core ?? '');
     let lists = given, core = null, ancestors = null;
     if (derive) {
       core = coreLevel(L, given[0]);
@@ -696,7 +697,7 @@ export function foldModel(trace, options = {}) {
     return made.map((Lv, i) => layOut(Lv, 9 + i));
   }
 
-  // The levels that `#core` or options.core give, as lists of names, and
+  // The levels that options.core gives, as lists of names, and
   // whether the levels before the core are to be derived. A value with `/`
   // (or an array of arrays) is as written; empty levels are dropped, so
   // `/ nug` is the core alone. A value with names and no `/` (or an array of

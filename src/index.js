@@ -101,11 +101,13 @@ function noteAssignmentAfterOutput(stmtNodes, stmts) {
   for (let i = 0; i < lastIdx; i++) {
     const st = stmts[i];
     if (st instanceof GlobalOpStmt || st instanceof EvalAssign || st instanceof MacroAssign) continue;
+    const exprPos = stmtNodes[i].source.startIdx;
     _parseWarnings.push({
       kind: 'assignment-after-output',
       name: last.name,
       position: stmtNodes[lastIdx].source.startIdx,
-      message: `This voice plays the value of "${last.name}", because a voice is the value of its last line. The expression on an earlier line of the voice is not played. Move the definitions above it.`,
+      exprPosition: exprPos,
+      message: `"${last.name}" is defined after this voice's expression, so the voice plays "${last.name}" instead. A voice plays its last line, and a definition counts as a line. Move the definitions above the voice.`,
     });
     return;
   }
@@ -130,16 +132,23 @@ const s = g.createSemantics().addOperation('parse', {
   Prog_withContent(_leadingNls, firstSection, rests, _trailingNls) {
     const sections = [firstSection.parse()];
     const offsets = [0];
+    // Where each section after the first starts: the position of its "!", in
+    // the parsed text. parseWithWarnings maps them to the original source.
+    const starts = [0];
     for (const r of rests.children) {
-      const { offset, stmts } = r.parse();
+      const { offset, stmts, start } = r.parse();
       sections.push(stmts);
       offsets.push(offset);
+      starts.push(start);
     }
-    return new Prog(sections, offsets);
+    const prog = new Prog(sections, offsets);
+    prog.sectionStarts = starts;
+    return prog;
   },
 
   ProgRest(sep, section) {
-    return { offset: sep.parse(), stmts: section.parse() };
+    // sep.child(1) is the "!" of the separator.
+    return { offset: sep.parse(), stmts: section.parse(), start: sep.child(1).source.startIdx };
   },
 
   SectionSep(_pre, _bang, offsetOpt, _post) {
@@ -4202,7 +4211,48 @@ function parseWithWarnings(matchResult, input, positionMap) {
     const before = String(input).slice(0, position).split('\n');
     return { ...w, position, line: before.length, column: before[before.length - 1].length + 1 };
   });
+  ast.sectionRanges = sectionRanges(ast, String(input), positionMap);
   return ast;
+}
+
+// The place of each section in the source, from the parse. One entry per
+// section, in order: { start, end, line_start, line_end, voice }.
+//   start, end   character offsets into the source as given (end exclusive).
+//                Section 1 starts at 0. Each later section starts at its "!",
+//                so the "!" and its offset belong to the section they begin.
+//                A section ends where the next one starts; the last ends at
+//                the end of the source. The ranges cover the source with no
+//                gap and no overlap.
+//   line_start, line_end
+//                1-based lines of the first and last character (a line ends
+//                at "\n"). A line that holds code and a "!" is in two
+//                sections.
+//   voice        the 1-based index of the section in the result's sections,
+//                or null for a section that plays nothing (only definitions
+//                that use _, global ops, or nothing at all).
+// A comment is not a statement, so a "!" in a comment starts no section. A
+// comment line between the last statement of a section and the next "!" is in
+// the earlier section; one after the "!" is in the later section.
+function sectionRanges(prog, input, positionMap) {
+  if (!prog || !Array.isArray(prog.sections) || prog.sections.length === 0) return [];
+  const starts = (prog.sectionStarts || [0]).map((p, i) => {
+    if (i === 0) return 0;
+    return positionMap ? (positionMap[p] ?? p) : p;
+  });
+  const lineAt = pos => {
+    let line = 1;
+    for (let i = input.indexOf('\n'); i !== -1 && i < pos; i = input.indexOf('\n', i + 1)) line++;
+    return line;
+  };
+  let voice = 0;
+  return prog.sections.map((stmts, i) => {
+    const start = starts[i];
+    const end = i + 1 < starts.length ? starts[i + 1] : input.length;
+    const plays = stmts.some(st => !(st instanceof GlobalOpStmt) && !(st instanceof MacroAssign && st.deferred));
+    const line_start = lineAt(start);
+    const line_end = end > start ? lineAt(end - 1) : line_start;
+    return { start, end, line_start, line_end, voice: plays ? ++voice : null };
+  });
 }
 
 // Parse raw source with semicolon support - preserves source positions for utility functions.
@@ -4230,84 +4280,13 @@ golden.CruxWarnings = function (input) {
   }
 };
 
-// Extract `// #name value...` directives from source.
-//
-// Each directive is a comment line of the form `// #name value-tokens...` where
-// value-tokens are whitespace-separated. If two or more tokens are present and
-// the LAST token is a positive integer, the line is treated as sampler-scoped:
-// the trailing integer is the sampler index, and the remaining tokens (joined
-// with spaces) are the value. Otherwise the directive is global with the full
-// token sequence as its value.
-//
-// Three directive names get structural treatment:
-//   #target SECTION SAMPLER   - routes section SECTION to Sampler-SAMPLER
-//   #preset NAME SAMPLER      - preset for Sampler-SAMPLER (same shape, no special handling beyond sampler scoping)
-//   #octave VALUE SAMPLER     - octave offset for Sampler-SAMPLER (same)
-//
-// Out-of-range section indices on #target are recorded verbatim (no error).
-// Duplicate directives are last-wins. Unknown directive names follow the same
-// sampler-scoping rule and live alongside the known ones in the result.
-//
-// Returns { routing, samplers, directives } where:
-//   routing    = { sectionIndex: samplerIndex }  (1-based, from #target)
-//   samplers   = { samplerIndex: { name: value, ... } }  (sampler-scoped)
-//   directives = { name: value }  (global, sampler-less)
-function extractDirectives(source) {
-  const routing = {};
-  const samplers = {};
-  const directives = {};
-  if (typeof source !== 'string') return { routing, samplers, directives };
-
-  // Match a directive line: optional leading whitespace, //, optional space,
-  // #, word name, whitespace, value (lazy up to optional trailing comment or
-  // end of line).
-  const pattern = /^\s*\/\/\s*#(\w+)\s+(.+?)\s*$/;
-
-  for (const line of source.split('\n')) {
-    const m = line.match(pattern);
-    if (!m) continue;
-    const name = m[1];
-    const rest = m[2];
-    const tokens = rest.split(/\s+/).filter(t => t.length > 0);
-    if (tokens.length === 0) continue;
-
-    // Decide whether this is sampler-scoped (2+ tokens, trailing positive int).
-    let samplerIdx = null;
-    let valueTokens = tokens;
-    if (tokens.length >= 2) {
-      const last = tokens[tokens.length - 1];
-      if (/^[1-9]\d*$/.test(last)) {
-        samplerIdx = Number(last);
-        valueTokens = tokens.slice(0, -1);
-      }
-    }
-    const value = valueTokens.join(' ');
-
-    if (name === 'target' && samplerIdx !== null) {
-      // #target SECTION SAMPLER - value is the section index.
-      const sectionIdx = Number(value);
-      if (Number.isFinite(sectionIdx) && Number.isInteger(sectionIdx) && sectionIdx >= 1) {
-        routing[sectionIdx] = samplerIdx;
-      }
-      // Out-of-range or non-integer section: silently ignored (no-error policy).
-      continue;
-    }
-
-    if (samplerIdx !== null) {
-      if (!samplers[samplerIdx]) samplers[samplerIdx] = {};
-      samplers[samplerIdx][name] = value;
-    } else {
-      directives[name] = value;
-    }
-  }
-
-  return { routing, samplers, directives };
-}
-
-golden.CruxExtractDirectives = extractDirectives;
-// Stable alias — see modules/golden/crux.js for rationale (legacy
-// CruxExtractDirectives override-safety).
-golden.CruxExtractDirectivesPoly = extractDirectives;
+// The place of each section in the source, without running the program:
+// prog.sectionRanges, as crux_interp returns it in section_ranges. Throws when
+// the source does not parse. Hosts read their comment directives before a run
+// and use this to tell which section a line is in.
+golden.CruxSectionRanges = function (input) {
+  return parse(input).sectionRanges;
+};
 
 golden.crux_interp = function (input, seedEnv) {
   const prog = parse(input);
@@ -4319,15 +4298,10 @@ golden.crux_interp = function (input, seedEnv) {
   // warnings: problems that do not stop the run, such as an assignment to a
   // reserved operator letter. Each is { kind, name, message, position, line, column }.
   value.warnings = prog.warnings || [];
-  const { routing, samplers, directives } = extractDirectives(input);
-
-  // Fill in default routing for any section without an explicit #target.
-  // Sections are 1-based externally to match the Sampler-N naming scheme.
-  for (let i = 1; i <= value.sections.length; i++) {
-    if (!(i in routing)) routing[i] = i;
-  }
-
-  return { ...value, routing, samplers, directives };
+  // section_ranges: where each section is in the source (see sectionRanges).
+  // Comments, directive lines among them, are not read: a host reads them
+  // itself.
+  return { ...value, section_ranges: prog.sectionRanges || [] };
 }
 
 // Parse and evaluate a source for its bindings only, and return the populated

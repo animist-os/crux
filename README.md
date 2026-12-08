@@ -8,6 +8,14 @@ A tiny language for algorithmic music. Build phrases ("mots") from relative pitc
 - Musical transforms: steps, inversion (`^ [-1]`), lens, tie, jam, rotate, fold, pick
 - Parallel voices with `!`, chords with `&`
 
+## Directives
+
+A line `// #name value` is a comment to Crux. Directives are a convention of
+the hosts, Golden and Wad. They are not part of the language, and they are
+still changing. The current forms and examples are in the disrupterbox repo:
+`modules/golden/crux_directives.js` and `modules/golden/crux_directives.test.js`.
+Ask Andy about anything not covered there.
+
 ## Discover representations from MIDI
 
 `npm run represent -- input.mid --pitch-regime auto --top-k 5`

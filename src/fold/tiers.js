@@ -27,8 +27,10 @@
 //                  the homes of the rest and their counts, largest first,
 //                  then by name; '(voice)' for pips written in a voice line
 //
-//   golden.crux_program_tiers(source) -> { notes, core, ...counts } or null
-//     The three above for one program text. null without `// #core`.
+//   golden.crux_program_tiers(source, options) -> { notes, core, ...counts } or null
+//     The three above for one program text. options.core is the text of the
+//     `// #core` line; the host reads it, since Crux does not read comments.
+//     null without options.core.
 //
 // Golden (golden.CruxMot.stats), tools/fold-report.js and Wad report these
 // numbers, so they agree. See docs/crux-fold.md in Disrupterbox.
@@ -104,9 +106,10 @@ export function tiers(notes, core) {
   return out;
 }
 
-export function programTiers(source) {
+export function programTiers(source, options = {}) {
+  const text = options.core;
+  if (!text || !String(text).trim()) return null;
   const trace = golden.crux_trace(source);
-  const text = trace.directives && trace.directives.core;
   const core = readCore(text, defLines(source).map(d => d.name));
   if (!core || !core.names.length) return null;
   const notes = tierNotes(trace, source);

@@ -3,6 +3,7 @@
 ### Program Structure
 - **Sections**: Use `!` to separate sections. Each section returns its final mot value. Program returns an array of all section results.
 - **Assignments**: Variables persist across sections within the same program.
+- **Directives**: a line `// #name value` is a comment to Crux. Directives are a convention of the hosts (Golden, Wad), not part of the language, and they are still changing. The current forms and examples are in the disrupterbox repo, `modules/golden/crux_directives.js` and its tests. Ask Andy about anything not covered there.
 
 ### Operators (fan vs cog)
 - Concatenation: `,` — concatenate mots.

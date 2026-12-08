@@ -7,13 +7,25 @@ import { reductionMetrics, programMetrics } from '../src/fold/metrics.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 
+// Crux does not read comments (11.0.0). As a host does, the tests read the
+// last `// #core` line of a program and pass its text as options.core.
+const coreOf = src => {
+  let core;
+  for (const line of src.split('\n')) {
+    const m = /^\s*\/\/\s*#core\s+(.+?)\s*$/.exec(line);
+    if (m) core = m[1];
+  }
+  return core;
+};
+const hostMetrics = src => programMetrics(src, { core: coreOf(src) });
+
 test('direct repetition scores zero structural derivation and zero shapes', () => {
   const src = [
     '// #core verse',
     'verse = [0, 4, 2, 1, 5, 3, 2, 0]',
     'verse : 4',
   ].join('\n');
-  const m = programMetrics(src);
+  const m = hostMetrics(src);
   assert.equal(m.notes, 32);
   assert.equal(m.struct, 0);
   assert.equal(m.small, 0);
@@ -32,7 +44,7 @@ test('transposition sits in the smaller tier below structural ops', () => {
     'm = [0, 4, 2, 1]',
     'm, m * 1, m * 2, m * 3',
   ].join('\n');
-  const m = programMetrics(src);
+  const m = hostMetrics(src);
   assert.equal(m.notes, 16);
   assert.equal(m.struct, 0);
   assert.equal(m.small, 12);
@@ -50,7 +62,7 @@ test('trivial 1-note core A = [0] earns zero structural or core credit', () => {
     'A = [0]',
     'A * [0, 4, 2, 1, 5, 3, 2, 0]',
   ].join('\n');
-  const m = programMetrics(whole);
+  const m = hostMetrics(whole);
   assert.equal(m.notes, 8);
   assert.equal(m.struct, 0);
   assert.equal(m.small, 0);
@@ -66,7 +78,7 @@ test('trivial 1-note core A = [0] earns zero structural or core credit', () => {
     'nugb = (nug * |-1) ~ -1 @[@3 * -3]',
     'nug, nugb, nugb * 2',
   ].join('\n');
-  const w = programMetrics(wrapped);
+  const w = hostMetrics(wrapped);
   assert.equal(w.coreStruct, 0);
   assert.equal(w.coreSmall, 0);
   assert.equal(w.coreRaw, 0);
@@ -82,7 +94,7 @@ test('constant-pitch pedal mot (hold = [0 : 4]) is placed in the smaller tier wh
     'ped = nug * |-1 z hold * 4',
     'ped, ped * 2',
   ].join('\n');
-  const h = programMetrics(honest);
+  const h = hostMetrics(honest);
   assert.equal(h.notes, 16);
   assert.equal(h.struct, 8);
   assert.equal(h.small, 8);
@@ -95,7 +107,7 @@ test('constant-pitch pedal mot (hold = [0 : 4]) is placed in the smaller tier wh
     'mel = H . [0, 4, 2, 1]',
     'mel, mel * 2',
   ].join('\n');
-  const s = programMetrics(smuggled);
+  const s = hostMetrics(smuggled);
   assert.equal(s.struct, 0);
   assert.equal(s.lit, 8);
   assert.equal(s.coreStruct, 0);
@@ -108,7 +120,7 @@ test('per-hop fidelity gate rejects heavy @ rewrites and rewards faithful chains
     'bad = nug @[@0 * 3, @1 * -2, @2 * 5, @3 * -1]',
     'nug, bad, bad * 2',
   ].join('\n');
-  const m = programMetrics(smuggle);
+  const m = hostMetrics(smuggle);
   assert.equal(m.struct, 0);
   assert.equal(m.coreStruct, 0);
   assert.equal(m.shapes, 0);
@@ -120,7 +132,7 @@ test('per-hop fidelity gate rejects heavy @ rewrites and rewards faithful chains
     'bad = bug @[@1 * 5]',
     'bad : 5',
   ].join('\n');
-  const tb = programMetrics(twoNoteBad);
+  const tb = hostMetrics(twoNoteBad);
   assert.equal(tb.struct, 0);
   assert.equal(tb.coreStruct, 0);
 
@@ -133,7 +145,7 @@ test('per-hop fidelity gate rejects heavy @ rewrites and rewards faithful chains
     'nugf = nugb ~ -1',
     'nugb, nugd, nugf',
   ].join('\n');
-  const c = programMetrics(chain);
+  const c = hostMetrics(chain);
   assert.equal(c.struct, 12);
   assert.equal(c.coreStruct, 12);
   assert.equal(c.coreMaxGen, 2);
@@ -149,7 +161,7 @@ test('rhythm-only . sits in the smaller tier while pitched . sits in structural'
     'ar = a . [|2, |2, |3, |]',
     'ar, ar * 2',
   ].join('\n');
-  const r = programMetrics(rhythmOnly);
+  const r = hostMetrics(rhythmOnly);
   assert.equal(r.struct, 0);
   assert.equal(r.small, 8);
   assert.equal(r.coreSmall, 8);
@@ -160,7 +172,7 @@ test('rhythm-only . sits in the smaller tier while pitched . sits in structural'
     'ap = a . [0, -2, 0, -2]',
     'ap, ap * 2',
   ].join('\n');
-  const p = programMetrics(pitched);
+  const p = hostMetrics(pitched);
   assert.equal(p.struct, 8);
   assert.equal(p.coreStruct, 8);
   assert.equal(p.coreShapes, 1);
@@ -176,7 +188,7 @@ test('2-note melodic core bug = [0, 2] works with pitched split dot and scaling'
     'phrase2 = bug * 2, bug, bug * 1,r,(bug * -2) ^ 0.5, r | 2,  (bug ^ -1.5)',
     'phrase1, phrase2',
   ].join('\n');
-  const m = programMetrics(src);
+  const m = hostMetrics(src);
   assert.equal(m.notes, 26);
   assert.equal(m.struct + m.small + m.rep + m.lit, m.notes);
   assert.equal(m.coreStruct, 20);
@@ -194,7 +206,7 @@ test('one structural op repeated 25x has high reach but only 1 derived shape and
     'b = nug ^ -1',
     'b : 25',
   ].join('\n');
-  const m = programMetrics(src);
+  const m = hostMetrics(src);
   assert.equal(m.coreStruct, 100);
   assert.equal(m.coreShapes, 1);
   assert.equal(m.coreMaxGen, 1);
@@ -202,7 +214,7 @@ test('one structural op repeated 25x has high reach but only 1 derived shape and
 
 test('BWV 578 hand reduction shows deep, diverse, faithful derivation from nug', () => {
   const src = fs.readFileSync(path.join(here, '../examples/bach-bwv578.keylane.crux'), 'utf8');
-  const m = programMetrics('// #core nug\n' + src);
+  const m = hostMetrics('// #core nug\n' + src);
   assert.equal(m.notes, 1669);
   assert.equal(m.struct + m.small + m.rep + m.lit, m.notes);
   assert.ok(m.coreStruct / m.notes > 0.5, `coreStruct ratio ${m.coreStruct / m.notes}`);
@@ -213,5 +225,15 @@ test('BWV 578 hand reduction shows deep, diverse, faithful derivation from nug',
 
   // Precomputed trace path matches programMetrics.
   const trace = globalThis.golden.crux_trace('// #core nug\n' + src);
-  assert.deepEqual(reductionMetrics(trace, '// #core nug\n' + src), m);
+  assert.deepEqual(reductionMetrics(trace, '// #core nug\n' + src, { core: 'nug' }), m);
+});
+
+test('the metrics take the core from options.core and do not read a #core line', () => {
+  const src = ['// #core nug', 'nug = [0, 4, 2, 1]', 'b = nug ^ -1', 'b : 25'].join('\n');
+  const own = programMetrics(src);
+  assert.equal(own.coreStruct, undefined);
+  assert.deepEqual(own, programMetrics(src.replace('// #core nug\n', '')));
+  const trace = globalThis.golden.crux_trace(src);
+  const parsed = globalThis.golden.crux_read_core('nug', ['nug', 'b']);
+  assert.deepEqual(reductionMetrics(trace, src, { core: parsed }), programMetrics(src, { core: 'nug' }));
 });

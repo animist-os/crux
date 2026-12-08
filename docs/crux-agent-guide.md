@@ -674,8 +674,12 @@ and reused. Inflection is applied afterwards, like the tonic.
 - Old forms have no effect and are errors on their lines: `// #target`, comma
   lists of the sound settings (`// #octave -1, 0, 1`) and lines that end in a
   sampler number (`// #octave -1 2`). The menu entry "convert directives to
-  #voice" rewrites them as `#voice` lines. On a Cruxer, a "convert directives"
+  #voice" rewrites them as `#voice` lines. The values of voice 1 on its own
+  sampler become one-value lines in section 1 instead (`// #preset A`), so
+  voice 1 keeps the panel's target. On a Cruxer, a "convert directives"
   button shows while the program has old forms.
+  `scripts/migrate_crux_voice_directives.cjs` in disrupterbox converts the
+  program library and `.crux` files the same way.
 - `// #looper a.wav, b.wav` loads one file per looper panel in order (Looper-1,
   Looper-2, ...). `// #looperVolume 1.2, 0.8` sets their volumes (the panel's
   post gain). One value needs no comma. An empty entry leaves that looper

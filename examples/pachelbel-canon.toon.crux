@@ -7,8 +7,11 @@
 // #quanta 16n
 // #bpm 60
 // #loop 57m
-// #preset LOA_Piano, LOA_Piano, LOA_Piano, LOA_Piano
-// #octave -1, -1, -1, -1
+// #preset LOA_Piano
+// #octave -1
+// #voice 2 Sampler LOA_Piano octave -1
+// #voice 3 Sampler LOA_Piano octave -1
+// #voice 4 Sampler LOA_Piano octave -1
 // #keyLane 44 IV, 44:4 I, 46 IV, 46:4 I, 48 IV, 48:4 I, 49:3 IV, 50:2 I, 51:4:3 b7, 53:4:3 b7
 // #core bass v1 v2 v7 v16 v23 v26 v27 / fall desc turn / toon
 //

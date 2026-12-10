@@ -127,7 +127,8 @@ short. It is a postfix operator and binds as `:` does. `X : 3` is a count.
 `X : | 3` is a time. A pip has the same split: a bare number is a step, and a
 number after a pipe is time.
 
-T is a timeScale, as after the pipe of a pip, or a name:
+T is a timeScale, as after the pipe of a pip, or a name. A pip takes no name
+after its pipe. The fill does:
 
 - a number or a fraction: `X : | 8`, `X : | 17/2`
 - a property read: `X : | %.duration`, `X : | A.duration`
@@ -174,8 +175,8 @@ X : | (%.duration - 16)
 
 ### Declaring the frame: `%.duration = N`
 
-`%.duration = N` sets the frame duration. It is a declaration. It is not a
-statement of a voice: it is never a voice's output and it gives no
+`%.duration = N` sets the frame duration. It is a declaration, with its own
+statement rule in the grammar. It is not a statement of a voice: it is never a voice's output and it gives no
 `assignment-after-output` warning.
 
 - It stands above the first expression statement of the program. Assignments
@@ -264,15 +265,19 @@ gets the same ones, as with a locked name. A `_` op chooses again for each
 voice.
 
 Frame ops compose: the second works on the result of the first. The output
-of a frame op can be longer than the frame. `% * [3, 0]` lasts two frames.
-`%.duration` stays the frame duration.
+of a frame op can be longer than the frame. `% * [3, 0]` lasts two frames. It
+can be shorter too: `% > [-1]` cuts one unit from the front of every voice,
+and `% /` scales every voice to one unit. `%.duration` stays the frame
+duration.
 
 `% * [0 | -1]` is the whole frame backward. `% k [I | 32, V | 32]` puts one
 key path over all voices.
 
 A statement with both a `_` operand and a `%` operand is an error. A property
 read is a number, not an operand: `_ : | %.duration` is a `_` op, and
-`F = %.duration` binds an ordinary name. The `%` of a short fill is such a
+`F = %.duration` binds an ordinary name. The read happens where the name is
+evaluated, so the rule for an early read holds there. With the deprecated
+`:=` that is at the statement. The `%` of a short fill is such a
 read, so `_ : %` is a `_` op too.
 
 `%` as an operand in an assignment (`A = %`) is an error in the first version. Draft 1 deferred such names, as names that use `_` are
@@ -416,7 +421,9 @@ With no host duration this is the `frame-not-known` error.
 - Crux takes the frame duration, in Crux units, as an optional run option. It
   uses it only when the program does not declare one. It changes nothing in a
   program with no `%`. The option is a third argument of `crux_interp`. The
-  second stays the bindings map.
+  second stays the bindings map. `crux_trace` and the fold entry points take
+  the same option and pass it on, so they can run a program that reads the
+  frame duration from the host.
 - Golden: a fixed `#loop` is turned into Crux units (loop in quanta) and
   passed in. With `#loop auto` nothing is passed.
 - `#loop auto` with the frame in use fits the loop to `duration` in the

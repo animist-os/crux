@@ -78,6 +78,17 @@ step of that plan.
 - The run result has `frame: { duration, source, used }`. `source` is
   `declared`, `host`, `voice N` or `none`. `used` is true when the program
   declares the frame.
+- Placement: when the program declares the frame, every voice lasts the
+  frame duration F. The offset is a leading rest. A voice that ends before F
+  gets one rest at its end, and an empty voice is one rest of F. A voice that
+  goes past F is cut at F, and a voice that enters at or after F is one rest
+  of F. Both give a `voice-cut` warning with the voice and the time lost.
+  `duration` is then the time of the longest voice. A program with no
+  declaration is not placed: offsets, `duration` and the voices are as
+  before, whatever frame duration the host passes. A test holds this for
+  every program in `examples/` and `test/fixtures/`.
+- Trace: a pip that placement cut has a `place` frame with `cut: true`. The
+  rests that placement adds have no origin, as the rest of an offset.
 
 ## 11.1.0 (2026-12-09)
 

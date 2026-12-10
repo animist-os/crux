@@ -48,7 +48,7 @@ test('frame declaration: N above 0, one per program, above the first expression'
 test('frame declaration: not a statement of a voice', () => {
   // No voice of its own, no assignment-after-output warning, voice null.
   const r = run('%.duration = 4\n!\n[0]');
-  assert.deepEqual(r.sections.map(String), ['[0]']);
+  assert.deepEqual(r.sections.map(String), ['[0, r | 3]']);
   assert.deepEqual(r.section_ranges.map(x => x.voice), [null, 1]);
   assert.deepEqual(golden.CruxWarnings('A = [0]\n%.duration = 4\nA'), []);
   assert.deepEqual(run('%.duration = 3').sections, []);
@@ -81,7 +81,7 @@ test('frame duration: the host option must be a finite number above 0', () => {
 });
 
 test('%.duration reads the frame duration where Crux knows it', () => {
-  assert.deepEqual(strs('%.duration = 4\n[%.duration, %.duration / 2]'), ['[4, 2]']);
+  assert.deepEqual(strs('%.duration = 4\n[%.duration, %.duration / 2]'), ['[4, 2, r | 2]']);
   assert.deepEqual(strs('[0] : | (%.duration - 1)', { frameDuration: 3 }), ['[0, 0]']);
   assert.deepEqual(strs('[0, 1]\n!\n[2]\n_ : | %.duration', { frameDuration: 3 }), ['[0, 1, 0]', '[2, 2, 2]']);
   // Without a declared or host duration a read in a voice or a _ op is an error.
@@ -151,4 +151,113 @@ test('frame: the AST utilities accept a declaration, a read and a short fill', (
   // crux_env does not carry the frame to the programs that use its bindings.
   const env = golden.crux_env('%.duration = 4\nA = [1]');
   assert.ok(![...env.keys()].some(k => /frame/i.test(k)));
+});
+
+// === Placement (step 5 of a run, frame in use) ===
+
+const { motTime, sameTime } = golden._cruxInternals;
+const kinds = r => r.warnings.map(w => w.kind);
+
+test('placement: a voice that ends before F gets one rest, an empty voice is one rest', () => {
+  assert.deepEqual(strs('%.duration = 12\n[0 -> 7]'), ['[0, 1, 2, 3, 4, 5, 6, 7, r | 4]']);
+  assert.deepEqual(strs('A = [0, 1]\n%.duration = 4\nA'), ['[0, 1, r | 2]']);
+  assert.deepEqual(strs('%.duration = 4\n[]'), ['[r | 4]']);
+  assert.deepEqual(strs('%.duration = 4\n!2\n[]'), ['[r | 4]']);
+  // The offset is a leading rest.
+  assert.deepEqual(strs('%.duration = 8\n[0]\n!4\n[1]'), ['[0, r | 7]', '[r | 4, 1, r | 3]']);
+  // A section that is not a voice stays not a voice.
+  assert.deepEqual(strs('%.duration = 4\n[0, 1]\n!\nw = _.count\n_ : w'), ['[0, 1, 0, 1]']);
+  assert.equal(run('%.duration = 4\n[0]').duration, 4);
+});
+
+test('placement: a voice that ends within 1e-9 of F is left alone', () => {
+  const r = run('%.duration = 1\n[0 | 1/10] : 10');
+  assert.equal(r.sections[0].values.length, 10);
+  assert.deepEqual(r.warnings, []);
+  assert.equal(r.duration, 1);
+});
+
+test('placement: a voice that goes past F is cut, with a voice-cut warning', () => {
+  const r = run('%.duration = 3\n[0]\n!\n[0 | 2, 1 | 2]');
+  assert.deepEqual(r.sections.map(String), ['[0, r | 2]', '[0 | 2, 1]']);
+  assert.equal(r.warnings.length, 1);
+  const w = r.warnings[0];
+  assert.deepEqual([w.kind, w.name, w.voice, w.lost, w.line], ['voice-cut', 'voice 2', 2, 1, 3]);
+  assert.equal(w.message, 'Voice 2 lasts 4, past the end of the frame at 3. It is cut at 3. Time lost: 1.');
+  // The cut pip keeps its step, diad and sign.
+  const v = run('%.duration = 3\n[0 | 2, 4 & 7 | -2]').sections[0].values;
+  assert.deepEqual([v[1].step, v[1].diad, v[1].timeScale], [4, [7], -1]);
+});
+
+test('placement: a voice that enters at or after F is one rest of F', () => {
+  const r = run('%.duration = 4\n[0]\n!4\n[1, 2]\n!6\n[]');
+  assert.deepEqual(r.sections.map(String), ['[0, r | 3]', '[r | 4]', '[r | 4]']);
+  assert.deepEqual(r.warnings.map(w => [w.kind, w.voice, w.lost]), [['voice-cut', 2, 2], ['voice-cut', 3, 0]]);
+  assert.equal(r.warnings[0].message, 'Voice 2 enters at 4, at or after the end of the frame at 4, so it is one rest of 4. Time lost: 2.');
+  // The voice number is the one in section_ranges.
+  const s = run('%.duration = 2\n!\n[0]\n!\n_ : 2\n!3\n[1]');
+  assert.equal(s.warnings[0].voice, 2);
+  assert.equal(s.section_ranges.find(x => x.voice === 2).line_start, s.warnings[0].line);
+});
+
+test('placement: every voice lasts F', () => {
+  for (const src of [
+    '%.duration = 7\n[0 -> 9]\n!2\n[0 | 3]\n!\n[]\n!6.5\n[1, 2]',
+    '%.duration = 17/2\n[0, 1] : %\n!1/3\n[0 | 1/3] : 30\n!8\n[0]',
+    '%.duration = 5\n[{0 -> 9} | {1, 2}] : 4\n!\n[0 | 1/10] : 49\n!\n_ , [0]',
+    '%.duration = 3\n[0 | -2, 1 | 2] : 3',
+  ]) {
+    golden.CRUX_SEED = 'place';
+    try {
+      const r = run(src);
+      for (const v of r.sections) assert.ok(sameTime(motTime(v), r.frame.duration), `${src}: ${v}`);
+      assert.equal(r.duration, r.frame.duration);
+    } finally { golden.CRUX_SEED = undefined; }
+  }
+});
+
+test('placement: only when the frame is in use', () => {
+  // A host duration or a read does not place the voices.
+  assert.deepEqual(strs('[0, 1]\n!4\n[2]', { frameDuration: 3 }), ['[0, 1]', '[r | 4, 2]']);
+  assert.deepEqual(strs('[0, 1] : | %.duration\n!\n[2]', { frameDuration: 3 }), ['[0, 1, 0]', '[2]']);
+  assert.deepEqual(run('[0 -> 7]', { frameDuration: 2 }).warnings, []);
+  // The declaration wins over the host.
+  assert.deepEqual(strs('%.duration = 3\n[0]', { frameDuration: 100 }), ['[0, r | 2]']);
+});
+
+test('plan examples that need no frame op', () => {
+  // [0, 2, 4] : % in a frame of 16: five passes and a 0.
+  assert.deepEqual(strs('%.duration = 16\n[0, 2, 4] : %'), ['[0, 2, 4, 0, 2, 4, 0, 2, 4, 0, 2, 4, 0, 2, 4, 0]']);
+  assert.deepEqual(strs('[0 -> 7] : | 3'), ['[0, 1, 2]']);
+  assert.deepEqual(strs('[0 | 2, 1 | 2] : | 3'), ['[0 | 2, 1]']);
+  // _ * [3, 0] has no %: it runs as before 12.0, and nothing is padded.
+  const u = run('[0, 1, 2, 3]\n!8\n[4, 5]\n!\n_ * [3, 0]');
+  assert.deepEqual(u.sections.map(String), ['[3, 4, 5, 6, 0, 1, 2, 3]', '[r | 8, 7, 8, 4, 5]']);
+  assert.equal(u.frame.used, false);
+  // Three voices in 32: a fill to the frame, a fill to 8 and 24 of rest, a
+  // voice at 16 that lasts 2 and gets 14 of rest.
+  const a = run('%.duration = 32\n[0, 1, 2, 3] : %\n!\n[7, 6] : | 8\n!16\n[0, 4] ^ 2');
+  assert.equal(a.sections[0].values.length, 32);
+  assert.equal(a.sections[1].toString(), '[7, 6, 7, 6, 7, 6, 7, 6, r | 24]');
+  assert.equal(a.sections[2].toString(), '[r | 16, 0, 8, r | 14]');
+  // A voice at 16 that fills to the end of the frame.
+  const b = run('%.duration = 32\n[0 -> 7] : %\n!16\n[7, 6] : | (%.duration - 16)');
+  assert.equal(b.sections[1].values.length, 17);
+  assert.ok(sameTime(motTime(b.sections[1]), 32));
+  // [0 -> 7] in a frame of 12: 8 long and 4 of rest.
+  assert.deepEqual(strs('%.duration = 12\n[0 -> 7]'), ['[0, 1, 2, 3, 4, 5, 6, 7, r | 4]']);
+});
+
+test('placement: the trace maps the pips, and marks a pip that placement cut', () => {
+  const t = golden.crux_trace('%.duration = 3\nA = [0 | 2, 1 | 2]\nA\n!1\nA');
+  const [v1, v2] = t.sections;
+  assert.equal(v1.values[1].origin.op, 'place');
+  assert.equal(v1.values[1].origin.cut, true);
+  assert.equal(v1.values[1].origin.arg.ts, 0.5);
+  assert.equal(golden.crux_trace_frames(v1.values[1])[0].kind, 'lit');
+  // Rests that placement adds have no origin, as the rest of an offset.
+  assert.equal(v2.values[0].origin, undefined);
+  assert.equal(golden.crux_trace('%.duration = 5\n[0]').sections[0].values[1].origin, undefined);
+  // The fold reads the placed program.
+  assert.ok(golden.crux_fold('%.duration = 3\nA = [0 | 2, 1 | 2]\nA\n!1\nA').notes.length >= 3);
 });

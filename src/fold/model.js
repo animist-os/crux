@@ -51,7 +51,8 @@ const EPS = 1e-9;
 const r9 = x => Math.round(x / EPS) * EPS;
 const round9 = x => Math.round(x * 1e9) / 1e9;
 const z = x => (x === 0 ? 0 : x); // no -0 in the output
-const TRANSPARENT = new Set([',', '_', ':']);
+// 'place': placement in the frame (12.0), which only cuts a pip at the end.
+const TRANSPARENT = new Set([',', '_', ':', 'place']);
 
 function framesOf(pip) {
   const out = [];

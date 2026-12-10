@@ -1626,6 +1626,7 @@ class Prog {
     if (frame) env.set(FRAME_KEY, frame.duration);
     const sections = [];
     const sectionOffsets = [];
+    const sectionIndex = []; // the section of each voice, for warnings
     const globalOps = [];
 
     for (let secIdx = 0; secIdx < this.sections.length; secIdx++) {
@@ -1648,6 +1649,7 @@ class Prog {
 
       sections.push(lastValue);
       sectionOffsets.push(offset);
+      sectionIndex.push(secIdx);
     }
 
     for (const { expr } of globalOps) {
@@ -1678,11 +1680,19 @@ class Prog {
     // This places the voice at absolute time N in the arrangement timeline by
     // consuming N units of silence at the head of the voice mot. Done after
     // global ops so the offset never gets transformed by them.
-    for (let i = 0; i < sections.length; i++) {
-      const offset = sectionOffsets[i] || 0;
-      if (offset > 0 && sections[i] && Array.isArray(sections[i].values)) {
-        const restPip = new Pip(0, offset, 'r');
-        sections[i] = new Mot([restPip, ...sections[i].values]);
+    // With the frame in use (12.0) placement does this and more: see placeVoice.
+    if (frameUsed) {
+      for (let i = 0; i < sections.length; i++) {
+        const position = (this.sectionStarts && this.sectionStarts[sectionIndex[i]]) || 0;
+        sections[i] = placeVoice(sections[i], sectionOffsets[i] || 0, frame.duration, i + 1, position);
+      }
+    } else {
+      for (let i = 0; i < sections.length; i++) {
+        const offset = sectionOffsets[i] || 0;
+        if (offset > 0 && sections[i] && Array.isArray(sections[i].values)) {
+          const restPip = new Pip(0, offset, 'r');
+          sections[i] = new Mot([restPip, ...sections[i].values]);
+        }
       }
     }
 
@@ -1707,9 +1717,13 @@ class Prog {
       pip_count += mot.values.length;
     }
 
-    // For duration, find the largest duration across all sections
+    // For duration, find the largest duration across all sections. With the
+    // frame in use it is time (motTime). Without it, as before 12.0.
     let duration = 0;
-    for (const mot of sections) {
+    if (frameUsed) {
+      for (const mot of sections) duration = Math.max(duration, motTime(mot));
+      if (sameTime(duration, frame.duration)) duration = frame.duration;
+    } else for (const mot of sections) {
       if (mot && mot.values) {
         let sectionDuration = 0;
         for (const pip of mot.values) {
@@ -1728,6 +1742,47 @@ class Prog {
       frame: { duration: frame.duration, source: frame.source, used: frameUsed },
     };
   }
+}
+
+// Placement (12.0): with the frame in use every voice lasts the frame
+// duration F. The offset becomes a leading rest. A voice that ends before F
+// gets one rest at its end, and an empty voice is one rest of F. A voice that
+// goes past F is cut at F, as a fill cuts, and a voice that enters at or after
+// F is one rest of F. Both give a voice-cut warning with the time lost. Every
+// choice was made when the voice was evaluated: its pips are fixed here.
+function placeVoice(mot, offset, F, voice, position) {
+  const content = mot.values;
+  const time = motTime(mot);
+  const round = x => Number(x.toFixed(9));
+  if (offset > F || sameTime(offset, F)) {
+    noteRunWarning({
+      kind: 'voice-cut', name: `voice ${voice}`, voice, lost: round(time), position,
+      message: `Voice ${voice} enters at ${round(offset)}, at or after the end of the frame at ${round(F)}, so it is one rest of ${round(F)}. Time lost: ${round(time)}.`,
+    });
+    return new Mot([new Pip(0, F, 'r')]);
+  }
+  if (content.length === 0) return new Mot([new Pip(0, F, 'r')]);
+  const values = offset > 0 ? [new Pip(0, offset, 'r'), ...content] : [...content];
+  const end = offset + time;
+  if (sameTime(end, F)) return new Mot(values);
+  if (end < F) return new Mot([...values, new Pip(0, F - end, 'r')]);
+  const { values: kept, cut } = cutAtTime(values, F);
+  if (cut) markPlacementCut(kept[kept.length - 1], values[kept.length - 1], kept.length - 1);
+  noteRunWarning({
+    kind: 'voice-cut', name: `voice ${voice}`, voice, lost: round(end - F), position,
+    message: `Voice ${voice} lasts ${round(end)}, past the end of the frame at ${round(F)}. It is cut at ${round(F)}. Time lost: ${round(end - F)}.`,
+  });
+  return new Mot(kept);
+}
+
+// Under crux_trace a pip has an origin (src/fold/trace.js). A pip that
+// placement shortened gets a frame that says so, as a fill's cut pip does.
+function markPlacementCut(q, p, index) {
+  if (!p.origin) return;
+  q.origin = {
+    kind: 'op', op: 'place', app: 0, exact: true, copy: 0, index,
+    arg: { step: 0, ts: q.timeScale / p.timeScale }, cut: true, next: p.origin,
+  };
 }
 
 // Evaluating assignment (:=) - evaluates expr and stores the result (flattened Mot)

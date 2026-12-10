@@ -98,8 +98,10 @@ time (see Hosts). See `docs/plans/whole-frame.md`.
   leading rest. A voice that ends before F gets one rest at its end, and an
   empty voice is one rest of F. A voice that goes past F is cut at F, and a
   voice that enters at or after F is one rest of F. Both give a `voice-cut`
-  warning with the voice and the time lost. A placed pip holds its time as a positive timeScale. A
-  voice that ends within the tolerance of F ends on F.
+  warning with the voice and the time lost. A placed pip holds its time as
+  a positive timeScale, also after each frame op. Every voice ends on F: a
+  voice that ends within the tolerance takes the difference on its last pip
+  with more time than it.
 - A program with no declaration and no frame op is not placed. Its offsets,
   voices and `duration` are as before, whatever frame duration the host
   passes. A test holds this for every program in `examples/` and

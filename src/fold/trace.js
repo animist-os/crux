@@ -244,8 +244,8 @@ function genericMap(op, out, cap) {
       if (xs[index].padRest) return padRestOf(p); // a rest that placement added (12.0)
       return clonePip(p, { kind: 'op', op, app, exact: false, kept: true, copy: 0, index, arg: null, next: originOf(xs[index]) });
     }
-    // A rest that placement added, changed in time (/): still no origin.
-    if (!originOf(p) && p.tag === 'r' && xs.length === out.values.length && xs[k].padRest) return padRestOf(p);
+    // A rest that placement added, copied (f, s) or changed in time (/): still no origin.
+    if (!originOf(p) && p.tag === 'r' && (p.padRest || (xs.length === out.values.length && xs[k].padRest))) return padRestOf(p);
     // Changed pip: keep the operand pip it came from, when that can be known.
     let next = originOf(p);
     let from = -1;
@@ -354,13 +354,16 @@ function install() {
   };
   for (const name of ['Mot', 'NestedMot', 'NestedMotExpr', 'Ref', 'GlobalPlaceholder', 'FramePlaceholder', 'KeyOp',
     ...Object.keys(EXACT), ...Object.keys(GENERIC)]) wrapEval(name);
-  // Pips made by mul/expand/withDiad keep the left pip's origin.
+  // Pips made by mul/expand/withDiad keep the left pip's origin, and a rest
+  // that placement added stays marked (12.0), so a copy of it by any frame
+  // operator keeps no origin.
   for (const m of ['mul', 'expand', 'withDiad']) {
     const orig = I.Pip.prototype[m];
     saved.push([I.Pip.prototype, m, orig]);
     I.Pip.prototype[m] = function (...args) {
       const out = orig.apply(this, args);
       if (this.origin && out && !out.origin) out.origin = this.origin;
+      if (this.padRest && out && out !== this && out.tag === 'r' && !out.origin) out.padRest = true;
       return out;
     };
   }

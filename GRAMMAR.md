@@ -619,7 +619,7 @@ Placement makes every voice last exactly the frame duration F.
 - Placement stores the time of each pip as a positive timeScale. A sign means something only on the right of `*` or `^`, and a placed voice is always on the left.
 - The offset becomes a leading rest.
 - A voice that ends before F gets one rest at its end. An empty voice becomes one rest of F.
-- A voice that ends within the tolerance of F ends on F: its last pip takes up the difference. So a frame op that repeats the voice does not repeat the difference.
+- Every voice ends on F. When it ends within the tolerance of F, the difference goes to the last pip with more time than the difference. So a frame op that repeats the voice does not repeat the difference.
 - A voice that goes past F is cut at F. A pip that crosses F is shortened, as in fill. The run gives a `voice-cut` warning with the voice and the time lost.
 - A voice that enters at or after F becomes one rest of F, with the same warning. The time lost is the time of its content.
 - A cut can only happen with a declared or host duration.
@@ -670,7 +670,7 @@ A frame op must keep all voices the same length. It must not depend on pip posit
 
 A property read is a number, not an operand. `_ : %` and `_ : | %.duration` are `_` ops. `% : %` and `% : | %.duration` are frame ops.
 
-Frame ops compose: the second works on the result of the first. The output of a frame op can be longer than the frame: `% * [3, 0]` lasts two frames. It can be shorter: `% > [-1]` cuts one unit from the front of every voice, and `% /` scales every voice to one unit. `%.duration` stays the frame duration. After each frame op the run checks that every voice lasts the same time.
+Frame ops compose: the second works on the result of the first. The output of a frame op can be longer than the frame: `% * [3, 0]` lasts two frames. It can be shorter: `% > [-1]` cuts one unit from the front of every voice, and `% /` scales every voice to one unit. `%.duration` stays the frame duration. After each frame op every pip holds its time as a positive timeScale again, and the run checks that every voice lasts the same time.
 
 ```text
 [0, 1, 2, 3]

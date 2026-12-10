@@ -1012,7 +1012,7 @@ const s = g.createSemantics().addOperation('parse', {
   },
   MotNum_withTimeDivPipe(n, _h1, _pipe, _h2, _slash, _h3, d) {
     const divisor = d.parse();
-    if (typeof divisor !== 'number') {
+    if (divisor instanceof RandomRange || divisor instanceof RandomChoice || holdsRead(divisor)) {
       return new Pip(n.parse(), { _frac: true, num: 1, den: divisor }, null, n.source.startIdx);
     }
     return new Pip(n.parse(), 1 / divisor, null, n.source.startIdx);
@@ -1127,8 +1127,8 @@ const s = g.createSemantics().addOperation('parse', {
 
   Pip_specialWithTimeDivPipe(sym, _h1, _pipe, _h2, _slash, _h3, d) {
     const divisor = d.parse();
-    // A divisor that is not a number (a curly, a property read) is resolved at eval
-    if (typeof divisor !== 'number') {
+    // A curly divisor, or one that holds a property read or a name (12.0), is resolved at eval
+    if (divisor instanceof RandomRange || divisor instanceof RandomChoice || holdsRead(divisor)) {
       return new Pip(0, { _frac: true, num: 1, den: divisor }, sym.sourceString, sym.source.startIdx);
     }
     return new Pip(0, 1 / divisor, sym.sourceString, sym.source.startIdx);
@@ -1140,8 +1140,8 @@ const s = g.createSemantics().addOperation('parse', {
 
   Pip_withTimeDivPipe(n, _h1, _pipe, _h2, _slash, _h3, d) {
     const divisor = d.parse();
-    // A divisor that is not a number (a curly, a property read) is resolved at eval
-    if (typeof divisor !== 'number') {
+    // A curly divisor, or one that holds a property read or a name (12.0), is resolved at eval
+    if (divisor instanceof RandomRange || divisor instanceof RandomChoice || holdsRead(divisor)) {
       return new Pip(n.parse(), { _frac: true, num: 1, den: divisor }, null, n.source.startIdx);
     }
     return new Pip(n.parse(), 1 / divisor, null, n.source.startIdx);
@@ -1186,8 +1186,8 @@ const s = g.createSemantics().addOperation('parse', {
   Pip_pipeOnlyDiv(_pipe, _h1, _slash, _h2, d) {
     const divisor = d.parse();
     let ts;
-    // If divisor is a random choice/range, create fractional timescale object
-    if (divisor instanceof RandomRange || divisor instanceof RandomChoice) {
+    // A curly divisor, or one that holds a property read or a name (12.0), is resolved at eval
+    if (divisor instanceof RandomRange || divisor instanceof RandomChoice || holdsRead(divisor)) {
       ts = { _frac: true, num: 1, den: divisor };
     } else {
       ts = 1 / divisor;
@@ -1272,8 +1272,13 @@ const s = g.createSemantics().addOperation('parse', {
   TimeScale_frac(n, _slash, d) {
     const num = n.parse();
     const den = d.parse();
-    // If either is not a number (a curly, a property read, arithmetic), return a special object for later resolution
-    if (typeof num !== 'number' || typeof den !== 'number') {
+    // If either is a RandNum, MemberAccess, or ArithExpr, return a special object for later resolution.
+    // 12.0: also when either holds a property read or a name (a curly of reads, a curly of names).
+    if (num instanceof RandomRange || num instanceof RandomChoice || num instanceof MemberAccess ||
+        num instanceof ArithAdd || num instanceof ArithSub || num instanceof ArithMul || num instanceof ArithDiv ||
+        den instanceof RandomRange || den instanceof RandomChoice || den instanceof MemberAccess ||
+        den instanceof ArithAdd || den instanceof ArithSub || den instanceof ArithMul || den instanceof ArithDiv ||
+        holdsRead(num) || holdsRead(den)) {
       return { _frac: true, num: num, den: den };
     }
     return num / den;
@@ -1869,14 +1874,15 @@ function placeVoice(mot, offset, F, voice, position) {
   const values = offset > 0 ? [padRest(offset), ...content] : content;
   const end = offset + time;
   if (sameTime(end, F)) return new Mot(endOnF(values, F));
-  if (end < F) return new Mot([...values, padRest(F - end)]);
+  if (end < F) return new Mot(endOnF([...values, padRest(F - end)], F));
   const { values: kept, cut } = cutAtTime(values, F);
   if (cut) markPlacementCut(kept[kept.length - 1], values[kept.length - 1], kept.length - 1);
   noteRunWarning({
     kind: 'voice-cut', name: `voice ${voice}`, voice, lost: round(end - F), position,
     message: `Voice ${voice} lasts ${round(end)}, past the end of the frame at ${round(F)}. It is cut at ${round(F)}. Time lost: ${round(end - F)}.`,
   });
-  return new Mot(kept);
+  // A cut stops within the tolerance of F: end on F, as every voice does.
+  return new Mot(endOnF(kept, F));
 }
 
 // A copy of a pip with a positive timeScale, or the pip itself.
@@ -1895,18 +1901,24 @@ function padRest(time) {
   return r;
 }
 
-// A voice that ends within the tolerance of F ends on F: its last pip takes
-// up the difference, so that an operator that repeats the voice does not
-// repeat the difference too.
+// A voice that ends within the tolerance of F ends on F. The difference goes
+// to the last pip that has more time than the difference, so that no pip goes
+// to zero or below. So an operator that repeats the voice does not repeat the
+// difference too.
 function endOnF(values, F) {
-  let before = 0;
-  for (let i = 0; i < values.length - 1; i++) before += pipTime(values[i]);
-  const last = values[values.length - 1];
-  const time = F - before;
-  if (pipTime(last) === time) return values;
-  const q = Object.assign(Object.create(Object.getPrototypeOf(last)), last);
-  q.timeScale = time;
-  return [...values.slice(0, -1), q];
+  let total = 0;
+  for (const p of values) total += pipTime(p);
+  const diff = F - total;
+  if (diff === 0 || values.length === 0) return values;
+  for (let i = values.length - 1; i >= 0; i--) {
+    const time = pipTime(values[i]);
+    if (time + diff > 0 && time > Math.abs(diff)) {
+      const q = Object.assign(Object.create(Object.getPrototypeOf(values[i])), values[i]);
+      q.timeScale = time + diff;
+      return [...values.slice(0, i), q, ...values.slice(i + 1)];
+    }
+  }
+  return values;
 }
 
 // The frame ops (12.0), in the order written, on each placed voice. % is the
@@ -1942,7 +1954,9 @@ function runFrameOpsInner(frameOps, sections, env) {
       env.set(FRAME_VOICE_KEY, sections[i]);
       const leave = enterLock(record);
       try {
-        sections[i] = requireMot(op.expr.eval(env));
+        // A frame op can bring a sign back (% , [0 | -1]): store positive time again.
+        const out = requireMot(op.expr.eval(env));
+        sections[i] = out.values.some(p => p.timeScale < 0) ? new Mot(out.values.map(positiveTime)) : out;
       } finally {
         leave();
       }
@@ -3113,14 +3127,28 @@ function subdivideTotalDuration(values) {
   return values.reduce((s, v) => s + (v instanceof Pip ? v.timeScale : 1), 0);
 }
 
+// True when a value in a mot holds a property read or a name after a pipe:
+// a pip, a range, a curly pip, a curly of pips, a repeated pip or a diad.
+function valueHoldsRead(v) {
+  if (!v || typeof v !== 'object') return false;
+  if (v instanceof Pip) return holdsRead(v.timeScale);
+  if (v instanceof RangePipe) return holdsRead(v.op.factor) || holdsRead(v.op.rhs);
+  if (v instanceof RandomPip) return holdsRead(v.timeScale) || holdsRead(v.timeScale && v.timeScale.rhs);
+  if (v instanceof RandomPipChoiceFromPips) {
+    return holdsRead(v.extraTs) || holdsRead(v.extraTs && v.extraTs.rhs) || v.options.some(valueHoldsRead);
+  }
+  if (v instanceof RepeatPip) return valueHoldsRead(v.value);
+  if (v instanceof DiadOp) return valueHoldsRead(v.left) || valueHoldsRead(v.right);
+  return false;
+}
+
 // Helper function to subdivide a Mot or NestedMot directly. It runs at parse
-// time, inside a mot, so every timeScale must be a number. A timeScale that
-// is a curly, a name or a property read is an error that names the position
-// (12.0; before, it gave NaN).
+// time, inside a mot. A timeScale that holds a property read or a name is an
+// error that names the position (12.0; before, it gave NaN). A curly gives
+// what it gave in 11.1.
 function subdivide(motOrNested, node = null) {
-  if (node && motOrNested && Array.isArray(motOrNested.values)
-      && motOrNested.values.some(v => v instanceof Pip && typeof v.timeScale !== 'number')) {
-    throw atEntryError(node, `A subdivide inside a mot needs timeScales that are numbers, and "${node.sourceString.trim()}" has a curly, a name or a property read after a pipe. Write the subdivide after the mot: "[0 | %.duration] /".`);
+  if (node && motOrNested && Array.isArray(motOrNested.values) && motOrNested.values.some(valueHoldsRead)) {
+    throw atEntryError(node, `A subdivide inside a mot needs timeScales that are numbers, and "${node.sourceString.trim()}" has a name or a property read after a pipe. Write the subdivide after the mot: "[0 | %.duration] /".`);
   }
   if (motOrNested instanceof Mot) {
     if (motOrNested.values.length === 0) return new Mot([]);
@@ -3712,6 +3740,19 @@ class RepeatPip {
   }
 }
 
+// True when a timeScale or a count holds a property read or a name (12.0).
+// Only such a value takes the resolution added in 12.0. A number or a curly
+// goes down the path of 11.1, so that a program with no read makes the same
+// draws in the same order.
+function holdsRead(v) {
+  if (v instanceof MemberAccess || v instanceof RandomMemberChoice || v instanceof RandomRefChoice || v instanceof NumRef) return true;
+  if (v && typeof v === 'object') {
+    if (v._frac) return holdsRead(v.num) || holdsRead(v.den);
+    if ('left' in v && 'right' in v) return holdsRead(v.left) || holdsRead(v.right);
+  }
+  return false;
+}
+
 // A timeScale spec: a number, a fraction { _frac, num, den } whose parts can be
 // specs, or a RandNum (curly, property read, arithmetic, name).
 function resolveTimeSpec(spec, rng, env) {
@@ -4104,9 +4145,27 @@ class Mot {
       if (value instanceof Pip) {
         // Resolve random timeScale if present
         let ts = value.timeScale;
-        // A timeScale that is not a number (a curly, a property read,
-        // arithmetic, a fraction of these) is resolved here.
-        if (ts !== null && typeof ts === 'object') ts = resolveTimeSpec(ts, rng, env);
+        // A timeScale that holds a property read or a name (12.0) is resolved
+        // by resolveTimeSpec. Any other goes down the path of 11.1, so that
+        // its draws come in the same order.
+        if (holdsRead(ts)) {
+          ts = resolveTimeSpec(ts, rng, env);
+        } else {
+          const isRandNum = ts instanceof RandomRange || ts instanceof RandomChoice || ts instanceof MemberAccess ||
+                            ts instanceof ArithAdd || ts instanceof ArithSub || ts instanceof ArithMul || ts instanceof ArithDiv;
+          if (isRandNum) {
+            ts = resolveRandNumToNumber(ts, rng, env);
+          } else if (ts && typeof ts === 'object' && ts._frac) {
+            // Handle fractional timeScales with random components
+            const numIsRandNum = ts.num instanceof RandomRange || ts.num instanceof RandomChoice || ts.num instanceof MemberAccess ||
+                                 ts.num instanceof ArithAdd || ts.num instanceof ArithSub || ts.num instanceof ArithMul || ts.num instanceof ArithDiv;
+            const denIsRandNum = ts.den instanceof RandomRange || ts.den instanceof RandomChoice || ts.den instanceof MemberAccess ||
+                                 ts.den instanceof ArithAdd || ts.den instanceof ArithSub || ts.den instanceof ArithMul || ts.den instanceof ArithDiv;
+            const num = numIsRandNum ? resolveRandNumToNumber(ts.num, rng, env) : ts.num;
+            const den = denIsRandNum ? resolveRandNumToNumber(ts.den, rng, env) : ts.den;
+            ts = num / den;
+          }
+        }
         // Resolve a computed step, e.g. [(P - 1)] or [p.length]
         let step = value.step;
         if (step instanceof NumRef || step instanceof MemberAccess ||
@@ -4145,9 +4204,13 @@ class Mot {
         const spec = value.timeScale;
         if (typeof spec === 'number') {
           ts = spec;
-        } else if (spec && typeof spec === 'object' && !spec.kind) {
-          // A timeScale spec: a curly, a property read, arithmetic, a fraction
+        } else if (holdsRead(spec)) {
+          // A timeScale that holds a property read or a name (12.0)
           ts = resolveTimeSpec(spec, rng, env);
+        } else if (spec instanceof RandomRange || spec instanceof RandomChoice || spec instanceof MemberAccess ||
+                   spec instanceof ArithAdd || spec instanceof ArithSub || spec instanceof ArithMul || spec instanceof ArithDiv) {
+          // Direct RandomRange/RandomChoice/MemberAccess/ArithExpr as timescale
+          ts = resolveRandNumToNumber(spec, rng, env);
         } else if (spec && typeof spec === 'object') {
           const rhsRaw = spec.rhs;
           const rhsVal = typeof rhsRaw === 'number' ? rhsRaw : resolveRandNumToNumber(rhsRaw, rng, env);
@@ -4174,8 +4237,8 @@ class Mot {
           if (extra != null) {
             if (typeof extra === 'number') {
               ts = ts * extra;
-            } else if (extra && typeof extra === 'object' && !extra.kind) {
-              // | T after a curly of pips, T not a number: a property read, a fraction
+            } else if (holdsRead(extra)) {
+              // | T after a curly of pips, where T holds a property read or a name (12.0)
               ts = ts * resolveTimeSpec(extra, rng, env);
             } else if (extra && typeof extra === 'object') {
               const rhsRaw = extra.rhs;
@@ -4195,7 +4258,9 @@ class Mot {
         // Expand range and apply scaling per element
         const expanded = value.range.expandToPips(rng, env);
         if (value.op.kind === 'mul') {
-          const factor = resolveTimeSpec(value.op.factor, rng, env);
+          // A factor that holds a property read or a name is resolved (12.0).
+          // Any other is used as 11.1 used it.
+          const factor = holdsRead(value.op.factor) ? resolveTimeSpec(value.op.factor, rng, env) : value.op.factor;
           for (const p of expanded) { const np = new Pip(p.step, p.timeScale * factor); resolved.push(np); }
         } else {
           // div by number or RandNum

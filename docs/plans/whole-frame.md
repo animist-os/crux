@@ -1,7 +1,8 @@
 # The frame: `%`, `%.duration`, fill to a time
 
-Status: draft 3, 2026-12-10. Two review rounds are done and the open
-questions are answered. Nothing is built.
+Status: built on the branch `whole-frame`, 2026-12-10, steps 1 to 6 of the
+PR sequence. Step 7 (Golden, in disrupterbox) is not built. "As built" at the
+end lists where the code differs from this plan.
 
 Draft 1 is in `docs/backups/whole-frame.2026-12-10.before-fill.md`. Two
 reviews of draft 1 led to this draft. They are in the disrupterbox2 project,
@@ -507,3 +508,28 @@ They are not part of this plan. Each needs its own fix.
 7. Golden: pass the loop as the frame duration, fit `auto` to `duration`,
    show the frame source and the warnings in the strip. The emitters write
    `.count`.
+
+## As built
+
+An independent review of the code (Codex, gpt-6.2-astra) led to these
+points. The first five add to the plan. The last changes it.
+
+- Placement stores the time of each pip as a positive timeScale. A sign
+  means something only on the right of `*` or `^`, and a placed voice is
+  always on the left.
+- A voice that ends within the tolerance of F ends on F: its last pip takes
+  the difference.
+- A property read works as a timeScale in every position but one. A subdivide
+  inside a mot (`[[0 | A.count]/]`) runs at parse time, so a read there is a
+  parse error that says to write the subdivide after the mot.
+- A fill makes at most 100000 pips (`MAX_FILL_PIPS`).
+- `crux_env` knows a declared frame duration while it evaluates, and keeps it
+  out of the bindings it returns.
+- `duration` in the result is now time for every run. The plan listed the
+  signed sum as a fault outside its scope. The review showed that it met the
+  new syntax (`[0 | -3] : | 2` reported 0), and one library program,
+  Palindrome, reported 0 for 2 units. The fix is its own commit, so it can
+  be dropped.
+
+Of the faults in 11.1.0 listed above, the first is fixed. The other two
+stand.

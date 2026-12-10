@@ -45,7 +45,7 @@ the host sets.
   expression statements are discarded.
 - **Names**: a single letter, or a letter or `_` followed by letters, digits or
   `_`. A bare `_` is reserved. An unknown name is an error. The letters
-  `f j k l m p s t z` are also operators (`m` only to give its removal error)
+  `d f j k l m p s t z` are also operators (`m` only to give its removal error)
   and `r` is the rest, so prefer upper-case or longer names. Assigning to one
   of these letters gives a warning. An operator letter must not touch what
   follows it: `B l 3`, not `B l3`.
@@ -62,6 +62,7 @@ the host sets.
 [0 -> 3]               range: [0, 1, 2, 3]
 [0: 3, 1]              repeat a value inside a mot: [0, 0, 0, 1]
 [0 & 4, 2]             diad: steps 0 and 4 sound together, then 2
+[0 & 4 | 2]            a diad of duration 2 (the same as [0 | 2 & 4])
 [7/2]                  fractional step 3.5 (see half steps, 2.3)
 [{0, 2, 5}]            random choice;  [{1 -> 6}] random integer
 [{0, 2, 5}?beef]       seeded: chosen at each use, the same sequence every run
@@ -125,11 +126,12 @@ then `,`, then assignment. When in doubt, add parentheses.
 | `p` pick by index | `[5, 6, 7, 8] p [3, 0, -2]` | `[8, 5, 7]` |
 | `s` steps (k is a distance) | `[0, 3] s [2]` | `[0, 3, 1, 4, 2, 5]` |
 | `s` is `*` with a run | `[0, 1] s [2 \| -1]` | `[1, 0, 2, 1, 3, 2]` |
-| `j` jam (replace) | `[0, 1, 2, 3] j [0, 7]` | `[0, 0, 0, 0, 7, 7, 7, 7]` |
-| `j` jam keeps the duration | `[1 \| 2, 2] j [7]` | `[7 \| 2, 7]` |
-| `.j` cog jam (apply a rhythm) | `[0, 1, 2, 3] .j [\|, \| /2]` | `[0, 1 \| 1/2, 2, 3 \| 1/2]` |
+| `.d` durations (apply a rhythm) | `[0, 1, 2, 3] .d [\|, \| /2]` | `[0, 1 \| 1/2, 2, 3 \| 1/2]` |
+| `.d` the rhythm of another mot | `[0, 2, 4] .d [7 \| 2, 5 \| /2]` | `[0 \| 2, 2 \| 1/2, 4 \| 2]` |
+| `* [\| k]` scale durations | `[0 \| 2, 1] * [\| 3]` | `[0 \| 6, 1 \| 3]` |
 | `@` edit at an index | `[0 -> 5] @ [@2 * -7]` | `[0, 1, -5, 3, 4, 5]` |
-| `@` overwrite one pip | `[0 \| 2, 1] @ [@0 j 7]` | `[7 \| 2, 1]` |
+| `@` replace one pip | `[0 \| 2, 1] @ [@0 7 \| 2]` | `[7 \| 2, 1]` |
+| `@` set one duration | `[0 -> 3] @ [@-1 d \| 4]` | `[0, 1, 2, 3 \| 4]` |
 | `@` a range of pips | `[0, 1, 2, 3] @ [@1..2 ^ -1]` | `[0, -1, -2, 3]` |
 | `t` tie equal neighbours | `[0, 0, 1]t` | `[0 \| 2, 1]` |
 | `/` subdivide | `[[0, 1, 2]]/` | three pips of 1/3 |
@@ -154,20 +156,25 @@ Facts worth remembering:
 - A rhythm can be kept apart from pitches: `R = T ^ [0]` gives T's durations
   on step 0, and `[5, 6, 7] . R` puts new pitches on that rhythm.
 - `@` edits pips in place. Each entry is `@index` or `@first..last`, then one
-  or more operators with their arguments: `X @ [@1 * -3, @4..6 ^ -1 * 4, @-1 j r]`.
+  or more operators with their arguments: `X @ [@1 * -3, @4..6 ^ -1 * 4, @-1 d | 2]`.
   The target (one pip, or the pips of the range) is a mot, and the operators
   apply to it as anywhere else, left to right. An argument with more than one
-  value needs brackets: `@1 * [3] || 2`. Indices are positions in the original
+  value needs brackets: `@1 * [3] * [| 2]`. Indices are positions in the original
   mot, negative from the end; a range is cut at the ends of the mot, and an
   entry outside the mot is skipped. Two entries that share a pip are an error.
-  There is no bare form: `[@3 -3]` is a parse error (before 4.0.0 it meant
-  `[@3 * -3]`). `tools/migrate-at-entries.js` rewrites old programs.
-- Jam sets steps. A right-hand pip with timeScale 1 keeps the left duration
-  (`[1 | 2] j [7]` is `[7 | 2]`, `[1 | 2] j [r]` is `[r | 2]`). Any other
-  timeScale sets the duration. A pipe-only pip keeps the step and sets the
-  duration: `| 3` to 3, `|` to 1. `7 | 1` is the same as `7`; to force a
-  duration of 1, jam twice: `X j [7] j [| 1]`. Before 4.0.0 a step on the
-  right also set the duration.
+  An entry with no operator replaces its target with the value (since
+  11.1.0): `@3 7` is a pip of duration 1 (the whole pip is replaced), `@3 7 | 2`
+  keeps a duration of 2, `@2 [5, 4]` puts two pips in the place of one,
+  `@1..3 [7 | 3]` one pip in the place of three, `@4 []` removes the pip.
+- `.d` sets durations: each left pip takes the timeScale of the right pip at
+  its position, the right side cycling. The right steps are not read, so
+  `melody .d figure` gives the melody the rhythm of the figure. A rest on the
+  right sets the duration only; the sign of a timeScale is ignored. `d` with
+  one right pip sets every duration (`X d [| 2]`). `d` has no fan form: with
+  more right pips it runs as `.d` and warns.
+- Jam (`j`, `.j`) and `||` are deprecated since 11.1.0. They still run, with a
+  warning that gives the new form. Do not write them. `tools/migrate-jam.js`
+  rewrites old programs and keeps a rewrite only when the pips stay the same.
 
 ### 1.6 Directives
 
@@ -296,7 +303,7 @@ a new pip from nothing the trace can follow.
 - `index` is the pip's place in the operand (op) or in the definition's value
   (ref). `copy` is the fan copy. `arg` is the right-hand pip that applied
   (`{ step, ts }`). `reverse: true` marks a copy played backwards.
-- `exact: true` for `*`, `^`, `.`, `||`, `,`, `p` and `:` with a random count.
+- `exact: true` for `*`, `^`, `.`, `||` (deprecated), `,`, `p` and `:` with a random count.
   A `p` frame has the picked index and `arg: { step: 0, ts }`; a rest made
   from the index mot has `exact: false` and `index: -1`.
   `: N` with a number is `* [0, ...]` and writes a `*` frame. The fold can undo

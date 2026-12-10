@@ -152,7 +152,7 @@ function reprEvaluate(voices, vocabulary, costs) {
 
 function reprRhythm(voice) {
   const values = voice.map(p => p.timeScale);
-  // Cog jam cycles the RHS, including incomplete final repetitions.
+  // .d cycles the RHS, including incomplete final repetitions.
   let period = values.length;
   for (let p = 1; p < values.length; p++) {
     if (values.every((v, i) => near(v, values[i % p]))) { period = p; break; }
@@ -203,7 +203,7 @@ function reprRender(voices, state, mode, options) {
       rhythmValues += rhythm.period;
       const name = `rhythm${voiceIndex + 1}`;
       definitions.push(`${name} = ${rhythm.code}`);
-      expr = `(${expr}) .j ${name}`;
+      expr = `(${expr}) .d ${name}`;
     }
     return expr;
   });

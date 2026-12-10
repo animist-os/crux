@@ -34,12 +34,12 @@ HH  = h, [r | 1/2], (h * [1])
 tet = h \ -2                      // rising tetrachord [0,1,2,3]
 fig = (h \ 1) ^ -1                // head cell inverted [0,1,0,-1,-2]
 q   = ([0 | 1/4], h \ 2) ^ 0      // tail rhythm: the head with its contour scaled to zero
-fr  = (q || [2]) \ 2              // three eighths: q augmented
-s3t = (tet ^ -1 * 5, fig * 3) .j [|1] . (fr, [|1/4], q)
+fr  = (q * [| 2]) \ 2              // three eighths: q augmented
+s3t = (tet ^ -1 * 5, fig * 3) .d [|1] . (fr, [|1/4], q)
 s3  = [2 | 1/2], s3t
 q4  = fr, [|3/4], q                                     // rhythm of bar 4
-A4  = (tet ^ 2, fig * |-1 * 6) .j [|1] . q4             // answer: tetrachord in thirds, then RI
-S4  = (tet ^ 2 @ [@-1 * 1], fig * |-1 * 7) .j [|1] . q4   // subject: the same, top raised to the octave
+A4  = (tet ^ 2, fig * |-1 * 6) .d [|1] . q4             // answer: tetrachord in thirds, then RI
+S4  = (tet ^ 2 @ [@-1 * 1], fig * |-1 * 7) .d [|1] . q4   // subject: the same, top raised to the octave
 SJ  = HH, s3, S4                 // subject, four bars less the first eighth
 AN  = HH, s3, A4                 // answer: the last bar is a step lower
 
@@ -53,16 +53,16 @@ D   = tet ^ -1                    // [0,-1,-2,-3] the tetrachord falling
 // The countersubject, in sixteenths. Three seven-note cells, each after one
 // free note. Collapse the neighbors and each cell is the falling tetrachord
 // cut short: w reduces to D, v to D \ 1, u to D \ 2.
-v   = ([0], la * (D \ 1)) .j [|1/4]      // each step of the third approached from below
-u   = (D \ 1, dn * -1) .j [|1/4]         // the third, then a double neighbor back on -1
-w   = (D \ 1, dn * -3) .j [|1/4]         // the third, then a double neighbor on -3
+v   = ([0], la * (D \ 1)) .d [|1/4]      // each step of the third approached from below
+u   = (D \ 1, dn * -1) .d [|1/4]         // the third, then a double neighbor back on -1
+w   = (D \ 1, dn * -3) .d [|1/4]         // the third, then a double neighbor on -3
 CSb = [-4 | 1/4], (v * [-2]), [-6 | 1/4], u, [-7 | 1/4], u, [-3 | 1/4], w, [-5 | 1/4], (w * [-2])
 CS  = v, CSb                     // three bars less the first sixteenth
 T4  = [-9 | 1/4], (u * [-3])     // its last half bar in the left hand
 
 // Other cells.
-x   = (un, nb, dn \ -1) .j [|1/4]         // reduces to [0]: 0 with every kind of neighbor
-y   = (un, la * (D \ 1)) .j [|1/4]        // v with an upper-neighbor start. Reduces to D \ 1
+x   = (un, nb, dn \ -1) .d [|1/4]         // reduces to [0]: 0 with every kind of neighbor
+y   = (un, la * (D \ 1)) .d [|1/4]        // v with an upper-neighbor start. Reduces to D \ 1
 lk  = x * [6]                                                     // link into the countersubject
 CR  = lk, [4 | 1/4], (CS * [11]), [1 | 1/4], (u * [7])            // countersubject in the right hand, m5-8
 E1  = (x * [-5]), [-7 | 1/4], v
@@ -82,9 +82,9 @@ r5 = [8 | 1/2], (AN * [1])
 // m20-22: falling sequence on the cell u
 r6 = lk, [4 | 1/4], (u * [10]), (B2 * [0, -1])
 // m23-26: the head twice, then cells
-r7 = [8 | 1/2], (HH * [3]), [5 | 1/4], (v * [10]), ([6, 11, 10, 11, 5, 6, 4, 5] || [1/4]), [3 | 1/4], (v * [5]), [1 | 1/4], (u * [7])
+r7 = [8 | 1/2], (HH * [3]), [5 | 1/4], (v * [10]), ([6, 11, 10, 11, 5, 6, 4, 5] * [| 1/4]), [3 | 1/4], (v * [5]), [1 | 1/4], (u * [7])
 // m27-32: subject in the home key, its third bar repeated a fourth higher, cadence
-r8 = [7 | 1/2], HH, s3, [0 | 1/2], (s3t * [3]), (S4 * [3]), [10 | 1/2], ([9, 8, 7, 8] || [1/8]), [8 | 1, 7 | 2]
+r8 = [7 | 1/2], HH, s3, [0 | 1/2], (s3t * [3]), (S4 * [3]), [10 | 1/2], ([9, 8, 7, 8] * [| 1/8]), [8 | 1, 7 | 2]
 
 // Left hand, by passage
 // m1-4: two bass notes, then the countersubject
@@ -102,7 +102,7 @@ l6 = [-3 | 1/2], (h * [-10]), [r | 1/2], (h * [-11]), [r | 1/2], (h * [-12])
 // m23-26: cells, then the head twice
 l7 = [-13 | 1/4], (v * [-2]), [-6 | 1/4], (v * [-4]), [-8 | 1/4], (v * [-6]), [-10 | 1/4], (u * [-4]), [-4 | 1/2], (HH * [-7])
 // m27-32: countersubject in the home key, extended, cadence
-l8 = E1, CSb, [-7 | 1/4], (w * [-4]), [-9 | 1/4], (w * [-6]), [-13 | 1/4], (u * [-7]), ([-7, -12, -11, -10] || [1/2]), [-14 | 2]
+l8 = E1, CSb, [-7 | 1/4], (w * [-4]), [-9 | 1/4], (w * [-6]), [-13 | 1/4], (u * [-7]), ([-7, -12, -11, -10] * [| 1/2]), [-14 | 2]
 
 // Right hand
 (r1, r2, r3, r4, r5, r6, r7, r8) * [7]

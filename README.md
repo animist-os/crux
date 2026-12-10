@@ -5,7 +5,7 @@ A tiny language for algorithmic music. Build phrases ("mots") from relative pitc
 - Relative pitch (step) and duration (timeScale), including fractional steps like `1/2`
 - Two mapping semantics for binary ops: **fan** (spread) and **cog** (tile)
 - Concise sequencing: concatenation, postfix repeat, drop and subdivide
-- Musical transforms: steps, inversion (`^ [-1]`), lens, tie, jam, rotate, fold, pick
+- Musical transforms: steps, inversion (`^ [-1]`), lens, tie, durations (`.d`), rotate, fold, pick
 - Parallel voices with `!`, chords with `&`
 
 ## Directives

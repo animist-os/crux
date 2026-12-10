@@ -225,21 +225,25 @@ b1 z b1 * -2          -> [0, -2, 1, -1, 2, 0]
    - `.^` cog-mul (elementwise expand):
      - Same cycling as `.`, but steps multiply instead of add.
      - Example: `[1, 2] .^ [2] -> [2, 4]`
-   - `j` jam (fan) / `.j` (cog):
+   - `.d` duration (cog) / `d` (since 11.1.0):
+     - Sets the duration of each left pip to the timeScale of the right pip at that position. The right side cycles, as for every cog operator.
+     - The steps of the right side are not read, so `X .d B` gives X the rhythm of any mot B.
+     - A rest on the right sets the duration only. The sign of a right timeScale is ignored.
+     - Each left pip keeps its step, tag (a rest stays a rest), diad and key.
+     - An empty right side leaves X as it is.
+     - `d` has no fan form. With one pip on the right it sets every duration, the same as `.d`. With more pips it runs as `.d` and gives a warning (`fan-duration`).
+```text
+[0, 1, 2, 3] .d [|, | /2]            -> [0, 1 | /2, 2, 3 | /2]          // apply a rhythm
+[0, 2, 4] .d [7 | 2, 5 | /2]         -> [0 | 2, 2 | /2, 4 | 2]          // the rhythm of another mot
+[0 & 4, r, 2] .d [| 2]               -> [0 & 4 | 2, r | 2, 2 | 2]
+[0, 1] .d [r | 2, | -3]              -> [0 | 2, 1 | 3]                  // a rest and a sign are ignored
+[0 -> 5] @ [@-1 d | 4]               -> [0, 1, 2, 3, 4, 5 | 4]          // one duration
+```
+   - `j` jam (fan) / `.j` (cog): deprecated in 11.1.0. They still run as before, with a `deprecated-operator` warning. Write `.d` to set durations and an `@` entry with no operator to replace a pip (see `@`). `tools/migrate-jam.js` rewrites old programs. What jam does:
      - Replace steps with RHS values. Fan: one copy of the left mot per RHS value. Cog: the RHS cycles over the left mot.
      - A timeScale of 1 on the right keeps the left duration (since 4.0.0). Any other timeScale sets it.
      - Pipe-only entries keep the left step: `| 3` sets the duration to 3, `|` sets it to 1. `7 |` sets the step and keeps the duration, as `7` does.
-     - `7 | 1` is the same as `7`: the interpreter cannot tell them apart. To set a step and force a duration of 1, jam twice: `X j [7] j [| 1]`.
      - Jam drops diads.
-```text
-[1 | 2, 2 | /2] j [7]       -> [7 | 2, 7 | /2]      // step set, duration kept
-[1 | 2, 2 | /2] j [7 | 3]   -> [7 | 3, 7 | 3]       // step and duration set
-[1 | 2, 2 | /2] j [| 3]     -> [1 | 3, 2 | 3]       // duration set, step kept
-[1 | 2, 2 | /2] j [|]       -> [1, 2]               // duration set to 1, step kept
-[1 | 2, 2 | /2] j [r]       -> [r | 2, r | /2]      // rest, duration kept
-[1 | 2, 2 | /2] j [r | 3]   -> [r | 3, r | 3]       // rest, duration set
-[0, 1, 2, 3] .j [|, | /2]   -> [0, 1 | /2, 2, 3 | /2]  // apply a rhythm
-```
    - `m` and `.m` (mirror) were removed in 7.0.0. They still parse, to give an error. Write `X ^ [-1] * [2k]` for `X m [k]`, and `X ^ [-1] . [2k]` for `X .m [k]`. `tools/migrate-mirror.js` rewrites old programs.
    - `l` lens (fan) / `.l` (cog):
      - Sliding window emission; fan uses window size over whole mot; cog uses per-position window size.
@@ -311,28 +315,24 @@ toon p [0, 9, 1]             -> [2, 1]                     // index 9 is skipped
 [0, 1, 2] > [-1]          -> [1, 2]                  // anticipation: first pip trimmed
 [0 | 2, 1] > [-1]         -> [0, 1]                  // partial trim of first pip
 ```
-   - `||` mot timeScale (scale all pip durations in a mot):
-     - Multiplies every pip's timeScale by the RHS value.
-     - RHS can be a number (step used as factor) or a pipe-only entry (timeScale used as factor).
-     - Examples:
+   - `||` mot timeScale: deprecated in 11.1.0. It still runs, with a `deprecated-operator` warning. Write `X * [| k]` for `X || k`: `*` with one pip of step 0 multiplies every duration by its timeScale, and keeps diads. `tools/migrate-jam.js` rewrites old programs.
+     - `||` multiplies every timeScale by the first pip on the right: its step, or its timeScale when the step is 0 (`|| [| 2]`). Further pips on the right are ignored. A factor of 0 or 1 leaves the mot as it is. Diads are kept.
 ```text
-[0, 1, 2] || [2]          -> [0 | 2, 1 | 2, 2 | 2]        // double-time
-[0, 1, 2] || [1/2]        -> [0 | /2, 1 | /2, 2 | /2]     // half-time
-[0, 1, 2] || [| 2]        -> [0 | 2, 1 | 2, 2 | 2]        // pipe-only form
-[0 | 2, 1] || [3]         -> [0 | 6, 1 | 3]               // compounds with existing timeScale
-[0, 1] || [2] || [3]      -> [0 | 6, 1 | 6]               // chains (left-assoc)
+[0, 1, 2] * [| 2]         -> [0 | 2, 1 | 2, 2 | 2]        // double-time (was || 2)
+[0, 1, 2] * [| 1/2]       -> [0 | /2, 1 | /2, 2 | /2]     // half-time (was || [1/2])
+[0 | 2, 1] * [| 3]        -> [0 | 6, 1 | 3]               // compounds with the existing timeScale
 ```
    - `@` at-index (apply operators at specific positions, without cycling):
      - The RHS is a list of entries: `X @ [@2 * -7, @4..6 ^ -1 * 4]`. Since 4.0.0 each entry names an operator.
-     - **Entry**: `@index` or `@first..last`, then one or more operators with their arguments. The target (one pip, or the pips of the range) is a mot, and the operators apply to it as they do anywhere else, left to right: `@1 * 3 ^ -1` is `(pip * 3) ^ -1`. An argument with more than one value needs brackets, as outside `@`: `@1 * [3] || 2`.
+     - **Entry**: `@index` or `@first..last`, then one or more operators with their arguments, or a value with no operator (a replacement, below). The target (one pip, or the pips of the range) is a mot, and the operators apply to it as they do anywhere else, left to right: `@1 * 3 ^ -1` is `(pip * 3) ^ -1`. An argument with more than one value needs brackets, as outside `@`: `@1 * [3] * [| 2]`.
      - **Operators**: every binary operator, the dotted ones, `z`, `k` and `@` itself. Postfix operators (`t`, `:`, `/`, `\`) may not follow the target directly; they can apply to an argument (`@5 * [4, 3]/`).
      - **Ranges**: both ends are in the range. A range is one mot, and the operator applies to it once: `@1..3 ~ 1` rotates three pips.
      - **Negative indices**: `@-1` is the last pip, `@2..-1` is pip 2 to the end. Negative ends count from the back of the original mot.
      - **Original positions**: all indices refer to the original mot. An entry that changes the length (a fan with two values, `f`, `* []`) does not move the others.
      - **Edges**: a range is cut at the ends of the mot. An entry wholly outside the mot is skipped. An entry whose result is empty removes its target.
      - **Errors**: `first` after `last` (after negative ends are resolved), and two entries that share a pip.
-     - **No bare form**: `[@3 -3]` (the 3.x form) is a parse error that shows `@3 * -3`. `[@3 r | 2]` and `[@3 .5]` are refused too, since 3.x read them as values: write `@3 * r | 2` or `@3 * .5`. `tools/migrate-at-entries.js` rewrites old programs.
-     - **Durations**: `@i * | 2` multiplies the duration, `@i j | 2` sets it, and `@i j 7` overwrites the step and keeps the duration (see `j`).
+     - **Replacement** (since 11.1.0): an entry with no operator replaces its target, the one pip or the whole range, with the value: any value a mot can hold. `@6 7` is a pip of duration 1 (the whole pip is replaced; write `@6 7 | 2` for another duration). `@2 [5, 4]` puts two pips in the place of one, `@1..3 [7 | 3]` puts one pip in the place of three, `@4 []` removes the pip. `@0 r`, `@0 2 & 4`, `@0 {0, 2}` and `@0 A` (a name) work too. Before 11.1 an entry with no operator was a parse error (in 3.x it added the value). `[@3 .5]` is refused as ambiguous: write `@3 0.5`, `@3 * 0.5` or `@3 . 5`.
+     - **Durations**: `@i * | 2` multiplies the duration, `@i d | 2` sets it, and `@i 7 | 2` replaces the pip.
      - Examples:
 ```text
 [0 -> 9] @ [@5 * -7]                   -> [0, 1, 2, 3, 4, -2, 6, 7, 8, 9]     // index 5: 5+(-7)=-2
@@ -340,13 +340,16 @@ toon p [0, 9, 1]             -> [2, 1]                     // index 9 is skipped
 [0 -> 9] @ [@2 * -7, @4 * 7]           -> [0, 1, -5, 3, 11, 5, 6, 7, 8, 9]    // multiple targets
 [0 -> 9] @ [@5 * [1,0,-1]/]            -> [0, 1, 2, 3, 4, 6|/3, 5|/3, 4|/3, 6, 7, 8, 9]  // split index 5 in three
 [0 -> 9] @ [@2 * [1,0,-1], @5 * -7]    -> [0, 1, 3, 2, 1, 3, 4, -2, 6, 7, 8, 9]  // @5 is still the original pip 5
-[0 | 2, 1, 2] @ [@0 j 4]               -> [4 | 2, 1, 2]                       // overwrite, duration kept
+[0 | 2, 1, 2] @ [@0 4]                 -> [4, 1, 2]                           // replace the pip
+[0 | 2, 1, 2] @ [@0 4 | 2]             -> [4 | 2, 1, 2]                       // replace, with a duration
+[0 -> 5] @ [@2 [5, 4]]                 -> [0, 1, 5, 4, 3, 4, 5]               // two pips in the place of one
+[0 -> 5] @ [@1..3 [7 | 3]]             -> [0, 7 | 3, 4, 5]                    // a range replaced by one pip
 [0, 1, 2] @ [@1 * | 2]                 -> [0, 1 | 2, 2]                       // twice as long
 [0 -> 5] @ [@1..3 ^ -1 * 4]            -> [0, 3, 2, 1, 4, 5]                  // pips 1 to 3 upside down about 2
 [0 -> 5] @ [@1..3 * | -1]              -> [0, 3, 2, 1, 4, 5]                  // reverse pips 1 to 3
 [0 -> 5] @ [@2..-1 * 7]                -> [0, 1, 9, 10, 11, 12]               // pip 2 to the end
-[0 -> 5] @ [@1 * [3] || 2, @-1 j r]    -> [0, 4 | 2, 2, 3, 4, r]              // a chain, and a second entry
-[0 -> 5] @ [@0 c [0]]                  -> [1, 2, 3, 4, 5]                     // an empty result removes the pip
+[0 -> 5] @ [@1 * [3] * [| 2], @-1 r]  -> [0, 4 | 2, 2, 3, 4, r]              // a chain, and a replacement
+[0 -> 5] @ [@0 []]                     -> [1, 2, 3, 4, 5]                     // an empty value removes the pip
 ```
 
    - `k` key context (since 2.4.0): `X k K` gives the notes of `X` a key. The steps do not change; a host
@@ -396,7 +399,7 @@ A                                     -> three-voice canon, entries at 0, 4, 8
    - `[0 & 4, 2 & 5]` — each pip has multiple steps sharing one timeScale.
    - Operators distribute over diad steps: `[0 & 4] . [1]` = `[1 & 5]`.
    - Three or more notes: `[0 & 4 & 7]`.
-   - TimeScale comes from the left pip: `[0 | 2 & 4]` = step 0 and 4, both duration 2.
+   - A diad has one timeScale. Write it on the first step or after the last: `[0 | 2 & 4]` and `[0 & 4 | 2]` are the same, steps 0 and 4 with duration 2. The second form is how a diad prints. When both are written, the first step's timeScale is used: `[0 | 2 & 4 | 3]` has duration 2.
    - Examples:
 ```text
 [0 & 4, 2 & 5, 4 & 7]                -> parallel thirds
@@ -432,7 +435,7 @@ A                                     -> three-voice canon, entries at 0, 4, 8
 !
 [7, 6, 5, 4]
 !
-_ .j [|, |/2, |/2]
+_ .d [|, |/2, |/2]
 
 // Repeat every section 3 times
 [0, 1]
@@ -461,7 +464,7 @@ R = [|, |/2, |/2]
 !
 [3, 4, 5]
 !
-_ .j R
+_ .d R
 
 // Per-voice values: a walking window, each window played 4 times
 window  = [0 -> 2]
@@ -478,7 +481,7 @@ _ p (window * repeats * starts)
 
 From highest to lowest binding:
 1. Postfix operators: drop (`\`), subdivide (`/`), tie (`t`), repeat (`:`)
-2. Binary operators: `.*`, `.^`, `.s`, `.j`, `.l`, `.t`, `.,`, `.~`, `s`, `j`, `l`, `f`, `p`, `*`, `^`, `.`, `~`, `k`, `@`, `>`, `||` (all left-associative)
+2. Binary operators: `.*`, `.^`, `.s`, `.d`, `.l`, `.t`, `.,`, `.~`, `s`, `d`, `l`, `f`, `p`, `*`, `^`, `.`, `~`, `k`, `@`, `>`, and the deprecated `.j`, `j`, `||` (all left-associative)
 3. Binary zip: `z` (a chain `A z B z C` is one zip)
 4. Concatenation: `,` (left-associative)
 5. Assignment: `=`, `?=`, `:=`
@@ -489,8 +492,8 @@ From highest to lowest binding:
 - A name is either a single letter, or starts with a letter or `_` followed by one or more `(alnum | "_")` characters (`ident = (letter | "_") (alnum | "_")+ | letter`).
 - A bare `_` is **not** an identifier — it's reserved as the global placeholder.
 - Referencing an unknown name is an error: "undeclared identifier: Name".
-- The letters `r` (rest) and `f j k l m p s t z` (operators) can be assigned to, but a later use can be read as the rest or the operator. An assignment to one of them gives a warning (`warnings` on the result of `crux_interp`, or `golden.CruxWarnings(source)`). The program still runs.
-- An operator letter must not touch what follows it: `B l 3`, not `B l3` (since 9.0 for `j l f t m`). `tools/migrate-glued-ops.js` adds the space to old programs.
+- The letters `r` (rest) and `d f j k l m p s t z` (operators) can be assigned to, but a later use can be read as the rest or the operator. An assignment to one of them gives a warning (`warnings` on the result of `crux_interp`, or `golden.CruxWarnings(source)`). The program still runs.
+- An operator letter must not touch what follows it: `B l 3`, not `B l3` (since 9.0 for `j l f t m`, since 11.1 for `d`). `tools/migrate-glued-ops.js` adds the space to old programs.
 
 ### Errors and constraints
 
@@ -563,9 +566,10 @@ A = [0, 1]\nA, [2]           -> [0, 1, 2]
 [0, 1, 2] > [1/2]            -> [r | /2, 0, 1, 2]
 [0, 1, 2] > [-1]             -> [1, 2]
 
-// Mot TimeScale
-[0, 1, 2] || [2]             -> [0 | 2, 1 | 2, 2 | 2]
-[0, 1, 2] || [1/2]           -> [0 | /2, 1 | /2, 2 | /2]
+// Durations
+[0, 1, 2] * [| 2]            -> [0 | 2, 1 | 2, 2 | 2]
+[0, 1, 2] * [| 1/2]          -> [0 | /2, 1 | /2, 2 | /2]
+[0, 1, 2, 3] .d [|, | /2]    -> [0, 1 | /2, 2, 3 | /2]
 
 // Diads (pip-level chords)
 [0 & 4, 2 & 5]               -> [0 & 4, 2 & 5]
@@ -649,13 +653,15 @@ Crux {
     = MulExpr ".*" PostfixExpr     -- dotStar
     | MulExpr ".^" PostfixExpr     -- dotExpand
     | MulExpr dotStepsOp PostfixExpr -- dotSteps   // .s
-    | MulExpr dotJamOp PostfixExpr    -- dotJam     // .j
+    | MulExpr dotJamOp PostfixExpr    -- dotJam     // .j, deprecated in 11.1
+    | MulExpr dotDurOp PostfixExpr    -- dotDur     // .d
     | MulExpr dotMirrorOp PostfixExpr -- dotMirror  // .m, removed in 7.0: parses only to give an error
     | MulExpr dotLensOp PostfixExpr   -- dotLens    // .l
     | MulExpr dotTieOp PostfixExpr    -- dotTie     // .t
     | MulExpr ".," PostfixExpr     -- dotZip
     | MulExpr stepsOp PostfixExpr  -- steps      // s
-    | MulExpr jamOp PostfixExpr    -- jam        // j
+    | MulExpr jamOp PostfixExpr    -- jam        // j, deprecated in 11.1
+    | MulExpr durOp PostfixExpr    -- dur        // d
     | MulExpr mirrorOp PostfixExpr -- mirror     // m, removed in 7.0: parses only to give an error
     | MulExpr lensOp PostfixExpr   -- lens       // l
     | MulExpr foldOp PostfixExpr   -- fold       // f
@@ -668,7 +674,7 @@ Crux {
     | MulExpr kOp KeySpec          -- key
     | MulExpr "@" PostfixExpr      -- atIndex
     | MulExpr ">" PostfixExpr      -- displace
-    | MulExpr "||" PostfixExpr     -- motTimeScale
+    | MulExpr "||" PostfixExpr     -- motTimeScale  // deprecated in 11.1
     | PostfixExpr
 
   // Postfix operators (tighter than binary; apply to immediate left operand)
@@ -701,11 +707,11 @@ Crux {
   atIndexSep = hspaces? "," hspaces?
 
   // An entry: the target, then binary operators, parsed as an ordinary
-  // MulExpr whose leftmost operand is the AtTarget. The bare case is the 3.x
-  // form; it matches only to give an error.
+  // MulExpr whose leftmost operand is the AtTarget; or the target and a value
+  // with no operator, which replaces it (11.1).
   AtIndexEntry
-    = &"@" ZipExpr &(atIndexSep | "]")          -- chain
-    | "@" hspaces? index hspaces? SingleValue   -- bare
+    = &"@" ZipExpr &(atIndexSep | "]")                    -- chain
+    | AtTarget hspaces? SingleValue &(atIndexSep | "]")    -- replace
 
   AtTarget
     = "@" index ".." index  -- range
@@ -915,11 +921,13 @@ Crux {
   stepsOp = "s" ~(alnum | "_")
   dotStepsOp = ".s" ~(alnum | "_")
   jamOp = "j" ~(alnum | "_")
+  durOp = "d" ~(alnum | "_")
   lensOp = "l" ~(alnum | "_")
   foldOp = "f" ~(alnum | "_")
   tieOp = "t" ~(alnum | "_")
   mirrorOp = "m" ~(alnum | "_")
   dotJamOp = ".j" ~(alnum | "_")
+  dotDurOp = ".d" ~(alnum | "_")
   dotLensOp = ".l" ~(alnum | "_")
   dotTieOp = ".t" ~(alnum | "_")
   dotMirrorOp = ".m" ~(alnum | "_")

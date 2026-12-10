@@ -19,7 +19,7 @@ test('assigning to r gives a warning, and the program still runs', () => {
 });
 
 test('each operator letter and each assignment form warns', () => {
-  for (const name of ['r', 'k', 'p', 's', 'z', 'j', 'l', 'f', 't', 'm']) {
+  for (const name of ['r', 'k', 'p', 's', 'z', 'j', 'd', 'l', 'f', 't', 'm']) {
     for (const op of ['=', ':=', '?=']) {
       const ws = golden.CruxWarnings(`${name} ${op} [0]\n[1]`);
       assert.equal(ws.length, 1, `${name} ${op}`);

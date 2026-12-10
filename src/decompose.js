@@ -57,8 +57,8 @@ class DBinOp {
   toString() {
     let l = this.left.isPrimary ? this.left.toString() : `(${this.left.toString()})`;
     const r = this.right.isPrimary ? this.right.toString() : `(${this.right.toString()})`;
-    // .j after a bare ident fails to parse — wrap in parens
-    if (this.opStr === '.j' && this.left instanceof DRef) {
+    // .d after a bare ident fails to parse — wrap in parens
+    if (this.opStr === '.d' && this.left instanceof DRef) {
       l = `(${l})`;
     }
     return `${l} ${this.opStr} ${r}`;
@@ -255,15 +255,15 @@ function extractRhythm(pips) {
 
 // Compress a rhythm mask into a compact AST node.
 // Returns null if no compression found (use the full mask literal).
-// Note: Only uniform masks (all same value) can be compressed, because .j
+// Note: Only uniform masks (all same value) can be compressed, because .d
 // tiles a shorter RHS across the LHS positions. Non-uniform repeating patterns
 // can't use DRepeat because the : operator strips _pipeOnly flags from pips,
-// breaking the .j step-preservation mechanism.
+// breaking the .d step-preservation mechanism.
 function compressRhythm(timeScales) {
   const len = timeScales.length;
   if (len === 0) return null;
 
-  // Uniform: all same → single-element mask (tiles via .j)
+  // Uniform: all same → single-element mask (tiles via .d)
   const ts0 = timeScales[0];
   if (timeScales.every(ts => Math.abs(ts - ts0) < 1e-10)) {
     return new DRhythmMask([ts0]);
@@ -273,7 +273,7 @@ function compressRhythm(timeScales) {
   return null;
 }
 
-// Build the rhythm expression for use in `.j rhythmExpr`.
+// Build the rhythm expression for use in `.d rhythmExpr`.
 function buildRhythmExpr(timeScales) {
   const compressed = compressRhythm(timeScales);
   if (compressed) return compressed;
@@ -522,7 +522,7 @@ function attemptHoist(node, targetPips, baseKind) {
 // Discoverers (Phase 2)
 // ============================================================================
 // Discoverers operate on step-only pips (all ts=1). Rhythm is handled
-// separately via factoring and recombined with .j in the main discover() flow.
+// separately via factoring and recombined with .d in the main discover() flow.
 
 function discoverRanges(pips, features) {
   const candidates = [];
@@ -972,7 +972,7 @@ function discover(pips, features) {
     // All timeScales are 1: run discoverers directly, no factoring needed
     candidates.push(...discoverSteps(pips, features));
   } else {
-    // Mixed timeScales: factor rhythm out, decompose steps, recombine with .j
+    // Mixed timeScales: factor rhythm out, decompose steps, recombine with .d
     const stepPips = stripRhythm(pips);
     const rhythm = extractRhythm(pips);
     const stepFeatures = analyze(stepPips);
@@ -983,13 +983,13 @@ function discover(pips, features) {
     // Build rhythm expression
     const rhythmExpr = buildRhythmExpr(rhythm);
 
-    // For each step decomposition, wrap with .j rhythmExpr
+    // For each step decomposition, wrap with .d rhythmExpr
     for (const sc of stepCandidates) {
       if (sc.node instanceof DProgram) {
         // DProgram can't be wrapped in DBinOp — add rhythm as a named
-        // assignment and apply .j only to the final expression.
+        // assignment and apply .d only to the final expression.
         const rhythmAssign = { name: 'rhythm', expr: rhythmExpr };
-        const newFinal = new DBinOp('.j', sc.node.finalExpr, new DRef('rhythm'));
+        const newFinal = new DBinOp('.d', sc.node.finalExpr, new DRef('rhythm'));
         const newProgram = new DProgram(
           [...sc.node.assignments, rhythmAssign],
           newFinal
@@ -1001,13 +1001,13 @@ function discover(pips, features) {
         });
       } else {
         candidates.push({
-          node: new DBinOp('.j', sc.node, rhythmExpr),
+          node: new DBinOp('.d', sc.node, rhythmExpr),
           kind: sc.kind + '+rhythm',
         });
       }
     }
 
-    // Also try: step literal .j compressed-rhythm (if rhythm compresses well)
+    // Also try: step literal .d compressed-rhythm (if rhythm compresses well)
     // This separates rhythm even when steps don't compress,
     // which can still be a win if the rhythm mask is very compact.
     const rhythmCompressed = compressRhythm(rhythm);
@@ -1017,7 +1017,7 @@ function discover(pips, features) {
       // Only emit if the compressed rhythm is shorter than the full mask
       if (rhythmStr.length < fullMaskStr.length) {
         candidates.push({
-          node: new DBinOp('.j', new DLiteral(stepPips), rhythmCompressed),
+          node: new DBinOp('.d', new DLiteral(stepPips), rhythmCompressed),
           kind: 'rhythm-factor',
         });
       }
@@ -1053,9 +1053,9 @@ function verify(code, targetPips) {
   }
 }
 
-// Measure compression of the step portion only (exclude .j rhythm mask).
+// Measure compression of the step portion only (exclude .d rhythm mask).
 function compressionOf(code, targetPips) {
-  const jIndex = code.indexOf(' .j ');
+  const jIndex = code.indexOf(' .d ');
   let codeLen, baseLen;
   if (jIndex !== -1) {
     codeLen = code.substring(0, jIndex).length;
@@ -1163,14 +1163,14 @@ function assemble(targetPips, candidates) {
     if (result.kind.startsWith('kernel')) continue; // kernel programs handle rhythm internally
     const lines = result.code.split('\n');
     const lastLine = lines[lines.length - 1];
-    const jIdx = lastLine.indexOf(' .j ');
+    const jIdx = lastLine.indexOf(' .d ');
     if (jIdx === -1) continue;
 
     const stepPart = lastLine.substring(0, jIdx);
     const rhythmPart = lastLine.substring(jIdx + 4);
 
     lines[lines.length - 1] = `rhythm = ${rhythmPart}`;
-    lines.push(`${stepPart} .j rhythm`);
+    lines.push(`${stepPart} .d rhythm`);
     const newCode = lines.join('\n');
 
     if (verify(newCode, targetPips)) {

@@ -7,7 +7,11 @@ script works on the PDF itself:
   - It puts the version under the header of every page.
   - It replaces old page 7 (Golden directives) with two new pages:
     7 "Global ops and names" and 8 "Golden directives".
-  - The quick reference moves to page 9. It gets a row for _.
+  - Page 3: the mot operator examples get a row for .~ (cog rotate).
+  - Pages 3, 5, 6 and 9: jam and || give way to .d, @ replace and * [| k]
+    (Crux 11.1), by text edits in the pages' own streams (TEXT_EDITS).
+  - The quick reference moves to page 9. It gets a row for _, and the @ row
+    moves up to the rows above it.
 
 The version in the header is the Crux version the manual covers, read from
 package.json. Bump package.json first, then run this script.
@@ -146,12 +150,12 @@ def page_7(c):
     p.code([('[0, 1, 2, 3]', 'Voice 1.'),
             ('!', ''),
             ('[7, 6, 5, 4]', 'Voice 2.'),
-            ('_ .j [|, | /2]', 'Each voice takes the rhythm.'),
+            ('_ .d [|, | /2]', 'Each voice takes the rhythm.'),
             ('_ . [10]', 'Then each voice is transposed by 10.')], after=8)
     p.para('Voice 1 plays [10, 11 | /2, 12, 13 | /2]. Voice 2 plays [17, 16 | /2, 15, 14 | /2]. '
            'An !N offset is added after the global ops, so its leading rest is not changed.')
 
-    p.heading('Per-voice values', space=8)
+    p.heading('Per-voice values', space=2)
     p.para('_.length is the number of pips in the voice that the global op works on. It can be '
            'used wherever a number can, also inside a mot. An assignment that uses _, or a name '
            'defined that way, is deferred: it adds nothing to its voice, and Crux works it out '
@@ -160,20 +164,25 @@ def page_7(c):
             ('!', ''),
             ('[0 -> 5]', 'Voice 2.'),
             ('back = [_.length - 1 -> 0]', 'Deferred.'),
-            ('_ p back', 'Each voice in reverse order.')], after=8)
-    p.para('Voice 1 plays [3, 2, 1, 0]. Voice 2 plays [5, 4, 3, 2, 1, 0].')
+            ('_ p back', 'Each voice in reverse order.')], after=10)
 
-    p.heading('The output of a voice', space=8)
+    p.heading('The output of a voice', space=2)
     p.para('A voice plays the value of its last statement that is not a global op or a deferred '
            'assignment. An ordinary assignment counts. Put definitions above the expression of '
            'the voice. A definition after it gives a warning.')
 
-    p.heading('Names and operator letters', space=8)
-    p.para('r is the rest. The letters f j k l p s t z are operators. An operator letter must not '
+    p.heading('Names and operator letters', space=2)
+    p.para('r is the rest. The letters d f j k l p s t z are operators. An operator letter must not '
            'touch a letter, digit, or _ after it: write B l 3, not B l3. Names that start with an '
            'operator letter, such as lens, pick, and tie, are names. An assignment to r or to an '
            'operator letter runs, but it gives a warning, because a later use can be read as the '
            'rest or the operator.')
+
+    p.heading('Deprecated', space=2)
+    p.para('Jam (j, .j) and || still run, with a warning. Write .d for durations, an @ entry with '
+           'no operator to replace a pip, and A * [| k] for A || k.', after=0)
+    if p.y + 16 < 55:  # the last baseline
+        raise SystemExit('page 7 overflows (y=%s)' % p.y)
     c.showPage()
 
 
@@ -247,6 +256,117 @@ def quick_ref_overlay(c):
     c.showPage()
 
 
+# Page 3, mot operator examples: (expression, pips as text, [(step, duration)]).
+# A = [0, 2, 3]. The results were checked with dist/crux.cjs.
+MOT_EXAMPLES = [
+    ('A * [2]', '[2, 4, 5]', [(2, 1), (4, 1), (5, 1)]),
+    ('A ^ [2]', '[0, 4, 6]', [(0, 1), (4, 1), (6, 1)]),
+    ('A ~ [1]', '[2, 3, 0]', [(2, 1), (3, 1), (0, 1)]),
+    ('A .~ [0, 1]', '[0, 3, 3]', [(0, 1), (3, 1), (3, 1)]),
+    ('A .d [| 2, |]', '[0 | 2, 2, 3 | 2]', [(0, 2), (2, 1), (3, 2)]),
+    ('A s [1]', '[0, 2, 3, 1, 3, 4]', [(0, 1), (2, 1), (3, 1), (1, 1), (3, 1), (4, 1)]),
+    ('A l [2]', '[0, 2, 2, 3]', [(0, 1), (2, 1), (2, 1), (3, 1)]),
+    ('A f [0]', '[0, 2, 3, 3, 2, 0]', [(0, 1), (2, 1), (3, 1), (3, 1), (2, 1), (0, 1)]),
+    ('A p [-1, 0]', '[3, 0]', [(3, 1), (0, 1)]),
+]
+
+
+# Text edits in the content streams of the base pages (0-based page index):
+# (old, new). Each must match once. The text is drawn with the fonts the page
+# already embeds (subsets), so every character of the new text must be in the
+# subset: check_glyphs makes sure.
+TEXT_EDITS = {
+    2: [  # Operators for mots
+        (b'TD (j)Tj', b'TD (d)Tj'),
+        (b'TD (.j)Tj', b'TD (.d)Tj'),
+        (b'TD (Jam)Tj', b'TD (Duration)Tj'),
+        (b'TD (Replace the step, duration, or both.)Tj', b'TD (Set each duration to the timescale of k.)Tj'),
+    ],
+    4: [  # Indexed application
+        (b'TD (@ applies an operator to a pip or an inclusive span. Indices are zero-based and)Tj ET',
+         b'TD (@ applies an operator to a pip or an inclusive span. With no operator, a value replaces it.)Tj ET'),
+        (b'TD (refer to the original mot. Negative indices count from the end. Selections must be disjoint.)Tj ET',
+         b'TD (Indices are zero-based, count from the end if negative, and refer to the original mot.)Tj ET'),
+        (b'TD ([0, 2 | 2, 4] @ [@1 j 7])Tj', b'TD ([0, 2 | 2, 4] @ [@1 7 | 2])Tj'),
+    ],
+    5: [  # Repetition, shift, and truncation
+        (b'TD (A || [2])Tj', b'TD (A * [| 2])Tj'),
+    ],
+    7: [  # Quick reference
+        (b'(j) Tj', b'(d) Tj'),
+        (b'(.j) Tj', b'(.d) Tj'),
+        (b'(Jam) Tj', b'(Duration) Tj'),
+        (b'(Replace displacement, timescale, or both.) Tj', b'(Set durations from the timescales of k. Steps stay.) Tj'),
+        (b'(Apply [@i op k] at index i. @i..j selects a span.) Tj', b'(Apply [@i op k], or replace with [@i v]. @i..j is a span.) Tj'),
+        (b'(A || [k]) Tj', b'(A * [| k]) Tj'),
+    ],
+}
+
+
+def page_data(page):
+    c = page.Contents
+    return b''.join(s.read_bytes() for s in c) if isinstance(c, pikepdf.Array) else c.read_bytes()
+
+
+_cmaps = {}
+
+
+def font_chars(page, name):
+    """The character codes the embedded font `name` (a subset) can draw."""
+    from fontTools.ttLib import TTFont as FTFont
+    f = page.Resources.Font[name]
+    key = f.objgen
+    if key not in _cmaps:
+        tt = FTFont(io.BytesIO(f.FontDescriptor.FontFile2.read_bytes()))
+        _cmaps[key] = set(tt['cmap'].getcmap(1, 0).cmap.keys())
+    return _cmaps[key]
+
+
+def check_glyphs(page, data, pos, new):
+    """Each literal string in `new` must use only characters that its font,
+    the last one set before it, can draw: the fonts are subsets."""
+    before = re.findall(rb'/(F\d\+0) [\d.]+ Tf', data[:pos])
+    font = before[-1] if before else None
+    for m in re.finditer(rb'/(F\d\+0) [\d.]+ Tf|\(((?:[^()\\]|\\.)*)\)', new):
+        if m.group(1):
+            font = m.group(1)
+            continue
+        text = m.group(2).replace(b'\\(', b'(').replace(b'\\)', b')').replace(b'\\\\', b'\\')
+        have = font_chars(page, '/' + font.decode())
+        missing = sorted({chr(c) for c in text if c not in have})
+        if missing:
+            raise SystemExit('font %s has no glyph for %r in %r' % (font.decode(), ''.join(missing), text))
+
+
+def apply_text_edits(pdf):
+    for index, edits in TEXT_EDITS.items():
+        page = pdf.pages[index]
+        data = page_data(page)
+        for old, new in edits:
+            if data.count(old) != 1:
+                raise SystemExit('page %d: %r found %d times' % (index + 1, old, data.count(old)))
+            check_glyphs(page, data, data.find(old), new)
+            data = data.replace(old, new)
+        page.Contents = pdf.make_stream(data)
+
+
+def mot_examples_stream():
+    """The rows of the page 3 example table, 28 pt apart instead of 32.
+
+    Written into the page's own content stream, in its coordinates and with
+    its embedded fonts (F5 Courier New Bold, F4 Georgia), as the old rows were.
+    """
+    out, y = [], 267
+    for expr, text, pips in MOT_EXAMPLES:
+        out.append('BT/F5+0 10.5 Tf 44 %d TD (%s)Tj ET BT/F4+0 11 Tf 246 %d TD (%s)Tj ET' % (y, expr, y, text))
+        x = 448
+        for step, dur in pips:   # 11 pt per unit, 2 pt per step, as on the page
+            out.append('%g %g %g 2.6 re f*' % (x, y + .7 + 2 * step, round(11 * dur - .88, 2)))
+            x += 11 * dur
+        y -= 28
+    return ' '.join(out).encode('latin1')
+
+
 def stamp_overlay(c):
     stamp(c)
     c.showPage()
@@ -269,6 +389,7 @@ def main():
     pdf = pikepdf.open(base)
     if len(pdf.pages) != 8:
         raise SystemExit('expected the 8-page manual as the base')
+    apply_text_edits(pdf)
 
     # Quick reference (page 8 of the base): drop its page number, the "8".
     qr = pdf.pages[7]
@@ -278,6 +399,23 @@ def main():
         raise SystemExit('page number of the quick reference not found')
     qr.Contents = pdf.make_stream(data)
     overlay(pdf, qr, make_pdf(quick_ref_overlay))
+
+    # Quick reference: the @ row moves up to the rows above it.
+    data = qr.Contents.read_bytes()
+    data, n = re.subn(rb'\n(44|178|264) 432 TD', rb'\n\1 445 TD', data)
+    if n != 3:
+        raise SystemExit('@ row of the quick reference not found')
+    qr.Contents = pdf.make_stream(data)
+
+    # Page 3: drop the old example rows (they run to the end of the page's
+    # drawing), then draw them again with the .~ row.
+    p3 = pdf.pages[2]
+    data = b''.join(s.read_bytes() for s in p3.Contents) if isinstance(p3.Contents, pikepdf.Array) else p3.Contents.read_bytes()
+    start = data.find(b'BT/F5+0 10.5 Tf 44 267 TD (A * [2])')
+    end = data.find(b' Q Q', start)
+    if start < 0 or end < 0:
+        raise SystemExit('example rows of page 3 not found')
+    p3.Contents = pdf.make_stream(data[:start] + mot_examples_stream() + data[end:])
 
     stamp_pdf = make_pdf(stamp_overlay)
     for page in list(pdf.pages)[:6]:

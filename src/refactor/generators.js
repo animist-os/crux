@@ -53,7 +53,7 @@ const atomText = (steps, weights = null) => weights
   : '[' + steps.map(num).join(', ') + ']';
 // Uneven subdivisions of one beat: `[a | 3, b]/` is a dotted eighth and a sixteenth.
 const WEIGHTS = { 2: [[3, 1], [1, 3], [2, 1], [1, 2]], 3: [[2, 1, 1], [1, 1, 2], [1, 2, 1]] };
-const WEIGHTED_FAMILIES = new Set(['A || [s]', 'A * B', 'A s [k]', 'A:k']);
+const WEIGHTED_FAMILIES = new Set(['A * [| s]', 'A * B', 'A s [k]', 'A:k']);
 
 /** Canonical key of a surface: steps relative to the first, and every duration. */
 export function surfaceKey(pips) {
@@ -76,7 +76,7 @@ function* tuples(values, n) {
 function levelOneSuffixes() {
   const out = [];
   out.push({ family: 'A/', text: '/', apply: A => A.length > 1 ? OPS.subdivide(A) : null, postfix: true });
-  for (const s of [1 / 2, 1 / 4, 2, 3 / 2]) out.push({ family: 'A || [s]', text: ` || [${num(s)}]`, apply: A => OPS.scale(A, s) });
+  for (const s of [1 / 2, 1 / 4, 2, 3 / 2]) out.push({ family: 'A * [| s]', text: ` * [| ${num(s)}]`, apply: A => OPS.scale(A, s) });
   // Fan transposition: A * B
   for (const n of [1, 2, 3]) for (const steps of tuples(range(-4, 4), n)) {
     const tsChoices = n === 3 ? [1] : n === 2 ? [1, 1 / 2, -1] : [1, 1 / 2, 2, -1];
@@ -106,7 +106,7 @@ function levelOneSuffixes() {
 function levelTwoSuffixes() {
   const out = [];
   out.push({ family: '/', text: '/', apply: A => OPS.subdivide(A), postfix: true });
-  for (const s of [1 / 2, 1 / 4]) out.push({ family: '|| [s]', text: ` || [${num(s)}]`, apply: A => OPS.scale(A, s) });
+  for (const s of [1 / 2, 1 / 4]) out.push({ family: '* [| s]', text: ` * [| ${num(s)}]`, apply: A => OPS.scale(A, s) });
   for (const n of [1, 2]) for (const steps of tuples(range(-4, 4), n)) {
     if (n === 1) continue;
     const B = steps.map(s => P(s));

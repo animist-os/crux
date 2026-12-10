@@ -70,7 +70,8 @@ export const g = ohm.grammar(String.raw`
       | MulExpr ".^" PostfixExpr -- dotExpand
       | MulExpr dotStepsOp PostfixExpr -- dotSteps
       | MulExpr ".->" PostfixExpr -- oldDotSteps
-      | MulExpr dotJamOp PostfixExpr -- dotJam
+      | MulExpr dotJamOp PostfixExpr -- dotJam      // deprecated in 11.1: write .d, or @i value
+      | MulExpr dotDurOp PostfixExpr -- dotDur
       | MulExpr dotMirrorOp PostfixExpr  -- dotMirror   // removed in 7.0: parses only to give an error
       | MulExpr dotLensOp PostfixExpr  -- dotLens
       | MulExpr dotTieOp PostfixExpr  -- dotTie
@@ -78,7 +79,8 @@ export const g = ohm.grammar(String.raw`
       | MulExpr stepsOp PostfixExpr  -- steps
       | MulExpr "->" PostfixExpr  -- oldSteps
 
-      | MulExpr jamOp PostfixExpr   -- jam
+      | MulExpr jamOp PostfixExpr   -- jam         // deprecated in 11.1: write d, or @i value
+      | MulExpr durOp PostfixExpr   -- dur
       | MulExpr mirrorOp PostfixExpr   -- mirror      // removed in 7.0: parses only to give an error
       | MulExpr lensOp PostfixExpr   -- lens
       | MulExpr foldOp PostfixExpr   -- fold
@@ -91,7 +93,7 @@ export const g = ohm.grammar(String.raw`
       | MulExpr kOp KeySpec       -- key
       | MulExpr "@" PostfixExpr  -- atIndex
       | MulExpr ">" PostfixExpr  -- displace
-      | MulExpr "||" PostfixExpr  -- motTimeScale
+      | MulExpr "||" PostfixExpr  -- motTimeScale  // deprecated in 11.1: write * [| k]
       | PostfixExpr
 
   // Postfix operators (tie, repeat, subdivide, zip, drop) at higher precedence than binary operators
@@ -130,11 +132,11 @@ export const g = ohm.grammar(String.raw`
   // operators with their arguments, read as an ordinary binary expression
   // whose leftmost operand is the target: @1 * -3, @1..3 m 2, @1 * [3] || 2.
   // The target may appear only there (checked in the parse action).
-  // The 3.x form with no operator (@3 -3) matches the bare case only to give a clear
-  // error.
+  // An entry with no operator replaces its target with the value (11.1):
+  // @6 7, @0 2 | 2, @2 [5, 4], @1..3 [7 | 3], @4 [].
   AtIndexEntry
       = &"@" ZipExpr &(atIndexSep | "]")          -- chain
-      | "@" hspaces? index hspaces? SingleValue   -- bare
+      | AtTarget hspaces? SingleValue &(atIndexSep | "]")  -- replace
 
   // The pips an entry works on: one index, or an inclusive range. A negative
   // index counts from the end of the mot.
@@ -403,6 +405,9 @@ export const g = ohm.grammar(String.raw`
     tieOp = "t" ~(alnum | "_")
     mirrorOp = "m" ~(alnum | "_")
     dotJamOp = ".j" ~(alnum | "_")
+    // Duration (11.1): X .d R sets the durations of X from the timeScales of R.
+    durOp = "d" ~(alnum | "_")
+    dotDurOp = ".d" ~(alnum | "_")
     dotLensOp = ".l" ~(alnum | "_")
     dotTieOp = ".t" ~(alnum | "_")
     dotMirrorOp = ".m" ~(alnum | "_")

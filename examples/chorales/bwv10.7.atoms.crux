@@ -5,7 +5,7 @@
 // #lens diatonic
 // #keyFifths -2
 // atoms: 1244 bits vs 1824 literal (31.8% smaller), 3 definitions, joint streams
-M1 = [1 | 2, 3 | 2, 1, 1, 1, 1, 2 | 2, ([1, 0, 0] || [2]), -1 | 4]
+M1 = [1 | 2, 3 | 2, 1, 1, 1, 1, 2 | 2, ([1, 0, 0] * [| 2]), -1 | 4]
 M2 = [-1 | 2, 0 | 2, 1, 0, -1]
 M3 = [1 | 2, 3 | 2, 0, 0, 0]
 // S

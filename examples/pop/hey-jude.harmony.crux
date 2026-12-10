@@ -12,7 +12,7 @@
 // #keyLane 1 I, 9 IV, 10 I, 15 IV
 //
 // Steps are degrees of F major, 0 = F. Lengths are written in bars and
-// scaled to quarter notes by the last line (a fan, since || drops diads). Section 1 is the chords in close
+// scaled to quarter notes by the last line (a fan, which keeps the diads). Section 1 is the chords in close
 // position. Section 2 is the bass.
 // Lane: bar 9 is F7 (E-flat, key IV). From bar 15 the coda takes key IV, so
 // degree 6 is E-flat and the chord on 6 is the flat-seven chord.

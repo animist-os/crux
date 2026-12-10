@@ -1457,24 +1457,35 @@ test('@ 4.0: key contexts move with the target, as the operators carry them', ()
   assert.equal(v[2].key, undefined);
 });
 
-test('@ 4.0: the 3.x form without an operator is a parse error that shows the new form', () => {
-  atErr('[0, 1, 2] @ [@1 -3]', /^Error: Line 1, col 14: at-index entry "@1 -3" has no operator\. .*write "@1 \* -3"/);
-  atErr('[0, 1, 2] @ [@1 * 2, @2 [4, 3]/]', /Line 1, col 22: at-index entry "@2 \[4, 3\]\/" has no operator.*"@2 \* \[4, 3\]\/"/);
-  atErr('[0, 1, 2] @ [@1 r]', /"@1 \* r"/);
-  atErr('[0, 1, 2] @ [@1 | 2]', /no operator/);
-  atErr('A = [0]\n[0, 1, 2] @ [@1 5 | 2]', /^Error: Line 2, col 14:/);
+test('@ 11.1: an entry with no operator replaces its target', () => {
+  assert.equal(evalToString('[0, 1, 2] @ [@1 -3]'), '[0, -3, 2]');
+  assert.equal(evalToString('[0 | 2, 1, 2] @ [@0 7]'), '[7, 1, 2]');          // the whole pip: duration 1
+  assert.equal(evalToString('[0 | 2, 1, 2] @ [@0 7 | 2]'), '[7 | 2, 1, 2]');
+  assert.equal(evalToString('[0, 1, 2] @ [@1 r]'), '[0, r, 2]');
+  assert.equal(evalToString('[0, 1, 2] @ [@1 | 2]'), '[0, 0 | 2, 2]');          // | 2 is step 0, as everywhere
+  assert.equal(evalToString('[0, 1, 2] @ [@1 [5, 4]]'), '[0, 5, 4, 2]');
+  assert.equal(evalToString('[0, 1, 2] @ [@1 [5, 4]/]'), '[0, 5 | /2, 4 | /2, 2]');
+  assert.equal(evalToString('[0, 1, 2] @ [@1 []]'), '[0, 2]');
+  assert.equal(evalToString('[0 -> 5] @ [@1..3 [7 | 3]]'), '[0, 7 | 3, 4, 5]');
+  assert.equal(evalToString('[0 -> 5] @ [@-1 9, @0 2 & 4]'), '[2 & 4, 1, 2, 3, 4, 9]');
+  assert.equal(evalToString('A = [9, 8]\n[0, 1, 2] @ [@2 A, @0 * 3]'), '[3, 1, 9, 8]');
+  assert.equal(evalToString('[0, 1, 2] @ [@1 {4}]'), '[0, 4, 2]');
+  // Indices are those of the original mot, as for other entries.
+  assert.equal(evalToString('[0 -> 5] @ [@1 [7, 7, 7], @3 -1]'), '[0, 7, 7, 7, 2, -1, 4, 5]');
+  // An entry that replaces and one with an operator cannot share a pip.
+  atErr('[0, 1, 2] @ [@1 5, @1 * 2]', /both change pip 1/);
 });
 
 test('@ 4.0: an entry needs an operator; the target only starts an entry', () => {
-  atErr('[0, 1, 2] @ [@1]', /Line 1, col 14: at-index entry "@1" needs an operator after @1, as in "@1 \* -3"/);
+  atErr('[0, 1, 2] @ [@1]', /Line 1, col 14: at-index entry "@1" needs an operator or a value after @1, as in "@1 \* -3" or "@1 7"/);
   atErr('[0, 1, 2] @ [@1 t * 2]', /needs an operator/);
   atErr('@1 * 2', /Line 1, col 1: "@1" can only start an at-index entry/);
   atErr('[0, 1, 2] @ [@1 * (@2 * 1)]', /"@2" can only start an at-index entry/);
 });
 
-test('@ 4.0: 3.x values that read as operators are refused', () => {
-  atErr('[0, 1, 2] @ [@1 r | 2]', /has no operator\. .*write "@1 \* r \| 2"/);
-  atErr('[0, 1, 2] @ [@1 .5]', /ambiguous\. For the number write "@1 \* \.5"/);
+test('@: a value that reads as the dot operator is refused', () => {
+  atErr('[0, 1, 2] @ [@1 .5]', /ambiguous\. To put the number in place of the pip write "@1 0\.5"; to add it write "@1 \* 0\.5"/);
+  assert.equal(evalToString('[0, 1, 2] @ [@1 0.5]'), '[0, 0.5, 2]');
   assert.equal(evalToString('[0, 1, 2] @ [@1 * .5]'), '[0, 1.5, 2]');
   assert.equal(evalToString('[0, 1, 2] @ [@1 . 5]'), '[0, 6, 2]');
 });
@@ -1656,9 +1667,10 @@ test('diad: timeScale on left pip applies to diad', () => {
   assert.equal(evalToString('[0 | 2 & 4]'), '[0 & 4 | 2]');
 });
 
-test('diad: timeScale on right pip is ignored (diad shares left timeScale)', () => {
-  // [0 & 4|2] parses as 0 & (4|2); the diad takes only the step from the right
-  assert.equal(evalToString('[0 & 4 | 2]'), '[0 & 4]');
+test('diad: timeScale after the last step applies to the diad', () => {
+  // [0 & 4 | 2] parses as 0 & (4 | 2); the diad takes that duration when the
+  // first step has none (test/diad-duration.test.js)
+  assert.equal(evalToString('[0 & 4 | 2]'), '[0 & 4 | 2]');
 });
 
 // === Voice-offset (!N) tests ===

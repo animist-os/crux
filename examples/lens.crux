@@ -5,6 +5,6 @@
 // so the groups step back down while each one still rises.
 
 run = [0 -> 5]
-up = run l [3] || [1/2]
-down = run l [-3] || [1/2]
+up = run l [3] * [| 1/2]
+down = run l [-3] * [| 1/2]
 up, down

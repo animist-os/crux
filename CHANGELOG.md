@@ -9,6 +9,61 @@ Bump the version for any change a host can notice: grammar, evaluation, the
 `golden.*` API, or directives. Patch for fixes, minor for additions, major for
 changes that can break existing programs or hosts.
 
+## 11.1.0 (2026-12-09)
+
+New: the duration operator, and entries of `@` that replace. Deprecated: jam
+(`j`, `.j`) and `||`. They still run as before, with a warning. No program
+that ran in 11.0 changes its notes. See `docs/plans/duration-and-replace.md`.
+
+- `X .d R` sets the duration of each pip of X to the timeScale of the pip of
+  R at that position; R cycles. The steps of R are not read, so `X .d B`
+  gives X the rhythm of any mot B. A rest in R sets the duration only. The
+  sign of a timeScale in R is ignored. The pips of X keep their steps, rests,
+  diads and keys.
+- `X d R` has no fan form. With one pip in R it sets every duration, the same
+  as `.d`: `[0 -> 5] @ [@-1 d | 4]`. With more pips it runs as `.d`, with a
+  warning (`fan-duration`) that names `.d`.
+- `d` and `.d` are lexical, like `j`: `dur`, `d2` and `dd` are names. An
+  assignment to `d` gives the `reserved-name` warning. A program that uses
+  `d` as a name still runs (BWV 578 in `examples/` does).
+- An at-index entry with no operator replaces its target, the one pip or the
+  whole range, with the value: `@6 7` (duration 1), `@0 2 | 2`, `@0 r`,
+  `@2 [5, 4]` (two pips in the place of one), `@1..3 [7 | 3]`, `@4 []`
+  (removes the pip), `@0 A`. Before, an entry with no operator was a parse
+  error (the 3.x form, which added the value). `@3 .5` is still refused as
+  ambiguous; the message names `@3 0.5`.
+- Deprecated, with a `deprecated-operator` warning that gives the new form:
+  `j`, `.j` and `||`. `X .j [|, | /2]` is `X .d [|, | /2]`; `@3 j 7` is
+  `@3 7`, with `| d` when the pip was not of duration 1; `@-1 j | 4` is
+  `@-1 d | 4`; `X || k` is `X * [| k]`.
+- `crux_interp(...).warnings` can now hold warnings found while the program
+  runs (`fan-duration`), after the parse warnings.
+- Fixed: a diad takes a duration that is written after its last step.
+  `[12 & 15 & 19 | 4]` is the same as `[12 | 4 & 15 & 19]`. Before, that
+  duration was not read, so the text that a diad prints as did not give the
+  diad back. When both are written, the first step's duration is used, as
+  before. Fixed: `||` keeps diads (`[12 & 15 & 19] || [4]`). These two are
+  the exception to "no program changes its notes": a program that wrote
+  either form now plays what it wrote. No program in `examples/`, `corpus/`
+  or the tests changes.
+- `tools/migrate-jam.js` rewrites old programs. It keeps a rewrite only when
+  the program gives the same pips, and reports any operator it leaves.
+  Rewritten with it: 290 operators in `examples/`, `corpus/` and
+  `test/fixtures/`, all with the same pips. `corpus/melodies_decomposed.yaml`
+  uses `.d`. The program library on unet.run: 171 operators in 25 rows,
+  `scripts/migrate_crux_jam.cjs` in disrupterbox (dry run: same pips for
+  every row).
+- The generators write the new forms: `decompose` and `representations`
+  write `.d`, the refactor generators `* [| s]`, the experiments `d` and `.d`.
+  The cost model counts `.d` and `d` as operators. A program rewritten from
+  `||` to `* [| k]` costs a few bits more.
+- Trace: `d` and `.d` add op frames as `j` and `.j` did. A pip that passed
+  `* [| k]` gets the exact `*` frame that `||` gave, so the fold counts are
+  the same.
+- Removed: `tools/migrate-at-entries.js` and its test. It rewrote `@3 -3` (3.x)
+  as `@3 * -3`; in 11.1 `@3 -3` is a valid replacement, so the tool would
+  change programs.
+
 ## 11.0.0 (2026-12-08)
 
 Breaking for hosts. Directives leave the core. A line `// #name value` is

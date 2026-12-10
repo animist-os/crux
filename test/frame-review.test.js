@@ -176,3 +176,12 @@ test('review 11: a rest that placement added keeps no origin through frame ops',
     }
   }
 });
+
+test('duration in the result is time, with the frame in use or not', () => {
+  assert.equal(run('[0 | -3] : | 2').duration, 2);
+  assert.equal(run('[0 | 3, 1 | -2]').duration, 5);
+  assert.equal(run('[0, 1] f [0 | -1]').duration, 4);
+  assert.equal(run('[0 | 3, 1 | -2]').quanta_count, 5);
+  assert.equal(run('[0, 1]\n!4\n[2]').duration, 5);
+  assert.equal(run('%.duration = 1\n[0 | 1/10] : 10').duration, 1);
+});

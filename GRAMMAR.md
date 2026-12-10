@@ -544,7 +544,7 @@ _ , [_.count, _.duration]         -> [0, 1, 2, 3, 3] and [5, 6, 2, 2]
 
 The frame is one span of time that all voices share (since 12.0). Its length is the frame duration. `%` stands for the frame: for each voice after it is placed in that span. All lengths are in Crux units: a timeScale of 1 is one unit, the unit that `!N` uses. A host decides how long a unit is in real time.
 
-The frame is *in use* when the program declares it or has a frame op. Only then does Crux place the voices in the frame. A read of `%.duration` alone does not place them. A program with no `%` returns the same voices and the same `duration` as before 12.0, whatever frame duration the host passes.
+The frame is *in use* when the program declares it or has a frame op. Only then does Crux place the voices in the frame. A read of `%.duration` alone does not place them. A program with no `%` returns the same voices as before 12.0, whatever frame duration the host passes. The `duration` of the run result is time in 12.0, the absolute values of the timeScales. So it differs from 11.1 only for a voice with a negative timeScale.
 
 #### `_` and `%`
 

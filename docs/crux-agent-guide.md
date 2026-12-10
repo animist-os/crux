@@ -315,8 +315,9 @@ const result = golden.crux_interp(source, env, { frameDuration: 16 });
 - `result.frame` is `{ duration, source, used }`. `source` is `declared`,
   `host`, `voice N` or `none`. `used` says whether the voices were placed in
   the frame.
-- `result.duration` is the end of the longest voice. With the frame in use it
-  is measured as time, the absolute values of the timeScales.
+- `result.duration` is the end of the longest voice, as time: the sum of the
+  absolute values of its timeScales (12.0). Before 12.0 it added signed
+  timeScales.
 - `crux_trace(source, options)`, `crux_fold(source, options)`,
   `crux_program_metrics(source, options)` and
   `crux_program_tiers(source, options)` take `frameDuration` in their options

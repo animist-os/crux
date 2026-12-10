@@ -17,8 +17,9 @@ New: the frame, one span of time that all voices share, and fill to a time.
 pips and the time of a mot. Two changes can break a program in principle: a
 statement on the line of a `!`, and `A.count` or `A.duration` with a name
 `count` or `duration`. No known program has either. A program with no `%`
-returns the same voices and the same `duration` as in 11.1, whatever a host
-passes. See `docs/plans/whole-frame.md`.
+returns the same voices as in 11.1, whatever a host passes. Its `duration`
+is the same too, unless a voice has a negative timeScale: `duration` is now
+time (see Hosts). See `docs/plans/whole-frame.md`.
 
 ### The `!` line
 
@@ -97,8 +98,7 @@ passes. See `docs/plans/whole-frame.md`.
   leading rest. A voice that ends before F gets one rest at its end, and an
   empty voice is one rest of F. A voice that goes past F is cut at F, and a
   voice that enters at or after F is one rest of F. Both give a `voice-cut`
-  warning with the voice and the time lost. `duration` is then the time of
-  the longest voice. A placed pip holds its time as a positive timeScale. A
+  warning with the voice and the time lost. A placed pip holds its time as a positive timeScale. A
   voice that ends within the tolerance of F ends on F.
 - A program with no declaration and no frame op is not placed. Its offsets,
   voices and `duration` are as before, whatever frame duration the host
@@ -140,6 +140,12 @@ passes. See `docs/plans/whole-frame.md`.
   take `frameDuration` in their options and pass it on.
 - New warning kinds: `deprecated-property`, `count-from-duration`,
   `voice-cut` and `frame-random`.
+- Fixed: `duration` in the run result is time: the end of the longest voice,
+  with the absolute value of each timeScale. Before, it added signed
+  timeScales, so `[0 | 3, 1 | -2]` reported 1 and `[0, 1] f [0 | -1]`
+  reported 0. In the program library, "Palindrome" reported 0 for 2 units of
+  music. `quanta_count` is the same number. No program in `examples/`,
+  `corpus/` or `test/fixtures/` changes.
 - Trace: a fill adds `:` frames, as a repeat does, with the pass as `copy`.
   The pip that a fill cut has `cut: true`, and `arg.ts` is its new time over
   its old time. A pip that placement cut has a `place` frame with
@@ -169,9 +175,6 @@ passes. See `docs/plans/whole-frame.md`.
 
 ### Faults in 11.1.0 that this release meets but does not fix
 
-- `duration` in the run result adds signed timeScales. `[0 | 3, 1 | -2]`
-  prints as `[0 | 3, 1 | 2]` and reports a duration of 1. `[0, 1] f [0 | -1]`
-  reports 0. With the frame in use, `duration` is measured as time.
 - `:` with a name or a curly as its count repeats one choice. With `n = 8`,
   `[{0 -> 9}] : n` gives eight equal notes. `[{0 -> 9}] : 8` gives eight
   choices.

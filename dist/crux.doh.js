@@ -16,8 +16,8 @@
 // the result back here. See docs/crux-rebuild.md in the disrupterbox repo.
 //
 // Source:    crux/src/{grammar,index,decompose}.js, crux/src/fold/{trace,thematic,model}.js
-// Version:   12.0.0 (source 9ae6f017890a)
-// Generated: 2026-12-10T18:28:39.059Z
+// Version:   12.0.0 (source 08c46af48a81)
+// Generated: 2026-12-10T18:35:27.554Z
 // =============================================================================
 Doh.Module('crux', [
   'ohm',
@@ -2314,21 +2314,15 @@ class Prog {
       pip_count += mot.values.length;
     }
 
-    // For duration, find the largest duration across all sections. With the
-    // frame in use it is time (motTime). Without it, as before 12.0.
+    // duration: the end of the longest voice, as time (12.0): the sum of the
+    // absolute values of the timeScales (motTime). Before 12.0 it added signed
+    // timeScales, so [0 | 3, 1 | -2] reported 1. With the frame in use, a
+    // duration within the tolerance of the frame duration is the frame duration.
     let duration = 0;
-    if (frameUsed) {
-      for (const mot of sections) duration = Math.max(duration, motTime(mot));
-      if (sameTime(duration, frame.duration)) duration = frame.duration;
-    } else for (const mot of sections) {
-      if (mot && mot.values) {
-        let sectionDuration = 0;
-        for (const pip of mot.values) {
-          sectionDuration += pip.timeScale;
-        }
-        duration = Math.max(duration, sectionDuration);
-      }
+    for (const mot of sections) {
+      if (mot && mot.values) duration = Math.max(duration, motTime(mot));
     }
+    if (frameUsed && sameTime(duration, frame.duration)) duration = frame.duration;
 
     return {
       sections,
@@ -5731,8 +5725,8 @@ golden.findAllPipsWithPositions = function(source) {
 
 // === Version (stamped by crux/build.js from crux/package.json) ===
 golden.cruxVersion = "12.0.0";
-golden.cruxBuiltAt = "2026-12-10T18:28:39.059Z";
-golden.cruxSourceHash = "9ae6f017890a";
+golden.cruxBuiltAt = "2026-12-10T18:35:27.554Z";
+golden.cruxSourceHash = "08c46af48a81";
 
 // === Decomposition Engine ===
 // Crux Decomposition Engine

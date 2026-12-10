@@ -18,6 +18,8 @@ export const g = ohm.grammar(String.raw`
     Section
       = nls* ListOf<Stmt, nls+>
 
+    // "!" stands alone on its line (12.0). The rule still reads a statement on
+    // the same line, and the parse action gives the error, with a plain message.
     SectionSep
       = (nls | hspace | comment)* "!" SectionOffset? (nls | hspace | comment)*
 

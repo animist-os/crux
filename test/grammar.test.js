@@ -1758,6 +1758,47 @@ test('voice: global op applies before voice offset is prepended', () => {
   assert.equal(sections[1], '[r | 4, 12, 13]');
 });
 
+// === The "!" line (12.0) ===
+// "!" or "!N" stands alone on its logical line. Only a comment can follow it.
+// ";" ends a line as a newline does.
+
+test('bang line: a statement before "!" is an error', () => {
+  assert.throws(() => parse('[0, 1] ! [2]'),
+    /^Error: Line 1, col 8: "!" must stand alone on its line\. Only a comment can follow it\. Move the statement before "!" to the line above\.$/);
+  assert.throws(() => parse('[0]\n[1] !4\n[2]'), /^Error: Line 2, col 5: "!4" must stand alone/);
+  assert.throws(() => parse('[0] !'), /Line 1, col 5: "!" must stand alone on its line/);
+});
+
+test('bang line: a statement after "!" or "!N" is an error', () => {
+  assert.throws(() => parse('[0, 1]\n!8 [4, 5]'),
+    /^Error: Line 2, col 1: "!8" must stand alone on its line\. Only a comment can follow it\. Move the statement after "!8" to the next line\.$/);
+  // Not a voice at 16 that plays 32.
+  assert.throws(() => parse('!16 32'), /Line 1, col 1: "!16" must stand alone.*Move the statement after "!16"/);
+  assert.throws(() => parse('[0]\n! 1/2 [1]'), /"! 1\/2" must stand alone/);
+});
+
+test('bang line: two "!" on one line is an error', () => {
+  assert.throws(() => parse('[1]!!4'), /Line 1, col 4: "!" must stand alone on its line\..*Put each "!" on a line of its own\./);
+  assert.throws(() => parse('[1]\n! !4\n[2]'), /Line 2, col 1: "!" must stand alone.*Put each "!" on a line of its own\./);
+});
+
+test('bang line: comments, blank lines and ";" stay legal', () => {
+  assert.deepEqual(evalAllSections('[0]\n!8 // enters late\n[1]'), ['[0]', '[r | 8, 1]']);
+  assert.deepEqual(evalAllSections('[0]\n\t!  \n\n// next\n[1]'), ['[0]', '[1]']);
+  assert.deepEqual(evalAllSections('[0, 1]; !8; [4, 5]'), ['[0, 1]', '[r | 8, 4, 5]']);
+  assert.throws(() => parse('[0, 1]; !8 [4, 5]'), /"!8" must stand alone/);
+  // A "!" at the end of the program, on its own line.
+  assert.deepEqual(evalAllSections('[0]\n!'), ['[0]']);
+  assert.deepEqual(evalAllSections('[0]\n!4\n'), ['[0]']);
+});
+
+test('bang line: "!" or "!N" before the first voice gives it an offset', () => {
+  assert.deepEqual(evalAllSections('!4\n[0, 1]'), ['[r | 4, 0, 1]']);
+  assert.deepEqual(evalAllSections('!\n[0, 1]'), ['[0, 1]']);
+  assert.deepEqual(evalAllSections('// intro\n\n!2 // late\n[0]\n!\n[1]'), ['[r | 2, 0]', '[1]']);
+  assert.deepEqual(evalAllSections('!4; [0, 1]'), ['[r | 4, 0, 1]']);
+});
+
 // === Global placeholder (_) tests ===
 
 test('global: binary op applied to all sections', () => {
@@ -1886,7 +1927,7 @@ test('identifier inside parenthesised arithmetic in a range', () => {
 });
 
 test('identifier range program from issue', () => {
-  const prog = parse('P = 3\nA = [0 -> P]\nb1 = [P -> (P -1)]\nb2 = b1 * -2\nA ! b1 ! b2');
+  const prog = parse('P = 3\nA = [0 -> P]\nb1 = [P -> (P -1)]\nb2 = b1 * -2\nA\n!\nb1\n!\nb2');
   const out = prog.interp().sections.map(s => s.toString());
   assert.deepEqual(out, ['[0, 1, 2, 3]', '[3, 2]', '[1, 0]']);
 });

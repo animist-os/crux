@@ -63,7 +63,7 @@ crux("[0, 2, 4]", { outputFormat: 'note' }).s("piano")
 
 ```javascript
 // Multiple sections (uses first section by default)
-crux("[0, 2, 4] ! [5, 7, 9]").s("piano")
+crux("[0, 2, 4]; !; [5, 7, 9]").s("piano")
 
 // With rests
 crux("[0, r, 2, r]").s("piano")

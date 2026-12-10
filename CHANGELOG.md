@@ -9,6 +9,24 @@ Bump the version for any change a host can notice: grammar, evaluation, the
 `golden.*` API, or directives. Patch for fixes, minor for additions, major for
 changes that can break existing programs or hosts.
 
+## 12.0.0 (unreleased)
+
+Major: the frame. See `docs/plans/whole-frame.md`. This section grows with each
+step of that plan.
+
+- `!` or `!N` stands alone on its line. Only a comment can share the line:
+  `!8 // enters late`. A statement before or after it on the same line is now
+  a parse error: `[0, 1] ! [2]`, `!8 [4, 5]`, and `!16 32`, which was a voice
+  at 16 that played the note 32. A second `!` on the line (`[1]!!4`) is an
+  error too. The message gives the line and column and says what to move.
+- A line is a logical line. `;` ends a line as a newline does, so
+  `[0, 1]; !8; [4, 5]` is legal.
+- A `!` or `!N` before the first voice still gives that voice its offset.
+  `section_ranges` still starts with an empty entry (`voice: null`) for such a
+  program.
+- No program in `examples/`, `corpus/` or `test/fixtures/` changes. Two test
+  programs and one example in `STRUDEL_INTEGRATION.md` were rewritten.
+
 ## 11.1.0 (2026-12-09)
 
 New: the duration operator, and entries of `@` that replace. Deprecated: jam

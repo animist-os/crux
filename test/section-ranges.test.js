@@ -87,12 +87,35 @@ test('section_ranges: CRLF line endings', () => {
   assertCovers(src);
 });
 
-test('section_ranges: "!" on a line with code', () => {
-  const src = '[0] ! [1]';
+test('section_ranges: "!" on its own line between two statements', () => {
+  // 12.0: "!" stands alone on its line, so no line is in two sections.
+  const src = '[0]\n!\n[1]';
   assert.deepEqual(ranges(src), [
     { start: 0, end: 4, line_start: 1, line_end: 1, voice: 1 },
-    { start: 4, end: 9, line_start: 1, line_end: 1, voice: 2 },
+    { start: 4, end: 9, line_start: 2, line_end: 3, voice: 2 },
   ]);
+});
+
+test('section_ranges: a "!" or "!N" before the first voice', () => {
+  // The first section is empty and plays nothing. The voice starts at the "!".
+  assert.deepEqual(ranges('!4\n[0, 1]'), [
+    { start: 0, end: 0, line_start: 1, line_end: 1, voice: null },
+    { start: 0, end: 9, line_start: 1, line_end: 2, voice: 1 },
+  ]);
+  assert.deepEqual(golden.crux_interp('!4\n[0, 1]').sections.map(String), ['[r | 4, 0, 1]']);
+  // Comment lines before the "!" stay in the empty first section.
+  const src = '// #bpm 90\n!2\n[0]\n!\n[1]';
+  assert.deepEqual(ranges(src).map(r => [r.line_start, r.line_end, r.voice]), [[1, 1, null], [2, 3, 1], [4, 5, 2]]);
+  assertCovers(src);
+});
+
+test('section_ranges: ";" ends a line before and after "!"', () => {
+  const src = '[0, 1]; !8; [4, 5]';
+  const rs = ranges(src);
+  assert.equal(rs.length, 2);
+  assert.equal(src[rs[1].start], '!');
+  assert.deepEqual(rs.map(r => r.voice), [1, 2]);
+  assertCovers(src);
 });
 
 test('section_ranges: a section that plays nothing has voice null', () => {

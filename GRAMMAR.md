@@ -12,6 +12,8 @@ Cog (elementwise): Pair positions; RHS cycles as needed to cover LHS.  Length wi
 - **Program**: one or more sections separated by `!`. Each section is one parallel voice; the sections in a program play simultaneously as an arrangement. The program returns an array of the final statement value from each section, ordered by appearance.
 - **Section**: A group of statements that share an environment. The `!` separator marks the boundary between sections (= voices).
 - **Section separator**: `!` introduces the next voice. Bare `!` (and `!0`) means the voice enters at t=0 simultaneously with the prior voices. `!N` introduces the voice at absolute time N — measured from t=0 of the arrangement, not relative to the prior voice. Implemented by prepending a rest of duration N to the voice's resulting mot. Fractional offsets are allowed (`!1/2`). Negative offsets are not supported.
+- **The `!` line**: `!` or `!N` stands alone on its line. Only a comment can share the line (`!8 // enters late`). A statement before or after it on the same line (`[0, 1] ! [2]`, `!8 [4, 5]`), or a second `!` (`[1]!!4`), is a parse error (since 12.0). A line is a logical line: `;` ends a line as a newline does, so `[0, 1]; !8; [4, 5]` is legal.
+- **`!` before the first voice**: a `!` or `!N` above the first statement gives the first voice its offset. `!4` then `[0, 1]` gives `[r | 4, 0, 1]`. The empty section before the `!` plays nothing.
 - **Statement**: either an assignment or an expression.
 - **Locked Assignment**: `Name = Expr` — stores the expression AST for later substitution (macro-like behavior). When referenced, the original expression structure is preserved and evaluated in place. Every use of the name in a run makes the same random choices: the first use records them in order and later uses replay them. A choice is recorded by the innermost locked name being evaluated.
 - **Redefining a name**: other names in a definition are looked up when it is used, so `B = A * [2]` follows a later `A = ...`. A name used in its own definition is different: it means the value the name had before. `A = [0, 1]` then `A = A * [1, 0]` gives `[1, 2, 0, 1]`. This also holds through other names: with `C = A * [2]`, `A = C, [9]` uses the earlier `A` in `C`. A name used in its own first definition is undeclared.
@@ -378,6 +380,7 @@ M * [1]                         -> on D: D harmonic minor, so the leading tone i
    - `!` separates sections; each section becomes a voice in the arrangement.
    - Bare `!` introduces the next voice at t=0 (simultaneous with prior voices).
    - `!N` introduces the next voice at absolute time N (measured from t=0 of the arrangement, not relative to the prior voice). `!0` is equivalent to bare `!`. Fractional offsets are allowed (`!1/2`); negative offsets are not.
+   - `!` or `!N` stands alone on its logical line. Only a comment can share it.
    - Implemented by prepending a leading rest of duration N to the voice's evaluated mot. The voice's musical content is otherwise untouched.
    - Voices are independent in duration — no padding or truncation.
    - Examples:
@@ -500,6 +503,7 @@ From highest to lowest binding:
 - Repeat count must be a non-negative finite number.
 - Range endpoints must be finite numbers.
 - Many operators require mots; attempting to use a non-mot where a mot is required is an error.
+- `!` or `!N` stands alone on its logical line. A statement or a second `!` on its line is a parse error with the line and column.
 - An at-index entry needs an operator (`@3 * -3`, not `@3 -3`). Its errors give the line and column, as parse errors do.
 
 ### Directives
@@ -605,6 +609,8 @@ Crux {
   Section
     = nls* ListOf<Stmt, nls+>
 
+  // "!" stands alone on its line (12.0). The rule still reads a statement on
+  // the same line, and the parse action gives the error, with a plain message.
   SectionSep
     = (nls | hspace | comment)* "!" SectionOffset? (nls | hspace | comment)*
 

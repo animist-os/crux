@@ -16,8 +16,8 @@
 // the result back here. See docs/crux-rebuild.md in the disrupterbox repo.
 //
 // Source:    crux/src/{grammar,index,decompose}.js, crux/src/fold/{trace,thematic,model}.js
-// Version:   11.1.0 (source a069beaa3b94)
-// Generated: 2026-12-10T06:22:42.028Z
+// Version:   12.0.0 (source 3a4a32484c76)
+// Generated: 2026-12-10T17:12:24.924Z
 // =============================================================================
 Doh.Module('crux', [
   'ohm',
@@ -43,6 +43,8 @@ const g = ohm.grammar(String.raw`
     Section
       = nls* ListOf<Stmt, nls+>
 
+    // "!" stands alone on its line (12.0). The rule still reads a statement on
+    // the same line, and the parse action gives the error, with a plain message.
     SectionSep
       = (nls | hspace | comment)* "!" SectionOffset? (nls | hspace | comment)*
 
@@ -627,6 +629,29 @@ const DEPRECATED_OPS = {
   '||': '"||" is deprecated. Write "A * [| k]" for "A || k" when k is above 0: * with one pip of step 0 multiplies every duration by its timeScale. tools/migrate-jam.js rewrites old programs.',
 };
 
+// 12.0: "!" or "!N" stands alone on its line. Only a comment can follow it.
+// The grammar still reads a statement next to "!", so that this check can
+// give a plain message. A line is a logical line: the parse text has each ";"
+// as a newline.
+function checkBangLine(bang, offsetOpt) {
+  const text = bang.source.sourceString;
+  const isBlank = c => c === ' ' || c === '\t';
+  const isNl = c => c === '\n' || c === '\r';
+  let i = bang.source.startIdx - 1;
+  while (i >= 0 && isBlank(text[i])) i--;
+  const before = i >= 0 && !isNl(text[i]) ? text[i] : null;
+  let j = offsetOpt.numChildren ? offsetOpt.source.endIdx : bang.source.endIdx;
+  while (j < text.length && isBlank(text[j])) j++;
+  const after = j < text.length && !isNl(text[j]) && !text.startsWith('//', j) ? text[j] : null;
+  if (before === null && after === null) return;
+  const mark = '"' + text.slice(bang.source.startIdx, offsetOpt.numChildren ? offsetOpt.source.endIdx : bang.source.endIdx).trim() + '"';
+  let fix;
+  if (before === '!' || after === '!') fix = 'Put each "!" on a line of its own.';
+  else if (before !== null) fix = `Move the statement before ${mark} to the line above.`;
+  else fix = `Move the statement after ${mark} to the next line.`;
+  throw atEntryError(bang, `${mark} must stand alone on its line. Only a comment can follow it. ${fix}`);
+}
+
 function noteDeprecatedOp(opNode, op) {
   _parseWarnings.push({
     kind: 'deprecated-operator',
@@ -663,7 +688,8 @@ const s = g.createSemantics().addOperation('parse', {
     return { offset: sep.parse(), stmts: section.parse(), start: sep.child(1).source.startIdx };
   },
 
-  SectionSep(_pre, _bang, offsetOpt, _post) {
+  SectionSep(_pre, bang, offsetOpt, _post) {
+    checkBangLine(bang, offsetOpt);
     // offsetOpt is an iteration of zero or one SectionOffset
     if (offsetOpt.numChildren === 0) return 0;
     return offsetOpt.child(0).parse();
@@ -4821,8 +4847,9 @@ function parseWithWarnings(matchResult, input, positionMap) {
 //                gap and no overlap.
 //   line_start, line_end
 //                1-based lines of the first and last character (a line ends
-//                at "\n"). A line that holds code and a "!" is in two
-//                sections.
+//                at "\n"). A "!" stands alone on its logical line. A
+//                line can hold code and a "!" only through ";", as in
+//                "[0]; !; [1]", and such a line is in two sections.
 //   voice        the 1-based index of the section in the result's sections,
 //                or null for a section that plays nothing (only definitions
 //                that use _, global ops, or nothing at all).
@@ -5086,9 +5113,9 @@ golden.findAllPipsWithPositions = function(source) {
 
 
 // === Version (stamped by crux/build.js from crux/package.json) ===
-golden.cruxVersion = "11.1.0";
-golden.cruxBuiltAt = "2026-12-10T06:22:42.028Z";
-golden.cruxSourceHash = "a069beaa3b94";
+golden.cruxVersion = "12.0.0";
+golden.cruxBuiltAt = "2026-12-10T17:12:24.924Z";
+golden.cruxSourceHash = "3a4a32484c76";
 
 // === Decomposition Engine ===
 // Crux Decomposition Engine

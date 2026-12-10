@@ -616,8 +616,10 @@ A `_` op written after a frame op is an error, because it would run before it. M
 Placement makes every voice last exactly the frame duration F.
 
 - Every choice in a voice is made before placement. Placement and frame ops work on fixed pips.
+- Placement stores the time of each pip as a positive timeScale. A sign means something only on the right of `*` or `^`, and a placed voice is always on the left.
 - The offset becomes a leading rest.
 - A voice that ends before F gets one rest at its end. An empty voice becomes one rest of F.
+- A voice that ends within the tolerance of F ends on F: its last pip takes up the difference. So a frame op that repeats the voice does not repeat the difference.
 - A voice that goes past F is cut at F. A pip that crosses F is shortened, as in fill. The run gives a `voice-cut` warning with the voice and the time lost.
 - A voice that enters at or after F becomes one rest of F, with the same warning. The time lost is the time of its content.
 - A cut can only happen with a declared or host duration.

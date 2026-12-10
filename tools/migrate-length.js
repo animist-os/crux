@@ -70,7 +70,9 @@ export function migrateLength(input) {
   const { source, positionMap } = preprocessSource(text);
   const match = g.match(source);
   if (match.failed()) return { text, edits: [], failed: true };
-  const offsets = sem(match).lengths().map(n => positionMap[n.source.startIdx]).sort((a, b) => a - b);
+  // A node can be read twice (a step inside a mot is tried as arithmetic and
+  // as a mot), so one edit per offset.
+  const offsets = [...new Set(sem(match).lengths().map(n => positionMap[n.source.startIdx]))].sort((a, b) => a - b);
   if (!offsets.length) return { text, edits: [], failed: false };
   let out = '', cur = 0;
   for (const o of offsets) { out += text.slice(cur, o) + 'count'; cur = o + 'length'.length; }
@@ -100,11 +102,11 @@ export function migrateAndCheck(input) {
 }
 
 // Every string in a JSON value that holds a program with .length. A string
-// with no mot ([) is not taken for a program.
+// with no mot ([) is not taken for a program, unless its key is one of keys.
 function rewriteJson(value, report, keys = null, path = '', key = null) {
   if (typeof value === 'string') {
-    if (!value.includes('length') || !value.includes('[')) return value;
-    if (keys && !keys.has(key)) return value;
+    if (!value.includes('length')) return value;
+    if (keys ? !keys.has(key) : !value.includes('[')) return value;
     const r = migrateAndCheck(value);
     if (!r.edits.length && !r.changed) return value;
     report.push({ ...r, path: path || '$' });
@@ -112,8 +114,11 @@ function rewriteJson(value, report, keys = null, path = '', key = null) {
   }
   if (Array.isArray(value)) return value.map((v, i) => rewriteJson(v, report, keys, `${path}[${i}]`, key));
   if (value && typeof value === 'object') {
+    // defineProperty, so that a key such as __proto__ is kept as a key.
     const out = {};
-    for (const [k, v] of Object.entries(value)) out[k] = rewriteJson(v, report, keys, `${path}.${k}`, k);
+    for (const [k, v] of Object.entries(value)) {
+      Object.defineProperty(out, k, { value: rewriteJson(v, report, keys, `${path}.${k}`, k), enumerable: true, writable: true, configurable: true });
+    }
     return out;
   }
   return value;
@@ -128,7 +133,10 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const keys = keysAt >= 0 ? new Set(String(args[keysAt + 1] || '').split(',').filter(Boolean)) : null;
   const files = args.filter((a, i) => !a.startsWith('--') && !(keysAt >= 0 && i === keysAt + 1));
   if (files.length === 0) {
-    process.stdout.write(migrateLength(fs.readFileSync(0, 'utf8')).text);
+    // The same check as for a file: a rewrite that changes the notes is left.
+    const r = migrateAndCheck(fs.readFileSync(0, 'utf8'));
+    if (r.changed) console.error('stdin: changed notes: left alone');
+    process.stdout.write(r.text);
   } else {
     let changedFiles = 0, count = 0, differ = 0, broken = 0, unparsed = 0;
     for (const file of files) {
@@ -150,7 +158,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
         count += r.edits.length;
         const where = `${file}${r.path ? ' ' + r.path : ''}`;
         if (!quiet) for (const e of r.edits) console.log(`${where}:${e.line}: ${e.before}  ->  ${e.after}`);
-        if (r.changed) { differ++; console.log(`${where}: LEFT: the rewrite gives other pips`); }
+        if (r.changed) { differ++; console.log(`${where}: changed notes: left alone`); }
         if (!r.runs) { broken++; console.log(`${where}: the program does not run`); }
       }
       if (write) fs.writeFileSync(file, text);

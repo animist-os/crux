@@ -169,7 +169,7 @@ test('frame op: the invariant is checked after each op', () => {
   assert.throws(() => {
     // _ is not bound in a frame op, so bind the voice to it for this test.
     const orig = golden._cruxInternals.GlobalPlaceholder.prototype.eval;
-    golden._cruxInternals.GlobalPlaceholder.prototype.eval = env => env.get('__frameVoice__');
+    golden._cruxInternals.GlobalPlaceholder.prototype.eval = env => env.get(golden._cruxInternals.FRAME_VOICE_KEY);
     try { prog.interp(fakeEnv); } finally { golden._cruxInternals.GlobalPlaceholder.prototype.eval = orig; }
   }, /^Error: The frame op "%" made voices of different lengths \(1, 2\)\. A frame op must keep the voices the same length\.$/);
 });

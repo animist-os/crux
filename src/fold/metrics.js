@@ -82,6 +82,12 @@ function parseDefLines(source) {
 function evaluateDefs(source, run) {
   const { defs, lines } = parseDefLines(source);
   if (!defs.length) return defs;
+  // The replay leaves out the declaration line, so the program's declared
+  // frame duration goes in as the run option, ahead of the host's (12.0).
+  try {
+    const declared = golden.parse(source).frameDeclared;
+    if (declared != null) run = { frameDuration: declared };
+  } catch (e) { /* the source does not parse: the replay fails the same way */ }
   try {
     const r = golden.crux_interp(lines.join('\n') + '\n' + defs.map(d => d.name).join('\n!\n'), undefined, run);
     if (r.sections.length === defs.length) {

@@ -47,6 +47,16 @@ function clonePip(p, origin) {
   return q;
 }
 
+// A rest that placement added (12.0), as an operator passed it on: a copy
+// with no origin that is still marked.
+function padRestOf(p) {
+  if (p.padRest && !p.origin) return p;
+  const q = Object.assign(Object.create(Object.getPrototypeOf(p)), p);
+  delete q.origin;
+  q.padRest = true;
+  return q;
+}
+
 function withValues(mot, values) {
   const m = Object.assign(Object.create(Object.getPrototypeOf(mot)), mot);
   m.values = values;
@@ -78,8 +88,8 @@ function exactMap(name, node, out, cap) {
   const op = EXACT[name];
   const res = new Array(n);
   const put = (k, src, extra) => {
-    // A rest of an offset or of placement (12.0) has no origin, and keeps none.
-    if (!originOf(src) && src.tag === 'r') { res[k] = out.values[k]; return; }
+    // A rest that placement added (12.0) has no origin, and keeps none.
+    if (src.padRest) { res[k] = padRestOf(out.values[k]); return; }
     res[k] = clonePip(out.values[k], { kind: 'op', op, app, exact: true, ...extra, next: originOf(src) });
   };
   if (name === 'FollowedBy') {
@@ -231,9 +241,11 @@ function genericMap(op, out, cap) {
     let index = byObj.has(p) ? byObj.get(p) : -1;
     if (index < 0 && p.origin) index = xs.findIndex(q => q.origin === p.origin && sameValue(p, q));
     if (index >= 0) {
-      if (!originOf(xs[index]) && p.tag === 'r') return p; // a rest of an offset or of placement (12.0)
+      if (xs[index].padRest) return padRestOf(p); // a rest that placement added (12.0)
       return clonePip(p, { kind: 'op', op, app, exact: false, kept: true, copy: 0, index, arg: null, next: originOf(xs[index]) });
     }
+    // A rest that placement added, changed in time (/): still no origin.
+    if (!originOf(p) && p.tag === 'r' && xs.length === out.values.length && xs[k].padRest) return padRestOf(p);
     // Changed pip: keep the operand pip it came from, when that can be known.
     let next = originOf(p);
     let from = -1;
@@ -276,8 +288,8 @@ function post(name, node, out, cap) {
   if (!isMotLike(out)) return out;
   const vals = out.values;
   if (name === 'Mot') {
-    if (!vals.some(p => !p.origin)) return out;
-    return withValues(out, vals.map(p => (p.origin ? p : clonePip(p, litFrame(p)))));
+    if (!vals.some(p => !p.origin && !p.padRest)) return out;
+    return withValues(out, vals.map(p => (p.origin || p.padRest ? p : clonePip(p, litFrame(p)))));
   }
   if (name === 'Ref') {
     const use = ++T.use;

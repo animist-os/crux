@@ -16,8 +16,8 @@
 // the result back here. See docs/crux-rebuild.md in the disrupterbox repo.
 //
 // Source:    crux/src/{grammar,index,decompose}.js, crux/src/fold/{trace,thematic,model}.js
-// Version:   12.0.0 (source 1f78329ba8c2)
-// Generated: 2026-12-10T17:58:22.054Z
+// Version:   12.0.0 (source 9ae6f017890a)
+// Generated: 2026-12-10T18:28:39.059Z
 // =============================================================================
 Doh.Module('crux', [
   'ohm',
@@ -551,8 +551,9 @@ function noteRunWarning(w) {
 const GLOBAL_PLACEHOLDER_KEY = '__globalPlaceholder__';
 
 // The env key that holds the frame duration once Crux knows it (12.0): from
-// the start of a run when it is declared or the host passes it.
-const FRAME_KEY = '__frameDuration__';
+// the start of a run when it is declared or the host passes it. A Symbol, so
+// that no name in a program can be the same key.
+const FRAME_KEY = Symbol('frameDuration');
 
 // The frame declaration of the parse in progress, and whether an expression
 // statement came before the statement being parsed (reset by
@@ -565,8 +566,9 @@ let _seenExprStmt = false;
 let _hasFrameOperand = false;
 let _seenFrameOp = false;
 
-// The env key a frame op binds to the placed voice it is working on (%).
-const FRAME_VOICE_KEY = '__frameVoice__';
+// The env key a frame op binds to the placed voice it is working on (%). A
+// Symbol, as FRAME_KEY is.
+const FRAME_VOICE_KEY = Symbol('frameVoice');
 
 // Names whose assignments are deferred, in the parse in progress (reset by
 // parseWithWarnings). A name is deferred when its expression uses _, or uses a
@@ -792,17 +794,20 @@ function usesMemberAccess(node) {
 // X : A.duration repeats X A.duration times. That is seldom what is meant, so a
 // count that is a direct .duration read warns and names the fill (12.0). Only a
 // direct read: not through a name and not inside arithmetic.
-function noteCountFromDuration(rn, spec) {
+function noteCountFromDuration(rn, spec, inMot = false) {
   if (!(spec instanceof MemberAccess) || spec.propName !== 'duration') return;
   if (rn.numChildren !== 1 || rn.child(0).ctorName !== 'MemberAccess') return;
   const read = rn.sourceString.trim();
+  const fill = spec.frame ? ': %' : `: | ${read}`;
+  const what = spec.frame ? 'the frame' : 'that time';
   _parseWarnings.push({
     kind: 'count-from-duration',
     name: read,
     position: rn.source.startIdx,
-    message: spec.objName === FRAME_KEY
-      ? `": ${read}" is a count: it repeats the mot ${read} times. To repeat the mot until it lasts the frame, write ": %".`
-      : `": ${read}" is a count: it repeats the mot ${read} times. To repeat the mot until it lasts that time, write ": | ${read}".`,
+    message: inMot
+      // A count on a pip, inside a mot (12.0): there is no fill inside a mot.
+      ? `": ${read}" is a count: it repeats the pip ${read} times. There is no fill inside a mot. To repeat a mot until it lasts ${what}, write "${fill}" after the mot.`
+      : `": ${read}" is a count: it repeats the mot ${read} times. To repeat the mot until it lasts ${what}, write "${fill}".`,
   });
 }
 
@@ -1263,14 +1268,14 @@ const s = g.createSemantics().addOperation('parse', {
     const body = node.children[1];
     const parsed = body.parse();
     const mot = new Mot(parsed.values);
-    return subdivide(mot);
+    return subdivide(mot, this);
   },
 
   NestedElem_nestedSubdivide(node, _slash) {
     // node is a NestedMotLiteral followed by /
     const body = node.children[1];
     const parsed = body.parse();
-    return subdivide(parsed);
+    return subdivide(parsed, this);
   },
 
   NestedElem_single(x) {
@@ -1316,7 +1321,9 @@ const s = g.createSemantics().addOperation('parse', {
 
   Entry_repeatPip(value, _h1, _colon, _h2, count) {
     // Pip-level repetition: [0: 3] or [0|/2 : 4]
-    return new RepeatPip(value.parse(), count.parse());
+    const spec = count.parse();
+    noteCountFromDuration(count, spec, true);
+    return new RepeatPip(value.parse(), spec);
   },
 
   Entry_plain(value) {
@@ -1335,13 +1342,13 @@ const s = g.createSemantics().addOperation('parse', {
     const body = node.children[1];
     const parsed = body.parse();
     const mot = new Mot(parsed.values);
-    return subdivide(mot);
+    return subdivide(mot, this);
   },
   SingleValue_nestedSubdivide(node, _slash) {
     // node is a NestedMotLiteral followed by /
     const body = node.children[1];
     const parsed = body.parse();
-    return subdivide(parsed);
+    return subdivide(parsed, this);
   },
   SingleValue_inlineMulMots(aNode, _h1, _star, _h2, bNode) {
     // [X] * [Y] inside a mot is the fan add of X and Y, as it is outside.
@@ -1494,7 +1501,7 @@ const s = g.createSemantics().addOperation('parse', {
   },
   MotNum_withTimeDivPipe(n, _h1, _pipe, _h2, _slash, _h3, d) {
     const divisor = d.parse();
-    if (divisor instanceof RandomRange || divisor instanceof RandomChoice) {
+    if (typeof divisor !== 'number') {
       return new Pip(n.parse(), { _frac: true, num: 1, den: divisor }, null, n.source.startIdx);
     }
     return new Pip(n.parse(), 1 / divisor, null, n.source.startIdx);
@@ -1528,12 +1535,12 @@ const s = g.createSemantics().addOperation('parse', {
     if (prop.sourceString !== 'duration') {
       throw atEntryError(this, `The frame has no pip count, so "%.${prop.sourceString}" is an error. %.duration is the frame duration.`);
     }
-    return new MemberAccess(FRAME_KEY, 'duration', '%');
+    return frameDurationRead();
   },
 
   // X : % (12.0) is X : | %.duration.
   PostfixExpr_fillFrame(expr, _h1, _colon, _h2, _pct) {
-    return new FillOp(expr.parse(), new MemberAccess(FRAME_KEY, 'duration', '%'));
+    return new FillOp(expr.parse(), frameDurationRead());
   },
 
   MemberAccess_placeholder(_underscore, _dot, prop) {
@@ -1609,8 +1616,8 @@ const s = g.createSemantics().addOperation('parse', {
 
   Pip_specialWithTimeDivPipe(sym, _h1, _pipe, _h2, _slash, _h3, d) {
     const divisor = d.parse();
-    // If divisor is a random choice/range, create fractional timescale object
-    if (divisor instanceof RandomRange || divisor instanceof RandomChoice) {
+    // A divisor that is not a number (a curly, a property read) is resolved at eval
+    if (typeof divisor !== 'number') {
       return new Pip(0, { _frac: true, num: 1, den: divisor }, sym.sourceString, sym.source.startIdx);
     }
     return new Pip(0, 1 / divisor, sym.sourceString, sym.source.startIdx);
@@ -1622,8 +1629,8 @@ const s = g.createSemantics().addOperation('parse', {
 
   Pip_withTimeDivPipe(n, _h1, _pipe, _h2, _slash, _h3, d) {
     const divisor = d.parse();
-    // If divisor is a random choice/range, create fractional timescale object
-    if (divisor instanceof RandomRange || divisor instanceof RandomChoice) {
+    // A divisor that is not a number (a curly, a property read) is resolved at eval
+    if (typeof divisor !== 'number') {
       return new Pip(n.parse(), { _frac: true, num: 1, den: divisor }, null, n.source.startIdx);
     }
     return new Pip(n.parse(), 1 / divisor, null, n.source.startIdx);
@@ -1754,11 +1761,8 @@ const s = g.createSemantics().addOperation('parse', {
   TimeScale_frac(n, _slash, d) {
     const num = n.parse();
     const den = d.parse();
-    // If either is a RandNum, MemberAccess, or ArithExpr, return a special object for later resolution
-    if (num instanceof RandomRange || num instanceof RandomChoice || num instanceof MemberAccess ||
-        num instanceof ArithAdd || num instanceof ArithSub || num instanceof ArithMul || num instanceof ArithDiv ||
-        den instanceof RandomRange || den instanceof RandomChoice || den instanceof MemberAccess ||
-        den instanceof ArithAdd || den instanceof ArithSub || den instanceof ArithMul || den instanceof ArithDiv) {
+    // If either is not a number (a curly, a property read, arithmetic), return a special object for later resolution
+    if (typeof num !== 'number' || typeof den !== 'number') {
       return { _frac: true, num: num, den: den };
     }
     return num / den;
@@ -2344,21 +2348,23 @@ class Prog {
 // F is one rest of F. Both give a voice-cut warning with the time lost. Every
 // choice was made when the voice was evaluated: its pips are fixed here.
 function placeVoice(mot, offset, F, voice, position) {
-  const content = mot.values;
-  const time = motTime(mot);
+  // A placed voice holds positive time. A sign means something only on the
+  // right of * or ^, and a placed voice is always on the left.
+  const content = mot.values.map(positiveTime);
+  const time = motTime({ values: content });
   const round = x => Number(x.toFixed(9));
   if (offset > F || sameTime(offset, F)) {
     noteRunWarning({
       kind: 'voice-cut', name: `voice ${voice}`, voice, lost: round(time), position,
       message: `Voice ${voice} enters at ${round(offset)}, at or after the end of the frame at ${round(F)}, so it is one rest of ${round(F)}. Time lost: ${round(time)}.`,
     });
-    return new Mot([new Pip(0, F, 'r')]);
+    return new Mot([padRest(F)]);
   }
-  if (content.length === 0) return new Mot([new Pip(0, F, 'r')]);
-  const values = offset > 0 ? [new Pip(0, offset, 'r'), ...content] : [...content];
+  if (content.length === 0) return new Mot([padRest(F)]);
+  const values = offset > 0 ? [padRest(offset), ...content] : content;
   const end = offset + time;
-  if (sameTime(end, F)) return new Mot(values);
-  if (end < F) return new Mot([...values, new Pip(0, F - end, 'r')]);
+  if (sameTime(end, F)) return new Mot(endOnF(values, F));
+  if (end < F) return new Mot([...values, padRest(F - end)]);
   const { values: kept, cut } = cutAtTime(values, F);
   if (cut) markPlacementCut(kept[kept.length - 1], values[kept.length - 1], kept.length - 1);
   noteRunWarning({
@@ -2368,12 +2374,63 @@ function placeVoice(mot, offset, F, voice, position) {
   return new Mot(kept);
 }
 
+// A copy of a pip with a positive timeScale, or the pip itself.
+function positiveTime(p) {
+  if (!(p.timeScale < 0)) return p;
+  const q = Object.assign(Object.create(Object.getPrototypeOf(p)), p);
+  q.timeScale = -p.timeScale;
+  return q;
+}
+
+// A rest that placement adds: of the offset, at the end, or for a whole voice.
+// The trace gives it no origin (src/fold/trace.js).
+function padRest(time) {
+  const r = new Pip(0, time, 'r');
+  r.padRest = true;
+  return r;
+}
+
+// A voice that ends within the tolerance of F ends on F: its last pip takes
+// up the difference, so that an operator that repeats the voice does not
+// repeat the difference too.
+function endOnF(values, F) {
+  let before = 0;
+  for (let i = 0; i < values.length - 1; i++) before += pipTime(values[i]);
+  const last = values[values.length - 1];
+  const time = F - before;
+  if (pipTime(last) === time) return values;
+  const q = Object.assign(Object.create(Object.getPrototypeOf(last)), last);
+  q.timeScale = time;
+  return [...values.slice(0, -1), q];
+}
+
 // The frame ops (12.0), in the order written, on each placed voice. % is the
 // voice. The right side makes its choices once for all voices: each op has a
 // lock record, as a locked name has (enterLock). The first voice records the
 // choices and the others replay them. After each op every voice must last the
 // same time.
 function runFrameOps(frameOps, sections, env) {
+  _inFrameOps = true;
+  try {
+    runFrameOpsInner(frameOps, sections, env);
+  } finally {
+    _inFrameOps = false;
+  }
+}
+
+// True while the frame ops run.
+let _inFrameOps = false;
+
+// The generator for a count drawn on a mot: the mot's own, else Math.random.
+// A placed voice, and what an operator makes of it, is a new mot with no
+// generator. In a frame op such a mot draws from the run generator, so that a
+// seeded run gives the same count each time (12.0). Outside the frame ops
+// nothing changes.
+function motRng(mot) {
+  return mot._rng || (_inFrameOps ? runRng() : null) || Math.random;
+}
+
+function runFrameOpsInner(frameOps, sections, env) {
   for (const op of frameOps) {
     const record = { locked: true };
     for (let i = 0; i < sections.length; i++) {
@@ -2669,7 +2726,7 @@ class RepeatByCount {
   eval(env) {
     // Evaluate left to get its Mot (for RNG continuity)
     const leftMot = requireMot(this.expr.eval(env));
-    const rng = leftMot._rng || Math.random;
+    const rng = motRng(leftMot);
     const raw = resolveRandNumToNumber(this.randSpec, rng, env);
     if (!Number.isFinite(raw)) throw new Error('repeat count must be a finite number');
     const count = Math.max(0, Math.trunc(raw));
@@ -2752,11 +2809,11 @@ class FillOp {
         throw new Error(`Fill: one pass of the mot lasts 0, so it cannot fill ${T}`);
       }
       const { values: part, time } = cutAtTime(pass.values.map(p => p.mul(unit)), T - total);
-      values.push(...part);
-      total += time;
-      if (values.length > MAX_FILL_PIPS) {
+      if (values.length + part.length > MAX_FILL_PIPS) {
         throw new Error(`Fill: more than ${MAX_FILL_PIPS} pips (MAX_FILL_PIPS) to fill ${T}`);
       }
+      for (const p of part) values.push(p);
+      total += time;
     }
     const out = new Mot(values);
     // For the trace: the number of passes, which are the last evaluations of X.
@@ -3551,8 +3608,15 @@ function subdivideTotalDuration(values) {
   return values.reduce((s, v) => s + (v instanceof Pip ? v.timeScale : 1), 0);
 }
 
-// Helper function to subdivide a Mot or NestedMot directly
-function subdivide(motOrNested) {
+// Helper function to subdivide a Mot or NestedMot directly. It runs at parse
+// time, inside a mot, so every timeScale must be a number. A timeScale that
+// is a curly, a name or a property read is an error that names the position
+// (12.0; before, it gave NaN).
+function subdivide(motOrNested, node = null) {
+  if (node && motOrNested && Array.isArray(motOrNested.values)
+      && motOrNested.values.some(v => v instanceof Pip && typeof v.timeScale !== 'number')) {
+    throw atEntryError(node, `A subdivide inside a mot needs timeScales that are numbers, and "${node.sourceString.trim()}" has a curly, a name or a property read after a pipe. Write the subdivide after the mot: "[0 | %.duration] /".`);
+  }
   if (motOrNested instanceof Mot) {
     if (motOrNested.values.length === 0) return new Mot([]);
     const total = subdivideTotalDuration(motOrNested.values);
@@ -3873,6 +3937,14 @@ function motTime(mot) {
   return t;
 }
 
+// %.duration (12.0): a property read of the frame. It is told from a name by
+// the flag frame, set here, and never by its name.
+function frameDurationRead() {
+  const read = new MemberAccess('%', 'duration', '%');
+  read.frame = true;
+  return read;
+}
+
 // A property read: A.count (pips), A.duration (time), and the deprecated
 // A.length (pips). On _ it reads the voice a global op is working on.
 class MemberAccess {
@@ -3883,7 +3955,7 @@ class MemberAccess {
   }
 
   eval(env) {
-    if (this.objName === FRAME_KEY) {
+    if (this.frame) {
       if (!env.has(FRAME_KEY)) {
         throw new Error('The frame duration is not known here. A read of %.duration in a voice or in a _ op needs a declared frame: write "%.duration = N" at the top of the program, or run it under a host that passes a frame duration.');
       }
@@ -4135,6 +4207,18 @@ class RepeatPip {
   }
 }
 
+// A timeScale spec: a number, a fraction { _frac, num, den } whose parts can be
+// specs, or a RandNum (curly, property read, arithmetic, name).
+function resolveTimeSpec(spec, rng, env) {
+  if (typeof spec === 'number') return spec;
+  if (spec && typeof spec === 'object' && spec._frac) {
+    const num = resolveRandNumToNumber(spec.num, rng, env);
+    const den = resolveRandNumToNumber(spec.den, rng, env);
+    return num / den;
+  }
+  return resolveRandNumToNumber(spec, rng, env);
+}
+
 function resolveRandNumToNumber(value, rng, env = null) {
   if (typeof value === 'number') return value;
   if (value instanceof NumRef) {
@@ -4163,6 +4247,14 @@ function resolveRandNumToNumber(value, rng, env = null) {
     if (value.options.length === 0) throw new Error('empty random choice');
     const idx = chooseIndex(value, curlyRng(value, true), rng, value.options.length);
     return value.options[idx];
+  }
+  // A curly of names, as a number ({A, B} : a fill time, a count): the name
+  // chosen must hold one number.
+  if (value instanceof RandomRefChoice) {
+    if (!env) throw new Error('Environment required to evaluate a curly of names');
+    if (value.refs.length === 0) throw new Error('empty random choice');
+    const idx = chooseIndex(value, curlyRng(value, true), rng, value.refs.length);
+    return new NumRef(value.refs[idx].name).eval(env);
   }
   if (value instanceof RandomMemberChoice) {
     if (!env) throw new Error('Environment required to evaluate member choice');
@@ -4507,20 +4599,9 @@ class Mot {
       if (value instanceof Pip) {
         // Resolve random timeScale if present
         let ts = value.timeScale;
-        const isRandNum = ts instanceof RandomRange || ts instanceof RandomChoice || ts instanceof MemberAccess ||
-                          ts instanceof ArithAdd || ts instanceof ArithSub || ts instanceof ArithMul || ts instanceof ArithDiv;
-        if (isRandNum) {
-          ts = resolveRandNumToNumber(ts, rng, env);
-        } else if (ts && typeof ts === 'object' && ts._frac) {
-          // Handle fractional timeScales with random components
-          const numIsRandNum = ts.num instanceof RandomRange || ts.num instanceof RandomChoice || ts.num instanceof MemberAccess ||
-                               ts.num instanceof ArithAdd || ts.num instanceof ArithSub || ts.num instanceof ArithMul || ts.num instanceof ArithDiv;
-          const denIsRandNum = ts.den instanceof RandomRange || ts.den instanceof RandomChoice || ts.den instanceof MemberAccess ||
-                               ts.den instanceof ArithAdd || ts.den instanceof ArithSub || ts.den instanceof ArithMul || ts.den instanceof ArithDiv;
-          const num = numIsRandNum ? resolveRandNumToNumber(ts.num, rng, env) : ts.num;
-          const den = denIsRandNum ? resolveRandNumToNumber(ts.den, rng, env) : ts.den;
-          ts = num / den;
-        }
+        // A timeScale that is not a number (a curly, a property read,
+        // arithmetic, a fraction of these) is resolved here.
+        if (ts !== null && typeof ts === 'object') ts = resolveTimeSpec(ts, rng, env);
         // Resolve a computed step, e.g. [(P - 1)] or [p.length]
         let step = value.step;
         if (step instanceof NumRef || step instanceof MemberAccess ||
@@ -4559,10 +4640,9 @@ class Mot {
         const spec = value.timeScale;
         if (typeof spec === 'number') {
           ts = spec;
-        } else if (spec instanceof RandomRange || spec instanceof RandomChoice || spec instanceof MemberAccess ||
-                   spec instanceof ArithAdd || spec instanceof ArithSub || spec instanceof ArithMul || spec instanceof ArithDiv) {
-          // Direct RandomRange/RandomChoice/MemberAccess/ArithExpr as timescale
-          ts = resolveRandNumToNumber(spec, rng, env);
+        } else if (spec && typeof spec === 'object' && !spec.kind) {
+          // A timeScale spec: a curly, a property read, arithmetic, a fraction
+          ts = resolveTimeSpec(spec, rng, env);
         } else if (spec && typeof spec === 'object') {
           const rhsRaw = spec.rhs;
           const rhsVal = typeof rhsRaw === 'number' ? rhsRaw : resolveRandNumToNumber(rhsRaw, rng, env);
@@ -4589,9 +4669,12 @@ class Mot {
           if (extra != null) {
             if (typeof extra === 'number') {
               ts = ts * extra;
+            } else if (extra && typeof extra === 'object' && !extra.kind) {
+              // | T after a curly of pips, T not a number: a property read, a fraction
+              ts = ts * resolveTimeSpec(extra, rng, env);
             } else if (extra && typeof extra === 'object') {
               const rhsRaw = extra.rhs;
-              const rhsVal = typeof rhsRaw === 'number' ? rhsRaw : resolveRandNumToNumber(rhsRaw, rng);
+              const rhsVal = typeof rhsRaw === 'number' ? rhsRaw : resolveRandNumToNumber(rhsRaw, rng, env);
               if (extra.kind === 'mul') ts = ts * rhsVal;
               else if (extra.kind === 'div') ts = ts * (1 / rhsVal);
             }
@@ -4607,7 +4690,8 @@ class Mot {
         // Expand range and apply scaling per element
         const expanded = value.range.expandToPips(rng, env);
         if (value.op.kind === 'mul') {
-          for (const p of expanded) { const np = new Pip(p.step, p.timeScale * value.op.factor); resolved.push(np); }
+          const factor = resolveTimeSpec(value.op.factor, rng, env);
+          for (const p of expanded) { const np = new Pip(p.step, p.timeScale * factor); resolved.push(np); }
         } else {
           // div by number or RandNum
           const denom = typeof value.op.rhs === 'number' ? value.op.rhs : resolveRandNumToNumber(value.op.rhs, rng, env);
@@ -4797,8 +4881,8 @@ class DropTransform {
       k = Math.trunc(this.count);
     } else {
       // RandNum (RandomRange | RandomChoice)
-      const rng = motif._rng || Math.random;
-      const num = resolveRandNumToNumber(this.count, rng);
+      const rng = motRng(motif);
+      const num = resolveRandNumToNumber(this.count, rng, env);
       k = Math.trunc(num);
     }
 
@@ -5465,7 +5549,15 @@ golden.crux_env = function (input, seedEnv) {
   const prog = parse(input);
   resetRunRng();
   const env = seedEnv ? new Map(seedEnv) : new Map();
-  for (const stmts of prog.sections) for (const stmt of stmts) stmt.eval(env);
+  // A declared frame duration is known while the source runs (12.0). It is
+  // not a binding, so it is not in the map returned.
+  env.delete(FRAME_KEY);
+  if (prog.frameDeclared != null) env.set(FRAME_KEY, prog.frameDeclared);
+  try {
+    for (const stmts of prog.sections) for (const stmt of stmts) stmt.eval(env);
+  } finally {
+    env.delete(FRAME_KEY);
+  }
   return env;
 };
 
@@ -5478,7 +5570,7 @@ golden._cruxInternals = {
   PickOp, pickIndex,
   // Time (12.0): the time of a pip or a mot, and the tolerance for equal times.
   TIME_EPSILON, sameTime, pipTime, motTime, cutAtTime, MAX_FILL_PIPS,
-  FrameDecl, FRAME_KEY, FramePlaceholder, FrameOpStmt,
+  FrameDecl, FRAME_KEY, FRAME_VOICE_KEY, FramePlaceholder, FrameOpStmt,
   TieOp, DotTie, AtIndexOp, DropTransform, KeyOp,
   // Number of at-index entries being evaluated: inside one, the trace adds no frames.
   atEntryDepth: () => _atTargets.length,
@@ -5639,8 +5731,8 @@ golden.findAllPipsWithPositions = function(source) {
 
 // === Version (stamped by crux/build.js from crux/package.json) ===
 golden.cruxVersion = "12.0.0";
-golden.cruxBuiltAt = "2026-12-10T17:58:22.054Z";
-golden.cruxSourceHash = "1f78329ba8c2";
+golden.cruxBuiltAt = "2026-12-10T18:28:39.059Z";
+golden.cruxSourceHash = "9ae6f017890a";
 
 // === Decomposition Engine ===
 // Crux Decomposition Engine
@@ -6910,6 +7002,16 @@ function clonePip(p, origin) {
   return q;
 }
 
+// A rest that placement added (12.0), as an operator passed it on: a copy
+// with no origin that is still marked.
+function padRestOf(p) {
+  if (p.padRest && !p.origin) return p;
+  const q = Object.assign(Object.create(Object.getPrototypeOf(p)), p);
+  delete q.origin;
+  q.padRest = true;
+  return q;
+}
+
 function withValues(mot, values) {
   const m = Object.assign(Object.create(Object.getPrototypeOf(mot)), mot);
   m.values = values;
@@ -6941,8 +7043,8 @@ function exactMap(name, node, out, cap) {
   const op = EXACT[name];
   const res = new Array(n);
   const put = (k, src, extra) => {
-    // A rest of an offset or of placement (12.0) has no origin, and keeps none.
-    if (!originOf(src) && src.tag === 'r') { res[k] = out.values[k]; return; }
+    // A rest that placement added (12.0) has no origin, and keeps none.
+    if (src.padRest) { res[k] = padRestOf(out.values[k]); return; }
     res[k] = clonePip(out.values[k], { kind: 'op', op, app, exact: true, ...extra, next: originOf(src) });
   };
   if (name === 'FollowedBy') {
@@ -7094,9 +7196,11 @@ function genericMap(op, out, cap) {
     let index = byObj.has(p) ? byObj.get(p) : -1;
     if (index < 0 && p.origin) index = xs.findIndex(q => q.origin === p.origin && sameValue(p, q));
     if (index >= 0) {
-      if (!originOf(xs[index]) && p.tag === 'r') return p; // a rest of an offset or of placement (12.0)
+      if (xs[index].padRest) return padRestOf(p); // a rest that placement added (12.0)
       return clonePip(p, { kind: 'op', op, app, exact: false, kept: true, copy: 0, index, arg: null, next: originOf(xs[index]) });
     }
+    // A rest that placement added, changed in time (/): still no origin.
+    if (!originOf(p) && p.tag === 'r' && xs.length === out.values.length && xs[k].padRest) return padRestOf(p);
     // Changed pip: keep the operand pip it came from, when that can be known.
     let next = originOf(p);
     let from = -1;
@@ -7139,8 +7243,8 @@ function post(name, node, out, cap) {
   if (!isMotLike(out)) return out;
   const vals = out.values;
   if (name === 'Mot') {
-    if (!vals.some(p => !p.origin)) return out;
-    return withValues(out, vals.map(p => (p.origin ? p : clonePip(p, litFrame(p)))));
+    if (!vals.some(p => !p.origin && !p.padRest)) return out;
+    return withValues(out, vals.map(p => (p.origin || p.padRest ? p : clonePip(p, litFrame(p)))));
   }
   if (name === 'Ref') {
     const use = ++T.use;
@@ -9209,6 +9313,12 @@ function parseDefLines(source) {
 function evaluateDefs(source, run) {
   const { defs, lines } = parseDefLines(source);
   if (!defs.length) return defs;
+  // The replay leaves out the declaration line, so the program's declared
+  // frame duration goes in as the run option, ahead of the host's (12.0).
+  try {
+    const declared = golden.parse(source).frameDeclared;
+    if (declared != null) run = { frameDuration: declared };
+  } catch (e) { /* the source does not parse: the replay fails the same way */ }
   try {
     const r = golden.crux_interp(lines.join('\n') + '\n' + defs.map(d => d.name).join('\n!\n'), undefined, run);
     if (r.sections.length === defs.length) {

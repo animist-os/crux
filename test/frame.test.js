@@ -184,9 +184,9 @@ test('placement: a voice that goes past F is cut, with a voice-cut warning', () 
   const w = r.warnings[0];
   assert.deepEqual([w.kind, w.name, w.voice, w.lost, w.line], ['voice-cut', 'voice 2', 2, 1, 3]);
   assert.equal(w.message, 'Voice 2 lasts 4, past the end of the frame at 3. It is cut at 3. Time lost: 1.');
-  // The cut pip keeps its step, diad and sign.
+  // The cut pip keeps its step and diad. A placed voice holds positive time.
   const v = run('%.duration = 3\n[0 | 2, 4 & 7 | -2]').sections[0].values;
-  assert.deepEqual([v[1].step, v[1].diad, v[1].timeScale], [4, [7], -1]);
+  assert.deepEqual([v[1].step, v[1].diad, v[1].timeScale], [4, [7], 1]);
 });
 
 test('placement: a voice that enters at or after F is one rest of F', () => {

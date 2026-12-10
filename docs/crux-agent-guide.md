@@ -129,6 +129,7 @@ span of time that all voices share. Full rules: "The frame" in `GRAMMAR.md`.
 - The frame is in use when the program declares it or has a frame op. Then
   every voice is placed: its offset becomes a leading rest, a short voice gets
   a rest at its end, and a long voice is cut, with a `voice-cut` warning.
+  A placed pip holds its time as a positive timeScale.
 - A frame op is a statement with `%` as its leftmost operand: `% * [3, 0]`.
   It runs on each placed voice after placement, in the order written. Only
   `*`, `^`, `s`, `f`, `>`, `k`, `,` and the postfix `:`, `: |`, `: %`, `/` and `t`

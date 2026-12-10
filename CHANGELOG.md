@@ -41,6 +41,13 @@ passes. See `docs/plans/whole-frame.md`.
   A, and `_.count` the number of pips in the voice that a `_` op works on.
   `.length` still runs, with a `deprecated-property` warning that names
   `.count`.
+- A property read can stand as a timeScale in every position: after a
+  range (`[0 -> 3 | A.duration]`), in a curly of reads
+  (`[0 | {A.count, B.count}]`), after a curly of pips, after `| /`, and as a
+  drop count. Before, these gave NaN or "Unsupported RandNum", with
+  `.length` too. A curly of names is a number where a number is read
+  (`X : | {a, b}`). A subdivide inside a mot runs at parse time, so a read
+  there is an error that names the position.
 - `.duration` is new: `A.duration` and `_.duration` give the time of the mot,
   the sum of the absolute values of its timeScales. `[0 | 2, 1 | -3]` lasts
   5. A read of a name is one evaluation of it, by the rules of its binding,
@@ -71,7 +78,8 @@ passes. See `docs/plans/whole-frame.md`.
 - `X : %` fills X to the frame duration.
 - A `:` whose count is a direct `.duration` read, as in `X : A.duration`,
   gives a `count-from-duration` warning. The warning names `: |`, or `: %`
-  for `X : %.duration`. It is still a count.
+  for `X : %.duration`. It is still a count. A pip count inside a mot,
+  `[0 : A.duration]`, gives the same warning.
 
 ### The frame
 
@@ -90,7 +98,8 @@ passes. See `docs/plans/whole-frame.md`.
   empty voice is one rest of F. A voice that goes past F is cut at F, and a
   voice that enters at or after F is one rest of F. Both give a `voice-cut`
   warning with the voice and the time lost. `duration` is then the time of
-  the longest voice.
+  the longest voice. A placed pip holds its time as a positive timeScale. A
+  voice that ends within the tolerance of F ends on F.
 - A program with no declaration and no frame op is not placed. Its offsets,
   voices and `duration` are as before, whatever frame duration the host
   passes. A test holds this for every program in `examples/` and
@@ -110,6 +119,8 @@ passes. See `docs/plans/whole-frame.md`.
 - The right side of a frame op makes its random choices once, and every
   voice gets the same ones, as with a locked name. After each frame op the
   voices must last the same time, or the run stops with an error.
+- A random count or fill time on `%` follows `CRUX_SEED`, in a run, a trace
+  and the fold.
 - `frame-random`: a warning when the frame is in use, its duration came from
   a voice, and the run had made an open or frozen choice by then.
 - `_` is now called the voice placeholder, and a `_` statement a `_` op. They
@@ -144,7 +155,10 @@ passes. See `docs/plans/whole-frame.md`.
 
 - `tools/migrate-length.js` rewrites `.length` to `.count`. It reads the
   program with the parser, so comments and names stay as they are. It keeps
-  a rewrite only when the pips stay the same. A second run changes nothing.
+  a rewrite only when the pips stay the same, also on stdin, and reports
+  "changed notes: left alone" when they do not. A second run changes
+  nothing. With `--json`, every key is kept, and `--keys` takes a string
+  under a named key even when it holds no `[`.
   No program in `examples/`, `corpus/` or `test/fixtures/` used `.length`.
   Four programs in the library on unet.run read it and need the same
   rewrite.

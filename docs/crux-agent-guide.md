@@ -52,7 +52,7 @@ the host sets.
   expression statements are discarded.
 - **Names**: a single letter, or a letter or `_` followed by letters, digits or
   `_`. A bare `_` is reserved. An unknown name is an error. The letters
-  `d f j k l m p s t z` are also operators (`m` only to give its removal error)
+  `f j k l m p s t z` are also operators (`m` only to give its removal error)
   and `r` is the rest, so prefer upper-case or longer names. Assigning to one
   of these letters gives a warning. So does an assignment to `count`,
   `duration` or `length`, the property names. An operator letter must not
@@ -181,12 +181,12 @@ then `,`, then assignment. When in doubt, add parentheses.
 | `p` pick by index | `[5, 6, 7, 8] p [3, 0, -2]` | `[8, 5, 7]` |
 | `s` steps (k is a distance) | `[0, 3] s [2]` | `[0, 3, 1, 4, 2, 5]` |
 | `s` is `*` with a run | `[0, 1] s [2 \| -1]` | `[1, 0, 2, 1, 3, 2]` |
-| `.d` durations (apply a rhythm) | `[0, 1, 2, 3] .d [\|, \| /2]` | `[0, 1 \| 1/2, 2, 3 \| 1/2]` |
-| `.d` the rhythm of another mot | `[0, 2, 4] .d [7 \| 2, 5 \| /2]` | `[0 \| 2, 2 \| 1/2, 4 \| 2]` |
+| `.j` jam (apply a rhythm) | `[0, 1, 2, 3] .j [\|, \| /2]` | `[0, 1 \| 1/2, 2, 3 \| 1/2]` |
+| `.j` the rhythm of another mot | `[0, 2, 4] .j [7 \| 2, 5 \| /2]` | `[0 \| 2, 2 \| 1/2, 4 \| 2]` |
 | `* [\| k]` scale durations | `[0 \| 2, 1] * [\| 3]` | `[0 \| 6, 1 \| 3]` |
 | `@` edit at an index | `[0 -> 5] @ [@2 * -7]` | `[0, 1, -5, 3, 4, 5]` |
 | `@` replace one pip | `[0 \| 2, 1] @ [@0 7 \| 2]` | `[7 \| 2, 1]` |
-| `@` set one duration | `[0 -> 3] @ [@-1 d \| 4]` | `[0, 1, 2, 3 \| 4]` |
+| `@` set one duration | `[0 -> 3] @ [@-1 .j \| 4]` | `[0, 1, 2, 3 \| 4]` |
 | `@` a range of pips | `[0, 1, 2, 3] @ [@1..2 ^ -1]` | `[0, -1, -2, 3]` |
 | `t` tie equal neighbours | `[0, 0, 1]t` | `[0 \| 2, 1]` |
 | `/` subdivide | `[[0, 1, 2]]/` | three pips of 1/3 |
@@ -224,7 +224,7 @@ Facts worth remembering:
 - A rhythm can be kept apart from pitches: `R = T ^ [0]` gives T's durations
   on step 0, and `[5, 6, 7] . R` puts new pitches on that rhythm.
 - `@` edits pips in place. Each entry is `@index` or `@first..last`, then one
-  or more operators with their arguments: `X @ [@1 * -3, @4..6 ^ -1 * 4, @-1 d | 2]`.
+  or more operators with their arguments: `X @ [@1 * -3, @4..6 ^ -1 * 4, @-1 .j | 2]`.
   The target (one pip, or the pips of the range) is a mot, and the operators
   apply to it as anywhere else, left to right. An argument with more than one
   value needs brackets: `@1 * [3] * [| 2]`. Indices are positions in the original
@@ -234,15 +234,15 @@ Facts worth remembering:
   11.1.0): `@3 7` is a pip of duration 1 (the whole pip is replaced), `@3 7 | 2`
   keeps a duration of 2, `@2 [5, 4]` puts two pips in the place of one,
   `@1..3 [7 | 3]` one pip in the place of three, `@4 []` removes the pip.
-- `.d` sets durations: each left pip takes the timeScale of the right pip at
-  its position, the right side cycling. The right steps are not read, so
-  `melody .d figure` gives the melody the rhythm of the figure. A rest on the
-  right sets the duration only; the sign of a timeScale is ignored. `d` with
-  one right pip sets every duration (`X d [| 2]`). `d` has no fan form: with
-  more right pips it runs as `.d` and warns.
-- Jam (`j`, `.j`) and `||` are deprecated since 11.1.0. They still run, with a
-  warning that gives the new form. Do not write them. `tools/migrate-jam.js`
-  rewrites old programs and keeps a rewrite only when the pips stay the same.
+- `.j` (jam) sets timeScales: each left pip takes the timeScale of the right
+  pip at its position, the right side cycling. The right steps are not read,
+  so `melody .j figure` gives the melody the rhythm of the figure. A rest on
+  the right sets the timeScale only; the sign of a timeScale is ignored. One
+  right pip sets every timeScale (`X .j [| 2]`). There is no fan form.
+- Since 12.0.0, `j` (the old fan jam), `d` and `.d` (the 11.1 names of jam)
+  are parse errors. Before 12.0, `.j` also set steps. `||` is deprecated: it
+  runs, with a warning. Do not write it. `tools/migrate-jam.js` rewrites old
+  programs and keeps a rewrite only when the pips stay the same.
 
 ### 1.6 Directives
 
@@ -334,11 +334,12 @@ A warning never stops a run. The kinds:
 | `reserved-name` | an assignment to an operator letter, `r`, `count`, `duration` or `length` |
 | `assignment-after-output` | a definition after a voice's expression replaces it |
 | `deprecated-operator` | `j`, `.j` or `\|\|` (11.1) |
-| `fan-duration` | `d` with more than one pip on the right (11.1) |
 | `deprecated-property` | `.length` (12.0). Write `.count` |
 | `count-from-duration` | `X : A.duration`, a count read from a time (12.0). Write `X : \| A.duration` or `X : %` |
 | `voice-cut` | placement cut a voice at the frame duration, or a voice entered at or after it (12.0). It also has `voice` and `lost` |
 | `frame-random` | the frame duration came from a voice after random choices (12.0). Set `%.duration` |
+| `drop-all` | a drop removes every pip of a mot, such as `[0, 1] \ 2` (12.0). The result is an empty mot |
+| `pipe-then-drop` | `X \| \N`, a drop on one pip (12.0). Write `X \| /N` to divide the time |
 
 A run is one call of `crux_interp`. A curly `{...}` can be evaluated many
 times in a run: inside a repeat, or through a name used more than once. The

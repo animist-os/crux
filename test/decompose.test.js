@@ -162,18 +162,18 @@ test('decompose: all candidates for repeat verify', () => {
 // --- Rhythm factoring ---
 
 test('decompose: uniform timeScale factored out', () => {
-  // [0|/2, 1|/2, 2|/2, 3|/2, 4|/2] → [0->4] .d [|/2]
+  // [0|/2, 1|/2, 2|/2, 3|/2, 4|/2] → [0->4] .j [|/2]
   const result = decompose('[0 | /2, 1 | /2, 2 | /2, 3 | /2, 4 | /2]');
   const found = result.candidates.some(c => c.kind.includes('range') && c.kind.includes('rhythm'));
   assert.ok(found, `Expected range+rhythm candidate, got: ${result.candidates.map(c => `${c.kind}:${c.code}`)}`);
   allCandidatesVerify(result, '[0 | /2, 1 | /2, 2 | /2, 3 | /2, 4 | /2]');
 });
 
-test('decompose: uniform timeScale produces .d with single-element mask', () => {
+test('decompose: uniform timeScale produces .j with single-element mask', () => {
   const result = decompose('[0 | /2, 1 | /2, 2 | /2, 3 | /2, 4 | /2]');
   const rangePlusRhythm = result.candidates.find(c => c.kind === 'range+rhythm');
   assert.ok(rangePlusRhythm, 'Should find range+rhythm candidate');
-  assert.ok(rangePlusRhythm.code.includes('.d'), 'Should contain .d operator');
+  assert.ok(rangePlusRhythm.code.includes('.j'), 'Should contain .j operator');
   assert.ok(rangePlusRhythm.code.includes('[|/2]'), `Should have compact rhythm mask, got: ${rangePlusRhythm.code}`);
 });
 
@@ -192,7 +192,7 @@ test('decompose: rhythm-factor candidate for compact rhythm', () => {
   const result = decompose('[0 | /2, 3 | /2, 7 | /2, 5 | /2, 2 | /2, 4 | /2, 1 | /2, 6 | /2]');
   const rhythmCand = result.candidates.find(c => c.kind === 'rhythm-factor');
   assert.ok(rhythmCand, `Expected rhythm-factor candidate, got: ${result.candidates.map(c => `${c.kind}:${c.code}`)}`);
-  assert.ok(rhythmCand.code.includes('.d'), 'Should contain .d operator');
+  assert.ok(rhythmCand.code.includes('.j'), 'Should contain .j operator');
   allCandidatesVerify(result, '[0 | /2, 3 | /2, 7 | /2, 5 | /2, 2 | /2, 4 | /2, 1 | /2, 6 | /2]');
 });
 
@@ -265,7 +265,7 @@ test('decompose: no hoisting for literal candidate', () => {
   }
 });
 
-test('decompose: hoisting with rhythm produces valid .d expression', () => {
+test('decompose: hoisting with rhythm produces valid .j expression', () => {
   // Dies irae (ts=1) has repeated progression segments
   const result = decompose('[0, 0, 2, 0, -2, 0, 0, 0, 2, 3, 2, 0, 2, 0, -2, 0, 2, 3, 0, -2, -3, -2, 0]');
   const hoisted = result.candidates.find(c => c.code.includes('\n'));
@@ -406,7 +406,7 @@ test('decompose: kernel with rhythm factoring', () => {
   const kernelCand = result.candidates.find(c => c.kind === 'kernel+rhythm');
   if (kernelCand) {
     assert.ok(kernelCand.code.includes('rhythm'), 'Should include rhythm variable');
-    assert.ok(kernelCand.code.includes('.d'), 'Should use .d operator');
+    assert.ok(kernelCand.code.includes('.j'), 'Should use .j operator');
   }
   allCandidatesVerify(result, crux);
 });

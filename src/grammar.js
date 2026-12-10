@@ -80,8 +80,8 @@ export const g = ohm.grammar(String.raw`
       | MulExpr ".^" PostfixExpr -- dotExpand
       | MulExpr dotStepsOp PostfixExpr -- dotSteps
       | MulExpr ".->" PostfixExpr -- oldDotSteps
-      | MulExpr dotJamOp PostfixExpr -- dotJam      // deprecated in 11.1: write .d, or @i value
-      | MulExpr dotDurOp PostfixExpr -- dotDur
+      | MulExpr dotJamOp PostfixExpr -- dotJam      // jam: set timeScales (12.0)
+      | MulExpr dotDurOp PostfixExpr -- dotDur      // 11.1 name of .j: parses only to give an error
       | MulExpr dotMirrorOp PostfixExpr  -- dotMirror   // removed in 7.0: parses only to give an error
       | MulExpr dotLensOp PostfixExpr  -- dotLens
       | MulExpr dotTieOp PostfixExpr  -- dotTie
@@ -89,8 +89,8 @@ export const g = ohm.grammar(String.raw`
       | MulExpr stepsOp PostfixExpr  -- steps
       | MulExpr "->" PostfixExpr  -- oldSteps
 
-      | MulExpr jamOp PostfixExpr   -- jam         // deprecated in 11.1: write d, or @i value
-      | MulExpr durOp PostfixExpr   -- dur
+      | MulExpr jamOp PostfixExpr   -- jam         // no fan form since 12.0: parses only to give an error
+      | MulExpr durOp PostfixExpr   -- dur         // 11.1 name of .j: parses only to give an error
       | MulExpr mirrorOp PostfixExpr   -- mirror      // removed in 7.0: parses only to give an error
       | MulExpr lensOp PostfixExpr   -- lens
       | MulExpr foldOp PostfixExpr   -- fold
@@ -423,7 +423,8 @@ export const g = ohm.grammar(String.raw`
     tieOp = "t" ~(alnum | "_")
     mirrorOp = "m" ~(alnum | "_")
     dotJamOp = ".j" ~(alnum | "_")
-    // Duration (11.1): X .d R sets the durations of X from the timeScales of R.
+    // d and .d were the 11.1 names of jam (.j). They parse only to give an
+    // error that names .j.
     durOp = "d" ~(alnum | "_")
     dotDurOp = ".d" ~(alnum | "_")
     dotLensOp = ".l" ~(alnum | "_")

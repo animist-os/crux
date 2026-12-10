@@ -111,13 +111,13 @@ test('frame op: refused operators, each with its reason', () => {
   const cases = {
     '.': 'it would give voices of different lengths', '.*': 'it would give voices of different lengths',
     '.^': 'it would give voices of different lengths', '.s': 'it would give voices of different lengths',
-    '.d': 'it would give voices of different lengths', '.l': 'it would give voices of different lengths',
+    '.j': 'it would give voices of different lengths', '.l': 'it would give voices of different lengths',
     '.t': 'it would give voices of different lengths', '.,': 'it would give voices of different lengths',
     l: 'it would give voices of different lengths', p: 'it would give voices of different lengths',
-    d: 'it would give voices of different lengths', '@': 'it would give voices of different lengths',
+    '@': 'it would give voices of different lengths',
     '~': 'it moves notes by the pad rests of each voice', '.~': 'it moves notes by the pad rests of each voice',
     z: 'it moves notes by the pad rests of each voice',
-    j: 'it is deprecated', '.j': 'it is deprecated', '||': 'it is deprecated',
+    '||': 'it is deprecated',
   };
   for (const [op, why] of Object.entries(cases)) {
     const rhs = op === '@' ? '[@0 * 2]' : '[1]';
@@ -155,6 +155,9 @@ test('frame op: % cannot be an operand in an assignment', () => {
 test('frame op: %.duration in a frame op is the frame duration', () => {
   // The frame came from the voices: a read in a frame op still works.
   assert.deepEqual(strs('[0, 1, 2]\n!\n[5]\n% , [%.duration]'), ['[0, 1, 2, 3]', '[5, r | 2, 3]']);
+  // j, d and .d are errors before the frame is looked at.
+  assert.throws(() => golden.parse('[0]\n% j [1]'), /"j" has no fan form/);
+  assert.throws(() => golden.parse('[0]\n% .d [1]'), /"\.d" was the Crux 11\.1 name of jam/);
   // After an op that changes the length it is still F.
   assert.deepEqual(strs('[0, 1]\n% : 2\n% , [%.duration]'), ['[0, 1, 0, 1, 2]']);
 });
@@ -164,7 +167,7 @@ test('frame op: the invariant is checked after each op', () => {
   // check itself by running a frame op the parse would refuse.
   const prog = golden.parse('[0 | 2]\n!\n[1, 2]\n%');
   const op = prog.sections.flat().find(st => st instanceof golden._cruxInternals.FrameOpStmt);
-  op.expr = golden.parse('[0]\n_ .d [| 1]').sections[0][1].expr;
+  op.expr = golden.parse('[0]\n_ .j [| 1]').sections[0][1].expr;
   const fakeEnv = new Map();
   assert.throws(() => {
     // _ is not bound in a frame op, so bind the voice to it for this test.

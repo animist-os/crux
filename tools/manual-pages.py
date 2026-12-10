@@ -9,7 +9,8 @@ script works on the PDF itself:
     7 "The voice placeholder and names", 8 "Fill and the frame" (12.0) and
     9 "Golden directives".
   - Page 3: the mot operator examples get a row for .~ (cog rotate).
-  - Pages 3, 5, 6 and 9: jam and || give way to .d, @ replace and * [| k]
+  - Pages 3, 5, 6 and the quick reference: jam is .j (timeScales only, no fan
+    form), @ entries replace, and || gives way to * [| k]
     (Crux 11.1), by text edits in the pages' own streams (TEXT_EDITS).
   - Page 1: the diad example has its duration after the last step, the form
     a diad prints as (11.1).
@@ -154,7 +155,7 @@ def page_7(c):
     p.code([('[0, 1, 2, 3]', 'Voice 1.'),
             ('!', ''),
             ('[7, 6, 5, 4]', 'Voice 2.'),
-            ('_ .d [|, | /2]', 'Each voice takes the rhythm.'),
+            ('_ .j [|, | /2]', 'Each voice takes the rhythm.'),
             ('_ . [10]', 'Then each voice is transposed by 10.')], after=8)
     p.para('Voice 1 plays [10, 11 | /2, 12, 13 | /2]. Voice 2 plays [17, 16 | /2, 15, 14 | /2]. '
            'An !N offset is added after the _ ops, so its leading rest is not changed.')
@@ -175,14 +176,15 @@ def page_7(c):
            'deferred assignment. An ordinary assignment counts.')
 
     p.heading('Names and operator letters', space=2)
-    p.para('r is the rest. The letters d f j k l p s t z are operators. An operator letter must not '
+    p.para('r is the rest. The letters f j k l p s t z are operators. An operator letter must not '
            'touch a letter, digit, or _ after it: write B l 3, not B l3. After a dot, count, '
            'duration, and length are properties. An assignment to r, to an operator letter, or '
            'to a property name runs, but it gives a warning.')
 
-    p.heading('Deprecated', space=2)
-    p.para('Jam (j, .j), ||, and .length still run, with a warning. Write .d for durations, an @ '
-           'entry with no operator to replace a pip, A * [| k] for A || k, and .count for .length.',
+    p.heading('Changed and deprecated', space=2)
+    p.para('Jam is .j only, and sets only timescales; before 12.0 it set steps too. j, d, and .d '
+           'are errors: write .j, or an @ entry with no operator to replace a pip. || and .length '
+           'still run, with a warning: write A * [| k] and .count.',
            after=0)
     if p.y + 16 < 55:  # the last baseline
         raise SystemExit('page 7 overflows (y=%s)' % p.y)
@@ -310,7 +312,7 @@ MOT_EXAMPLES = [
     ('A ^ [2]', '[0, 4, 6]', [(0, 1), (4, 1), (6, 1)]),
     ('A ~ [1]', '[2, 3, 0]', [(2, 1), (3, 1), (0, 1)]),
     ('A .~ [0, 1]', '[0, 3, 3]', [(0, 1), (3, 1), (3, 1)]),
-    ('A .d [| 2, |]', '[0 | 2, 2, 3 | 2]', [(0, 2), (2, 1), (3, 2)]),
+    ('A .j [| 2, |]', '[0 | 2, 2, 3 | 2]', [(0, 2), (2, 1), (3, 2)]),
     ('A s [1]', '[0, 2, 3, 1, 3, 4]', [(0, 1), (2, 1), (3, 1), (1, 1), (3, 1), (4, 1)]),
     ('A l [2]', '[0, 2, 2, 3]', [(0, 1), (2, 1), (2, 1), (3, 1)]),
     ('A f [0]', '[0, 2, 3, 3, 2, 0]', [(0, 1), (2, 1), (3, 1), (3, 1), (2, 1), (0, 1)]),
@@ -331,11 +333,9 @@ TEXT_EDITS = {
         (b'([A.length]) Tj', b'([A.count]) Tj'),
     ],
     2: [  # Operators for mots
-        # d has no fan form: a dash in the FAN column, as for the cog of fold.
+        # Jam has no fan form (12.0): a dash in the FAN column, as for the cog of fold.
         (b'BT/F5+0 11 Tf 44 315 TD (j)Tj ET', b'BT/F4+0 11 Tf 44 315 TD <06>Tj ET'),
-        (b'TD (.j)Tj', b'TD (.d)Tj'),
-        (b'TD (Jam)Tj', b'TD (Duration)Tj'),
-        (b'TD (Replace the step, duration, or both.)Tj', b'TD (Set each duration to the timescale of k. No fan form.)Tj'),
+        (b'TD (Replace the step, duration, or both.)Tj', b'TD (Set each timescale to the timescale of k. No fan form.)Tj'),
     ],
     4: [  # Indexed application
         (b'TD (@ applies an operator to a pip or an inclusive span. Indices are zero-based and)Tj ET',
@@ -348,10 +348,8 @@ TEXT_EDITS = {
         (b'TD (A || [2])Tj', b'TD (A * [| 2])Tj'),
     ],
     7: [  # Quick reference
-        (b'(j) Tj', b'() Tj'),  # d has no fan form
-        (b'(.j) Tj', b'(.d) Tj'),
-        (b'(Jam) Tj', b'(Duration) Tj'),
-        (b'(Replace displacement, timescale, or both.) Tj', b'(Set durations from the timescales of k. Steps stay.) Tj'),
+        (b'(j) Tj', b'() Tj'),  # jam has no fan form
+        (b'(Replace displacement, timescale, or both.) Tj', b'(Set timescales from the timescales of k. Steps stay.) Tj'),
         (b'(Apply [@i op k] at index i. @i..j selects a span.) Tj', b'(Apply [@i op k], or replace with [@i v]. @i..j is a span.) Tj'),
         (b'(A || [k]) Tj', b'(A * [| k]) Tj'),
     ],

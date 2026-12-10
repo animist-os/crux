@@ -19,12 +19,12 @@ Hi = H ^ [-1]                            // inverted turn
 Tu = T9, [9 | 1/4]                      // theme, last note an octave higher
 
 // Thirds: the turn's rise stretched with ^ 2, in sixteenths.
-th = (H \ 2) ^ 2 .d [|1/4]              // [0, 2, 4]
+th = (H \ 2) ^ 2 .j [|1/4]              // [0, 2, 4]
 
 // Inversion. The strict form, T m [0], ends [-4, -2] and never occurs.
 // Bach inverts the first three notes of the chord, then closes with the
 // turn's last step (H \ -3, a step down) onto -6 (tonal inversion).
-A  = Hi, ((tt \ 1) ^ -1), ((H \ -3) * -6 .d [|1/4])
+A  = Hi, ((tt \ 1) ^ -1), ((H \ -3) * -6 .j [|1/4])
 
 // Two freer forms that close the subject (m3). XT zips the thirds with
 // themselves a third lower, like B in Invention No. 1. Y inverts it.
@@ -38,7 +38,7 @@ S  = T, (A * [4]), (T * [-4]), Y, (X * [-6]), (T9 * [-3])
 
 // Accompaniment to the first two theme entries (m1-2).
 // The chord rises from the low B-flat, then falls inverted and reversed.
-ch = ((H \ 2) ^ 2, [7]) .d [|1]        // [0, 2, 4, 7] the tonic triad and octave
+ch = ((H \ 2) ^ 2, [7]) .j [|1]        // [0, 2, 4, 7] the tonic triad and octave
 ar = [|1, |1, |1, |2]                   // three eighths and a held note
 B  = ([0], (ch * -7 . ar), [r | 2, r], ((ch ^ -1) * |-1 . ar), [r | 2]) * [| 1/2]
 

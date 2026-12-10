@@ -63,7 +63,7 @@ test('pitch factoring finds reuse with independently changing rhythm', () => {
     { minMotifLength: 4, maxMotifLength: 4 })[0];
   assert.equal(best.kind, 'vocabulary-pitch');
   assert.equal(best.score.coverage, 1);
-  assert.match(best.code, /\.d rhythm/);
+  assert.match(best.code, /\.j rhythm/);
   assert.ok(best.score.rhythmValues > 0);
 });
 

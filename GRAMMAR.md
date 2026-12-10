@@ -257,25 +257,21 @@ n = 3
    - `.^` cog-mul (elementwise expand):
      - Same cycling as `.`, but steps multiply instead of add.
      - Example: `[1, 2] .^ [2] -> [2, 4]`
-   - `.d` duration (cog) / `d` (since 11.1.0):
-     - Sets the duration of each left pip to the timeScale of the right pip at that position. The right side cycles, as for every cog operator.
-     - The steps of the right side are not read, so `X .d B` gives X the rhythm of any mot B.
-     - A rest on the right sets the duration only. The sign of a right timeScale is ignored.
+   - `.j` jam (cog only, since 12.0.0):
+     - Sets the timeScale of each left pip to the timeScale of the right pip at that position. The right side cycles, as for every cog operator.
+     - The steps of the right side are not read, so `X .j B` gives X the rhythm of any mot B.
+     - A rest on the right sets the timeScale only. The sign of a right timeScale is ignored.
      - Each left pip keeps its step, tag (a rest stays a rest), diad and key.
-     - An empty right side leaves X as it is.
-     - `d` has no fan form. With one pip on the right it sets every duration, the same as `.d`. With more pips it runs as `.d` and gives a warning (`fan-duration`).
+     - An empty right side leaves X as it is. With one pip on the right, every timeScale is set.
+     - There is no fan form. `j` is a parse error that names `.j`, and `@i value` to replace a pip. `d` and `.d` (the 11.1 names of this operator) are parse errors that name `.j`.
 ```text
-[0, 1, 2, 3] .d [|, | /2]            -> [0, 1 | /2, 2, 3 | /2]          // apply a rhythm
-[0, 2, 4] .d [7 | 2, 5 | /2]         -> [0 | 2, 2 | /2, 4 | 2]          // the rhythm of another mot
-[0 & 4, r, 2] .d [| 2]               -> [0 & 4 | 2, r | 2, 2 | 2]
-[0, 1] .d [r | 2, | -3]              -> [0 | 2, 1 | 3]                  // a rest and a sign are ignored
-[0 -> 5] @ [@-1 d | 4]               -> [0, 1, 2, 3, 4, 5 | 4]          // one duration
+[0, 1, 2, 3] .j [|, | /2]            -> [0, 1 | /2, 2, 3 | /2]          // apply a rhythm
+[0, 2, 4] .j [7 | 2, 5 | /2]         -> [0 | 2, 2 | /2, 4 | 2]          // the rhythm of another mot
+[0 & 4, r, 2] .j [| 2]               -> [0 & 4 | 2, r | 2, 2 | 2]
+[0, 1] .j [r | 2, | -3]              -> [0 | 2, 1 | 3]                  // a rest and a sign are ignored
+[0 -> 5] @ [@-1 .j | 4]              -> [0, 1, 2, 3, 4, 5 | 4]          // one duration
 ```
-   - `j` jam (fan) / `.j` (cog): deprecated in 11.1.0. They still run as before, with a `deprecated-operator` warning. Write `.d` to set durations and an `@` entry with no operator to replace a pip (see `@`). `tools/migrate-jam.js` rewrites old programs. What jam does:
-     - Replace steps with RHS values. Fan: one copy of the left mot per RHS value. Cog: the RHS cycles over the left mot.
-     - A timeScale of 1 on the right keeps the left duration (since 4.0.0). Any other timeScale sets it.
-     - Pipe-only entries keep the left step: `| 3` sets the duration to 3, `|` sets it to 1. `7 |` sets the step and keeps the duration, as `7` does.
-     - Jam drops diads.
+   - Jam before 12.0: `.j` set steps from the right side too (a right timeScale of 1 kept the left duration, a `|` entry kept the left step), dropped diads and took the key from the right; `j` was its fan form. 11.1 called the 12.0 jam `.d` and `d`. `tools/migrate-jam.js` rewrites old programs and keeps a rewrite only when the pips stay the same.
    - `m` and `.m` (mirror) were removed in 7.0.0. They still parse, to give an error. Write `X ^ [-1] * [2k]` for `X m [k]`, and `X ^ [-1] . [2k]` for `X .m [k]`. `tools/migrate-mirror.js` rewrites old programs.
    - `l` lens (fan) / `.l` (cog):
      - Sliding window emission; fan uses window size over whole mot; cog uses per-position window size.
@@ -364,7 +360,7 @@ toon p [0, 9, 1]             -> [2, 1]                     // index 9 is skipped
      - **Edges**: a range is cut at the ends of the mot. An entry wholly outside the mot is skipped. An entry whose result is empty removes its target.
      - **Errors**: `first` after `last` (after negative ends are resolved), and two entries that share a pip.
      - **Replacement** (since 11.1.0): an entry with no operator replaces its target, the one pip or the whole range, with the value: any value a mot can hold. `@6 7` is a pip of duration 1 (the whole pip is replaced; write `@6 7 | 2` for another duration). `@2 [5, 4]` puts two pips in the place of one, `@1..3 [7 | 3]` puts one pip in the place of three, `@4 []` removes the pip. `@0 r`, `@0 2 & 4`, `@0 {0, 2}` and `@0 A` (a name) work too. Before 11.1 an entry with no operator was a parse error (in 3.x it added the value). `[@3 .5]` is refused as ambiguous: write `@3 0.5`, `@3 * 0.5` or `@3 . 5`.
-     - **Durations**: `@i * | 2` multiplies the duration, `@i d | 2` sets it, and `@i 7 | 2` replaces the pip.
+     - **Durations**: `@i * | 2` multiplies the duration, `@i .j | 2` sets it, and `@i 7 | 2` replaces the pip.
      - Examples:
 ```text
 [0 -> 9] @ [@5 * -7]                   -> [0, 1, 2, 3, 4, -2, 6, 7, 8, 9]     // index 5: 5+(-7)=-2
@@ -470,7 +466,7 @@ A                                     -> three-voice canon, entries at 0, 4, 8
 !
 [7, 6, 5, 4]
 !
-_ .d [|, |/2, |/2]
+_ .j [|, |/2, |/2]
 
 // Repeat every section 3 times
 [0, 1]
@@ -499,7 +495,7 @@ R = [|, |/2, |/2]
 !
 [3, 4, 5]
 !
-_ .d R
+_ .j R
 
 // Per-voice values: a walking window, each window played 4 times
 window  = [0 -> 2]
@@ -559,7 +555,7 @@ The frame is *in use* when the program declares it or has a frame op. Only then 
 | random choices on the right | again for each voice | once for all voices |
 
 `_` keeps jobs that `%` cannot do:
-- `_ .d R` puts a rhythm on each voice's notes.
+- `_ .j R` puts a rhythm on each voice's notes.
 - `_ p [0 -> _.count - 1]` needs the pip count of the voice.
 - `_ : 3` repeats each voice at its own length, so voices of different lengths drift apart.
 
@@ -660,9 +656,9 @@ A frame op must keep all voices the same length. It must not depend on pip posit
 - `%` is the leftmost operand of the statement. Parentheses are fine: `(% * [3, 0]) : 2`.
 - Binary operators: `*`, `^`, `s`, `f`, `>`, `k` and `,`.
 - Postfix operators: `:`, `: |`, `: %`, `/` and `t`.
-- The cog operators (`.`, `.*`, `.^`, `.s`, `.d`, `.l`, `.t`, `.,`), `\`, `l`, `p`, `@` and `d` would give voices of different lengths. They are errors.
+- The cog operators (`.`, `.*`, `.^`, `.s`, `.j`, `.l`, `.t`, `.,`), `\`, `l`, `p` and `@` would give voices of different lengths. They are errors.
 - `~`, `.~` and `z` keep the length, but they move notes by the pad rests. They are errors.
-- The deprecated `j`, `.j` and `||` are errors on `%`.
+- The deprecated `||` is an error on `%`. `j`, `d` and `.d` are errors anywhere.
 - `%` on the right of an operator is an error. The short fill `X : %` is a read, not an operand.
 - `%` as an operand in an assignment (`A = % * [3, 0]`) is an error. Write the frame op as a statement.
 - A statement with both a `_` operand and a `%` operand is an error. So is a `_.count` read, or a name deferred on `_`, in a frame op.
@@ -726,7 +722,7 @@ The run gives a `frame-random` warning when three things hold. The frame is in u
 
 From highest to lowest binding:
 1. Postfix operators: drop (`\`), subdivide (`/`), tie (`t`), repeat (`:`), fill (`: |`, `: %`)
-2. Binary operators: `.*`, `.^`, `.s`, `.d`, `.l`, `.t`, `.,`, `.~`, `s`, `d`, `l`, `f`, `p`, `*`, `^`, `.`, `~`, `k`, `@`, `>`, and the deprecated `.j`, `j`, `||` (all left-associative)
+2. Binary operators: `.*`, `.^`, `.s`, `.j`, `.l`, `.t`, `.,`, `.~`, `s`, `l`, `f`, `p`, `*`, `^`, `.`, `~`, `k`, `@`, `>`, and the deprecated `||` (all left-associative)
 3. Binary zip: `z` (a chain `A z B z C` is one zip)
 4. Concatenation: `,` (left-associative)
 5. Assignment: `=`, `?=`, `:=`, and the frame declaration `%.duration =`
@@ -739,8 +735,8 @@ From highest to lowest binding:
 - `%` is not an identifier. It is the frame: an operand in a frame op, and `%.duration` in a read or the declaration.
 - `count`, `duration` and `length` after a dot are properties, not names. An assignment to one of them gives the `reserved-name` warning (since 12.0).
 - Referencing an unknown name is an error: "undeclared identifier: Name".
-- The letters `r` (rest) and `d f j k l m p s t z` (operators) can be assigned to, but a later use can be read as the rest or the operator. An assignment to one of them gives a warning (`warnings` on the result of `crux_interp`, or `golden.CruxWarnings(source)`). The program still runs.
-- An operator letter must not touch what follows it: `B l 3`, not `B l3` (since 9.0 for `j l f t m`, since 11.1 for `d`). `tools/migrate-glued-ops.js` adds the space to old programs.
+- The letters `r` (rest) and `f j k l m p s t z` (operators) can be assigned to, but a later use can be read as the rest or the operator. An assignment to one of them gives a warning (`warnings` on the result of `crux_interp`, or `golden.CruxWarnings(source)`). The program still runs.
+- An operator letter must not touch what follows it: `B l 3`, not `B l3` (since 9.0 for `j l f t m`). `tools/migrate-glued-ops.js` adds the space to old programs.
 
 ### Errors and constraints
 
@@ -827,7 +823,7 @@ A = [0 | 2, 1]\n[A.count, A.duration]   -> [2, 3]
 // Durations
 [0, 1, 2] * [| 2]            -> [0 | 2, 1 | 2, 2 | 2]
 [0, 1, 2] * [| 1/2]          -> [0 | /2, 1 | /2, 2 | /2]
-[0, 1, 2, 3] .d [|, | /2]    -> [0, 1 | /2, 2, 3 | /2]
+[0, 1, 2, 3] .j [|, | /2]    -> [0, 1 | /2, 2, 3 | /2]
 
 // Diads (pip-level chords)
 [0 & 4, 2 & 5]               -> [0 & 4, 2 & 5]
@@ -928,8 +924,8 @@ MulExpr
     | MulExpr ".^" PostfixExpr -- dotExpand
     | MulExpr dotStepsOp PostfixExpr -- dotSteps
     | MulExpr ".->" PostfixExpr -- oldDotSteps
-    | MulExpr dotJamOp PostfixExpr -- dotJam      // deprecated in 11.1: write .d, or @i value
-    | MulExpr dotDurOp PostfixExpr -- dotDur
+    | MulExpr dotJamOp PostfixExpr -- dotJam      // jam: set timeScales (12.0)
+    | MulExpr dotDurOp PostfixExpr -- dotDur      // 11.1 name of .j: parses only to give an error
     | MulExpr dotMirrorOp PostfixExpr  -- dotMirror   // removed in 7.0: parses only to give an error
     | MulExpr dotLensOp PostfixExpr  -- dotLens
     | MulExpr dotTieOp PostfixExpr  -- dotTie
@@ -937,8 +933,8 @@ MulExpr
     | MulExpr stepsOp PostfixExpr  -- steps
     | MulExpr "->" PostfixExpr  -- oldSteps
 
-    | MulExpr jamOp PostfixExpr   -- jam         // deprecated in 11.1: write d, or @i value
-    | MulExpr durOp PostfixExpr   -- dur
+    | MulExpr jamOp PostfixExpr   -- jam         // no fan form since 12.0: parses only to give an error
+    | MulExpr durOp PostfixExpr   -- dur         // 11.1 name of .j: parses only to give an error
     | MulExpr mirrorOp PostfixExpr   -- mirror      // removed in 7.0: parses only to give an error
     | MulExpr lensOp PostfixExpr   -- lens
     | MulExpr foldOp PostfixExpr   -- fold
@@ -1271,7 +1267,8 @@ CurlyPip
   tieOp = "t" ~(alnum | "_")
   mirrorOp = "m" ~(alnum | "_")
   dotJamOp = ".j" ~(alnum | "_")
-  // Duration (11.1): X .d R sets the durations of X from the timeScales of R.
+  // d and .d were the 11.1 names of jam (.j). They parse only to give an
+  // error that names .j.
   durOp = "d" ~(alnum | "_")
   dotDurOp = ".d" ~(alnum | "_")
   dotLensOp = ".l" ~(alnum | "_")

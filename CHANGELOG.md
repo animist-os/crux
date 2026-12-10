@@ -14,9 +14,11 @@ changes that can break existing programs or hosts.
 New: the frame, one span of time that all voices share, and fill to a time.
 `%.duration = N` declares the frame, `%` stands for each voice in it, and
 `X : | T` repeats a mot until it lasts T. `.count` and `.duration` read the
-pips and the time of a mot. Two changes can break a program in principle: a
+pips and the time of a mot. Jam is `.j` only, and sets only timeScales.
+Two changes of the frame work can break a program in principle: a
 statement on the line of a `!`, and `A.count` or `A.duration` with a name
-`count` or `duration`. No known program has either. A program with no `%`
+`count` or `duration`. No known program has either. The jam change breaks
+programs that use `j`, `d` or `.d`, or a `.j` that sets steps (see Jam). A program with no `%`
 returns the same voices as in 11.1, whatever a host passes. Its `duration`
 is the same too, unless a voice has a negative timeScale: `duration` is now
 time (see Hosts). See `docs/plans/whole-frame.md`.
@@ -115,9 +117,10 @@ time (see Hosts). See `docs/plans/whole-frame.md`.
   duration, also when it came from the voices.
 - Allowed on `%`: `*`, `^`, `s`, `f`, `>`, `k`, `,`, and the postfix `:`,
   `: |`, `: %`, `/` and `t`. `%` is the leftmost operand. The cog operators,
-  `\`, `l`, `p`, `@` and `d` would give voices of different lengths. `~`,
-  `.~` and `z` move notes by the pad rests. `j`, `.j` and `||` are
-  deprecated. Each is a parse error that names `_`. So is `%` on the right of
+  `\`, `l`, `p` and `@` would give voices of different lengths. `~`,
+  `.~` and `z` move notes by the pad rests. `||` is deprecated. Each is a
+  parse error that names `_`. `j`, `d` and `.d` give their own error (see
+  Jam). So is `%` on the right of
   an operator, `%` in an assignment, a statement with both `_` and `%`, and a
   `_` op written after a frame op.
 - The right side of a frame op makes its random choices once, and every
@@ -144,6 +147,12 @@ time (see Hosts). See `docs/plans/whole-frame.md`.
   take `frameDuration` in their options and pass it on.
 - New warning kinds: `deprecated-property`, `count-from-duration`,
   `voice-cut` and `frame-random`.
+- New warning `drop-all`: a drop that removes every pip of a mot, such as
+  `[0, 1] \ 2`. The result is an empty mot, as before. A drop on an empty
+  mot gives no warning.
+- New warning `pipe-then-drop`: `X | \N` is a drop on the one pip `X |`, so
+  it leaves no pips. The warning names the divide form `| /N`. This case
+  gives no `drop-all` warning.
 - Fixed: `duration` in the run result is time: the end of the longest voice,
   with the absolute value of each timeScale. Before, it added signed
   timeScales, so `[0 | 3, 1 | -2]` reported 1 and `[0, 1] f [0 | -1]`
@@ -161,6 +170,43 @@ time (see Hosts). See `docs/plans/whole-frame.md`.
 - Golden does not pass its loop as the frame duration yet. That is a later
   change in the disrupterbox repo.
 
+### Jam
+
+Jam is the cog form `.j` only, and it sets timeScales: what `.d` did in
+11.1. See `docs/plans/duration-and-replace.md`.
+
+- `X .j R` sets the timeScale of each pip of X to the timeScale of the pip
+  of R at that position; R cycles. The steps of R are not read, so `X .j B`
+  gives X the rhythm of any mot B. A rest in R sets the timeScale only. The
+  sign of a timeScale in R is ignored. The pips of X keep their steps,
+  rests, diads and keys. With one pip in R it sets every timeScale:
+  `[0 -> 5] @ [@-1 .j | 4]`.
+- Breaking: before 12.0, `.j` also set steps: `[0, 1] .j [7]` was `[7, 7]`;
+  now it is `[0, 1]`. It dropped diads and took the key from R. Every `.j`
+  in the library on unet.run, `examples/`, `corpus/` and `test/fixtures/`
+  had only `|` entries, and gives the same pips.
+- Breaking: the fan `j` is a parse error that names `.j`, and `@i value`
+  to replace a pip.
+- `d` and `.d`, the 11.1 names of this operator, are parse errors that name
+  `.j`. `d` is no longer a reserved letter: an assignment to it gives no
+  warning (BWV 578 has one). The `fan-duration` warning is gone.
+- `||` is still deprecated and runs, with its warning.
+- `tools/migrate-jam.js` runs the old text as 11.1 did and the new text as
+  12.0 does, and keeps a rewrite only when the pips stay the same:
+  `j [| 2]` becomes `.j [| 2]`, `@-1 j | 4` becomes `@-1 .j | 4`, `@3 j 7`
+  becomes `@3 7` (`| d` when the pip was not of duration 1), `.d` and `d`
+  become `.j`, `|| k` becomes `* [| k]`. A `.j` or `j` it cannot keep is
+  listed for a hand edit. Run it once on a program from before 12.0: it
+  reads every `.j` as the old jam.
+- `examples/`, `corpus/` and `test/fixtures/` use `.j` again in place of
+  `.d`. The emitters (decompose, representations, experiments) write `.j`.
+- The library on unet.run: `scripts/migrate_crux_jam.cjs` in disrupterbox.
+  Dry run on 2026-12-10: 19 of 168 rows, none left, the same pips in every
+  row. Run it with the deploy: before it runs, the rows with `j` do not
+  parse.
+- The old jam is kept only for the migration tool
+  (`golden._cruxInternals.setLegacyJam`).
+
 ### Migration
 
 - `tools/migrate-length.js` rewrites `.length` to `.count`. It reads the
@@ -172,6 +218,7 @@ time (see Hosts). See `docs/plans/whole-frame.md`.
   No program in `examples/`, `corpus/` or `test/fixtures/` used `.length`.
   Four programs in the library on unet.run read it and need the same
   rewrite.
+- Run `tools/migrate-jam.js` on programs from before 12.0 (see Jam).
 - Put each `!` and `!N` on its own line. The parse error says which
   statement to move.
 - Rename a definition named `count`, `duration` or `length`. The

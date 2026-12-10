@@ -12,6 +12,17 @@ function evalToString(input) {
   return lastSection.toString();
 }
 
+// Jam as Crux 4.0 to 11.1 ran it (j, .j that set steps), through the reading
+// that tools/migrate-jam.js uses to compare an old program with its rewrite.
+function legacyEval(input) {
+  golden._cruxInternals.setLegacyJam(true);
+  try { return evalToString(input); } finally { golden._cruxInternals.setLegacyJam(false); }
+}
+function legacyAllSections(input) {
+  golden._cruxInternals.setLegacyJam(true);
+  try { return evalAllSections(input); } finally { golden._cruxInternals.setLegacyJam(false); }
+}
+
 test('absolute mot with commas', () => {
   assert.equal(evalToString('[0, 1, 2, 3]'), '[0, 1, 2, 3]');
 });
@@ -293,18 +304,18 @@ test('tie tile uses mask to allow merging forward', () => {
   assert.equal(evalToString('[0 | /2, 0 | /2, 0 | /2, 1] .t [1]'), '[0 | 1.5, 1]');
 });
 
-test('jam spread replaces values with RHS, one block per RHS value', () => {
-  assert.equal(evalToString('[0,1,2,3] j [7]'), '[7, 7, 7, 7]');
-  assert.equal(evalToString('[0,1,2,3] j [0, 7]'), '[0, 0, 0, 0, 7, 7, 7, 7]');
+test('11.1 jam (legacy reading): spread replaces values with RHS, one block per RHS value', () => {
+  assert.equal(legacyEval('[0,1,2,3] j [7]'), '[7, 7, 7, 7]');
+  assert.equal(legacyEval('[0,1,2,3] j [0, 7]'), '[0, 0, 0, 0, 7, 7, 7, 7]');
 });
 
-test('jam tile replaces per-position using tiled RHS', () => {
-  assert.equal(evalToString('[0,1,2,3] .j [0, 7]'), '[0, 7, 0, 7]');
+test('11.1 jam (legacy reading): tile replaces per-position using tiled RHS', () => {
+  assert.equal(legacyEval('[0,1,2,3] .j [0, 7]'), '[0, 7, 0, 7]');
 });
 
-test('jam pass-through via pipe marker in RHS', () => {
-  assert.equal(evalToString('[0,1,2,3] j [ | , 7]'), '[0, 1, 2, 3, 7, 7, 7, 7]');
-  assert.equal(evalToString('[0,1,2,3] .j [ | , 7]'), '[0, 7, 2, 7]');
+test('11.1 jam (legacy reading): pass-through via pipe marker in RHS', () => {
+  assert.equal(legacyEval('[0,1,2,3] j [ | , 7]'), '[0, 1, 2, 3, 7, 7, 7, 7]');
+  assert.equal(legacyEval('[0,1,2,3] .j [ | , 7]'), '[0, 7, 2, 7]');
 });
 
 test('random ranged a -> b bounds the integer range', () => {
@@ -337,64 +348,64 @@ test('range endpoints support curly choice', () => {
   assert.ok(results.size >= 2, `Expected at least 2 unique outputs, got ${results.size}`);
 });
 
-test('jam can reset durations via pass-through with timeScale', () => {
-  assert.equal(evalToString('[0 | 2, 1 | /4, 2] j [|]'), '[0, 1, 2]');
-  assert.equal(evalToString('[0, 1 | /3, 2 | 5] j [| /2]'), '[0 | /2, 1 | /2, 2 | /2]');
+test('11.1 jam (legacy reading): can reset durations via pass-through with timeScale', () => {
+  assert.equal(legacyEval('[0 | 2, 1 | /4, 2] j [|]'), '[0, 1, 2]');
+  assert.equal(legacyEval('[0, 1 | /3, 2 | 5] j [| /2]'), '[0 | /2, 1 | /2, 2 | /2]');
 });
 
-// Jam (4.0): a timeScale of 1 on the right keeps the left duration.
-test('jam: a step sets the step and keeps the duration', () => {
-  assert.equal(evalToString('[1 | 2, 2 | /2] j [7]'), '[7 | 2, 7 | /2]');
-  assert.equal(evalToString('[1 | 2, 2 | /2] .j [7]'), '[7 | 2, 7 | /2]');
+// Jam 4.0 to 11.1: a timeScale of 1 on the right keeps the left duration.
+test('11.1 jam (legacy reading): a step sets the step and keeps the duration', () => {
+  assert.equal(legacyEval('[1 | 2, 2 | /2] j [7]'), '[7 | 2, 7 | /2]');
+  assert.equal(legacyEval('[1 | 2, 2 | /2] .j [7]'), '[7 | 2, 7 | /2]');
 });
 
-test('jam: a step with a duration sets both', () => {
-  assert.equal(evalToString('[1 | 2, 2 | /2] j [7 | 3]'), '[7 | 3, 7 | 3]');
-  assert.equal(evalToString('[1 | 2, 2 | /2] .j [7 | 3]'), '[7 | 3, 7 | 3]');
+test('11.1 jam (legacy reading): a step with a duration sets both', () => {
+  assert.equal(legacyEval('[1 | 2, 2 | /2] j [7 | 3]'), '[7 | 3, 7 | 3]');
+  assert.equal(legacyEval('[1 | 2, 2 | /2] .j [7 | 3]'), '[7 | 3, 7 | 3]');
 });
 
-test('jam: a pipe-only duration keeps the step and sets the duration', () => {
-  assert.equal(evalToString('[1 | 2, 2 | /2] j [| 3]'), '[1 | 3, 2 | 3]');
-  assert.equal(evalToString('[1 | 2, 2 | /2] .j [| 3]'), '[1 | 3, 2 | 3]');
+test('11.1 jam (legacy reading): a pipe-only duration keeps the step and sets the duration', () => {
+  assert.equal(legacyEval('[1 | 2, 2 | /2] j [| 3]'), '[1 | 3, 2 | 3]');
+  assert.equal(legacyEval('[1 | 2, 2 | /2] .j [| 3]'), '[1 | 3, 2 | 3]');
 });
 
-test('jam: a bare pipe keeps the step and sets the duration to 1, as in 3.x', () => {
-  assert.equal(evalToString('[1 | 2, 2 | /2] j [|]'), '[1, 2]');
-  assert.equal(evalToString('[1 | 2, 2 | /2] .j [|]'), '[1, 2]');
+test('11.1 jam (legacy reading): a bare pipe keeps the step and sets the duration to 1, as in 3.x', () => {
+  assert.equal(legacyEval('[1 | 2, 2 | /2] j [|]'), '[1, 2]');
+  assert.equal(legacyEval('[1 | 2, 2 | /2] .j [|]'), '[1, 2]');
 });
 
-test('jam: a step with a bare pipe sets the step and keeps the duration', () => {
-  assert.equal(evalToString('[1 | 2, 2 | /2] j [7 |]'), '[7 | 2, 7 | /2]');
-  assert.equal(evalToString('[1 | 2, 2 | /2] .j [7 |]'), '[7 | 2, 7 | /2]');
+test('11.1 jam (legacy reading): a step with a bare pipe sets the step and keeps the duration', () => {
+  assert.equal(legacyEval('[1 | 2, 2 | /2] j [7 |]'), '[7 | 2, 7 | /2]');
+  assert.equal(legacyEval('[1 | 2, 2 | /2] .j [7 |]'), '[7 | 2, 7 | /2]');
 });
 
-test('jam: a rest makes a rest and keeps the duration', () => {
-  assert.equal(evalToString('[1 | 2, 2 | /2] j [r]'), '[r | 2, r | /2]');
-  assert.equal(evalToString('[1 | 2, 2 | /2] .j [r]'), '[r | 2, r | /2]');
+test('11.1 jam (legacy reading): a rest makes a rest and keeps the duration', () => {
+  assert.equal(legacyEval('[1 | 2, 2 | /2] j [r]'), '[r | 2, r | /2]');
+  assert.equal(legacyEval('[1 | 2, 2 | /2] .j [r]'), '[r | 2, r | /2]');
 });
 
-test('jam: a rest with a duration makes a rest and sets the duration', () => {
-  assert.equal(evalToString('[1 | 2, 2 | /2] j [r | 3]'), '[r | 3, r | 3]');
-  assert.equal(evalToString('[1 | 2, 2 | /2] .j [r | 3]'), '[r | 3, r | 3]');
+test('11.1 jam (legacy reading): a rest with a duration makes a rest and sets the duration', () => {
+  assert.equal(legacyEval('[1 | 2, 2 | /2] j [r | 3]'), '[r | 3, r | 3]');
+  assert.equal(legacyEval('[1 | 2, 2 | /2] .j [r | 3]'), '[r | 3, r | 3]');
 });
 
-test('jam: | 1 on the right cannot be told from no duration; jam twice to force 1', () => {
-  assert.equal(evalToString('[1 | 2] j [7 | 1]'), '[7 | 2]');
-  assert.equal(evalToString('[1 | 2] j [7] j [| 1]'), '[7]');
+test('11.1 jam (legacy reading): | 1 on the right cannot be told from no duration; twice to force 1', () => {
+  assert.equal(legacyEval('[1 | 2] j [7 | 1]'), '[7 | 2]');
+  assert.equal(legacyEval('[1 | 2] j [7] j [| 1]'), '[7]');
 });
 
-test('jam: a random duration that resolves to 1 keeps the left duration', () => {
-  assert.equal(evalToString('[1 | 2] j [7 | {1}]'), '[7 | 2]');
-  assert.equal(evalToString('[1 | 2] j [7 | {3}]'), '[7 | 3]');
+test('11.1 jam (legacy reading): a random duration that resolves to 1 keeps the left duration', () => {
+  assert.equal(legacyEval('[1 | 2] j [7 | {1}]'), '[7 | 2]');
+  assert.equal(legacyEval('[1 | 2] j [7 | {3}]'), '[7 | 3]');
 });
 
-test('jam: a cog mask mixes the rows', () => {
-  assert.equal(evalToString('[0 | 2, 1 | 2, 2 | 2, 3 | 2] .j [7, | /2, 5 | 3, r]'), '[7 | 2, 1 | /2, 5 | 3, r | 2]');
+test('11.1 jam (legacy reading): a cog mask mixes the rows', () => {
+  assert.equal(legacyEval('[0 | 2, 1 | 2, 2 | 2, 3 | 2] .j [7, | /2, 5 | 3, r]'), '[7 | 2, 1 | /2, 5 | 3, r | 2]');
 });
 
-test('jam: a global jam follows the same rule', () => {
-  assert.equal(evalToString('[1 | 2, 2 | 3] .j [7, 8 | 4]'), '[7 | 2, 8 | 4]');
-  const sections = evalAllSections('[0 | 2, 1 | 2]\n!\n[3 | /2, 4]\n!\n_ .j [7]');
+test('11.1 jam (legacy reading): a global follows the same rule', () => {
+  assert.equal(legacyEval('[1 | 2, 2 | 3] .j [7, 8 | 4]'), '[7 | 2, 8 | 4]');
+  const sections = legacyAllSections('[0 | 2, 1 | 2]\n!\n[3 | /2, 4]\n!\n_ .j [7]');
   assert.deepEqual(sections, ['[7 | 2, 7 | 2]', '[7 | /2, 7]']);
 });
 
@@ -1392,16 +1403,16 @@ test('@ operator: chained with other operators', () => {
 
 test('@ operator: pipe-only timescale |N preserves step', () => {
   // |4 should preserve the step but apply timescale 4
-  assert.equal(evalToString('[0 -> 4] @ [@2 j |4]'), '[0, 1, 2 | 4, 3, 4]');
+  assert.equal(evalToString('[0 -> 4] @ [@2 .j |4]'), '[0, 1, 2 | 4, 3, 4]');
 });
 
 test('@ operator: pipe-only divide |/N preserves step', () => {
   // |/2 should preserve the step but divide timescale by 2
-  assert.equal(evalToString('[0 -> 4] @ [@2 j |/2]'), '[0, 1, 2 | /2, 3, 4]');
+  assert.equal(evalToString('[0 -> 4] @ [@2 .j |/2]'), '[0, 1, 2 | /2, 3, 4]');
 });
 
 test('@ operator: jam with a bare pipe sets the duration to 1', () => {
-  assert.equal(evalToString('[0 -> 4] @ [@2 j |]'), '[0, 1, 2, 3, 4]');
+  assert.equal(evalToString('[0 -> 4] @ [@2 .j |]'), '[0, 1, 2, 3, 4]');
 });
 
 // @ in 4.0: each entry names an operator; a range is one mot.
@@ -1410,13 +1421,13 @@ const atErr = (src, re) => assert.throws(() => evalToString(src), re);
 test('@ 4.0: the examples of the plan', () => {
   const X = '[0 | 2, 1, 2 | /2, 3, 4, 5, 6]';
   assert.equal(evalToString(`${X} @ [@1 * -3]`), '[0 | 2, -2, 2 | /2, 3, 4, 5, 6]');
-  assert.equal(evalToString(`${X} @ [@0 j 3]`), '[3 | 2, 1, 2 | /2, 3, 4, 5, 6]');
+  assert.equal(evalToString(`${X} @ [@0 3 | 2]`), '[3 | 2, 1, 2 | /2, 3, 4, 5, 6]');
   assert.equal(evalToString(`${X} @ [@1 * | 2]`), '[0 | 2, 1 | 2, 2 | /2, 3, 4, 5, 6]');
   assert.equal(evalToString(`${X} @ [@5 * [4, 3]/]`), '[0 | 2, 1, 2 | /2, 3, 4, 9 | /2, 8 | /2, 6]');
   assert.equal(evalToString(`${X} @ [@1..3 ^ -1 * 4]`), '[0 | 2, 3, 2 | /2, 1, 4, 5, 6]');
   assert.equal(evalToString(`${X} @ [@1..3 * | -1]`), '[0 | 2, 3, 2 | /2, 1, 4, 5, 6]');
   // An argument with more than one value needs brackets, as outside @: [3] || 2.
-  assert.equal(evalToString(`${X} @ [@1 * [3] || 2, @-1 j r]`), '[0 | 2, 4 | 2, 2 | /2, 3, 4, 5, r]');
+  assert.equal(evalToString(`${X} @ [@1 * [3] * [| 2], @-1 r]`), '[0 | 2, 4 | 2, 2 | /2, 3, 4, 5, r]');
 });
 
 test('@ 4.0: a range is one mot; the operator applies to it once', () => {
@@ -1442,13 +1453,14 @@ test('@ 4.0: indices are original positions when an entry changes the length', (
 test('@ 4.0: chains run left to right; dotted operators work', () => {
   assert.equal(evalToString('[0, 1, 2] @ [@1 * 3 ^ -1]'), '[0, -4, 2]');
   assert.equal(evalToString('[0, 1, 2] @ [@1 ^ -1 * 3]'), '[0, 2, 2]');
-  assert.equal(evalToString('[0, 1, 2, 3] @ [@0..3 .j [7, |]]'), '[7, 1, 7, 3]');
+  assert.equal(evalToString('[0, 1, 2, 3] @ [@0..3 .j [|, | 2]]'), '[0, 1 | 2, 2, 3 | 2]');
   assert.equal(evalToString('[0, 1, 2] @ [@1 z [7]]'), '[0, 1, 7, 2]');
 });
 
-test('@ 4.0: jam in an entry keeps the duration', () => {
-  assert.equal(evalToString('[0 | 2, 1 | /2] @ [@0 j 7, @1 j r]'), '[7 | 2, r | /2]');
-  assert.equal(evalToString('[0 | 2, 1] @ [@0 j 7 | 3]'), '[7 | 3, 1]');
+test('@ 12.0: a replacement sets the whole pip; .j sets only the duration', () => {
+  assert.equal(evalToString('[0 | 2, 1 | /2] @ [@0 7 | 2, @1 r | /2]'), '[7 | 2, r | /2]');
+  assert.equal(evalToString('[0 | 2, 1] @ [@0 7 | 3]'), '[7 | 3, 1]');
+  assert.equal(evalToString('[0 | 2, 1] @ [@0 .j | 3]'), '[0 | 3, 1]');
 });
 
 test('@ 4.0: @ and k inside an entry', () => {
@@ -1463,7 +1475,7 @@ test('@ 4.0: a diad on the target is kept, as with *', () => {
 });
 
 test('@ 4.0: key contexts move with the target, as the operators carry them', () => {
-  const v = golden.crux_interp('([0, 1, 2] k [0]) @ [@1 * 3, @2 j 5]').sections[0].values;
+  const v = golden.crux_interp('([0, 1, 2] k [0]) @ [@1 * 3, @2 5]').sections[0].values;
   assert.equal(v[1].key.base, 3);
   assert.equal(v[2].key, undefined);
 });
@@ -2371,4 +2383,35 @@ test('warning: an assignment after a voice expression becomes the voice', () => 
   assert.deepEqual(golden.CruxWarnings('n = 3\n[5, 6]'), []);
   assert.deepEqual(golden.CruxWarnings('A = [1]'), []);
   assert.deepEqual(golden.CruxWarnings('[5, 6]\nn = _.count\n_ : n'), []);
+});
+
+// Warnings on the drop operator (12.0).
+const dropWarnings = src => globalThis.golden.crux_interp(src).warnings.map(w => [w.kind, w.line, w.column]);
+
+test('drop-all: a drop that removes every pip warns, and the result is empty', () => {
+  const r = globalThis.golden.crux_interp('[0, 1] \\ 2');
+  assert.equal(r.sections[0].toString(), '[]');
+  assert.deepEqual(r.warnings.map(w => [w.kind, w.line, w.column]), [['drop-all', 1, 8]]);
+  assert.match(r.warnings[0].message, /drops 2 pips from a mot of 2/);
+  assert.deepEqual(dropWarnings('[0, 1] \\ -3'), [['drop-all', 1, 8]]);
+  assert.deepEqual(dropWarnings('[0, 1]\n_ \\ 2'), [['drop-all', 2, 3]]);
+  // One warning for an operator that is evaluated many times.
+  assert.deepEqual(dropWarnings('A = [0] \\ 1\n[1], A : 3'), [['drop-all', 1, 9]]);
+});
+
+test('drop-all: no warning when a pip stays, for a drop of 0, or on an empty mot', () => {
+  assert.deepEqual(dropWarnings('[0, 1, 2] \\ 2'), []);
+  assert.deepEqual(dropWarnings('[0, 1] \\ 0'), []);
+  assert.deepEqual(dropWarnings('[] \\ 1'), []);
+});
+
+test('pipe-then-drop: X | \\N warns once and names | /N', () => {
+  const r = globalThis.golden.crux_interp('A = [0, 1, 2]\n(A * -7 | \\2)');
+  assert.equal(r.sections[0].toString(), '[]');
+  assert.deepEqual(r.warnings.map(w => [w.kind, w.line, w.column]), [['pipe-then-drop', 2, 11]]);
+  assert.match(r.warnings[0].message, /write "\| \/2"/);
+  assert.deepEqual(globalThis.golden.CruxWarnings('[0, 1] * | \\{2, 3}').map(w => w.kind), ['pipe-then-drop']);
+  // A pipe inside a mot is not the slip: the drop is on the mot.
+  assert.deepEqual(dropWarnings('[0 |] \\ 1'), [['drop-all', 1, 7]]);
+  assert.deepEqual(dropWarnings('[0, 1 |] \\ 1'), []);
 });

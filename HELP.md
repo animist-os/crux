@@ -22,8 +22,8 @@
 - Tile mul: `.^` — elementwise multiply with RHS cycled.
 - Tile zip: `.,` — elementwise interleave with RHS cycling (RHS mod/rotates through LHS length).
 - Rotate: `~` (fan), `.~` (cog) — rotate LHS by k positions for each k in RHS.
-- Duration: `.d` (cog) — set each duration to the timeScale of the RHS pip at that position (RHS cycles). The steps of the RHS are not read, so `X .d B` gives X the rhythm of B. A rest on the right sets the duration only; the sign is ignored. `d` with one RHS pip sets every duration; `d` has no fan form and warns with more pips. (Since 11.1.)
-- Jam: `j` (fan), `.j` (cog). Deprecated in 11.1: they run with a warning. Write `.d` for a rhythm and `@i value` to replace a pip.
+- Jam: `.j` (cog only) — set each timeScale to the timeScale of the RHS pip at that position (RHS cycles). The steps of the RHS are not read, so `X .j B` gives X the rhythm of B. A rest on the right sets the timeScale only; the sign is ignored. One RHS pip sets every timeScale. (Since 12.0.)
+- Before 12.0, `.j` also set steps and `j` was its fan form; 11.1 called the new jam `.d` and `d`. `j`, `d` and `.d` are now errors. Write `@i value` to replace a pip.
 - Steps (fan): `s` — for each k in RHS, emit LHS transposed by 0..k and concatenate. k is a distance, not a target. `A s [k | t]` is `A * [0 | t, ..., k | t]`: diads are kept and a negative t reverses LHS in each copy (since 8.0). (Before 6.0 this was `->`.)
 - Steps (cog): `.s` — per-position run for each LHS value up to k (cycled). Diads are kept; only |t| is used. (Before 6.0 this was `.->`.)
 - Inversion: `^ [-1]` turns a mot upside down about 0. About k: `X ^ [-1] * [2k]`. (`m` and `.m`, mirror, were removed in 7.0.)
@@ -77,9 +77,9 @@ Pips:
 | Inversion about 2 | `[0, 2, 4] ^ [-1] * [4]` | `[4, 2, 0]` |
 | Lens (fan) `l` | `[0,1,2,3] l [2]` | `[0,1, 1,2, 2,3]` |
 | Lens (cog) `.l` | `[0,1,2] .l [2]` | `[0,1, 1,2, 2,0]` |
-| Duration (cog) `.d` | `[0,1,2,3] .d [\|, \|/2]` | `[0, 1\|/2, 2, 3\|/2]` |
-| Rhythm of another mot `.d` | `[0,2,4] .d [7\|2, 5\|/2]` | `[0\|2, 2\|/2, 4\|2]` |
-| One duration `d` | `[0,1,2] d [\|2]` | `[0\|2, 1\|2, 2\|2]` |
+| Jam (cog) `.j` | `[0,1,2,3] .j [\|, \|/2]` | `[0, 1\|/2, 2, 3\|/2]` |
+| Rhythm of another mot `.j` | `[0,2,4] .j [7\|2, 5\|/2]` | `[0\|2, 2\|/2, 4\|2]` |
+| One timeScale for all `.j` | `[0,1,2] .j [\|2]` | `[0\|2, 1\|2, 2\|2]` |
 | Scale durations `*` | `[0\|2, 1] * [\|3]` | `[0\|6, 1\|3]` |
 | Tie (postfix) `t` | `[0, 0\|/2, 0\|/2, 1] t` | `[0\|2, 1]` |
 | Tie (cog) `.t` | `[0\|/2, 0\|/2, 0\|/2, 1] .t [1]` | `[0\|1.5, 1]` |

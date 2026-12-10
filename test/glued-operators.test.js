@@ -24,7 +24,7 @@ test('the error names the operator and the fix', () => {
 });
 
 test('with a space, or before a bracket, the operators parse as before', () => {
-  for (const src of ['x = [0]\nx l 3', 'x = [0]\nx j [1]', 'x = [0]\nx j[1]', 'x = [0]\nx f 1', 'x = [0]\nx t',
+  for (const src of ['x = [0]\nx l 3', 'x = [0]\nx p [0]', 'x = [0]\nx .j[1]', 'x = [0]\nx f 1', 'x = [0]\nx t',
     'x = [0]\nx t, x', 'x = [0]\nx .j [1]', 'x = [0]\nx .l[2]', 'x = [0]\nx .t [1]']) {
     assert.equal(parseError(src), null, src);
   }
@@ -38,8 +38,8 @@ test('names that start with an operator letter are names', () => {
 test('migrateGluedOps puts the space where the old grammar read the operator', () => {
   const cases = [
     ['nug = [0 -> 7]\nB = nug l3 f 1 f 1 f 1\nB', 'nug = [0 -> 7]\nB = nug l 3 f 1 f 1 f 1\nB'],
-    ['x = [0]\nam = [7]\n[2] jam', 'x = [0]\nam = [7]\n[2] j am'],
-    ['x = [0]\nx l3 j2; x f1', 'x = [0]\nx l 3 j 2; x f 1'],
+    ['x = [0]\nam = [7]\n[2] .jam', 'x = [0]\nam = [7]\n[2] .j am'],
+    ['x = [0]\nx l3 .j2; x f1', 'x = [0]\nx l 3 .j 2; x f 1'],
     ['x = [0, 1]\nx .j3', 'x = [0, 1]\nx .j 3'],
     ['x = [0, 1]\nx .t2 .l3', 'x = [0, 1]\nx .t 2 .l 3'],
   ];

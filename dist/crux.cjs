@@ -1,7 +1,7 @@
 // Crux - Musical Motif DSL
 // Bundled Distribution
-// Version:   12.0.0 (source a4cf481f38e7)
-// Generated: 2026-12-10T19:57:33.200Z
+// Version:   12.0.0 (source 9c1705b1d2b6)
+// Generated: 2026-12-10T21:41:32.688Z
 //
 // NOTE: This bundle requires ohm-js as a peer dependency
 
@@ -92,8 +92,8 @@ const g = ohm.grammar(String.raw`
       | MulExpr ".^" PostfixExpr -- dotExpand
       | MulExpr dotStepsOp PostfixExpr -- dotSteps
       | MulExpr ".->" PostfixExpr -- oldDotSteps
-      | MulExpr dotJamOp PostfixExpr -- dotJam      // deprecated in 11.1: write .d, or @i value
-      | MulExpr dotDurOp PostfixExpr -- dotDur
+      | MulExpr dotJamOp PostfixExpr -- dotJam      // jam: set timeScales (12.0)
+      | MulExpr dotDurOp PostfixExpr -- dotDur      // 11.1 name of .j: parses only to give an error
       | MulExpr dotMirrorOp PostfixExpr  -- dotMirror   // removed in 7.0: parses only to give an error
       | MulExpr dotLensOp PostfixExpr  -- dotLens
       | MulExpr dotTieOp PostfixExpr  -- dotTie
@@ -101,8 +101,8 @@ const g = ohm.grammar(String.raw`
       | MulExpr stepsOp PostfixExpr  -- steps
       | MulExpr "->" PostfixExpr  -- oldSteps
 
-      | MulExpr jamOp PostfixExpr   -- jam         // deprecated in 11.1: write d, or @i value
-      | MulExpr durOp PostfixExpr   -- dur
+      | MulExpr jamOp PostfixExpr   -- jam         // no fan form since 12.0: parses only to give an error
+      | MulExpr durOp PostfixExpr   -- dur         // 11.1 name of .j: parses only to give an error
       | MulExpr mirrorOp PostfixExpr   -- mirror      // removed in 7.0: parses only to give an error
       | MulExpr lensOp PostfixExpr   -- lens
       | MulExpr foldOp PostfixExpr   -- fold
@@ -435,7 +435,8 @@ const g = ohm.grammar(String.raw`
     tieOp = "t" ~(alnum | "_")
     mirrorOp = "m" ~(alnum | "_")
     dotJamOp = ".j" ~(alnum | "_")
-    // Duration (11.1): X .d R sets the durations of X from the timeScales of R.
+    // d and .d were the 11.1 names of jam (.j). They parse only to give an
+    // error that names .j.
     durOp = "d" ~(alnum | "_")
     dotDurOp = ".d" ~(alnum | "_")
     dotLensOp = ".l" ~(alnum | "_")
@@ -512,8 +513,7 @@ const RESERVED_OPERATOR_NAMES = {
   p: ['the pick operator (X p I)', 'the operator'],
   s: ['the steps operator (A s k)', 'the operator'],
   z: ['the zip operator (A z B)', 'the operator'],
-  j: ['the jam operator (A j B), which is deprecated', 'the operator'],
-  d: ['the duration operator (A d B, A .d B)', 'the operator'],
+  j: ['the jam operator (A .j B)', 'the operator'],
   l: ['the lens operator (A l B)', 'the operator'],
   f: ['the fold operator (A f B)', 'the operator'],
   t: ['the tie operator (A t)', 'the operator'],
@@ -657,13 +657,23 @@ function noteReservedName(nameNode) {
   });
 }
 
-// j, .j and || still run as before (11.1), with a warning that gives the new
-// form. tools/migrate-jam.js rewrites old programs.
+// || still runs as before (11.1), with a warning that gives the new form.
+// tools/migrate-jam.js rewrites old programs.
 const DEPRECATED_OPS = {
-  'j': 'Jam (j) is deprecated. To set durations write "A d R" (one value) or "A .d R": d takes the durations from the timeScales of R and keeps the steps. To replace a pip write "A @ [@i value]". tools/migrate-jam.js rewrites old programs.',
-  '.j': 'Cog jam (.j) is deprecated. To set durations write "A .d R": .d takes the durations from the timeScales of R and keeps the steps, so A .j [|, | /2] is A .d [|, | /2]. To replace a pip write "A @ [@i value]". tools/migrate-jam.js rewrites old programs.',
   '||': '"||" is deprecated. Write "A * [| k]" for "A || k" when k is above 0: * with one pip of step 0 multiplies every duration by its timeScale. tools/migrate-jam.js rewrites old programs.',
 };
+
+// Jam (12.0) is the cog form .j only. The fan j, and d and .d (the 11.1 names
+// of jam), are parse errors that name the new form.
+const JAM_ERRORS = {
+  'j': '"j" has no fan form since Crux 12.0. To set timeScales write "A .j R"; with one pip on the right it sets them all, as in "A .j [| 2]". To replace a pip write "A @ [@i value]". tools/migrate-jam.js rewrites old programs.',
+  'd': '"d" was the Crux 11.1 name of jam. Write ".j": "A .j R" sets the timeScales of A from R. tools/migrate-jam.js rewrites old programs.',
+  '.d': '".d" was the Crux 11.1 name of jam. Write ".j": "A .j R" sets the timeScales of A from R. tools/migrate-jam.js rewrites old programs.',
+};
+
+// Read only by tools/migrate-jam.js: parse and run j, .j, d and .d as in
+// Crux 11.1, to compare an old program with its rewrite.
+let _legacyJam = false;
 
 // 12.0: "!" or "!N" stands alone on its line. Only a comment can follow it.
 // The grammar still reads a statement next to "!", so that this check can
@@ -717,12 +727,12 @@ const FRAME_OP_LENGTHS = 'it would give voices of different lengths';
 const FRAME_OP_RESTS = 'it moves notes by the pad rests of each voice';
 const FRAME_OP_REFUSED = {
   MulExpr_dot: ['.', FRAME_OP_LENGTHS], MulExpr_dotStar: ['.*', FRAME_OP_LENGTHS], MulExpr_dotExpand: ['.^', FRAME_OP_LENGTHS],
-  MulExpr_dotSteps: ['.s', FRAME_OP_LENGTHS], MulExpr_dotDur: ['.d', FRAME_OP_LENGTHS], MulExpr_dotLens: ['.l', FRAME_OP_LENGTHS],
+  MulExpr_dotSteps: ['.s', FRAME_OP_LENGTHS], MulExpr_dotJam: ['.j', FRAME_OP_LENGTHS], MulExpr_dotLens: ['.l', FRAME_OP_LENGTHS],
   MulExpr_dotTie: ['.t', FRAME_OP_LENGTHS], MulExpr_dotZip: ['.,', FRAME_OP_LENGTHS], MulExpr_lens: ['l', FRAME_OP_LENGTHS],
-  MulExpr_pick: ['p', FRAME_OP_LENGTHS], MulExpr_atIndex: ['@', FRAME_OP_LENGTHS], MulExpr_dur: ['d', FRAME_OP_LENGTHS],
+  MulExpr_pick: ['p', FRAME_OP_LENGTHS], MulExpr_atIndex: ['@', FRAME_OP_LENGTHS],
   PostfixExpr_drop: ['\\', FRAME_OP_LENGTHS], PostfixExpr_dropRand: ['\\', FRAME_OP_LENGTHS],
   MulExpr_rotate: ['~', FRAME_OP_RESTS], MulExpr_dotRotate: ['.~', FRAME_OP_RESTS], ZipExpr_zip: ['z', FRAME_OP_RESTS],
-  MulExpr_jam: ['j', 'it is deprecated'], MulExpr_dotJam: ['.j', 'it is deprecated'], MulExpr_motTimeScale: ['||', 'it is deprecated'],
+  MulExpr_motTimeScale: ['||', 'it is deprecated'],
 };
 
 // True if a parse node holds a % operand.
@@ -799,6 +809,25 @@ function noteCountFromDuration(rn, spec, inMot = false) {
       ? `": ${read}" is a count: it repeats the pip ${read} times. There is no fill inside a mot. To repeat a mot until it lasts ${what}, write "${fill}" after the mot.`
       : `": ${read}" is a count: it repeats the mot ${read} times. To repeat the mot until it lasts ${what}, write "${fill}".`,
   });
+}
+
+// X | \N is a drop on the one pip "X |", so it leaves no pips. A pipe before
+// the backslash is taken as a slip for the divide form | /N, and the warning
+// names it. Returns true when it warned, so that the run gives no drop-all
+// warning for the same operator.
+function notePipeThenDrop(exprNode, bsNode, countNode) {
+  const pip = exprNode.sourceString.trim();
+  if (!pip.endsWith('|')) return false;
+  const n = countNode.sourceString.trim();
+  const position = bsNode.source.startIdx;
+  if (_parseWarnings.some(w => w.kind === 'pipe-then-drop' && w.position === position)) return true;
+  _parseWarnings.push({
+    kind: 'pipe-then-drop',
+    name: '\\',
+    position,
+    message: `"| \\${n}" is a drop, not a duration: it drops pips from the one pip "${pip}"${Number(n) === 0 ? '' : ', and the result has no pips'}. To divide the time of the pip by ${n}, write "| /${n}".`,
+  });
+  return true;
 }
 
 function noteDeprecatedOp(opNode, op) {
@@ -941,11 +970,13 @@ const s = g.createSemantics().addOperation('parse', {
   },
 
   PostfixExpr_drop(expr, _h1, _backslash, _h2, n) {
-    return new DropTransform(expr.parse(), Number(n.sourceString));
+    const piped = notePipeThenDrop(expr, _backslash, n);
+    return new DropTransform(expr.parse(), Number(n.sourceString), _backslash.source.startIdx, piped);
   },
 
   PostfixExpr_dropRand(expr, _h1, _backslash, _h2, rn) {
-    return new DropTransform(expr.parse(), rn.parse());
+    const piped = notePipeThenDrop(expr, _backslash, rn);
+    return new DropTransform(expr.parse(), rn.parse(), _backslash.source.startIdx, piped);
   },
 
   PostfixExpr_subdivide(expr, _slash) {
@@ -1024,23 +1055,25 @@ const s = g.createSemantics().addOperation('parse', {
   },
 
   MulExpr_jam(x, j, y) {
-    noteDeprecatedOp(j, 'j');
-    const op = new JamOp(x.parse(), y.parse());
+    if (!_legacyJam) throw atEntryError(j, JAM_ERRORS.j);
+    const op = new LegacyJamOp(x.parse(), y.parse());
     op.opPos = j.source.startIdx; // read by tools/migrate-jam.js
     return op;
   },
 
-  MulExpr_dotJam(x, dj, y) {
-    noteDeprecatedOp(dj, '.j');
+  MulExpr_dotJam(x, _dj, y) {
+    if (_legacyJam) return new LegacyDotJam(x.parse(), y.parse());
     return new DotJam(x.parse(), y.parse());
   },
 
   MulExpr_dur(x, d, y) {
-    return new DurOp(x.parse(), y.parse(), d.source.startIdx);
+    if (!_legacyJam) throw atEntryError(d, JAM_ERRORS.d);
+    return new DotJam(x.parse(), y.parse());
   },
 
-  MulExpr_dotDur(x, _dd, y) {
-    return new DotDur(x.parse(), y.parse());
+  MulExpr_dotDur(x, dd, y) {
+    if (!_legacyJam) throw atEntryError(dd, JAM_ERRORS['.d']);
+    return new DotJam(x.parse(), y.parse());
   },
 
   MulExpr_steps(x, _arrow, y) {
@@ -2949,7 +2982,7 @@ class Dot {
   }
 }
 
-// Jam (4.0): a right-hand pip sets the step. Its timeScale sets the duration,
+// Jam as in Crux 4.0 to 11.1 (tools/migrate-jam.js only): a right-hand pip sets the step. Its timeScale sets the duration,
 // except a timeScale of 1, which keeps the left duration: X j [7] changes the
 // step only, X j [7 | 3] both. A rest tag on the right makes a rest by the same
 // rule. Pipe-only pips: `| 3` and `|` set the duration and keep the step, and
@@ -2970,7 +3003,8 @@ function jamPip(a, r) {
   return carryKey(new Pip(r.step, ts, r.tag), r);
 }
 
-class JamOp {
+// Crux 11.1 jam, kept only for tools/migrate-jam.js (_legacyJam).
+class LegacyJamOp {
   constructor(x, y) {
     this.x = x;
     this.y = y;
@@ -2987,73 +3021,7 @@ class JamOp {
   }
 }
 
-// Duration (11.1): X .d R sets the duration of each pip of X to the
-// timeScale of the pip of R at that position; R cycles. The steps of R are
-// not read, and the sign of its timeScales is ignored. A rest in R sets the
-// duration only. Each pip keeps its step, tag, diad and key.
-// X d R has no fan form: it is X .d R, with a warning when R has more than one
-// pip (one pip sets every duration, the same in both forms).
-function absTimeScale(ts) {
-  if (typeof ts === 'number') return Math.abs(ts);
-  if (ts && typeof ts === 'object' && ts._frac && typeof ts.num === 'number' && typeof ts.den === 'number') {
-    return ts.num / ts.den < 0 ? { ...ts, num: Math.abs(ts.num), den: Math.abs(ts.den) } : ts;
-  }
-  return ts;
-}
-
-function durPip(a, r) {
-  const out = carryKey(new Pip(a.step, absTimeScale(r.timeScale), a.tag, a.sourcePos), a);
-  if (a.diad) out.diad = [...a.diad];
-  return out;
-}
-
-// The pips of X with the durations of R, R cycling. fan: called by d, which
-// warns when R has more than one pip.
-function evalDur(op, env, fan) {
-  const left = requireMot(op.x.eval(env));
-  const right = requireMot(op.y.eval(env));
-  const m = right.values.length;
-  if (m === 0) return left;
-  if (fan && m > 1) {
-    noteRunWarning({
-      kind: 'fan-duration',
-      name: 'd',
-      position: op.position,
-      message: 'd has no fan form, so this runs as .d: the durations cycle over the pips. Write ".d" when the right side has more than one pip.',
-    });
-  }
-  const out = [];
-  for (let i = 0; i < left.values.length; i++) {
-    out.push(durPip(left.values[i], right.values[i % m]));
-  }
-  return new Mot(out);
-}
-
-class DotDur {
-  constructor(x, y) {
-    this.x = x;
-    this.y = y;
-  }
-
-  eval(env) {
-    return evalDur(this, env, false);
-  }
-}
-
-// Not a subclass of DotDur: the trace wraps each class's eval once.
-class DurOp {
-  constructor(x, y, position = null) {
-    this.x = x;
-    this.y = y;
-    this.position = position;
-  }
-
-  eval(env) {
-    return evalDur(this, env, true);
-  }
-}
-
-class DotJam {
+class LegacyDotJam {
   constructor(x, y) {
     this.x = x;
     this.y = y;
@@ -3066,6 +3034,44 @@ class DotJam {
     const m = right.values.length;
     for (let i = 0; i < left.values.length; i++) {
       out.push(jamPip(left.values[i], right.values[i % m]));
+    }
+    return new Mot(out);
+  }
+}
+
+// Jam (12.0): X .j R sets the timeScale of each pip of X to the timeScale of
+// the pip of R at that position; R cycles. The steps of R are not read, and
+// the sign of its timeScales is ignored. A rest in R sets the timeScale only.
+// Each pip keeps its step, tag, diad and key. There is no fan form. (In 11.1
+// this was .d; before, .j also set steps.)
+function absTimeScale(ts) {
+  if (typeof ts === 'number') return Math.abs(ts);
+  if (ts && typeof ts === 'object' && ts._frac && typeof ts.num === 'number' && typeof ts.den === 'number') {
+    return ts.num / ts.den < 0 ? { ...ts, num: Math.abs(ts.num), den: Math.abs(ts.den) } : ts;
+  }
+  return ts;
+}
+
+function jamTimePip(a, r) {
+  const out = carryKey(new Pip(a.step, absTimeScale(r.timeScale), a.tag, a.sourcePos), a);
+  if (a.diad) out.diad = [...a.diad];
+  return out;
+}
+
+class DotJam {
+  constructor(x, y) {
+    this.x = x;
+    this.y = y;
+  }
+
+  eval(env) {
+    const left = requireMot(this.x.eval(env));
+    const right = requireMot(this.y.eval(env));
+    const m = right.values.length;
+    if (m === 0) return left;
+    const out = [];
+    for (let i = 0; i < left.values.length; i++) {
+      out.push(jamTimePip(left.values[i], right.values[i % m]));
     }
     return new Mot(out);
   }
@@ -4958,9 +4964,11 @@ class ArithOrMotExpr extends NestedMotExpr {
 
 // Drop operator: drops N elements from the end (positive N) or start (negative N)
 class DropTransform {
-  constructor(expr, count) {
+  constructor(expr, count, position, quiet = false) {
     this.expr = expr;
     this.count = count;
+    this.position = position; // of the backslash, for the drop-all warning
+    this.quiet = quiet;       // true when the parse gave pipe-then-drop
   }
 
   eval(env) {
@@ -4978,6 +4986,16 @@ class DropTransform {
       const rng = motRng(motif);
       const num = resolveRandNumToNumber(this.count, rng, env);
       k = Math.trunc(num);
+    }
+
+    // A drop of every pip is seldom meant. The run goes on with an empty mot.
+    if (Math.abs(k) >= n && !this.quiet && this.position != null) {
+      noteRunWarning({
+        kind: 'drop-all',
+        name: '\\',
+        position: this.position,
+        message: `"\\ ${k}" drops ${Math.abs(k)} ${Math.abs(k) === 1 ? 'pip' : 'pips'} from a mot of ${n}, so the result has no pips.`,
+      });
     }
 
     // Positive k: drop last k elements (equivalent to slice 0 to n-k)
@@ -5013,7 +5031,7 @@ function stringToSeed(str) {
 
 const BINARY_TRANSFORMS = new Set([
   Mul, Expand, Dot, DotExpand, Steps, DotSteps,
-  Lens, DotLens, DotTie, JamOp, DotJam, DurOp, DotDur,
+  Lens, DotLens, DotTie, DotJam,
   RotateOp, DotRotate, DotZip,
   DisplaceOp, MotTimeScaleOp,
 ]);
@@ -5659,7 +5677,7 @@ golden.crux_env = function (input, seedEnv) {
 golden._cruxInternals = {
   preprocessSource, Pip, Mot, NestedMot, NestedMotExpr, Ref, GlobalPlaceholder,
   FollowedBy, Mul, Expand, RepeatByCount, FillOp, Dot, MotTimeScaleOp,
-  JamOp, DotJam, DurOp, DotDur, DotExpand, RotateOp, DotRotate, Steps, DotSteps,
+  DotJam, LegacyJamOp, LegacyDotJam, DotExpand, RotateOp, DotRotate, Steps, DotSteps,
   Lens, DotLens, DotZip, ZipInfix, FoldOp, DisplaceOp, Subdivide,
   PickOp, pickIndex,
   // Time (12.0): the time of a pip or a mot, and the tolerance for equal times.
@@ -5668,6 +5686,8 @@ golden._cruxInternals = {
   TieOp, DotTie, AtIndexOp, DropTransform, KeyOp,
   // Number of at-index entries being evaluated: inside one, the trace adds no frames.
   atEntryDepth: () => _atTargets.length,
+  // tools/migrate-jam.js: parse and run j, .j, d and .d as in Crux 11.1.
+  setLegacyJam: on => { _legacyJam = !!on; },
 };
 
 // Find the pip at a specific character position in the source code.
@@ -5825,8 +5845,8 @@ golden.findAllPipsWithPositions = function(source) {
 
 // === Version (stamped by crux/build.js from crux/package.json) ===
 golden.cruxVersion = "12.0.0";
-golden.cruxBuiltAt = "2026-12-10T19:57:33.200Z";
-golden.cruxSourceHash = "a4cf481f38e7";
+golden.cruxBuiltAt = "2026-12-10T21:41:32.688Z";
+golden.cruxSourceHash = "9c1705b1d2b6";
 
 // === Decomposition Engine ===
 // Crux Decomposition Engine
@@ -5886,8 +5906,8 @@ class DBinOp {
   toString() {
     let l = this.left.isPrimary ? this.left.toString() : `(${this.left.toString()})`;
     const r = this.right.isPrimary ? this.right.toString() : `(${this.right.toString()})`;
-    // .d after a bare ident fails to parse — wrap in parens
-    if (this.opStr === '.d' && this.left instanceof DRef) {
+    // .j after a bare ident fails to parse — wrap in parens
+    if (this.opStr === '.j' && this.left instanceof DRef) {
       l = `(${l})`;
     }
     return `${l} ${this.opStr} ${r}`;
@@ -6084,15 +6104,15 @@ function extractRhythm(pips) {
 
 // Compress a rhythm mask into a compact AST node.
 // Returns null if no compression found (use the full mask literal).
-// Note: Only uniform masks (all same value) can be compressed, because .d
+// Note: Only uniform masks (all same value) can be compressed, because .j
 // tiles a shorter RHS across the LHS positions. Non-uniform repeating patterns
 // can't use DRepeat because the : operator strips _pipeOnly flags from pips,
-// breaking the .d step-preservation mechanism.
+// breaking the .j step-preservation mechanism.
 function compressRhythm(timeScales) {
   const len = timeScales.length;
   if (len === 0) return null;
 
-  // Uniform: all same → single-element mask (tiles via .d)
+  // Uniform: all same → single-element mask (tiles via .j)
   const ts0 = timeScales[0];
   if (timeScales.every(ts => Math.abs(ts - ts0) < 1e-10)) {
     return new DRhythmMask([ts0]);
@@ -6102,7 +6122,7 @@ function compressRhythm(timeScales) {
   return null;
 }
 
-// Build the rhythm expression for use in `.d rhythmExpr`.
+// Build the rhythm expression for use in `.j rhythmExpr`.
 function buildRhythmExpr(timeScales) {
   const compressed = compressRhythm(timeScales);
   if (compressed) return compressed;
@@ -6351,7 +6371,7 @@ function attemptHoist(node, targetPips, baseKind) {
 // Discoverers (Phase 2)
 // ============================================================================
 // Discoverers operate on step-only pips (all ts=1). Rhythm is handled
-// separately via factoring and recombined with .d in the main discover() flow.
+// separately via factoring and recombined with .j in the main discover() flow.
 
 function discoverRanges(pips, features) {
   const candidates = [];
@@ -6801,7 +6821,7 @@ function discover(pips, features) {
     // All timeScales are 1: run discoverers directly, no factoring needed
     candidates.push(...discoverSteps(pips, features));
   } else {
-    // Mixed timeScales: factor rhythm out, decompose steps, recombine with .d
+    // Mixed timeScales: factor rhythm out, decompose steps, recombine with .j
     const stepPips = stripRhythm(pips);
     const rhythm = extractRhythm(pips);
     const stepFeatures = analyze(stepPips);
@@ -6812,13 +6832,13 @@ function discover(pips, features) {
     // Build rhythm expression
     const rhythmExpr = buildRhythmExpr(rhythm);
 
-    // For each step decomposition, wrap with .d rhythmExpr
+    // For each step decomposition, wrap with .j rhythmExpr
     for (const sc of stepCandidates) {
       if (sc.node instanceof DProgram) {
         // DProgram can't be wrapped in DBinOp — add rhythm as a named
-        // assignment and apply .d only to the final expression.
+        // assignment and apply .j only to the final expression.
         const rhythmAssign = { name: 'rhythm', expr: rhythmExpr };
-        const newFinal = new DBinOp('.d', sc.node.finalExpr, new DRef('rhythm'));
+        const newFinal = new DBinOp('.j', sc.node.finalExpr, new DRef('rhythm'));
         const newProgram = new DProgram(
           [...sc.node.assignments, rhythmAssign],
           newFinal
@@ -6830,13 +6850,13 @@ function discover(pips, features) {
         });
       } else {
         candidates.push({
-          node: new DBinOp('.d', sc.node, rhythmExpr),
+          node: new DBinOp('.j', sc.node, rhythmExpr),
           kind: sc.kind + '+rhythm',
         });
       }
     }
 
-    // Also try: step literal .d compressed-rhythm (if rhythm compresses well)
+    // Also try: step literal .j compressed-rhythm (if rhythm compresses well)
     // This separates rhythm even when steps don't compress,
     // which can still be a win if the rhythm mask is very compact.
     const rhythmCompressed = compressRhythm(rhythm);
@@ -6846,7 +6866,7 @@ function discover(pips, features) {
       // Only emit if the compressed rhythm is shorter than the full mask
       if (rhythmStr.length < fullMaskStr.length) {
         candidates.push({
-          node: new DBinOp('.d', new DLiteral(stepPips), rhythmCompressed),
+          node: new DBinOp('.j', new DLiteral(stepPips), rhythmCompressed),
           kind: 'rhythm-factor',
         });
       }
@@ -6882,9 +6902,9 @@ function verify(code, targetPips) {
   }
 }
 
-// Measure compression of the step portion only (exclude .d rhythm mask).
+// Measure compression of the step portion only (exclude .j rhythm mask).
 function compressionOf(code, targetPips) {
-  const jIndex = code.indexOf(' .d ');
+  const jIndex = code.indexOf(' .j ');
   let codeLen, baseLen;
   if (jIndex !== -1) {
     codeLen = code.substring(0, jIndex).length;
@@ -6992,14 +7012,14 @@ function assemble(targetPips, candidates) {
     if (result.kind.startsWith('kernel')) continue; // kernel programs handle rhythm internally
     const lines = result.code.split('\n');
     const lastLine = lines[lines.length - 1];
-    const jIdx = lastLine.indexOf(' .d ');
+    const jIdx = lastLine.indexOf(' .j ');
     if (jIdx === -1) continue;
 
     const stepPart = lastLine.substring(0, jIdx);
     const rhythmPart = lastLine.substring(jIdx + 4);
 
     lines[lines.length - 1] = `rhythm = ${rhythmPart}`;
-    lines.push(`${stepPart} .d rhythm`);
+    lines.push(`${stepPart} .j rhythm`);
     const newCode = lines.join('\n');
 
     if (verify(newCode, targetPips)) {
@@ -7078,7 +7098,7 @@ golden.decompose = function (input, options = {}) {
 // evaluator shares between uses are never changed: a frame is added to a copy.
 const EXACT = { FollowedBy: ',', Mul: '*', Expand: '^', RepeatByCount: ':', FillOp: ':', Dot: '.', MotTimeScaleOp: '||', PickOp: 'p' };
 const GENERIC = {
-  JamOp: 'j', DotJam: '.j', DurOp: 'd', DotDur: '.d', DotExpand: '.^', RotateOp: '~', DotRotate: '.~', Steps: 's', DotSteps: '.s',
+  DotJam: '.j', DotExpand: '.^', RotateOp: '~', DotRotate: '.~', Steps: 's', DotSteps: '.s',
   Lens: 'l', DotLens: '.l', DotZip: '.,', ZipInfix: 'z',
   FoldOp: 'f', DisplaceOp: '>>', Subdivide: '/', TieOp: 't',
   DotTie: '.t', AtIndexOp: '@', DropTransform: '\\',

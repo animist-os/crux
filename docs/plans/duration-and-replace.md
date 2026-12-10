@@ -1,6 +1,21 @@
-# Duration operator, replace in @, jam and || deprecated (Crux 11.1)
+# Jam sets timeScales, replace in @, || deprecated (Crux 11.1 and 12.0)
 
-Status: built (2026-12-09), not committed. The program library on unet.run is not migrated yet: run scripts/migrate_crux_jam.cjs there after the deploy.
+Status: 11.1 built and committed (2026-12-09). The 12.0 change (jam is `.j`) built 2026-12-10, not committed. The program library on unet.run is not migrated yet: run scripts/migrate_crux_jam.cjs there with the 12.0 deploy.
+
+## Update for 12.0 (Andy, 2026-12-10)
+
+"Duration" and the letter `d` read as if a length in time were set, where a
+relative timeScale is set absolutely. So the operator is jam again, cog only:
+
+- `.j` does what 11.1's `.d` did (below). With one pip on the right it sets
+  every timeScale: `@-1 .j | 4`.
+- `j` (the fan form) is a parse error that names `.j` and `@i value`.
+- `d` and `.d` are parse errors that name `.j`. `d` is a name again.
+- `||` stays deprecated, as in 11.1.
+- `tools/migrate-jam.js` compares the old text run as 11.1 with the new text
+  run as 12.0 (`setLegacyJam`). The library is migrated with the 12.0 deploy.
+
+The 11.1 decisions follow; read `.d` as `.j`.
 
 ## Decisions (Andy, 2026-12-09)
 

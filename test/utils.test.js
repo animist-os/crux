@@ -598,8 +598,8 @@ test('findNumericValueIndicesAtDepth: plain pips in complex expression', () => {
 });
 
 test('findNumericValueIndicesAtDepth: plain pips with operations', () => {
-  const src = 'A = [-3, 1, 7, 1] * [2, 10] j [| 1, | /2, | /2]';
-  // The * and j operations create depth 2 (two binary transforms)
+  const src = 'A = [-3, 1, 7, 1] * [2, 10] .j [| 1, | /2, | /2]';
+  // The * and .j operations create depth 2 (two binary transforms)
   const indices = findNumericValueIndicesAtDepth(src, 2);
   assert.ok(indices.length >= 4);
   // Check that plain numeric pips from the first mot are found
@@ -609,7 +609,7 @@ test('findNumericValueIndicesAtDepth: plain pips with operations', () => {
 });
 
 test('findNumericValueIndicesAtDepth: user example case', () => {
-  const src = `A = [-3, 1, 7, 1] * [2, 10] j [| 1, | /2, | /2] .j [| 1, | /2, | /2]
+  const src = `A = [-3, 1, 7, 1] * [2, 10] .j [| 1, | /2, | /2] .j [| 1, | /2, | /2]
 A * [0, 0, 0, 0, 0]
 !
 [r,r,r,r,r,r], A * [7] * [0, 0, 0]`;

@@ -6,7 +6,7 @@
 //   fraction p/q         cost(p) + cost(q)
 //   decimal              cost of its exact fraction
 //   defined name         log2(names + 1)
-//   operator symbol      4 bits  (* . @ .. .d : ~ > ^ f etc.; also the deprecated .j and ||)
+//   operator symbol      4 bits  (* . @ .. .j : ~ > ^ f etc.; also the deprecated ||)
 //   fill ': |'           4 bits  (one operator: a fill costs what a repeat costs)
 //   inversion            ^ -1 and ^ [-1]: the -1 is free (0 bits)
 //   '|' and rest 'r'     1 bit   (a duration follows / a rest)
@@ -28,7 +28,7 @@ const MULTI = ['.s', '..', '.*', '.^', '.d', '.j', '.l', '.t', '.c', '.,', '.g',
 const SEED = /^[$?][A-Za-z0-9_]+/;
 const SINGLE_OPS = new Set(['*', '^', '.', '~', '@', '>', ':', '/', '\\', '{', '}', '$', '+', '-']);
 const STRUCTURE = new Set(['[', ']', '(', ')', ',', '=', '&']);
-const LETTER_OPS = new Set(['d', 'j', 'l', 'c', 'g', 'r', 'p', 'f', 's', 't', 'z', 'k']);
+const LETTER_OPS = new Set(['j', 'l', 'c', 'g', 'r', 'p', 'f', 's', 't', 'z', 'k']);
 // A Roman numeral key inside a key context path: k [I | 4, bVI, ii~].
 const KEY_NUMERAL = /^[b#]?(?:vii|iii|ii|iv|vi|v|i|VII|III|II|IV|VI|V|I)[+~-]?(?![A-Za-z0-9_])/;
 

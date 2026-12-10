@@ -26,6 +26,25 @@ step of that plan.
   program.
 - No program in `examples/`, `corpus/` or `test/fixtures/` changes. Two test
   programs and one example in `STRUDEL_INTEGRATION.md` were rewritten.
+- `.count` is the new name of `.length`: `A.count` is the number of pips in
+  A, and `_.count` the number of pips in the voice a global op works on.
+  `.length` still runs, with a `deprecated-property` warning that names
+  `.count`. `tools/migrate-length.js` rewrites old programs. No program in
+  `examples/`, `corpus/` or `test/fixtures/` used `.length`.
+- `.duration` is new: `A.duration` and `_.duration` give the time of the mot,
+  the sum of the absolute values of its timeScales. `[0 | 2, 1 | -3]` lasts
+  5. A read of a name is one evaluation of it, by the rules of its binding,
+  as `.length` was. `_.duration` makes an assignment deferred, as `_.count`
+  does. Both properties work wherever `.length` did: a repeat count,
+  arithmetic, a step or a duration in a mot, a range end, a curly.
+- `A.count` and `A.duration` are always property reads, with or without
+  spaces at the dot. Before 12.0 they were the dot operator with a name
+  `count` or `duration`. To cog-add a mot named `count`, write `A .* count`.
+  No program in the library on unet.run or in this repo binds either name.
+- An assignment to `count`, `duration` or `length` gives the `reserved-name`
+  warning. The program still runs.
+- `duration` in the run result is not changed. It still adds signed
+  timeScales.
 
 ## 11.1.0 (2026-12-09)
 

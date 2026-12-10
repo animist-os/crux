@@ -427,7 +427,8 @@ A                                     -> three-voice canon, entries at 0, 4, 8
    - Multiple global op statements compose in declaration order (first applied first, result feeds into next).
    - A section containing only global ops produces no output.
    - `_` can appear in any section, alongside regular statements.
-   - `_.length` is the number of pips in the voice the global op is working on. It can be used wherever a number can, including inside a mot: `_ p [0 -> _.length - 1]`.
+   - `_.count` is the number of pips in the voice the global op is working on, and `_.duration` is its time. They can be used wherever a number can, including inside a mot: `_ p [0 -> _.count - 1]`.
+   - `A.count` and `A.duration` read the same of a name: one evaluation of `A`, by the rules of its binding. The time of a pip is the absolute value of its timeScale, so `[0 | 2, 1 | -3].duration` is 5. Both are always property reads, with or without spaces at the dot (since 12.0). To cog-add a mot named `count`, write `A .* count`. `.length` is the old name of `.count`. It still runs, with a `deprecated-property` warning. `tools/migrate-length.js` rewrites old programs. An assignment to `count`, `duration` or `length` gives the `reserved-name` warning.
    - An assignment whose expression uses `_`, or a name defined that way, is **deferred**. It is bound without being evaluated, adds nothing to its voice, and is worked out again for each voice whenever a global op uses it. `:=` with `_` is deferred like `=`. Using a deferred name outside a global op is an error.
    - A voice's output is the value of its last statement that is not a global op or a deferred assignment, and an ordinary assignment counts. Definitions written after a voice's expression therefore replace it. This gives a warning (`assignment-after-output`); put definitions above the voice's expression.
    - Note: `_` must be separated from postfix single-letter operators by a space (`_ t`, not `_t`) to avoid being parsed as an identifier.
@@ -472,7 +473,7 @@ _ .d R
 // Per-voice values: a walking window, each window played 4 times
 window  = [0 -> 2]
 repeats = [0 -> 3] ^ 0
-starts  = [0 -> (_.length - 3) / 2] ^ 2    // deferred: uses _
+starts  = [0 -> (_.count - 3) / 2] ^ 2     // deferred: uses _
 [0 -> 6]
 !
 [0 -> 10]
@@ -880,8 +881,11 @@ Crux {
     | ident              -- ref
 
   MemberAccess
-    = ident "." ident  -- prop
-    | "_" "." memberProp  -- placeholder   // _.length, in a global op
+    = ident "." memberProp  -- prop
+    | "_" "." memberProp    -- placeholder   // _.count, in a global op
+
+  // Only known properties, so x . y stays a tile-add of two mots.
+  memberProp = ("count" | "duration" | "length") ~(letter | digit | "_")
 
   // Lexical: a seed name must touch its sigil
   seedSuffix

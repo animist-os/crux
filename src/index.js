@@ -39,6 +39,11 @@ const RESERVED_OPERATOR_NAMES = {
   f: ['the fold operator (A f B)', 'the operator'],
   t: ['the tie operator (A t)', 'the operator'],
   m: ['the removed mirror operator (A m B), which still gives an error', 'the operator'],
+  // Properties (12.0). A.count is always the property, never the dot operator
+  // with a name count.
+  count: ['the pip count property (A.count)', 'the property'],
+  duration: ['the time property (A.duration)', 'the property'],
+  length: ['the old name of the pip count property (A.length, now A.count)', 'the property'],
 };
 
 // Warnings found by the parse in progress. parseInternal resets it.
@@ -58,10 +63,10 @@ const GLOBAL_PLACEHOLDER_KEY = '__globalPlaceholder__';
 
 // Names whose assignments are deferred, in the parse in progress (reset by
 // parseWithWarnings). A name is deferred when its expression uses _, or uses a
-// name that is deferred: wl = _.length, then n = wl - 1.
+// name that is deferred: wl = _.count, then n = wl - 1.
 let _deferredNames = new Set();
 
-// True if the AST names one of `names` (as a Ref, a NumRef or name.length).
+// True if the AST names one of `names` (as a Ref, a NumRef or name.count).
 function usesAnyName(ast, names) {
   if (names.size === 0) return false;
   const seen = new Set();
@@ -177,6 +182,21 @@ function checkBangLine(bang, offsetOpt) {
   else if (before !== null) fix = `Move the statement before ${mark} to the line above.`;
   else fix = `Move the statement after ${mark} to the next line.`;
   throw atEntryError(bang, `${mark} must stand alone on its line. Only a comment can follow it. ${fix}`);
+}
+
+// .length still reads the pip count (12.0), with a warning that names .count.
+// tools/migrate-length.js rewrites old programs. A node can be parsed twice
+// (MotNum_stepOrExpr), so one warning per position.
+function noteDeprecatedProperty(propNode) {
+  if (propNode.sourceString !== 'length') return;
+  const position = propNode.source.startIdx;
+  if (_parseWarnings.some(w => w.kind === 'deprecated-property' && w.position === position)) return;
+  _parseWarnings.push({
+    kind: 'deprecated-property',
+    name: 'length',
+    position,
+    message: 'The property .length is deprecated. Write .count: A.count is the number of pips in A, and A.duration is its time. tools/migrate-length.js rewrites old programs.',
+  });
 }
 
 function noteDeprecatedOp(opNode, op) {
@@ -845,10 +865,12 @@ const s = g.createSemantics().addOperation('parse', {
   },
 
   MemberAccess_prop(obj, _dot, prop) {
+    noteDeprecatedProperty(prop);
     return new MemberAccess(obj.sourceString, prop.sourceString);
   },
 
   MemberAccess_placeholder(_underscore, _dot, prop) {
+    noteDeprecatedProperty(prop);
     _hasGlobalPlaceholder = true;
     return new MemberAccess(GLOBAL_PLACEHOLDER_KEY, prop.sourceString, '_');
   },
@@ -1662,7 +1684,7 @@ class MacroBinding {
 const MAX_MACRO_DEPTH = 500;
 let _macroDepth = 0;
 
-// True if the AST uses `name` as a reference (Ref, NumRef, or name.length),
+// True if the AST uses `name` as a reference (Ref, NumRef, or name.count),
 // also through the definitions of other names it uses: in A = C, [9] with
 // C = A * [2], A is used through C.
 function refersToName(ast, name, env) {
@@ -2903,17 +2925,40 @@ function arithUsesName(node) {
   return false;
 }
 
+// Two times that differ by less than this are the same time (12.0), so ten
+// pips of 1/10 fill 1 exactly.
+const TIME_EPSILON = 1e-9;
+function sameTime(a, b) {
+  return Math.abs(a - b) < TIME_EPSILON;
+}
+
+// The time of a pip is the absolute value of its timeScale. A negative
+// timeScale reverses on the right of * or ^. It is never negative time.
+function pipTime(pip) {
+  if (pip && Array.isArray(pip.values)) return motTime(pip);
+  return Math.abs(Number(pip.timeScale));
+}
+
+// The time of a mot: the sum of the times of its pips.
+function motTime(mot) {
+  let t = 0;
+  for (const p of mot.values) t += pipTime(p);
+  return t;
+}
+
+// A property read: A.count (pips), A.duration (time), and the deprecated
+// A.length (pips). On _ it reads the voice a global op is working on.
 class MemberAccess {
   constructor(objName, propName, displayName = null) {
     this.objName = objName;
     this.propName = propName;
-    this.displayName = displayName || objName; // '_' for _.length
+    this.displayName = displayName || objName; // '_' for _.count
   }
 
   eval(env) {
     if (!env.has(this.objName)) {
       if (this.objName === GLOBAL_PLACEHOLDER_KEY) {
-        throw new Error('_.length used outside of a global operation');
+        throw new Error(`_.${this.propName} used outside of a global operation`);
       }
       throw new Error('undeclared identifier: ' + this.objName);
     }
@@ -2924,14 +2969,13 @@ class MemberAccess {
       obj = obj.evalIn(env);
     }
 
-    // Handle .length property
-    if (this.propName === 'length') {
-      // If it's a Mot, return the number of pips after evaluation
+    if (this.propName === 'count' || this.propName === 'length' || this.propName === 'duration') {
+      // A mot: one evaluation, then its pips or its time.
       if (obj instanceof Mot) {
         const evaluated = obj.eval(env);
-        return evaluated.values.length;
+        return this.propName === 'duration' ? motTime(evaluated) : evaluated.values.length;
       }
-      throw new Error(`Property 'length' not supported on ${this.displayName}`);
+      throw new Error(`Property '${this.propName}' not supported on ${this.displayName}`);
     }
 
     throw new Error(`Unknown property: ${this.propName}`);
@@ -4483,6 +4527,8 @@ golden._cruxInternals = {
   JamOp, DotJam, DurOp, DotDur, DotExpand, RotateOp, DotRotate, Steps, DotSteps,
   Lens, DotLens, DotZip, ZipInfix, FoldOp, DisplaceOp, Subdivide,
   PickOp, pickIndex,
+  // Time (12.0): the time of a pip or a mot, and the tolerance for equal times.
+  TIME_EPSILON, sameTime, pipTime, motTime,
   TieOp, DotTie, AtIndexOp, DropTransform, KeyOp,
   // Number of at-index entries being evaluated: inside one, the trace adds no frames.
   atEntryDepth: () => _atTargets.length,

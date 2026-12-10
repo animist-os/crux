@@ -1097,46 +1097,46 @@ test('findAllTimescaleIndices with NestedMotLiteral', () => {
   assert.equal(source[indices[1]], '4');
 });
 
-test('.length operator on mot', () => {
+test('.count on mot', () => {
   // Simple case: use mot length in timescale
-  const result = evalToString('p = [0, 1, 2, 3]\np2 = p * [-7 | 1/p.length]');
+  const result = evalToString('p = [0, 1, 2, 3]\np2 = p * [-7 | 1/p.count]');
   assert.match(result, /\[-7 \| \/4, -6 \| \/4, -5 \| \/4, -4 \| \/4\]/);
 });
 
-test('.length operator with computed timescale', () => {
+test('.count with computed timescale', () => {
   // Use length directly as denominator
-  const result = evalToString('p = [0->47]\npa = p * [-7 | 47/p.length]');
-  // p.length = 48, so 47/48
+  const result = evalToString('p = [0->47]\npa = p * [-7 | 47/p.count]');
+  // p.count = 48, so 47/48
   assert.match(result, /\[-7 \| 0\.9791/); // 47/48 ≈ 0.979167
 });
 
-test('.length operator with repeat', () => {
+test('.count with repeat', () => {
   // Use length to control repetition
-  const result = evalToString('p = [1, 2, 3]\nq = [0] : p.length');
+  const result = evalToString('p = [1, 2, 3]\nq = [0] : p.count');
   assert.equal(result, '[0, 0, 0]');
 });
 
 test('arithmetic expression - addition', () => {
-  const result = evalToString('p = [0, 1, 2]\nq = [5] : (p.length + 2)');
-  // p.length = 3, so 3 + 2 = 5 repetitions
+  const result = evalToString('p = [0, 1, 2]\nq = [5] : (p.count + 2)');
+  // p.count = 3, so 3 + 2 = 5 repetitions
   assert.equal(result, '[5, 5, 5, 5, 5]');
 });
 
 test('arithmetic expression - subtraction', () => {
-  const result = evalToString('p = [0->9]\nq = p * [7 | (p.length - 1)/p.length]');
-  // p.length = 10, so (10-1)/10 = 9/10 = 0.9
+  const result = evalToString('p = [0->9]\nq = p * [7 | (p.count - 1)/p.count]');
+  // p.count = 10, so (10-1)/10 = 9/10 = 0.9
   assert.match(result, /\[7 \| 0\.9,/);
 });
 
 test('arithmetic expression - multiplication', () => {
-  const result = evalToString('p = [0, 1, 2, 3]\nq = [5] : (p.length * 2)');
-  // p.length = 4, so 4 * 2 = 8 repetitions
+  const result = evalToString('p = [0, 1, 2, 3]\nq = [5] : (p.count * 2)');
+  // p.count = 4, so 4 * 2 = 8 repetitions
   assert.equal(result, '[5, 5, 5, 5, 5, 5, 5, 5]');
 });
 
 test('arithmetic expression - division', () => {
-  const result = evalToString('p = [0->7]\nq = p * [1 | 1/(p.length / 2)]');
-  // p.length = 8, so 8 / 2 = 4, then 1/4 = 0.25 (displays as /4)
+  const result = evalToString('p = [0->7]\nq = p * [1 | 1/(p.count / 2)]');
+  // p.count = 8, so 8 / 2 = 4, then 1/4 = 0.25 (displays as /4)
   assert.match(result, /\[1 \| \/4,/);
 });
 
@@ -1227,13 +1227,24 @@ test('macro assignment with multiple nested mots', () => {
   assert.equal(withMacro, direct);
 });
 
-test('macro assignment .length still works', () => {
-  const result = evalToString('p = [0, 1, 2, 3]\n[5] : p.length');
-  assert.equal(result, '[5, 5, 5, 5]');
+test('.length still reads the pip count, with a warning that names .count', () => {
+  const src = 'q = [0, 1, 2, 3]\n[5] : q.length';
+  assert.equal(evalToString(src), '[5, 5, 5, 5]');
+  const ws = golden.CruxWarnings(src);
+  assert.equal(ws.length, 1);
+  assert.equal(ws[0].kind, 'deprecated-property');
+  assert.equal(ws[0].name, 'length');
+  assert.deepEqual([ws[0].line, ws[0].column, src.slice(ws[0].position, ws[0].position + 6)], [2, 9, 'length']);
+  assert.match(ws[0].message, /\.count/);
+  assert.deepEqual(golden.crux_interp(src).warnings.map(w => w.kind), ['deprecated-property']);
+  // On _, with spaces at the dot, and one warning per use.
+  assert.equal(evalToString('[0, 1, 2]\n_ p [0 -> _ . length - 1]'), '[0, 1, 2]');
+  assert.equal(golden.CruxWarnings('q = [0, 1]\n[q.length * 2], [q.length]').length, 2);
+  assert.deepEqual(golden.CruxWarnings('q = [0, 1]\n[q.count]'), []);
 });
 
-test('eval assignment .length works', () => {
-  const result = evalToString('p := [0, 1, 2, 3]\n[5] : p.length');
+test('eval assignment .count works', () => {
+  const result = evalToString('p := [0, 1, 2, 3]\n[5] : p.count');
   assert.equal(result, '[5, 5, 5, 5]');
 });
 
@@ -1935,7 +1946,7 @@ test('identifier range program from issue', () => {
 test('computed step in a mot is evaluated', () => {
   assert.equal(evalToString('[(3 - 1)]'), '[2]');
   assert.equal(evalToString('P = 3\n[(P - 1) | 2, (P * 2)]'), '[2 | 2, 6]');
-  assert.equal(evalToString('p = [0, 1, 2]\n[p.length]'), '[3]');
+  assert.equal(evalToString('p = [0, 1, 2]\n[p.count]'), '[3]');
 });
 
 test('identifier in range inside curly resolves', () => {
@@ -2145,7 +2156,7 @@ test('a definition that uses its own name reads the earlier value', () => {
   assert.equal(evalToString('A = [0, 1]\nA := A * [1, 0]\nA'), '[1, 2, 0, 1]');
   assert.equal(evalToString('A = [0]\nA = A, [1]\nA = A, [2]\nA = A * [10]\nA'), '[10, 11, 12]');
   assert.equal(evalToString('P = 2\nP = [P * 3]\n[P + 1]'), '[7]');
-  assert.equal(evalToString('A = [0, 1, 2]\nA = [A.length]\nA'), '[3]');
+  assert.equal(evalToString('A = [0, 1, 2]\nA = [A.count]\nA'), '[3]');
   assert.equal(evalToString('A = [1, 2]\nA = [0, 0] . A\nA'), '[1, 2]');
   // Through another name: C uses A, and the new A uses C.
   assert.equal(evalToString('A = [0]\nC = A * [2]\nA = C, [9]\nA'), '[2, 9]');
@@ -2262,28 +2273,94 @@ test('walking window with repetition, written with p', () => {
   assert.equal(evalToString(src), '[0, 1, 2, 0, 1, 2, 2, 3, 4, 2, 3, 4, 4, 5, 6, 4, 5, 6]');
 });
 
-test('_.length is the length of the voice a global op works on', () => {
-  const r = golden.crux_interp('[0, 1, 2]\n!\n[5, 6, 7, 8]\n[_.length] \\ 0');
+test('_.count is the pip count of the voice a global op works on', () => {
+  const r = golden.crux_interp('[0, 1, 2]\n!\n[5, 6, 7, 8]\n[_.count] \\ 0');
   assert.deepEqual(r.sections.map(s => s.values.map(p => p.step)), [[3], [4]]);
-  assert.equal(evalToString('[0, 1, 2]\n_ p [0 -> _.length - 1]'), '[0, 1, 2]');
+  assert.equal(evalToString('[0, 1, 2]\n_ p [0 -> _.count - 1]'), '[0, 1, 2]');
 });
 
-test('_ . name is still the cog dot when the name is not length', () => {
+test('_ . name is still the cog dot when the name is not a property', () => {
   assert.equal(evalToString('ten = [10]\n[1, 2]\n_ . ten'), '[11, 12]');
 });
 
 test('an assignment that uses _ is deferred and worked out per voice', () => {
-  const src = '[0, 1, 2]\n!\nn = _.length\nless = [n - 1]\n[5, 6, 7, 8]\n_ : less';
+  const src = '[0, 1, 2]\n!\nn = _.count\nless = [n - 1]\n[5, 6, 7, 8]\n_ : less';
   const r = golden.crux_interp(src);
   assert.deepEqual(r.sections.map(s => s.values.length), [6, 12]);
   assert.deepEqual(r.warnings, []);
   // := with _ is deferred the same way
-  const r2 = golden.crux_interp('[1, 2]\nw := _.length\n_ : w');
+  const r2 = golden.crux_interp('[1, 2]\nw := _.count\n_ : w');
   assert.equal(r2.sections[0].values.length, 4);
 });
 
 test('a deferred name outside a global op gives a clear error', () => {
-  assert.throws(() => evalToString('n = _.length\n[1] : n'), /outside of a global operation/);
+  assert.throws(() => evalToString('n = _.count\n[1] : n'), /outside of a global operation/);
+});
+
+// === .count and .duration (12.0) ===
+// .count is pips and .duration is time: the sum of the absolute values of the
+// timeScales. Both read only.
+
+test('.duration is the time of a mot, with the absolute value of each timeScale', () => {
+  assert.equal(evalToString('x = [0 | 2, 1 | -3, r | /2]\n[x.duration]'), '[5.5]');
+  assert.equal(evalToString('x = [0 | 2, 1 | -3, r | /2]\n[x.count]'), '[3]');
+  assert.equal(evalToString('x = [[0, 1], 2]\n[x.duration]'), '[3]');
+  assert.equal(evalToString('x = []\n[x.duration, x.count]'), '[0, 0]');
+  // The read is the plain sum. Compare times with sameTime.
+  const tenths = golden.crux_interp('x = [0 | 1/10] : 10\n[x.duration]').sections[0].values[0].step;
+  assert.ok(golden._cruxInternals.sameTime(tenths, 1));
+});
+
+test('.count and .duration work where .length works', () => {
+  const x = 'x = [0 | 2, 1]\n';
+  assert.equal(evalToString(x + '[5] : x.duration'), '[5, 5, 5]');
+  assert.equal(evalToString(x + '[5] : (x.duration - x.count)'), '[5]');
+  assert.equal(evalToString(x + '[x.duration * 2, x.count + 1]'), '[6, 3]');
+  assert.equal(evalToString(x + '[0 | x.duration]'), '[0 | 3]');
+  assert.equal(evalToString(x + '[0 -> x.duration]'), '[0, 1, 2, 3]');
+  assert.equal(evalToString(x + '[5] : {x.duration, x.duration}'), '[5, 5, 5]');
+  assert.deepEqual(golden.CruxWarnings(x + '[x.duration, x.count]'), []);
+});
+
+test('.duration on a name is one evaluation of the name', () => {
+  // A locked name replays its choices, so its duration is the time it plays.
+  const src = 'A = [0 | {1, 2, 3}]\nA, [A.duration]';
+  for (let i = 0; i < 10; i++) {
+    const v = golden.crux_interp(src).sections[0].values;
+    assert.equal(v[1].step, v[0].timeScale);
+  }
+});
+
+test('_.duration is the time of the voice content in a global op', () => {
+  const r = golden.crux_interp('[0 | 2, 1]\n!4\n[5, 6]\n_ , [_.duration]');
+  // The offset is added after global ops, so voice 2 reads 2, not 6.
+  assert.deepEqual(r.sections.map(String), ['[0 | 2, 1, 3]', '[r | 4, 5, 6, 2]']);
+  // It makes an assignment deferred, as _.count does.
+  const r2 = golden.crux_interp('[0 | 3]\n!\n[1]\nn = _.duration\n_ : n');
+  assert.deepEqual(r2.sections.map(s => s.values.length), [3, 1]);
+  assert.throws(() => evalToString('n = _.duration\n[1] : n'), /_\.duration used outside of a global operation/);
+});
+
+test('X.count and X.duration are property reads, with or without spaces', () => {
+  // With a name count or duration, A.count was the dot operator before 12.0.
+  assert.equal(evalToString('x = [0, 1]\ncount = [5]\nx.count'), '[2]');
+  assert.equal(evalToString('x = [0, 1]\nduration = [5]\nx . duration'), '[2]');
+  // .* still cog-adds a mot named count.
+  assert.equal(evalToString('x = [0, 1]\ncount = [5]\nx .* count'), '[5, 6]');
+  // Any other name after a dot is the dot operator, as before.
+  assert.equal(evalToString('x = [0, 1]\ncounter = [5]\nx.counter'), '[5, 6]');
+  assert.equal(evalToString('x = [0, 1]\ndurations = [5]\nx . durations'), '[5, 6]');
+});
+
+test('time helpers: pipTime, motTime and sameTime', () => {
+  const { Pip, Mot, pipTime, motTime, sameTime, TIME_EPSILON } = golden._cruxInternals;
+  assert.equal(TIME_EPSILON, 1e-9);
+  assert.equal(pipTime(new Pip(0, -2)), 2);
+  assert.equal(motTime(new Mot([new Pip(0, 2), new Pip(1, -3), new Pip(0, 0.5, 'r')])), 5.5);
+  const tenths = new Mot(Array.from({ length: 10 }, () => new Pip(0, 0.1)));
+  assert.notEqual(motTime(tenths), 1);
+  assert.ok(sameTime(motTime(tenths), 1));
+  assert.ok(!sameTime(1, 1 + 1e-6));
 });
 
 test('warning: an assignment after a voice expression becomes the voice', () => {
@@ -2293,5 +2370,5 @@ test('warning: an assignment after a voice expression becomes the voice', () => 
   assert.equal(w[0].line, 2);
   assert.deepEqual(golden.CruxWarnings('n = 3\n[5, 6]'), []);
   assert.deepEqual(golden.CruxWarnings('A = [1]'), []);
-  assert.deepEqual(golden.CruxWarnings('[5, 6]\nn = _.length\n_ : n'), []);
+  assert.deepEqual(golden.CruxWarnings('[5, 6]\nn = _.count\n_ : n'), []);
 });

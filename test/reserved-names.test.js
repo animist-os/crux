@@ -28,6 +28,21 @@ test('each operator letter and each assignment form warns', () => {
   }
 });
 
+test('assigning to count, duration or length warns, and the program still runs', () => {
+  for (const name of ['count', 'duration', 'length']) {
+    for (const op of ['=', ':=', '?=']) {
+      const ws = golden.CruxWarnings(`${name} ${op} [0]\n[1]`);
+      assert.equal(ws.length, 1, `${name} ${op}`);
+      assert.equal(ws[0].kind, 'reserved-name');
+      assert.equal(ws[0].name, name);
+      assert.match(ws[0].message, /property/);
+    }
+  }
+  assert.equal(golden.crux_interp('count = [3]\ncount').sections[0].toString(), '[3]');
+  // Names that start with one do not warn.
+  assert.deepEqual(golden.CruxWarnings('counter = [0]\ncounter'), []);
+});
+
 test('positions are in the original source, across semicolons and lines', () => {
   const src = 'x = [0]\n  s := [1]; p ?= [2]\nx';
   const ws = golden.CruxWarnings(src);

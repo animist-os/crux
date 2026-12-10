@@ -327,13 +327,16 @@ export const g = ohm.grammar(String.raw`
       | MemberAccess  -- member
       | ident   -- ref
 
-    // _.length is the length of the voice a global op is working on.
+    // _.count is the pip count of the voice a global op is working on, and
+    // _.duration its time.
     MemberAccess
       = ident "." memberProp  -- prop
       | "_" "." memberProp    -- placeholder
 
     // Only known properties, so x . y stays a tile-add of two mots.
-    memberProp = "length" ~(letter | digit | "_")
+    // count is pips and duration is time (12.0). length is the old name of
+    // count, deprecated in 12.0.
+    memberProp = ("count" | "duration" | "length") ~(letter | digit | "_")
 
     // What follows a curly. Lexical, so a seed name must touch its sigil:
     // {0, 1}$ m [1] is a frozen curly, then the mirror operator.

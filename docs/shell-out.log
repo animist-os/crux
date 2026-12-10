@@ -7,3 +7,6 @@
 2026-12-10T06:15:44Z	codex	review Crux 11.1 diff (d/.d, @ replace, jam/|| deprecation, migrate-jam.js) (gpt-5.5)
 2026-12-10T06:18:51Z	codex	FAILED: read-only sandbox has no space for its temp mounts; review not done
 2026-12-10T06:18:51Z	sonnet-sub	review Crux 11.1 diff (fallback for the codex failure)
+2026-12-10T15:50:32Z	codex	FAILED: -m astra6.2 and astra-6.2 (model does not exist or no access for the key in .secrets/sandbox.env); key lists gpt-5.5 and gpt-5.5-pro only
+2026-12-10T15:50:32Z	codex	design review of docs/plans/whole-frame.md against GRAMMAR.md, src/grammar.js, src/index.js (gpt-5.5; two turns, medium then high, read-only sandbox; no files changed)
+2026-12-10T16:39:09Z	codex	design review of docs/plans/whole-frame.md draft 2 (fill to a time, no voice durations) against GRAMMAR.md, src/grammar.js, src/index.js (gpt-6.2-astra; two turns, medium then high, read-only sandbox; no files changed)

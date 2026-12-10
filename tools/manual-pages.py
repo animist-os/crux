@@ -282,10 +282,11 @@ TEXT_EDITS = {
         (b'(0 | /2 & 2 & 4)', b'(0 & 2 & 4 | /2)'),
     ],
     2: [  # Operators for mots
-        (b'TD (j)Tj', b'TD (d)Tj'),
+        # d has no fan form: a dash in the FAN column, as for the cog of fold.
+        (b'BT/F5+0 11 Tf 44 315 TD (j)Tj ET', b'BT/F4+0 11 Tf 44 315 TD <06>Tj ET'),
         (b'TD (.j)Tj', b'TD (.d)Tj'),
         (b'TD (Jam)Tj', b'TD (Duration)Tj'),
-        (b'TD (Replace the step, duration, or both.)Tj', b'TD (Set each duration to the timescale of k.)Tj'),
+        (b'TD (Replace the step, duration, or both.)Tj', b'TD (Set each duration to the timescale of k. No fan form.)Tj'),
     ],
     4: [  # Indexed application
         (b'TD (@ applies an operator to a pip or an inclusive span. Indices are zero-based and)Tj ET',
@@ -298,7 +299,7 @@ TEXT_EDITS = {
         (b'TD (A || [2])Tj', b'TD (A * [| 2])Tj'),
     ],
     7: [  # Quick reference
-        (b'(j) Tj', b'(d) Tj'),
+        (b'(j) Tj', b'() Tj'),  # d has no fan form
         (b'(.j) Tj', b'(.d) Tj'),
         (b'(Jam) Tj', b'(Duration) Tj'),
         (b'(Replace displacement, timescale, or both.) Tj', b'(Set durations from the timescales of k. Steps stay.) Tj'),

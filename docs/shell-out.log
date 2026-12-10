@@ -11,3 +11,4 @@
 2026-12-10T15:50:32Z	codex	design review of docs/plans/whole-frame.md against GRAMMAR.md, src/grammar.js, src/index.js (gpt-5.5; two turns, medium then high, read-only sandbox; no files changed)
 2026-12-10T16:39:09Z	codex	design review of docs/plans/whole-frame.md draft 2 (fill to a time, no voice durations) against GRAMMAR.md, src/grammar.js, src/index.js (gpt-6.2-astra; two turns, medium then high, read-only sandbox; no files changed)
 2026-12-10T18:40:53Z	codex	code review of whole-frame steps 1 to 5 (814d741..878a69b, src and tools/migrate-length.js) against docs/plans/whole-frame.md (gpt-6.2-astra; three probing turns, medium, read-only sandbox; 16 findings, all fixed in 08b48fe and b132d21)
+2026-12-10T19:49:16Z	codex	re-review of the fix diff 878a69b..b132d21 (gpt-6.2-astra; one turn, medium; 15 of 16 fixed, 6 new findings, all answered in 6d15a32)

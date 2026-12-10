@@ -98,7 +98,8 @@ export const g = ohm.grammar(String.raw`
       | MulExpr "||" PostfixExpr  -- motTimeScale  // deprecated in 11.1: write * [| k]
       | PostfixExpr
 
-  // Postfix operators (tie, repeat, subdivide, zip, drop) at higher precedence than binary operators
+  // Postfix operators (tie, repeat, fill, subdivide, zip, drop) at higher precedence than binary operators
+  // Fill (12.0): X : | T repeats X until it lasts T, and cuts the last pass.
   // These apply to their immediate left operand.
   // zipColumns: postfix z, removed in 10.0. It parses only to give an error that
   // names the binary form; "A z B" is the binary zip in ZipExpr.
@@ -106,6 +107,7 @@ export const g = ohm.grammar(String.raw`
       = PostfixExpr "/"                          -- subdivide
       | PostfixExpr zipOp ~PriExpr               -- zipColumns   // removed in 10.0: parses only to give an error
       | PostfixExpr tieOp                        -- tiePostfix
+      | PostfixExpr hspaces? ":" hspaces? "|" hspaces? (TimeScale | NumRef)  -- fill
       | PostfixExpr hspaces? ":" hspaces? RandNum  -- repeatPostRand
       | PostfixExpr hspaces? ":" hspaces? NumRef   -- repeatPostName
       | PostfixExpr hspaces? ":" hspaces? number   -- repeatPost

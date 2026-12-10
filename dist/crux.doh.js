@@ -16,8 +16,8 @@
 // the result back here. See docs/crux-rebuild.md in the disrupterbox repo.
 //
 // Source:    crux/src/{grammar,index,decompose}.js, crux/src/fold/{trace,thematic,model}.js
-// Version:   12.0.0 (source d473d739b070)
-// Generated: 2026-12-10T17:21:52.040Z
+// Version:   12.0.0 (source ce19f0d5feee)
+// Generated: 2026-12-10T17:30:58.874Z
 // =============================================================================
 Doh.Module('crux', [
   'ohm',
@@ -123,7 +123,8 @@ const g = ohm.grammar(String.raw`
       | MulExpr "||" PostfixExpr  -- motTimeScale  // deprecated in 11.1: write * [| k]
       | PostfixExpr
 
-  // Postfix operators (tie, repeat, subdivide, zip, drop) at higher precedence than binary operators
+  // Postfix operators (tie, repeat, fill, subdivide, zip, drop) at higher precedence than binary operators
+  // Fill (12.0): X : | T repeats X until it lasts T, and cuts the last pass.
   // These apply to their immediate left operand.
   // zipColumns: postfix z, removed in 10.0. It parses only to give an error that
   // names the binary form; "A z B" is the binary zip in ZipExpr.
@@ -131,6 +132,7 @@ const g = ohm.grammar(String.raw`
       = PostfixExpr "/"                          -- subdivide
       | PostfixExpr zipOp ~PriExpr               -- zipColumns   // removed in 10.0: parses only to give an error
       | PostfixExpr tieOp                        -- tiePostfix
+      | PostfixExpr hspaces? ":" hspaces? "|" hspaces? (TimeScale | NumRef)  -- fill
       | PostfixExpr hspaces? ":" hspaces? RandNum  -- repeatPostRand
       | PostfixExpr hspaces? ":" hspaces? NumRef   -- repeatPostName
       | PostfixExpr hspaces? ":" hspaces? number   -- repeatPost
@@ -675,6 +677,21 @@ function noteDeprecatedProperty(propNode) {
   });
 }
 
+// X : A.duration repeats X A.duration times. That is seldom what is meant, so a
+// count that is a direct .duration read warns and names the fill (12.0). Only a
+// direct read: not through a name and not inside arithmetic.
+function noteCountFromDuration(rn, spec) {
+  if (!(spec instanceof MemberAccess) || spec.propName !== 'duration') return;
+  if (rn.numChildren !== 1 || rn.child(0).ctorName !== 'MemberAccess') return;
+  const read = rn.sourceString.trim();
+  _parseWarnings.push({
+    kind: 'count-from-duration',
+    name: read,
+    position: rn.source.startIdx,
+    message: `": ${read}" is a count: it repeats the mot ${read} times. To repeat the mot until it lasts that time, write ": | ${read}".`,
+  });
+}
+
 function noteDeprecatedOp(opNode, op) {
   _parseWarnings.push({
     kind: 'deprecated-operator',
@@ -819,9 +836,15 @@ const s = g.createSemantics().addOperation('parse', {
     return new Mul(parsedExpr, zeroMot);
   },
 
+  // X : | T fills the time T (12.0). T is a timeScale or a name.
+  PostfixExpr_fill(expr, _h1, _colon, _h2, _pipe, _h3, target) {
+    return new FillOp(expr.parse(), target.parse());
+  },
+
   PostfixExpr_repeatPostRand(expr, _h1, _colon, _h2, rn) {
     const parsedExpr = expr.parse();
     const randSpec = rn.parse(); // number or RandomRange/RandomChoice
+    noteCountFromDuration(rn, randSpec);
     // If the randSpec parsed to a plain number, behave like numeric repeat
     if (typeof randSpec === 'number') {
       const zeroMot = new Mot(Array(randSpec).fill(new Pip(0, 1)));
@@ -1678,6 +1701,7 @@ const repeatRewriteSem = g.createSemantics().addOperation('collectRepeatSuffixRe
     return [{ start, end, text: ' * ' + zeros }];
   },
   PostfixExpr_repeatPostName(x, _h1, _colon, _h2, _ref) { return x.collectRepeatSuffixRewrites(); },
+  PostfixExpr_fill(x, _h1, _colon, _h2, _pipe, _h3, _t) { return x.collectRepeatSuffixRewrites(); },
   PostfixExpr_repeatPostRand(_expr, h1, _colon, _h2, rn) {
     const raw = String(rn.sourceString).trim();
     // Only rewrite when RN is plainly numeric; leave curly/refs as-is
@@ -1783,6 +1807,8 @@ const tsSemantics = g.createSemantics().addOperation('collectTs', {
   PostfixExpr_repeatPost(expr, _h1, _colon, _h2, _n) { return expr.collectTs(); },
   PostfixExpr_repeatPostRand(expr, _h1, _colon, _h2, rn) { return [...expr.collectTs(), ...rn.collectTs()]; },
   PostfixExpr_repeatPostName(expr, _h1, _colon, _h2, _ref) { return expr.collectTs(); },
+  // The fill time is a timeScale: its index is collected with the others.
+  PostfixExpr_fill(expr, _h1, _colon, _h2, _pipe, _h3, t) { return [...expr.collectTs(), ...t.collectTs()]; },
   PostfixExpr_drop(x, _h1, _bs, _h2, _n) { return x.collectTs(); },
   PostfixExpr_dropRand(x, _h1, _bs, _h2, rn) { return [...x.collectTs(), ...rn.collectTs()]; },
   PriExpr_globalPlaceholder(_underscore) { return []; },
@@ -2311,6 +2337,92 @@ class RepeatByCount {
     const zeroMot = new Mot(Array(count).fill(new Pip(0, 1)));
     // Multiply the realized leftMot by zeroMot
     return new Mul(new Mot(leftMot.values, leftMot.rng_seed), zeroMot).eval(env);
+  }
+}
+
+// The most pips that a fill can make. A fill to a long time of a short X is
+// stopped here with an error, so that a typo does not hang the host.
+const MAX_FILL_PIPS = 100000;
+
+// The pips of `values` up to the time `limit`. A pip that crosses the limit is
+// shortened to end there and keeps its step, tag, diad, key and the sign of its
+// timeScale. A nested mot is cut inside. A last piece shorter than
+// TIME_EPSILON is dropped. Returns { values, time, cut }, where cut is true
+// when the last pip was shortened.
+function cutAtTime(values, limit) {
+  const out = [];
+  let t = 0;
+  let cut = false;
+  for (const p of values) {
+    if (t > limit || sameTime(t, limit)) break;
+    const d = pipTime(p);
+    if (t + d <= limit || sameTime(t + d, limit)) {
+      out.push(p);
+      t += d;
+      continue;
+    }
+    const left = limit - t;
+    const q = Object.assign(Object.create(Object.getPrototypeOf(p)), p);
+    if (Array.isArray(p.values)) q.values = cutAtTime(p.values, left).values;
+    else q.timeScale = (p.timeScale < 0 ? -1 : 1) * left;
+    out.push(q);
+    t = limit;
+    cut = true;
+    break;
+  }
+  return { values: out, time: t, cut };
+}
+
+// Fill (12.0): X : | T repeats X until the result lasts exactly T, and cuts
+// the last pass short. T is evaluated once. X is evaluated once before the
+// passes and then once for each pass, as X : n evaluates it (Mul with a mot of
+// zeros), so a fill that makes n passes makes the same choices as X : n.
+class FillOp {
+  constructor(expr, target) {
+    this.expr = expr;     // AST node producing a Mot
+    this.target = target; // number | { _frac, num, den } | RandNum node | NumRef
+  }
+
+  time(env) {
+    const rng = runRng() || Math.random;
+    const t = this.target;
+    if (t && typeof t === 'object' && t._frac) {
+      const num = resolveRandNumToNumber(t.num, rng, env);
+      const den = resolveRandNumToNumber(t.den, rng, env);
+      return num / den;
+    }
+    return resolveRandNumToNumber(t, rng, env);
+  }
+
+  eval(env) {
+    const T = this.time(env);
+    if (typeof T !== 'number' || !Number.isFinite(T) || T < 0) {
+      throw new Error(`Fill time must be a finite number of 0 or more, got ${T}`);
+    }
+    // As Mul does for X : n: one evaluation before the passes.
+    requireMot(this.expr.eval(env));
+    // Each pip is multiplied by a zero pip, as X : n multiplies by [0, 0, ...].
+    const unit = new Pip(0, 1);
+    const values = [];
+    let total = 0;
+    let passes = 0;
+    while (total < T && !sameTime(total, T)) {
+      const pass = requireMot(this.expr.eval(env));
+      passes++;
+      if (motTime(pass) < TIME_EPSILON) {
+        throw new Error(`Fill: one pass of the mot lasts 0, so it cannot fill ${T}`);
+      }
+      const { values: part, time } = cutAtTime(pass.values.map(p => p.mul(unit)), T - total);
+      values.push(...part);
+      total += time;
+      if (values.length > MAX_FILL_PIPS) {
+        throw new Error(`Fill: more than ${MAX_FILL_PIPS} pips (MAX_FILL_PIPS) to fill ${T}`);
+      }
+    }
+    const out = new Mot(values);
+    // For the trace: the number of passes, which are the last evaluations of X.
+    Object.defineProperty(out, 'fillPasses', { value: passes });
+    return out;
   }
 }
 
@@ -4441,6 +4553,12 @@ golden.collectMotLeavesWithDepth = function(root, env, { followRefs = true, excl
       return;
     }
 
+    if (node instanceof FillOp) {
+      // A fill is a repeat: transparent, at the depth of its mot.
+      visit(node.expr, depth);
+      return;
+    }
+
     if (node instanceof RepeatByCount) {
       // RepeatByCount is transparent - doesn't affect depth
       // Visit the expression at the current depth
@@ -4497,7 +4615,7 @@ golden.computeExprHeight = function(root, env, { followRefs = true, excludeConca
       return h;
     }
 
-    if (node instanceof RepeatByCount) {
+    if (node instanceof RepeatByCount || node instanceof FillOp) {
       const h = height(node.expr);
       memo.set(node, h);
       return h;
@@ -4999,12 +5117,12 @@ golden.crux_env = function (input, seedEnv) {
 // Internals for src/fold/trace.js (crux_trace). Not a public API.
 golden._cruxInternals = {
   preprocessSource, Pip, Mot, NestedMot, NestedMotExpr, Ref, GlobalPlaceholder,
-  FollowedBy, Mul, Expand, RepeatByCount, Dot, MotTimeScaleOp,
+  FollowedBy, Mul, Expand, RepeatByCount, FillOp, Dot, MotTimeScaleOp,
   JamOp, DotJam, DurOp, DotDur, DotExpand, RotateOp, DotRotate, Steps, DotSteps,
   Lens, DotLens, DotZip, ZipInfix, FoldOp, DisplaceOp, Subdivide,
   PickOp, pickIndex,
   // Time (12.0): the time of a pip or a mot, and the tolerance for equal times.
-  TIME_EPSILON, sameTime, pipTime, motTime,
+  TIME_EPSILON, sameTime, pipTime, motTime, cutAtTime, MAX_FILL_PIPS,
   TieOp, DotTie, AtIndexOp, DropTransform, KeyOp,
   // Number of at-index entries being evaluated: inside one, the trace adds no frames.
   atEntryDepth: () => _atTargets.length,
@@ -5130,6 +5248,8 @@ golden.findAllPipsWithPositions = function(source) {
       walkExpr(expr.y, `${path}.y`, depth);
     } else if (expr instanceof KeyOp) {
       walkExpr(expr.x, `${path}.x`, depth);
+    } else if (expr instanceof FillOp) {
+      walkExpr(expr.expr, `${path}.expr`, depth);
     }
   }
 
@@ -5163,8 +5283,8 @@ golden.findAllPipsWithPositions = function(source) {
 
 // === Version (stamped by crux/build.js from crux/package.json) ===
 golden.cruxVersion = "12.0.0";
-golden.cruxBuiltAt = "2026-12-10T17:21:52.040Z";
-golden.cruxSourceHash = "d473d739b070";
+golden.cruxBuiltAt = "2026-12-10T17:30:58.874Z";
+golden.cruxSourceHash = "ce19f0d5feee";
 
 // === Decomposition Engine ===
 // Crux Decomposition Engine
@@ -6398,6 +6518,7 @@ golden.decompose = function (input, options = {}) {
 //   { kind: 'lit', pos, step, ts, tag }              the literal pip
 //   { kind: 'ref', name, use, index, pos }           passed through definition `name`
 //   { kind: 'op', op, app, copy, index, arg, exact } passed through an operator
+//                                                     (a fill frame can also carry `cut`)
 //
 // `use` is unique to one evaluation of one reference. `app` is unique to one
 // evaluation of one operator. `index` is the pip's position in the operand (op)
@@ -6413,7 +6534,7 @@ golden.decompose = function (input, options = {}) {
 // The trace works by wrapping the evaluator's methods for the length of one
 // call. crux_interp is not changed and does no extra work. Pips that the
 // evaluator shares between uses are never changed: a frame is added to a copy.
-const EXACT = { FollowedBy: ',', Mul: '*', Expand: '^', RepeatByCount: ':', Dot: '.', MotTimeScaleOp: '||', PickOp: 'p' };
+const EXACT = { FollowedBy: ',', Mul: '*', Expand: '^', RepeatByCount: ':', FillOp: ':', Dot: '.', MotTimeScaleOp: '||', PickOp: 'p' };
 const GENERIC = {
   JamOp: 'j', DotJam: '.j', DurOp: 'd', DotDur: '.d', DotExpand: '.^', RotateOp: '~', DotRotate: '.~', Steps: 's', DotSteps: '.s',
   Lens: 'l', DotLens: '.l', DotZip: '.,', ZipInfix: 'z',
@@ -6522,6 +6643,23 @@ function exactMap(name, node, out, cap) {
     if (!m || n % m !== 0) return null;
     for (let k = 0; k < n; k++) put(k, x.values[k % m], { copy: Math.floor(k / m), index: k % m, arg: null });
     return res;
+  }
+  if (name === 'FillOp') {
+    // A fill (12.0) is a repeat whose last pass can be cut. Its passes are the
+    // last evaluations of X. The pip that the cut shortened has `cut` on its
+    // frame, and arg.ts is its new time over its old time.
+    const passes = out.fillPasses ?? 0;
+    if (passes > kids.length) return null;
+    const runs = kids.slice(kids.length - passes);
+    let k = 0;
+    for (let c = 0; c < runs.length; c++) {
+      for (let j = 0; j < runs[c].values.length && k < n; j++) {
+        const src = runs[c].values[j];
+        const ts = src.timeScale ? out.values[k].timeScale / src.timeScale : 1;
+        put(k++, src, { copy: c, index: j, arg: { step: 0, ts }, ...(ts !== 1 ? { cut: true } : {}) });
+      }
+    }
+    return k === n ? res : null;
   }
   if (name === 'Dot' && kids[0] && kids[0].values.length !== n) return dotSplitMap(node, out, kids, app);
   if (name === 'Dot' || name === 'MotTimeScaleOp') {
@@ -7453,7 +7591,9 @@ function framesOf(pip) {
 
 // Apply one frame to (s, d). mode: { transpose, mirror, stretch }.
 function apply(f, s, d, mode) {
-  if (f.kind !== 'op' || !f.exact || TRANSPARENT.has(f.op)) return [s, d];
+  if (f.kind !== 'op' || !f.exact) return [s, d];
+  // A fill (12.0) is a repeat, but the pip its cut shortened keeps that time.
+  if (TRANSPARENT.has(f.op)) return f.cut && mode.stretch ? [s, d * Math.abs(f.arg.ts)] : [s, d];
   const a = f.arg || { step: 0, ts: 1 };
   const ts = Math.abs(a.ts ?? 1);
   if (f.op === '*' || f.op === '.') {

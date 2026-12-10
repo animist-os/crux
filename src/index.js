@@ -199,6 +199,21 @@ function noteDeprecatedProperty(propNode) {
   });
 }
 
+// X : A.duration repeats X A.duration times. That is seldom what is meant, so a
+// count that is a direct .duration read warns and names the fill (12.0). Only a
+// direct read: not through a name and not inside arithmetic.
+function noteCountFromDuration(rn, spec) {
+  if (!(spec instanceof MemberAccess) || spec.propName !== 'duration') return;
+  if (rn.numChildren !== 1 || rn.child(0).ctorName !== 'MemberAccess') return;
+  const read = rn.sourceString.trim();
+  _parseWarnings.push({
+    kind: 'count-from-duration',
+    name: read,
+    position: rn.source.startIdx,
+    message: `": ${read}" is a count: it repeats the mot ${read} times. To repeat the mot until it lasts that time, write ": | ${read}".`,
+  });
+}
+
 function noteDeprecatedOp(opNode, op) {
   _parseWarnings.push({
     kind: 'deprecated-operator',
@@ -343,9 +358,15 @@ const s = g.createSemantics().addOperation('parse', {
     return new Mul(parsedExpr, zeroMot);
   },
 
+  // X : | T fills the time T (12.0). T is a timeScale or a name.
+  PostfixExpr_fill(expr, _h1, _colon, _h2, _pipe, _h3, target) {
+    return new FillOp(expr.parse(), target.parse());
+  },
+
   PostfixExpr_repeatPostRand(expr, _h1, _colon, _h2, rn) {
     const parsedExpr = expr.parse();
     const randSpec = rn.parse(); // number or RandomRange/RandomChoice
+    noteCountFromDuration(rn, randSpec);
     // If the randSpec parsed to a plain number, behave like numeric repeat
     if (typeof randSpec === 'number') {
       const zeroMot = new Mot(Array(randSpec).fill(new Pip(0, 1)));
@@ -1202,6 +1223,7 @@ const repeatRewriteSem = g.createSemantics().addOperation('collectRepeatSuffixRe
     return [{ start, end, text: ' * ' + zeros }];
   },
   PostfixExpr_repeatPostName(x, _h1, _colon, _h2, _ref) { return x.collectRepeatSuffixRewrites(); },
+  PostfixExpr_fill(x, _h1, _colon, _h2, _pipe, _h3, _t) { return x.collectRepeatSuffixRewrites(); },
   PostfixExpr_repeatPostRand(_expr, h1, _colon, _h2, rn) {
     const raw = String(rn.sourceString).trim();
     // Only rewrite when RN is plainly numeric; leave curly/refs as-is
@@ -1307,6 +1329,8 @@ const tsSemantics = g.createSemantics().addOperation('collectTs', {
   PostfixExpr_repeatPost(expr, _h1, _colon, _h2, _n) { return expr.collectTs(); },
   PostfixExpr_repeatPostRand(expr, _h1, _colon, _h2, rn) { return [...expr.collectTs(), ...rn.collectTs()]; },
   PostfixExpr_repeatPostName(expr, _h1, _colon, _h2, _ref) { return expr.collectTs(); },
+  // The fill time is a timeScale: its index is collected with the others.
+  PostfixExpr_fill(expr, _h1, _colon, _h2, _pipe, _h3, t) { return [...expr.collectTs(), ...t.collectTs()]; },
   PostfixExpr_drop(x, _h1, _bs, _h2, _n) { return x.collectTs(); },
   PostfixExpr_dropRand(x, _h1, _bs, _h2, rn) { return [...x.collectTs(), ...rn.collectTs()]; },
   PriExpr_globalPlaceholder(_underscore) { return []; },
@@ -1835,6 +1859,92 @@ class RepeatByCount {
     const zeroMot = new Mot(Array(count).fill(new Pip(0, 1)));
     // Multiply the realized leftMot by zeroMot
     return new Mul(new Mot(leftMot.values, leftMot.rng_seed), zeroMot).eval(env);
+  }
+}
+
+// The most pips that a fill can make. A fill to a long time of a short X is
+// stopped here with an error, so that a typo does not hang the host.
+const MAX_FILL_PIPS = 100000;
+
+// The pips of `values` up to the time `limit`. A pip that crosses the limit is
+// shortened to end there and keeps its step, tag, diad, key and the sign of its
+// timeScale. A nested mot is cut inside. A last piece shorter than
+// TIME_EPSILON is dropped. Returns { values, time, cut }, where cut is true
+// when the last pip was shortened.
+function cutAtTime(values, limit) {
+  const out = [];
+  let t = 0;
+  let cut = false;
+  for (const p of values) {
+    if (t > limit || sameTime(t, limit)) break;
+    const d = pipTime(p);
+    if (t + d <= limit || sameTime(t + d, limit)) {
+      out.push(p);
+      t += d;
+      continue;
+    }
+    const left = limit - t;
+    const q = Object.assign(Object.create(Object.getPrototypeOf(p)), p);
+    if (Array.isArray(p.values)) q.values = cutAtTime(p.values, left).values;
+    else q.timeScale = (p.timeScale < 0 ? -1 : 1) * left;
+    out.push(q);
+    t = limit;
+    cut = true;
+    break;
+  }
+  return { values: out, time: t, cut };
+}
+
+// Fill (12.0): X : | T repeats X until the result lasts exactly T, and cuts
+// the last pass short. T is evaluated once. X is evaluated once before the
+// passes and then once for each pass, as X : n evaluates it (Mul with a mot of
+// zeros), so a fill that makes n passes makes the same choices as X : n.
+class FillOp {
+  constructor(expr, target) {
+    this.expr = expr;     // AST node producing a Mot
+    this.target = target; // number | { _frac, num, den } | RandNum node | NumRef
+  }
+
+  time(env) {
+    const rng = runRng() || Math.random;
+    const t = this.target;
+    if (t && typeof t === 'object' && t._frac) {
+      const num = resolveRandNumToNumber(t.num, rng, env);
+      const den = resolveRandNumToNumber(t.den, rng, env);
+      return num / den;
+    }
+    return resolveRandNumToNumber(t, rng, env);
+  }
+
+  eval(env) {
+    const T = this.time(env);
+    if (typeof T !== 'number' || !Number.isFinite(T) || T < 0) {
+      throw new Error(`Fill time must be a finite number of 0 or more, got ${T}`);
+    }
+    // As Mul does for X : n: one evaluation before the passes.
+    requireMot(this.expr.eval(env));
+    // Each pip is multiplied by a zero pip, as X : n multiplies by [0, 0, ...].
+    const unit = new Pip(0, 1);
+    const values = [];
+    let total = 0;
+    let passes = 0;
+    while (total < T && !sameTime(total, T)) {
+      const pass = requireMot(this.expr.eval(env));
+      passes++;
+      if (motTime(pass) < TIME_EPSILON) {
+        throw new Error(`Fill: one pass of the mot lasts 0, so it cannot fill ${T}`);
+      }
+      const { values: part, time } = cutAtTime(pass.values.map(p => p.mul(unit)), T - total);
+      values.push(...part);
+      total += time;
+      if (values.length > MAX_FILL_PIPS) {
+        throw new Error(`Fill: more than ${MAX_FILL_PIPS} pips (MAX_FILL_PIPS) to fill ${T}`);
+      }
+    }
+    const out = new Mot(values);
+    // For the trace: the number of passes, which are the last evaluations of X.
+    Object.defineProperty(out, 'fillPasses', { value: passes });
+    return out;
   }
 }
 
@@ -3965,6 +4075,12 @@ golden.collectMotLeavesWithDepth = function(root, env, { followRefs = true, excl
       return;
     }
 
+    if (node instanceof FillOp) {
+      // A fill is a repeat: transparent, at the depth of its mot.
+      visit(node.expr, depth);
+      return;
+    }
+
     if (node instanceof RepeatByCount) {
       // RepeatByCount is transparent - doesn't affect depth
       // Visit the expression at the current depth
@@ -4021,7 +4137,7 @@ golden.computeExprHeight = function(root, env, { followRefs = true, excludeConca
       return h;
     }
 
-    if (node instanceof RepeatByCount) {
+    if (node instanceof RepeatByCount || node instanceof FillOp) {
       const h = height(node.expr);
       memo.set(node, h);
       return h;
@@ -4523,12 +4639,12 @@ golden.crux_env = function (input, seedEnv) {
 // Internals for src/fold/trace.js (crux_trace). Not a public API.
 golden._cruxInternals = {
   preprocessSource, Pip, Mot, NestedMot, NestedMotExpr, Ref, GlobalPlaceholder,
-  FollowedBy, Mul, Expand, RepeatByCount, Dot, MotTimeScaleOp,
+  FollowedBy, Mul, Expand, RepeatByCount, FillOp, Dot, MotTimeScaleOp,
   JamOp, DotJam, DurOp, DotDur, DotExpand, RotateOp, DotRotate, Steps, DotSteps,
   Lens, DotLens, DotZip, ZipInfix, FoldOp, DisplaceOp, Subdivide,
   PickOp, pickIndex,
   // Time (12.0): the time of a pip or a mot, and the tolerance for equal times.
-  TIME_EPSILON, sameTime, pipTime, motTime,
+  TIME_EPSILON, sameTime, pipTime, motTime, cutAtTime, MAX_FILL_PIPS,
   TieOp, DotTie, AtIndexOp, DropTransform, KeyOp,
   // Number of at-index entries being evaluated: inside one, the trace adds no frames.
   atEntryDepth: () => _atTargets.length,
@@ -4654,6 +4770,8 @@ golden.findAllPipsWithPositions = function(source) {
       walkExpr(expr.y, `${path}.y`, depth);
     } else if (expr instanceof KeyOp) {
       walkExpr(expr.x, `${path}.x`, depth);
+    } else if (expr instanceof FillOp) {
+      walkExpr(expr.expr, `${path}.expr`, depth);
     }
   }
 

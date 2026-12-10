@@ -7,6 +7,7 @@
 //   decimal              cost of its exact fraction
 //   defined name         log2(names + 1)
 //   operator symbol      4 bits  (* . @ .. .d : ~ > ^ f etc.; also the deprecated .j and ||)
+//   fill ': |'           4 bits  (one operator: a fill costs what a repeat costs)
 //   inversion            ^ -1 and ^ [-1]: the -1 is free (0 bits)
 //   '|' and rest 'r'     1 bit   (a duration follows / a rest)
 //   key numeral          5 bits  (in a key context path, X k [I | 4, V]: 3 for the
@@ -69,6 +70,9 @@ export function tokenize(code) {
       if (seed) { tokens.push({ type: 'seed', text: seed[0] }); i += seed[0].length; continue; }
     }
     if (text.startsWith('?=', i)) { tokens.push({ type: 'struct', text: '?=' }); i += 2; continue; }
+    // Fill (12.0): ': |' with any spaces is one operator, not ':' and a '|'.
+    const fill = /^:[ \t]*\|/.exec(text.slice(i));
+    if (fill) { tokens.push({ type: 'op', text: ':|' }); i += fill[0].length; continue; }
     const multi = MULTI.find(m => text.startsWith(m, i));
     if (multi) { tokens.push({ type: 'op', text: multi }); i += multi.length; continue; }
     const id = /^[A-Za-z_]\w*/.exec(text.slice(i));

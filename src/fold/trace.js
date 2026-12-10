@@ -9,6 +9,7 @@
 //   { kind: 'lit', pos, step, ts, tag }              the literal pip
 //   { kind: 'ref', name, use, index, pos }           passed through definition `name`
 //   { kind: 'op', op, app, copy, index, arg, exact } passed through an operator
+//                                                     (a fill frame can also carry `cut`)
 //
 // `use` is unique to one evaluation of one reference. `app` is unique to one
 // evaluation of one operator. `index` is the pip's position in the operand (op)
@@ -26,7 +27,7 @@
 // evaluator shares between uses are never changed: a frame is added to a copy.
 import '../index.js';
 
-const EXACT = { FollowedBy: ',', Mul: '*', Expand: '^', RepeatByCount: ':', Dot: '.', MotTimeScaleOp: '||', PickOp: 'p' };
+const EXACT = { FollowedBy: ',', Mul: '*', Expand: '^', RepeatByCount: ':', FillOp: ':', Dot: '.', MotTimeScaleOp: '||', PickOp: 'p' };
 const GENERIC = {
   JamOp: 'j', DotJam: '.j', DurOp: 'd', DotDur: '.d', DotExpand: '.^', RotateOp: '~', DotRotate: '.~', Steps: 's', DotSteps: '.s',
   Lens: 'l', DotLens: '.l', DotZip: '.,', ZipInfix: 'z',
@@ -135,6 +136,23 @@ function exactMap(name, node, out, cap) {
     if (!m || n % m !== 0) return null;
     for (let k = 0; k < n; k++) put(k, x.values[k % m], { copy: Math.floor(k / m), index: k % m, arg: null });
     return res;
+  }
+  if (name === 'FillOp') {
+    // A fill (12.0) is a repeat whose last pass can be cut. Its passes are the
+    // last evaluations of X. The pip that the cut shortened has `cut` on its
+    // frame, and arg.ts is its new time over its old time.
+    const passes = out.fillPasses ?? 0;
+    if (passes > kids.length) return null;
+    const runs = kids.slice(kids.length - passes);
+    let k = 0;
+    for (let c = 0; c < runs.length; c++) {
+      for (let j = 0; j < runs[c].values.length && k < n; j++) {
+        const src = runs[c].values[j];
+        const ts = src.timeScale ? out.values[k].timeScale / src.timeScale : 1;
+        put(k++, src, { copy: c, index: j, arg: { step: 0, ts }, ...(ts !== 1 ? { cut: true } : {}) });
+      }
+    }
+    return k === n ? res : null;
   }
   if (name === 'Dot' && kids[0] && kids[0].values.length !== n) return dotSplitMap(node, out, kids, app);
   if (name === 'Dot' || name === 'MotTimeScaleOp') {

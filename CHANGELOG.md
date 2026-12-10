@@ -45,6 +45,21 @@ step of that plan.
   warning. The program still runs.
 - `duration` in the run result is not changed. It still adds signed
   timeScales.
+- Fill: `X : | T` repeats X until the result lasts exactly T, and cuts the
+  last pass short. `[0, 2, 4] : | 8` is `[0, 2, 4, 0, 2, 4, 0, 2]`. A pip that
+  crosses the end is shortened, so `[0 | 2, 1 | 2] : | 3` is `[0 | 2, 1]`,
+  and fill also cuts a mot at a time. T is a number, a fraction, arithmetic
+  in parentheses, a property read, a curly or a name. It is evaluated once.
+  X is evaluated once for each pass, so a fill that makes n passes makes the
+  same choices as `X : n`. T of 0 gives an empty mot. A negative T, or a
+  pass that lasts 0, is an error. A fill makes at most 100000 pips
+  (`MAX_FILL_PIPS`).
+- A `:` whose count is a direct `.duration` read, as in `X : A.duration`,
+  gives a `count-from-duration` warning. It is still a count.
+- Trace: a fill adds `:` frames, as a repeat does, with the pass as `copy`.
+  The pip that the cut shortened has `cut: true`, and `arg.ts` is its new
+  time over its old time. The fold model keeps that time. The cost model
+  counts `: |` as one operator, so a fill costs what a repeat costs.
 
 ## 11.1.0 (2026-12-09)
 

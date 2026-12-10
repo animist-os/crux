@@ -199,6 +199,20 @@ b1 z b1 * -2          -> [0, -2, 1, -1, 2, 0]
 [1] : {2, 3, 4} -> [1, 1] or [1, 1, 1] or [1, 1, 1, 1]
 ```
 
+**Fill**: `Expr : | T` repeats a mot until the result lasts exactly T, and cuts the last pass short (since 12.0). `X : 3` is a count and `X : | 3` is a time, as a bare number in a pip is a step and a number after a pipe is a time.
+- T is a number, a fraction (`X : | 17/2`), arithmetic in parentheses, a property read (`X : | A.duration`), a curly, or a name bound to one number. The modifier forms of a pipe (`| * 2`, `| / 2`, a bare `|`) are not targets.
+- T is evaluated once. X is evaluated once for each pass, by its own rules: a curly chooses again in each pass, and a locked name replays. A fill that makes n passes makes the same choices as `X : n`.
+- A pip that crosses the end is shortened to end there. It keeps its step, tag, diad, key and the sign of its timeScale. When T is shorter than one pass, only the first part of X plays, so fill also cuts a mot at a time.
+- T of 0 gives an empty mot. A negative T is an error. A pass that lasts 0 is an error when T is more than 0. Two times within 1e-9 are the same time. A fill makes at most 100000 pips.
+- T is in the units of X. A later operator scales the result. Postfix binds tighter than binary operators: `A * B : | 8` fills B only. `X : | 3/2` is the fraction, and `X : | 3 /` is a fill and then a subdivide.
+- Fill cannot follow an `@` target, and there is no fill inside a mot.
+- `X : A.duration`, with no pipe, is a count. A `:` whose count is a direct `.duration` read gives a `count-from-duration` warning that names `: |`.
+```text
+[0, 2, 4] : | 8         -> [0, 2, 4, 0, 2, 4, 0, 2]
+[0 -> 7] : | 3          -> [0, 1, 2]
+[0 | 2, 1 | 2] : | 3    -> [0 | 2, 1]
+```
+
 2) **Binary operators** (combine mots, all left-associative)
    - `*` fan-add (cartesian/outer application):
      - For each value in the right mot, combine it with every value in the left mot; concatenate.
@@ -689,6 +703,7 @@ Crux {
     = PostfixExpr "/"                            -- subdivide
     | PostfixExpr zipOp ~PriExpr                 -- zipColumns // removed in 10.0: parses only to give an error
     | PostfixExpr tieOp                          -- tiePostfix // t
+    | PostfixExpr hspaces? ":" hspaces? "|" hspaces? (TimeScale | NumRef)  -- fill  // 12.0
     | PostfixExpr hspaces? ":" hspaces? RandNum  -- repeatPostRand
     | PostfixExpr hspaces? ":" hspaces? NumRef   -- repeatPostName
     | PostfixExpr hspaces? ":" hspaces? number   -- repeatPost

@@ -61,7 +61,9 @@ function framesOf(pip) {
 
 // Apply one frame to (s, d). mode: { transpose, mirror, stretch }.
 function apply(f, s, d, mode) {
-  if (f.kind !== 'op' || !f.exact || TRANSPARENT.has(f.op)) return [s, d];
+  if (f.kind !== 'op' || !f.exact) return [s, d];
+  // A fill (12.0) is a repeat, but the pip its cut shortened keeps that time.
+  if (TRANSPARENT.has(f.op)) return f.cut && mode.stretch ? [s, d * Math.abs(f.arg.ts)] : [s, d];
   const a = f.arg || { step: 0, ts: 1 };
   const ts = Math.abs(a.ts ?? 1);
   if (f.op === '*' || f.op === '.') {

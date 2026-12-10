@@ -124,7 +124,7 @@ Notes:
   - `| timescale` (pipe-only, resets step to 0)
   - `| * factor` (pipe-only multiply)
   - `| / divisor` (pipe-only divide)
-- **Time of a pip**: the time of a pip is the absolute value of its timeScale. A negative timeScale on the right of `*` or `^` reverses the left mot. It is never negative time. `.duration`, fill, placement and the frame all measure time this way. Two times that differ by less than 1e-9 are the same time, so ten pips of 1/10 last exactly 1.
+- **Time of a pip**: the time of a pip is the absolute value of its timeScale. A negative timeScale on the right of `*` or `^` reverses the left mot. It is never negative time. `.duration`, fill, placement and the frame all measure time this way. Two times that differ by less than 1e-9 are the same time, so ten pips of 1/10 last exactly 1. Times shorter than this tolerance are not kept apart.
 - **Tags**: Single letters create tagged pips:
   - `r`: rest (silence with duration)
   - Other single letters can be used as identifiers or in special contexts
@@ -670,7 +670,7 @@ A frame op must keep all voices the same length. It must not depend on pip posit
 
 A property read is a number, not an operand. `_ : %` and `_ : | %.duration` are `_` ops. `% : %` and `% : | %.duration` are frame ops.
 
-Frame ops compose: the second works on the result of the first. The output of a frame op can be longer than the frame: `% * [3, 0]` lasts two frames. It can be shorter: `% > [-1]` cuts one unit from the front of every voice, and `% /` scales every voice to one unit. `%.duration` stays the frame duration. After each frame op every pip holds its time as a positive timeScale again, and the run checks that every voice lasts the same time.
+Frame ops compose: the second works on the result of the first. The output of a frame op can be longer than the frame: `% * [3, 0]` lasts two frames. It can be shorter: `% > [-1]` cuts one unit from the front of every voice, and `% /` scales every voice to one unit. `%.duration` stays the frame duration. Inside a frame op, no operator on the path from `%` sees a negative timeScale on its left: each result on that path holds positive time. After each frame op the run checks that every voice lasts the same time, with a tolerance that grows with the time.
 
 ```text
 [0, 1, 2, 3]

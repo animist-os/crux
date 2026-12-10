@@ -110,7 +110,7 @@ test('review 7: a property read as a timeScale, in every position', () => {
   assert.deepEqual(strs('A = 2\n[0] : | {A, A}'), ['[0, 0]']);
   // A subdivide inside a mot runs at parse time: a plain error, never NaN.
   assert.throws(() => golden.parse('[[0 | %.duration]/]'),
-    /^Error: Line 1, col 2: A subdivide inside a mot needs timeScales that are numbers, and "\[0 \| %\.duration\]\/" has a name or a property read after a pipe\. Write the subdivide after the mot: "\[0 \| %\.duration\] \/"\.$/);
+    /^Error: Line 1, col 2: A subdivide inside a mot needs timeScales that are numbers, and "\[0 \| %\.duration\]\/" has a property read after a pipe\. Write the subdivide after the mot: "\[0 \| %\.duration\] \/"\.$/);
   assert.throws(() => golden.parse('B = [1]\n[[0 | B.count]/, 1]'), /A subdivide inside a mot needs timeScales that are numbers/);
   // A subdivide after a mot runs at eval and reads the name.
   assert.deepEqual(strs('B = [2, 3]\n[[0 | B.count, 1]]/'), ['[0 | 0.666667, 1 | /3]']);

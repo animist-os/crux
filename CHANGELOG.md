@@ -42,13 +42,15 @@ time (see Hosts). See `docs/plans/whole-frame.md`.
   A, and `_.count` the number of pips in the voice that a `_` op works on.
   `.length` still runs, with a `deprecated-property` warning that names
   `.count`.
-- A property read can stand as a timeScale in every position: after a
+- A property read (`.count`, `.duration`, `.length`, `%.duration`) can
+  stand as a timeScale in every position: after a
   range (`[0 -> 3 | A.duration]`), in a curly of reads
   (`[0 | {A.count, B.count}]`), after a curly of pips, after `| /`, and as a
   drop count. Before, these gave NaN or "Unsupported RandNum", with
-  `.length` too. A curly of names is a number where a number is read
-  (`X : | {a, b}`). A subdivide inside a mot runs at parse time, so a read
-  there is an error that names the position.
+  `.length` too. A name or a curly of names is not a read: it gives what it
+  gave in 11.1, NaN and errors included. Only a fill time takes a name or a
+  curly of names (`X : | {a, b}`). A subdivide inside a mot runs at parse
+  time, so a read there is an error that names the position.
 - `.duration` is new: `A.duration` and `_.duration` give the time of the mot,
   the sum of the absolute values of its timeScales. `[0 | 2, 1 | -3]` lasts
   5. A read of a name is one evaluation of it, by the rules of its binding,
@@ -99,7 +101,7 @@ time (see Hosts). See `docs/plans/whole-frame.md`.
   empty voice is one rest of F. A voice that goes past F is cut at F, and a
   voice that enters at or after F is one rest of F. Both give a `voice-cut`
   warning with the voice and the time lost. A placed pip holds its time as
-  a positive timeScale, also after each frame op. Every voice ends on F: a
+  a positive timeScale, also on the path of a frame op. Every voice ends on F: a
   voice that ends within the tolerance takes the difference on its last pip
   with more time than it.
 - A program with no declaration and no frame op is not placed. Its offsets,

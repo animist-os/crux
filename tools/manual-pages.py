@@ -10,6 +10,8 @@ script works on the PDF itself:
   - Page 3: the mot operator examples get a row for .~ (cog rotate).
   - Pages 3, 5, 6 and 9: jam and || give way to .d, @ replace and * [| k]
     (Crux 11.1), by text edits in the pages' own streams (TEXT_EDITS).
+  - Page 1: the diad example has its duration after the last step, the form
+    a diad prints as (11.1).
   - The quick reference moves to page 9. It gets a row for _, and the @ row
     moves up to the rows above it.
 
@@ -276,6 +278,9 @@ MOT_EXAMPLES = [
 # already embeds (subsets), so every character of the new text must be in the
 # subset: check_glyphs makes sure.
 TEXT_EDITS = {
+    0: [  # The pip: a diad's duration is written after its last step (11.1)
+        (b'(0 | /2 & 2 & 4)', b'(0 & 2 & 4 | /2)'),
+    ],
     2: [  # Operators for mots
         (b'TD (j)Tj', b'TD (d)Tj'),
         (b'TD (.j)Tj', b'TD (.d)Tj'),

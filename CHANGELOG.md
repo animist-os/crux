@@ -11,8 +11,16 @@ changes that can break existing programs or hosts.
 
 ## 12.0.0 (unreleased)
 
-Major: the frame. See `docs/plans/whole-frame.md`. This section grows with each
-step of that plan.
+New: the frame, one span of time that all voices share, and fill to a time.
+`%.duration = N` declares the frame, `%` stands for each voice in it, and
+`X : | T` repeats a mot until it lasts T. `.count` and `.duration` read the
+pips and the time of a mot. Two changes can break a program in principle: a
+statement on the line of a `!`, and `A.count` or `A.duration` with a name
+`count` or `duration`. No known program has either. A program with no `%`
+returns the same voices and the same `duration` as in 11.1, whatever a host
+passes. See `docs/plans/whole-frame.md`.
+
+### The `!` line
 
 - `!` or `!N` stands alone on its line. Only a comment can share the line:
   `!8 // enters late`. A statement before or after it on the same line is now
@@ -26,11 +34,13 @@ step of that plan.
   program.
 - No program in `examples/`, `corpus/` or `test/fixtures/` changes. Two test
   programs and one example in `STRUDEL_INTEGRATION.md` were rewritten.
+
+### `.count` and `.duration`
+
 - `.count` is the new name of `.length`: `A.count` is the number of pips in
-  A, and `_.count` the number of pips in the voice a global op works on.
+  A, and `_.count` the number of pips in the voice that a `_` op works on.
   `.length` still runs, with a `deprecated-property` warning that names
-  `.count`. `tools/migrate-length.js` rewrites old programs. No program in
-  `examples/`, `corpus/` or `test/fixtures/` used `.length`.
+  `.count`.
 - `.duration` is new: `A.duration` and `_.duration` give the time of the mot,
   the sum of the absolute values of its timeScales. `[0 | 2, 1 | -3]` lasts
   5. A read of a name is one evaluation of it, by the rules of its binding,
@@ -43,72 +53,116 @@ step of that plan.
   No program in the library on unet.run or in this repo binds either name.
 - An assignment to `count`, `duration` or `length` gives the `reserved-name`
   warning. The program still runs.
-- `duration` in the run result is not changed. It still adds signed
-  timeScales.
-- Fill: `X : | T` repeats X until the result lasts exactly T, and cuts the
-  last pass short. `[0, 2, 4] : | 8` is `[0, 2, 4, 0, 2, 4, 0, 2]`. A pip that
-  crosses the end is shortened, so `[0 | 2, 1 | 2] : | 3` is `[0 | 2, 1]`,
-  and fill also cuts a mot at a time. T is a number, a fraction, arithmetic
-  in parentheses, a property read, a curly or a name. It is evaluated once.
-  X is evaluated once for each pass, so a fill that makes n passes makes the
-  same choices as `X : n`. T of 0 gives an empty mot. A negative T, or a
-  pass that lasts 0, is an error. A fill makes at most 100000 pips
-  (`MAX_FILL_PIPS`).
+- The time of a pip is the absolute value of its timeScale. Two times that
+  differ by less than 1e-9 are the same time. `.duration`, fill, placement
+  and the frame all use this time.
+
+### Fill
+
+- `X : | T` repeats X until the result lasts exactly T, and cuts the last
+  pass short. `[0, 2, 4] : | 8` is `[0, 2, 4, 0, 2, 4, 0, 2]`. A pip that
+  crosses the end is shortened, so `[0 | 2, 1 | 2] : | 3` is `[0 | 2, 1]`.
+  So fill also cuts a mot at a time.
+- T is a number, a fraction, arithmetic in parentheses, a property read, a
+  curly or a name. It is evaluated once. X is evaluated once for each pass,
+  so a fill that makes n passes makes the same choices as `X : n`.
+- T of 0 gives an empty mot. A negative T, or a pass that lasts 0, is an
+  error. A fill makes at most 100000 pips (`MAX_FILL_PIPS`).
+- `X : %` fills X to the frame duration.
 - A `:` whose count is a direct `.duration` read, as in `X : A.duration`,
-  gives a `count-from-duration` warning. It is still a count.
-- Trace: a fill adds `:` frames, as a repeat does, with the pass as `copy`.
-  The pip that the cut shortened has `cut: true`, and `arg.ts` is its new
-  time over its old time. The fold model keeps that time. The cost model
-  counts `: |` as one operator, so a fill costs what a repeat costs.
-- The frame: `%.duration = N` declares the frame duration. N is a number,
-  a fraction or arithmetic on numbers, above 0. It stands above the first
-  expression, once. It is not a statement of a voice. A name, a curly, a
-  property read or a mot in N is an error.
-- `crux_interp(source, bindings, { frameDuration })`: a host passes a frame
-  duration in Crux units. The declaration wins. A value that is not a finite
-  number above 0 is an error. `crux_trace`, `crux_fold`,
-  `crux_program_metrics` and `crux_program_tiers` take the same option and
-  pass it on.
-- The frame duration is the declared one, else the host one, else the end
-  of the longest voice after the `_` ops, offset included. `%.duration`
-  reads it. A read in a voice or a `_` op with no declared or host duration
-  is an error that names the declaration. `%.count` is an error.
-- `X : %` fills X to the frame duration. A count that reads `%.duration`
-  warns (`count-from-duration`) and names `: %`.
-- The run result has `frame: { duration, source, used }`. `source` is
-  `declared`, `host`, `voice N` or `none`. `used` is true when the program
-  declares the frame.
-- Placement: when the program declares the frame, every voice lasts the
-  frame duration F. The offset is a leading rest. A voice that ends before F
-  gets one rest at its end, and an empty voice is one rest of F. A voice that
-  goes past F is cut at F, and a voice that enters at or after F is one rest
-  of F. Both give a `voice-cut` warning with the voice and the time lost.
-  `duration` is then the time of the longest voice. A program with no
-  declaration is not placed: offsets, `duration` and the voices are as
-  before, whatever frame duration the host passes. A test holds this for
-  every program in `examples/` and `test/fixtures/`.
-- Trace: a pip that placement cut has a `place` frame with `cut: true`. The
-  rests that placement adds have no origin, as the rest of an offset.
+  gives a `count-from-duration` warning. The warning names `: |`, or `: %`
+  for `X : %.duration`. It is still a count.
+
+### The frame
+
+- `%.duration = N` declares the frame duration. N is a number, a fraction or
+  arithmetic on numbers, above 0. It stands above the first expression,
+  once. It is not a statement of a voice. A name, a curly, a property read or
+  a mot in N is an error.
+- The frame duration is the declared one, else the host one, else the end of
+  the longest voice after the `_` ops, offset included. `%.duration` reads
+  it. A read in a voice or a `_` op with no declared or host duration is an
+  error that names the declaration. So is an assignment `F = %.duration`,
+  which reads at its statement. `%.count` is an error.
+- The frame is in use when the program declares it or has a frame op. Then
+  every voice is placed: it lasts the frame duration F. The offset is a
+  leading rest. A voice that ends before F gets one rest at its end, and an
+  empty voice is one rest of F. A voice that goes past F is cut at F, and a
+  voice that enters at or after F is one rest of F. Both give a `voice-cut`
+  warning with the voice and the time lost. `duration` is then the time of
+  the longest voice.
+- A program with no declaration and no frame op is not placed. Its offsets,
+  voices and `duration` are as before, whatever frame duration the host
+  passes. A test holds this for every program in `examples/` and
+  `test/fixtures/`.
 - Frame ops: a statement with a `%` operand runs once on each placed voice,
   after placement, in the order written. `%` is the voice. `% * [3, 0]` on a
-  frame of 10 plays every voice in the frame twice and lasts 20. The frame is
-  in use when the program declares it or has a frame op. A section of frame
-  ops is not a voice. `%.duration` in a frame op reads the frame duration,
-  also when it came from the voices.
+  frame of 10 plays every voice in the frame twice and lasts 20. A section of
+  frame ops is not a voice. `%.duration` in a frame op reads the frame
+  duration, also when it came from the voices.
 - Allowed on `%`: `*`, `^`, `s`, `f`, `>`, `k`, `,`, and the postfix `:`,
   `: |`, `: %`, `/` and `t`. `%` is the leftmost operand. The cog operators,
-  `\`, `l`, `p`, `@` and `d` would give voices of different lengths, `~` and
-  `z` move notes by the pad rests, and `j`, `.j` and `||` are deprecated.
-  Each is a parse error that names `_`. So is `%` on the right of an
-  operator, `%` in an assignment, a statement with both `_` and `%`, and a
+  `\`, `l`, `p`, `@` and `d` would give voices of different lengths. `~`,
+  `.~` and `z` move notes by the pad rests. `j`, `.j` and `||` are
+  deprecated. Each is a parse error that names `_`. So is `%` on the right of
+  an operator, `%` in an assignment, a statement with both `_` and `%`, and a
   `_` op written after a frame op.
 - The right side of a frame op makes its random choices once, and every
   voice gets the same ones, as with a locked name. After each frame op the
   voices must last the same time, or the run stops with an error.
 - `frame-random`: a warning when the frame is in use, its duration came from
   a voice, and the run had made an open or frozen choice by then.
-- Trace: `%` adds a `%` frame, as `_` adds a `_` frame. A rest of an offset
-  or of placement keeps no origin through an exact operator.
+- `_` is now called the voice placeholder, and a `_` statement a `_` op. They
+  were the global placeholder and the global op. They were never global: a
+  `_` op works on each voice alone. Nothing about `_` changes.
+
+### Hosts
+
+- `crux_interp(source, bindings, { frameDuration })`: a host passes a frame
+  duration in Crux units as the third argument. The second stays the
+  bindings map. The declaration wins. A value that is not a finite number
+  above 0 is an error.
+- The run result has `frame: { duration, source, used }`. `source` is
+  `declared`, `host`, `voice N` or `none`. `used` says whether the frame was
+  in use.
+- `crux_trace`, `crux_fold`, `crux_program_metrics` and `crux_program_tiers`
+  take `frameDuration` in their options and pass it on.
+- New warning kinds: `deprecated-property`, `count-from-duration`,
+  `voice-cut` and `frame-random`.
+- Trace: a fill adds `:` frames, as a repeat does, with the pass as `copy`.
+  The pip that a fill cut has `cut: true`, and `arg.ts` is its new time over
+  its old time. A pip that placement cut has a `place` frame with
+  `cut: true`. `%` adds a `%` frame, as `_` adds a `_` frame. A rest of an
+  offset or of placement has no origin, and keeps none through an exact
+  operator. The fold model keeps the time of a cut pip.
+- The cost model counts `: |` as one operator, so a fill costs what a repeat
+  costs.
+- Golden does not pass its loop as the frame duration yet. That is a later
+  change in the disrupterbox repo.
+
+### Migration
+
+- `tools/migrate-length.js` rewrites `.length` to `.count`. It reads the
+  program with the parser, so comments and names stay as they are. It keeps
+  a rewrite only when the pips stay the same. A second run changes nothing.
+  No program in `examples/`, `corpus/` or `test/fixtures/` used `.length`.
+  Four programs in the library on unet.run read it and need the same
+  rewrite.
+- Put each `!` and `!N` on its own line. The parse error says which
+  statement to move.
+- Rename a definition named `count`, `duration` or `length`. The
+  `reserved-name` warning names each one.
+
+### Faults in 11.1.0 that this release meets but does not fix
+
+- `duration` in the run result adds signed timeScales. `[0 | 3, 1 | -2]`
+  prints as `[0 | 3, 1 | 2]` and reports a duration of 1. `[0, 1] f [0 | -1]`
+  reports 0. With the frame in use, `duration` is measured as time.
+- `:` with a name or a curly as its count repeats one choice. With `n = 8`,
+  `[{0 -> 9}] : n` gives eight equal notes. `[{0 -> 9}] : 8` gives eight
+  choices.
+- `[0, 1] : 2.5` throws "Invalid array length". `GRAMMAR.md` says a
+  fractional count is cut toward zero, and `: (5/2)` is.
 
 ## 11.1.0 (2026-12-09)
 

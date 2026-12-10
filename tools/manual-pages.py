@@ -5,15 +5,17 @@ The script that made the manual (ReportLab, 2026-12-03) was not kept. This
 script works on the PDF itself:
 
   - It puts the version under the header of every page.
-  - It replaces old page 7 (Golden directives) with two new pages:
-    7 "Global ops and names" and 8 "Golden directives".
+  - It replaces old page 7 (Golden directives) with three new pages:
+    7 "The voice placeholder and names", 8 "Fill and the frame" (12.0) and
+    9 "Golden directives".
   - Page 3: the mot operator examples get a row for .~ (cog rotate).
   - Pages 3, 5, 6 and 9: jam and || give way to .d, @ replace and * [| k]
     (Crux 11.1), by text edits in the pages' own streams (TEXT_EDITS).
   - Page 1: the diad example has its duration after the last step, the form
     a diad prints as (11.1).
-  - The quick reference moves to page 9. It gets a row for _, and the @ row
-    moves up to the rows above it.
+  - Page 4: A.length becomes A.count (12.0).
+  - The quick reference moves to page 10. It gets rows for _, A : | T and
+    A : %, and the @ row moves up to the rows above it.
 
 The version in the header is the Crux version the manual covers, read from
 package.json. Bump package.json first, then run this script.
@@ -28,8 +30,8 @@ docs/backups/Crux Reference Manual.2026-12-09.before-11.0.0.pdf.
 DIR holds Georgia.ttf, Georgia Bold.ttf, Arial Bold.ttf and
 Courier New Bold.ttf (default: /System/Library/Fonts/Supplemental).
 
-To change the new pages, edit PAGE_7 and PAGE_8 below and run again from the
-same BASE.pdf. Needs reportlab and pikepdf.
+To change the new pages, edit page_7, page_8 and page_9 below and run again
+from the same BASE.pdf. Needs reportlab and pikepdf.
 """
 import io
 import json
@@ -144,45 +146,44 @@ def stamp(c):
 
 def page_7(c):
     p = Page(c, 7)
-    p.title('Global ops and names')
-    p.heading('Global ops')
-    p.para('A statement that contains _ is a global op, and _ stands for the output of each '
-           'voice. The statement adds no pips to its own voice. After all voices are evaluated, Crux applies it to '
-           'each voice. Global ops apply in the order they are written.')
+    p.title('The voice placeholder and names')
+    p.heading('_ ops')
+    p.para('_ is the voice placeholder: it stands for the content of each voice. A statement that '
+           'contains _ is a _ op (a global op before 12.0). It adds no pips to its own voice. Crux '
+           'applies it to each voice after all voices are evaluated, in the order written.')
     p.code([('[0, 1, 2, 3]', 'Voice 1.'),
             ('!', ''),
             ('[7, 6, 5, 4]', 'Voice 2.'),
             ('_ .d [|, | /2]', 'Each voice takes the rhythm.'),
             ('_ . [10]', 'Then each voice is transposed by 10.')], after=8)
     p.para('Voice 1 plays [10, 11 | /2, 12, 13 | /2]. Voice 2 plays [17, 16 | /2, 15, 14 | /2]. '
-           'An !N offset is added after the global ops, so its leading rest is not changed.')
+           'An !N offset is added after the _ ops, so its leading rest is not changed.')
 
     p.heading('Per-voice values', space=2)
-    p.para('_.length is the number of pips in the voice that the global op works on. It can be '
-           'used wherever a number can, also inside a mot. An assignment that uses _, or a name '
-           'defined that way, is deferred: it adds nothing to its voice, and Crux works it out '
-           'again for each voice. A deferred name can be used only in a global op.')
+    p.para('_.count is the number of pips in the voice that the _ op works on, and _.duration is '
+           'its time. They can be used wherever a number can, also inside a mot. An assignment '
+           'that uses _, or a name defined that way, is deferred: it adds nothing to its voice, '
+           'and Crux works it out again for each voice.')
     p.code([('[0 -> 3]', 'Voice 1.'),
             ('!', ''),
             ('[0 -> 5]', 'Voice 2.'),
-            ('back = [_.length - 1 -> 0]', 'Deferred.'),
+            ('back = [_.count - 1 -> 0]', 'Deferred.'),
             ('_ p back', 'Each voice in reverse order.')], after=10)
 
     p.heading('The output of a voice', space=2)
-    p.para('A voice plays the value of its last statement that is not a global op or a deferred '
-           'assignment. An ordinary assignment counts. Put definitions above the expression of '
-           'the voice. A definition after it gives a warning.')
+    p.para('A voice plays the value of its last statement that is not a _ op, a frame op, or a '
+           'deferred assignment. An ordinary assignment counts.')
 
     p.heading('Names and operator letters', space=2)
     p.para('r is the rest. The letters d f j k l p s t z are operators. An operator letter must not '
-           'touch a letter, digit, or _ after it: write B l 3, not B l3. Names that start with an '
-           'operator letter, such as lens, pick, and tie, are names. An assignment to r or to an '
-           'operator letter runs, but it gives a warning, because a later use can be read as the '
-           'rest or the operator.')
+           'touch a letter, digit, or _ after it: write B l 3, not B l3. After a dot, count, '
+           'duration, and length are properties. An assignment to r, to an operator letter, or '
+           'to a property name runs, but it gives a warning.')
 
     p.heading('Deprecated', space=2)
-    p.para('Jam (j, .j) and || still run, with a warning. Write .d for durations, an @ entry with '
-           'no operator to replace a pip, and A * [| k] for A || k.', after=0)
+    p.para('Jam (j, .j), ||, and .length still run, with a warning. Write .d for durations, an @ '
+           'entry with no operator to replace a pip, A * [| k] for A || k, and .count for .length.',
+           after=0)
     if p.y + 16 < 55:  # the last baseline
         raise SystemExit('page 7 overflows (y=%s)' % p.y)
     c.showPage()
@@ -190,6 +191,45 @@ def page_7(c):
 
 def page_8(c):
     p = Page(c, 8)
+    p.title('Fill and the frame')
+    p.heading('Fill')
+    p.para('A : | T repeats A until the result lasts exactly T. The pip that crosses the end is '
+           'shortened. T is a number, a fraction, a name, a property read, a curly, or arithmetic '
+           'in parentheses.', after=6)
+    p.code([('[0, 2, 4] : | 8', '[0, 2, 4, 0, 2, 4, 0, 2]'),
+            ('[0 | 2, 1 | 2] : | 3', '[0 | 2, 1]: fill also cuts.')], after=10)
+    p.heading('Count and duration', space=2)
+    p.para('A.count is the number of pips in A. A.duration is its time, the sum of the absolute '
+           'values of its timescales. With A = [0 | 2, 1 | -3], [A.count, A.duration] is [2, 5].')
+
+    p.heading('The frame', space=2)
+    p.para('The frame is one span of time that all voices share. %.duration = N declares its '
+           'length, above the first expression. Without it, a host can pass a length, or else the '
+           'longest voice sets it. %.duration reads it, and A : % fills A to it.')
+    p.para('When the program declares the frame or has a frame op, Crux places every voice in it. '
+           'The offset becomes a leading rest, a short voice gets a rest at its end, and a long '
+           'voice is cut, with a warning.')
+
+    p.heading('Frame ops', space=2)
+    p.para('A statement with % as its leftmost operand is a frame op. It runs on each placed voice, '
+           'after the _ ops. These work on %: the binary * ^ s f > k and the comma, and the postfix '
+           ': N, : | T, : %, / and t. So all voices keep one length. The right side makes its random '
+           'choices once for all voices.', after=6)
+    p.code([('[0, 1, 2, 3]', 'Voice 1.'),
+            ('!8', ''),
+            ('[4, 5]', 'Voice 2, at 8.'),
+            ('!', ''),
+            ('% * [3, 0]', 'Each voice 3 higher, then as written.')], after=8)
+    p.para('The frame is 10, the end of voice 2. Voice 2 enters at 8 and again at 18. The output '
+           'lasts 20. With _ * [3, 0] the program runs as before 12.0, and nothing is padded.',
+           after=0)
+    if p.y + 16 < 55:  # the last baseline
+        raise SystemExit('page 8 overflows (y=%s)' % p.y)
+    c.showPage()
+
+
+def page_9(c):
+    p = Page(c, 9)
     p.title('Golden directives')
     p.para('A directive is a comment line // #name value, on a line of its own. Crux reads it as a '
            'comment. Golden reads it as a setting each time the program runs. When a name appears '
@@ -233,7 +273,7 @@ def page_8(c):
         ('#eval', 'Evaluate the supplied JavaScript.'),
     ], after=0)
     if p.y + 19 < 55:  # the last baseline
-        raise SystemExit('page 8 overflows (y=%s)' % p.y)
+        raise SystemExit('page 9 overflows (y=%s)' % p.y)
     c.showPage()
 
 
@@ -246,15 +286,20 @@ def make_pdf(draw):
 
 
 def quick_ref_overlay(c):
-    """Page number 9 and the _ row for the quick reference."""
+    """Page number 10, and the rows for _, A : | T and A : % in the
+    quick reference."""
     stamp(c)
     c.setFillColorRGB(*INK)
     c.setFont('Geo', 10)
-    c.drawRightString(RIGHT, 752, '9')
+    c.drawRightString(RIGHT, 752, '10')
     c.setFont('CouB', 10)
     c.drawString(323, 232, '_')
+    c.drawString(44, 254, 'A : | T')
+    c.drawString(44, 232, 'A : %')
     c.setFont('Geo', 10)
-    c.drawString(399, 232, "Each voice's output. See p. 7.")
+    c.drawString(399, 232, "Each voice's content. See p. 7.")
+    c.drawString(120, 254, 'Repeat to fill the time T.')
+    c.drawString(120, 232, 'Fill the frame. See p. 8.')
     c.showPage()
 
 
@@ -280,6 +325,10 @@ MOT_EXAMPLES = [
 TEXT_EDITS = {
     0: [  # The pip: a diad's duration is written after its last step (11.1)
         (b'(0 | /2 & 2 & 4)', b'(0 & 2 & 4 | /2)'),
+    ],
+    3: [  # Operators for pips: .length is .count (12.0)
+        (b'A.length counts', b'A.count counts'),
+        (b'([A.length]) Tj', b'([A.count]) Tj'),
     ],
     2: [  # Operators for mots
         # d has no fan form: a dash in the FAN column, as for the cog of fold.
@@ -427,10 +476,11 @@ def main():
     for page in list(pdf.pages)[:6]:
         overlay(pdf, page, stamp_pdf)
 
-    new = make_pdf(lambda c: (page_7(c), page_8(c)))
+    new = make_pdf(lambda c: (page_7(c), page_8(c), page_9(c)))
     del pdf.pages[6]
     pdf.pages.insert(6, new.pages[0])
     pdf.pages.insert(7, new.pages[1])
+    pdf.pages.insert(8, new.pages[2])
 
     with pdf.open_metadata(set_pikepdf_as_editor=False) as meta:
         meta['dc:title'] = 'Crux Reference Manual'

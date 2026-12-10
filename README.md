@@ -6,7 +6,9 @@ A tiny language for algorithmic music. Build phrases ("mots") from relative pitc
 - Two mapping semantics for binary ops: **fan** (spread) and **cog** (tile)
 - Concise sequencing: concatenation, postfix repeat, drop and subdivide
 - Musical transforms: steps, inversion (`^ [-1]`), lens, tie, durations (`.d`), rotate, fold, pick
+- Fill to a time (`X : | 8`) and cut at a time
 - Parallel voices with `!`, chords with `&`
+- A shared frame of time for all voices: `%.duration = 16`, and frame ops such as `% * [3, 0]`
 
 ## Directives
 

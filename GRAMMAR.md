@@ -15,10 +15,7 @@ Cog (elementwise): Pair positions; RHS cycles as needed to cover LHS.  Length wi
 - **The `!` line**: `!` or `!N` stands alone on its line. Only a comment can share the line (`!8 // enters late`). A statement before or after it on the same line (`[0, 1] ! [2]`, `!8 [4, 5]`), or a second `!` (`[1]!!4`), is a parse error (since 12.0). A line is a logical line: `;` ends a line as a newline does, so `[0, 1]; !8; [4, 5]` is legal.
 - **`!` before the first voice**: a `!` or `!N` above the first statement gives the first voice its offset. `!4` then `[0, 1]` gives `[r | 4, 0, 1]`. The empty section before the `!` plays nothing.
 - **Statement**: either an assignment or an expression.
-- **Frame declaration**: `%.duration = N` sets the frame duration, in Crux units (since 12.0). N is a number, a fraction or arithmetic on numbers (`%.duration = 16 * 4`), above 0. It takes no names, curlies or property reads. One per program, above the first expression; definitions can come before it. It adds nothing to its voice.
-- **Frame duration**: the declared one, else one the host passes (`crux_interp(source, bindings, { frameDuration })`), else the end of the longest voice after the `_` ops, offset included. `%.duration` reads it. A read in a voice or a `_` op needs a declared or host duration: without one it is an error. `%.count` is an error. `X : %` is `X : | %.duration`. The run result has `frame: { duration, source, used }`, with `source` one of `declared`, `host`, `voice N` or `none`.
-- **Placement**: a program that declares the frame places every voice in it, so every voice lasts the frame duration F. The offset is a leading rest, a voice that ends before F gets a rest at its end, and a voice that goes past F, or enters at or after F, is cut at F with a `voice-cut` warning. A program with no declaration and no frame op is not placed.
-- **Frame op**: a statement with a `%` operand (since 12.0), such as `% * [3, 0]`. It runs on each placed voice after placement, in the order written, and adds nothing to its own voice. `%` is the leftmost operand. Only `*`, `^`, `s`, `f`, `>`, `k`, `,` and the postfix `:`, `: |`, `: %`, `/` and `t` can work on it, so that the voices keep the same length. The right side makes its random choices once for all voices. `%` cannot be an operand in an assignment or share a statement with `_`, and every `_` op must be written above the frame ops. `_` is the placeholder with none of these limits.
+- **Frame**: the frame is one span of time that all voices share (since 12.0). `%.duration = N` declares its length, and `%` stands for each voice in it. See *The frame* below.
 - **Locked Assignment**: `Name = Expr` — stores the expression AST for later substitution (macro-like behavior). When referenced, the original expression structure is preserved and evaluated in place. Every use of the name in a run makes the same random choices: the first use records them in order and later uses replay them. A choice is recorded by the innermost locked name being evaluated.
 - **Redefining a name**: other names in a definition are looked up when it is used, so `B = A * [2]` follows a later `A = ...`. A name used in its own definition is different: it means the value the name had before. `A = [0, 1]` then `A = A * [1, 0]` gives `[1, 2, 0, 1]`. This also holds through other names: with `C = A * [2]`, `A = C, [9]` uses the earlier `A` in `C`. A name used in its own first definition is undeclared.
 - **Unlocked Assignment**: `Name ?= Expr` — as `=`, but every use makes its random choices again, each curly by its flavor. This was the meaning of `=` before 3.0.0.
@@ -127,6 +124,7 @@ Notes:
   - `| timescale` (pipe-only, resets step to 0)
   - `| * factor` (pipe-only multiply)
   - `| / divisor` (pipe-only divide)
+- **Time of a pip**: the time of a pip is the absolute value of its timeScale. A negative timeScale on the right of `*` or `^` reverses the left mot. It is never negative time. `.duration`, fill, placement and the frame all measure time this way. Two times that differ by less than 1e-9 are the same time, so ten pips of 1/10 last exactly 1.
 - **Tags**: Single letters create tagged pips:
   - `r`: rest (silence with duration)
   - Other single letters can be used as identifiers or in special contexts
@@ -203,18 +201,32 @@ b1 z b1 * -2          -> [0, -2, 1, -1, 2, 0]
 [1] : {2, 3, 4} -> [1, 1] or [1, 1, 1] or [1, 1, 1, 1]
 ```
 
-**Fill**: `Expr : | T` repeats a mot until the result lasts exactly T, and cuts the last pass short (since 12.0). `X : 3` is a count and `X : | 3` is a time, as a bare number in a pip is a step and a number after a pipe is a time.
-- T is a number, a fraction (`X : | 17/2`), arithmetic in parentheses, a property read (`X : | A.duration`), a curly, or a name bound to one number. The modifier forms of a pipe (`| * 2`, `| / 2`, a bare `|`) are not targets.
-- T is evaluated once. X is evaluated once for each pass, by its own rules: a curly chooses again in each pass, and a locked name replays. A fill that makes n passes makes the same choices as `X : n`.
-- A pip that crosses the end is shortened to end there. It keeps its step, tag, diad, key and the sign of its timeScale. When T is shorter than one pass, only the first part of X plays, so fill also cuts a mot at a time.
-- T of 0 gives an empty mot. A negative T is an error. A pass that lasts 0 is an error when T is more than 0. Two times within 1e-9 are the same time. A fill makes at most 100000 pips.
-- T is in the units of X. A later operator scales the result. Postfix binds tighter than binary operators: `A * B : | 8` fills B only. `X : | 3/2` is the fraction, and `X : | 3 /` is a fill and then a subdivide.
-- Fill cannot follow an `@` target, and there is no fill inside a mot.
-- `X : A.duration`, with no pipe, is a count. A `:` whose count is a direct `.duration` read gives a `count-from-duration` warning that names `: |`.
+**Fill**: `Expr : | T` repeats a mot until the result lasts exactly T, and cuts the last pass short (since 12.0). `X : 3` is a count and `X : | 3` is a time. In a pip, too, a bare number is a step and a number after a pipe is a time.
+- T is a timeScale, as after the pipe of a pip, or a name:
+  - a number or a fraction: `X : | 8`, `X : | 17/2`
+  - a property read: `X : | A.duration`, `X : | %.duration`
+  - arithmetic in parentheses: `X : | (%.duration - 16)`
+  - a curly: `X : | {8, 16}`
+  - a name bound to one number: `X : | n`. A pip takes no name after its pipe, so here fill differs from a pip.
+- The modifier forms of a pipe (`| * 2`, `| / 2`, a bare `|`) are not targets. They are parse errors.
+- T is evaluated once. X is evaluated once for each pass, by its own rules. A curly chooses again in each pass, and a locked name replays. A fill that makes n passes makes the same choices as `X : n`.
+- A pip that crosses the end is shortened to end there. It keeps its step, tag, diad, key and the sign of its timeScale.
+- When T is shorter than one pass, only the first part of X plays. So fill is also the way to cut a mot at a time.
+- T of 0 gives an empty mot, as `X : 0` does. A negative T is an error. A pass that lasts 0 is an error when T is more than 0.
+- A fill makes at most 100000 pips. A fill that needs more stops with an error.
+- T is in the units of X. A later operator scales the result, T included: `([0] : | 8) * [| 2]` lasts 16.
+- Postfix binds tighter than binary operators. `A * B : | 8` fills B only. Write `(A * B) : | 8`.
+- `X : | 3/2` is the fraction. `X : | 3 /` is a fill to 3 and then a subdivide.
+- Fill cannot follow an `@` target directly, as no postfix operator can. There is no fill inside a mot (`[0 : | 4]` is a parse error).
+- `X : %` is the short form of `X : | %.duration`, a fill to the frame duration. It is the one place where `%` stands on the right, and there it is a read of the frame duration. See *The frame*.
+- `X : A.duration` with no pipe is a count: X repeated A.duration times. That is seldom wanted. A `:` whose count is a direct `.duration` read gives a `count-from-duration` warning. The warning names `: |`, or `: %` for `X : %.duration`.
 ```text
 [0, 2, 4] : | 8         -> [0, 2, 4, 0, 2, 4, 0, 2]
 [0 -> 7] : | 3          -> [0, 1, 2]
 [0 | 2, 1 | 2] : | 3    -> [0 | 2, 1]
+[0, 1] : | 3/2          -> [0, 1 | /2]
+n = 3
+[0, 1] : | n            -> [0, 1, 0]
 ```
 
 2) **Binary operators** (combine mots, all left-associative)
@@ -400,7 +412,7 @@ M * [1]                         -> on D: D harmonic minor, so the leading tone i
    - `!N` introduces the next voice at absolute time N (measured from t=0 of the arrangement, not relative to the prior voice). `!0` is equivalent to bare `!`. Fractional offsets are allowed (`!1/2`); negative offsets are not.
    - `!` or `!N` stands alone on its logical line. Only a comment can share it.
    - Implemented by prepending a leading rest of duration N to the voice's evaluated mot. The voice's musical content is otherwise untouched.
-   - Voices are independent in duration — no padding or truncation.
+   - Voices are independent in duration. Nothing pads or cuts them, unless the frame is in use (see *The frame*).
    - Examples:
 ```text
 [0, 2, 4]
@@ -438,18 +450,19 @@ A                                     -> three-voice canon, entries at 0, 4, 8
 ([0, 1] ^ [2]) * [0] -> [0, 2]
 ```
 
-7) **Global placeholder** (`_`):
-   - `_` is a placeholder meaning "each voice's output."
-   - Any expression statement containing `_` is a **global op** — it does not contribute to its own voice's value, but is applied as a post-processing step to every voice after all voices have been evaluated. The `!N` voice offset is prepended *after* global ops, so a leading rest from `!N` is never transformed by `_`.
-   - `_` participates in normal Crux expressions: it can appear on either side of binary ops and with postfix ops.
-   - Multiple global op statements compose in declaration order (first applied first, result feeds into next).
-   - A section containing only global ops produces no output.
-   - `_` can appear in any section, alongside regular statements.
-   - `_.count` is the number of pips in the voice the global op is working on, and `_.duration` is its time. They can be used wherever a number can, including inside a mot: `_ p [0 -> _.count - 1]`.
-   - `A.count` and `A.duration` read the same of a name: one evaluation of `A`, by the rules of its binding. The time of a pip is the absolute value of its timeScale, so `[0 | 2, 1 | -3].duration` is 5. Both are always property reads, with or without spaces at the dot (since 12.0). To cog-add a mot named `count`, write `A .* count`. `.length` is the old name of `.count`. It still runs, with a `deprecated-property` warning. `tools/migrate-length.js` rewrites old programs. An assignment to `count`, `duration` or `length` gives the `reserved-name` warning.
-   - An assignment whose expression uses `_`, or a name defined that way, is **deferred**. It is bound without being evaluated, adds nothing to its voice, and is worked out again for each voice whenever a global op uses it. `:=` with `_` is deferred like `=`. Using a deferred name outside a global op is an error.
-   - A voice's output is the value of its last statement that is not a global op or a deferred assignment, and an ordinary assignment counts. Definitions written after a voice's expression therefore replace it. This gives a warning (`assignment-after-output`); put definitions above the voice's expression.
-   - Note: `_` must be separated from postfix single-letter operators by a space (`_ t`, not `_t`) to avoid being parsed as an identifier.
+7) **Voice placeholder** (`_`):
+   - Before 12.0 this was the "global placeholder", and a `_` statement was a "global op". It was never global: it works on each voice alone. The new name says so.
+   - `_` is a placeholder for each voice's content.
+   - Any expression statement that contains `_` is a **`_` op**. It adds nothing to its own voice. It runs on every voice after all voices are evaluated. The offset of `!N` is added after the `_` ops, so `_` never sees the leading rest.
+   - `_` takes part in normal Crux expressions. It can stand on either side of a binary operator, and before a postfix operator.
+   - `_` ops run in the order written, each on the result of the one before.
+   - A section that holds only `_` ops is not a voice.
+   - `_` can stand in any section, beside regular statements.
+   - `_.count` is the number of pips in the voice the `_` op works on, and `_.duration` is its time. They can be used wherever a number can, also inside a mot: `_ p [0 -> _.count - 1]`. See *Properties*.
+   - An assignment whose expression uses `_`, or a name defined that way, is **deferred**. It is bound with no evaluation and adds nothing to its voice. It is worked out again for each voice when a `_` op uses it. `:=` with `_` is deferred as `=` is. A deferred name used outside a `_` op is an error.
+   - A voice's output is the value of its last statement that is not a `_` op, a frame op, a frame declaration or a deferred assignment. An ordinary assignment counts. So a definition written after a voice's expression replaces it. This gives the warning `assignment-after-output`. Put definitions above the voice's expression.
+   - Write a space between `_` and a postfix letter (`_ t`, not `_t`). Else `_t` is a name.
+   - `_` and `%` have different jobs. `_` works on a voice's content only: no offset, no padding, no shared time. See *The frame* for `%`.
    - Examples:
 ```text
 // Apply a rhythm to all sections
@@ -476,7 +489,7 @@ _ . [10]                          -> sections become [10, 11, 12] and [13, 14, 1
 // Chain operations
 (_ . [10]):2                      -> transpose then repeat
 
-// Multiple global ops (compose in order)
+// Several _ ops (in the order written)
 _ . [10]
 _ . [100]                         -> first add 10, then add 100
 
@@ -499,20 +512,230 @@ starts  = [0 -> (_.count - 3) / 2] ^ 2     // deferred: uses _
 _ p (window * repeats * starts)
 ```
 
+### Properties: `.count` and `.duration`
+
+A property read gives a number. It can stand wherever a number can: as a repeat count, as a fill time, in arithmetic, inside a mot, in a curly.
+
+| | `.count` | `.duration` |
+|---|---|---|
+| a name `A` | pips in A | time of A |
+| `_` | pips in the voice | time of the voice's content |
+| `%` | an error | the frame duration |
+
+- `.count` always counts pips. `.duration` always means time, the sum of the times of the pips (see *Time of a pip*). Both are read only.
+- `A.count` and `A.duration` measure one evaluation of `A`, by the rules of its binding. A locked name replays, so `A, [A.duration]` gives the time that `A` plays.
+- `_.count` and `_.duration` can be read in a `_` op only. A read makes an assignment deferred, as `_` does.
+- `%.duration` is the frame duration. `%` has no pip count, so `%.count` is an error. See *The frame*.
+- `X.count` and `X.duration` are always property reads, with or without spaces at the dot (since 12.0). Before 12.0, `A.count` was the dot operator with a name `count`. To cog-add a mot named `count`, write `X .* count`. Any other name after a dot is the dot operator, as before.
+- An assignment to `count`, `duration` or `length` gives the `reserved-name` warning. The program still runs.
+- `.length` is the old name of `.count` (since 10.2.0). It still runs, with a `deprecated-property` warning that names `.count`. `tools/migrate-length.js` rewrites old programs.
+
+```text
+A = [0 | 2, 1 | -3, r | /2]
+[A.count, A.duration]             -> [3, 5.5]
+
+[0, 1, 2]
+!
+[5, 6]
+_ , [_.count, _.duration]         -> [0, 1, 2, 3, 3] and [5, 6, 2, 2]
+```
+
+### The frame
+
+The frame is one span of time that all voices share (since 12.0). Its length is the frame duration. `%` stands for the frame: for each voice after it is placed in that span. All lengths are in Crux units: a timeScale of 1 is one unit, the unit that `!N` uses. A host decides how long a unit is in real time.
+
+The frame is *in use* when the program declares it or has a frame op. Only then does Crux place the voices in the frame. A read of `%.duration` alone does not place them. A program with no `%` returns the same voices and the same `duration` as before 12.0, whatever frame duration the host passes.
+
+#### `_` and `%`
+
+| | `_` | `%` |
+|---|---|---|
+| name | voice placeholder | the frame |
+| works on | a voice's content | a voice after placement |
+| offset | not seen | a leading rest |
+| shared time | none | every voice lasts the frame duration |
+| `.count` | pips in the voice | an error |
+| `.duration` | time of the voice's content | the frame duration |
+| random choices on the right | again for each voice | once for all voices |
+
+`_` keeps jobs that `%` cannot do:
+- `_ .d R` puts a rhythm on each voice's notes.
+- `_ p [0 -> _.count - 1]` needs the pip count of the voice.
+- `_ : 3` repeats each voice at its own length, so voices of different lengths drift apart.
+
+#### Declaring the frame: `%.duration = N`
+
+`%.duration = N` sets the frame duration. It is a declaration, not a statement of a voice. It is never a voice's output, and it gives no `assignment-after-output` warning.
+
+- It stands above the first expression of the program. Assignments can come before it.
+- One per program. A second one is an error.
+- N is a number, a fraction, or arithmetic on numbers: `%.duration = 16 * 4`. N takes no names, no curlies and no property reads. So Crux knows N before it evaluates anything.
+- N is more than 0.
+
+```text
+%.duration = 16
+[0, 2, 4] : %                     -> [0, 2, 4, 0, 2, 4, 0, 2, 4, 0, 2, 4, 0, 2, 4, 0]
+```
+
+#### The frame duration
+
+The frame duration comes from, in order:
+
+1. a declared `%.duration = N`
+2. else a frame duration the host passes as a run option (`crux_interp(source, bindings, { frameDuration })`)
+3. else the end of the longest voice after the `_` ops, offset included. A tie goes to the first voice.
+
+`%.duration` reads the frame duration found this way. Crux knows a declared or host duration before it evaluates a voice. It knows a duration from the voices only after the `_` ops. So a read of `%.duration` in a voice or in a `_` op needs a declared or host duration. Without one it is an error that names the declaration. A read in a frame op always works.
+
+An assignment evaluates its expression at its statement, because an assignment can be a voice's output. So `F = %.duration` also needs a declared or host duration, wherever `F` is used. In a frame op with neither, write `%.duration` itself.
+
+```text
+[0, 2] : %
+!
+[0 -> 7]                          -> under a host duration of 16: [0, 2] eight times, and [0 -> 7] as written
+                                     with no declared or host duration: an error
+```
+
+Voice 2 stays 8 long in this example. The program has no declaration and no frame op, so nothing is placed.
+
+The run result has `frame: { duration, source, used }`. `source` is `declared`, `host`, `voice N` or `none`. `none` means no voices and no declared or host duration, with a duration of 0. `used` says whether the frame was in use.
+
+#### The order of a run
+
+1. Read the declaration and the host option.
+2. Evaluate all voices.
+3. Run all `_` ops, in the order written, on each voice's content.
+4. Find the frame duration, if step 1 did not give it.
+5. Frame in use: place each voice. Frame not in use: add each voice's offset as a leading rest, as before 12.0.
+6. Run all frame ops, in the order written, on each placed voice.
+
+A `_` op written after a frame op is an error, because it would run before it. Move it above the frame ops.
+
+#### Placement
+
+Placement makes every voice last exactly the frame duration F.
+
+- Every choice in a voice is made before placement. Placement and frame ops work on fixed pips.
+- The offset becomes a leading rest.
+- A voice that ends before F gets one rest at its end. An empty voice becomes one rest of F.
+- A voice that goes past F is cut at F. A pip that crosses F is shortened, as in fill. The run gives a `voice-cut` warning with the voice and the time lost.
+- A voice that enters at or after F becomes one rest of F, with the same warning. The time lost is the time of its content.
+- A cut can only happen with a declared or host duration.
+
+```text
+%.duration = 12
+[0 -> 7]                          -> [0, 1, 2, 3, 4, 5, 6, 7, r | 4]
+
+%.duration = 32
+[0, 1, 2, 3] : %
+!
+[7, 6] : | 8
+!16
+[0, 4] ^ 2                        -> [0, 1, 2, 3] eight times
+                                     [7, 6, 7, 6, 7, 6, 7, 6, r | 24]
+                                     [r | 16, 0, 8, r | 14]
+
+%.duration = 32
+[0 -> 7] : %
+!16
+[7, 6] : | (%.duration - 16)      -> [0 -> 7] four times
+                                     [r | 16, 7, 6, 7, 6, 7, 6, 7, 6, 7, 6, 7, 6, 7, 6, 7, 6]
+
+%.duration = 4
+[0 -> 7]
+!6
+[9]                               -> [0, 1, 2, 3] and [r | 4], with two voice-cut warnings
+```
+
+#### Frame ops
+
+A statement that has `%` as an operand is a frame op, as a statement with `_` is a `_` op. It adds nothing to the voice it is written in. A section that holds only frame ops is not a voice. A frame op runs once for each placed voice, in step 6. `%` is each placed voice in turn.
+
+The offset is in the voice before the op. So in `% * [3, 0]` the second copy of a voice that enters late starts in the right place.
+
+A frame op must keep all voices the same length. It must not depend on pip positions, because a placed voice has pad rests that other voices lack. That gives the forms of the first version:
+
+- `%` is the leftmost operand of the statement. Parentheses are fine: `(% * [3, 0]) : 2`.
+- Binary operators: `*`, `^`, `s`, `f`, `>`, `k` and `,`.
+- Postfix operators: `:`, `: |`, `: %`, `/` and `t`.
+- The cog operators (`.`, `.*`, `.^`, `.s`, `.d`, `.l`, `.t`, `.,`), `\`, `l`, `p`, `@` and `d` would give voices of different lengths. They are errors.
+- `~`, `.~` and `z` keep the length, but they move notes by the pad rests. They are errors.
+- The deprecated `j`, `.j` and `||` are errors on `%`.
+- `%` on the right of an operator is an error. The short fill `X : %` is a read, not an operand.
+- `%` as an operand in an assignment (`A = % * [3, 0]`) is an error. Write the frame op as a statement.
+- A statement with both a `_` operand and a `%` operand is an error. So is a `_.count` read, or a name deferred on `_`, in a frame op.
+- Each error names `_`, which has none of these limits.
+
+A property read is a number, not an operand. `_ : %` and `_ : | %.duration` are `_` ops. `% : %` and `% : | %.duration` are frame ops.
+
+Frame ops compose: the second works on the result of the first. The output of a frame op can be longer than the frame: `% * [3, 0]` lasts two frames. It can be shorter: `% > [-1]` cuts one unit from the front of every voice, and `% /` scales every voice to one unit. `%.duration` stays the frame duration. After each frame op the run checks that every voice lasts the same time.
+
+```text
+[0, 1, 2, 3]
+!8
+[4, 5]
+!
+% * [3, 0]                        -> [3, 4, 5, 6, r | 6, 0, 1, 2, 3, r | 6]
+                                     [r | 8, 7, 8, r | 8, 4, 5]
+```
+
+No declaration, so the frame is 10: voice 2 ends at 8 + 2. Each voice is played 3 steps higher, then as written. Voice 2 enters at 8 and again at 18. The output lasts 20.
+
+```text
+[0, 1, 2, 3]
+!8
+[4, 5]
+!
+_ * [3, 0]                        -> [3, 4, 5, 6, 0, 1, 2, 3]
+                                     [r | 8, 7, 8, 4, 5]
+```
+
+The same program with `_` has no `%`, so it runs as before 12.0. Nothing is padded.
+
+```text
+%.duration = 8
+[0, 1, 2, 3]
+!4
+[4, 5]
+% * [0 | -1]                      -> [r | 4, 3, 2, 1, 0] and [r | 2, 5, 4, r | 4]
+```
+
+`% * [0 | -1]` plays the whole frame backward. `% k [I | 4, V | 4]` puts one key path over all voices.
+
+#### Random choices in a frame op
+
+The right side of a frame op makes its random choices once, and every voice gets the same ones, as with a locked name. A `_` op chooses again for each voice.
+
+```text
+%.duration = 4
+[0, 1]
+!2
+[5]
+% * [{0 -> 9}]                    -> one step for both voices, as [5, 6, r | 2] and [r | 2, 10, r]
+```
+
+#### Random durations
+
+With no declared or host duration, the frame follows the longest voice. Curly choices can change voice lengths from run to run. Within one run the frame is the same for all voices, so `% * [3, 0]` lines up. Across runs it moves.
+
+The run gives a `frame-random` warning when three things hold. The frame is in use, its duration came from a voice, and the run had made an open or frozen choice by then. The warning reads: "The frame duration follows random choices, so it can change from run to run. Set %.duration to fix it." The warning can appear when no duration depends on a choice. Seeded and frozen-seeded choices do not count.
+
 ### Precedence summary
 
 From highest to lowest binding:
-1. Postfix operators: drop (`\`), subdivide (`/`), tie (`t`), repeat (`:`)
+1. Postfix operators: drop (`\`), subdivide (`/`), tie (`t`), repeat (`:`), fill (`: |`, `: %`)
 2. Binary operators: `.*`, `.^`, `.s`, `.d`, `.l`, `.t`, `.,`, `.~`, `s`, `d`, `l`, `f`, `p`, `*`, `^`, `.`, `~`, `k`, `@`, `>`, and the deprecated `.j`, `j`, `||` (all left-associative)
 3. Binary zip: `z` (a chain `A z B z C` is one zip)
 4. Concatenation: `,` (left-associative)
-5. Assignment: `=`, `?=`, `:=`
+5. Assignment: `=`, `?=`, `:=`, and the frame declaration `%.duration =`
 6. Section/voice separator: `!`, `!N` (top-level only)
 
 ### Identifiers
 
 - A name is either a single letter, or starts with a letter or `_` followed by one or more `(alnum | "_")` characters (`ident = (letter | "_") (alnum | "_")+ | letter`).
-- A bare `_` is **not** an identifier — it's reserved as the global placeholder.
+- A bare `_` is **not** an identifier. It is the voice placeholder.
+- `%` is not an identifier. It is the frame: an operand in a frame op, and `%.duration` in a read or the declaration.
+- `count`, `duration` and `length` after a dot are properties, not names. An assignment to one of them gives the `reserved-name` warning (since 12.0).
 - Referencing an unknown name is an error: "undeclared identifier: Name".
 - The letters `r` (rest) and `d f j k l m p s t z` (operators) can be assigned to, but a later use can be read as the rest or the operator. An assignment to one of them gives a warning (`warnings` on the result of `crux_interp`, or `golden.CruxWarnings(source)`). The program still runs.
 - An operator letter must not touch what follows it: `B l 3`, not `B l3` (since 9.0 for `j l f t m`, since 11.1 for `d`). `tools/migrate-glued-ops.js` adds the space to old programs.
@@ -523,6 +746,9 @@ From highest to lowest binding:
 - Range endpoints must be finite numbers.
 - Many operators require mots; attempting to use a non-mot where a mot is required is an error.
 - `!` or `!N` stands alone on its logical line. A statement or a second `!` on its line is a parse error with the line and column.
+- A fill time must be 0 or more. A pass of a fill that lasts 0 is an error when the time is more than 0. A fill makes at most 100000 pips.
+- The frame declaration takes a number above 0, once, above the first expression. A read of `%.duration` in a voice or a `_` op needs a declared or host duration. `%.count` is an error.
+- A frame op takes `%` as its leftmost operand and only the operators listed under *Frame ops*. `%` cannot be an operand in an assignment or share a statement with `_`. A `_` op cannot follow a frame op.
 - An at-index entry needs an operator (`@3 * -3`, not `@3 -3`). Its errors give the line and column, as parse errors do.
 
 ### Directives
@@ -589,6 +815,13 @@ A = [0, 1]\nA, [2]           -> [0, 1, 2]
 [0, 1, 2] > [1/2]            -> [r | /2, 0, 1, 2]
 [0, 1, 2] > [-1]             -> [1, 2]
 
+// Fill
+[0, 2, 4] : | 8              -> [0, 2, 4, 0, 2, 4, 0, 2]
+[0 -> 7] : | 3               -> [0, 1, 2]
+
+// Properties
+A = [0 | 2, 1]\n[A.count, A.duration]   -> [2, 3]
+
 // Durations
 [0, 1, 2] * [| 2]            -> [0 | 2, 1 | 2, 2 | 2]
 [0, 1, 2] * [| 1/2]          -> [0 | /2, 1 | /2, 2 | /2]
@@ -611,7 +844,7 @@ A                            -> two-voice canon, second voice enters at t=4
 
 ### Ohm-JS grammar (reference)
 
-This is the actual grammar implemented in `src/grammar.js`.
+This is the grammar in `src/grammar.js`, copied as it is.
 
 ```text
 Crux {
@@ -620,6 +853,9 @@ Crux {
     = nls? Section ProgRest* trailingSpace      -- withContent
     | nls? trailingSpace                         -- empty
 
+  // A "rest" of the program: a SectionSep followed by another Section.
+  // Modeled this way so the parse visitor can recover each section's
+  // entry offset from its preceding separator.
   ProgRest
     = SectionSep Section
 
@@ -633,8 +869,10 @@ Crux {
   SectionSep
     = (nls | hspace | comment)* "!" SectionOffset? (nls | hspace | comment)*
 
-  // Optional absolute-time offset on a section separator: !N introduces the
-  // next section as a parallel voice entering at time N. Bare ! is !0.
+  // Optional absolute-time offset on a section separator: !N introduces the next
+  // section as a parallel voice entering at time N (measured from t=0). Bare !
+  // is equivalent to !0. Fractional offsets allowed (e.g. !1/2). Negative
+  // offsets are not currently supported and are rejected at AST construction.
   SectionOffset
     = hspaces? number hspaces? "/" hspaces? number  -- frac
     | hspaces? number                               -- num
@@ -650,129 +888,144 @@ Crux {
   EvalAssignStmt
     = ident ":=" Expr
 
-  // Locked assignment - stores the expression AST for later substitution;
-  // every use in a run makes the same choices
+  // Locked assignment (=) - stores the expression AST for later substitution.
+  // Every use of the name in a run makes the same choices.
   MacroAssignStmt
     = ident "=" Expr
 
-  // Unlocked assignment - as =, but every use chooses again
+  // Unlocked assignment (?=) - as =, but every use chooses again.
   UnlockedAssignStmt
     = ident "?=" Expr
 
   ExprStmt
     = Expr
 
-  // The frame declaration (12.0). Any N but arithmetic on numbers parses as
-  // -- other, which gives an error.
+  // The frame declaration (12.0): %.duration = N, where N is a number, a
+  // fraction or arithmetic on numbers. Any other N parses as -- other, so
+  // that the parse action can give a plain error.
   FrameDeclStmt
     = "%" "." "duration" "=" ArithExpr &(nl | end)  -- num
     | "%" "." "duration" "=" Expr                    -- other
 
-  Expr
+Expr
     = FollowedByExpr
 
-  FollowedByExpr
+FollowedByExpr
     = FollowedByExpr "," ZipExpr   -- fby
     | ZipExpr
 
-  // Binary zip (lower precedence than the other binary operators, since 10.0)
-  ZipExpr
-    = ZipExpr zipOp MulExpr        -- zip        // z, lexical: "zeta" is a name
+// Binary zip: below the other binary operators, above ",". So
+// A * 2 z B * 3 is (A * 2) z (B * 3), and A z B, C is (A z B), C.
+ZipExpr
+    = ZipExpr zipOp MulExpr   -- zip
     | MulExpr
 
-  // Binary operators (lower precedence than postfix operators)
-  MulExpr
-    = MulExpr ".*" PostfixExpr     -- dotStar
-    | MulExpr ".^" PostfixExpr     -- dotExpand
-    | MulExpr dotStepsOp PostfixExpr -- dotSteps   // .s
-    | MulExpr dotJamOp PostfixExpr    -- dotJam     // .j, deprecated in 11.1
-    | MulExpr dotDurOp PostfixExpr    -- dotDur     // .d
-    | MulExpr dotMirrorOp PostfixExpr -- dotMirror  // .m, removed in 7.0: parses only to give an error
-    | MulExpr dotLensOp PostfixExpr   -- dotLens    // .l
-    | MulExpr dotTieOp PostfixExpr    -- dotTie     // .t
-    | MulExpr ".," PostfixExpr     -- dotZip
-    | MulExpr stepsOp PostfixExpr  -- steps      // s
-    | MulExpr jamOp PostfixExpr    -- jam        // j, deprecated in 11.1
-    | MulExpr durOp PostfixExpr    -- dur        // d
-    | MulExpr mirrorOp PostfixExpr -- mirror     // m, removed in 7.0: parses only to give an error
-    | MulExpr lensOp PostfixExpr   -- lens       // l
-    | MulExpr foldOp PostfixExpr   -- fold       // f
-    | MulExpr pickOp PostfixExpr   -- pick       // p, lexical: "pip" is a name
-    | MulExpr "*" PostfixExpr      -- mul
-    | MulExpr "^" PostfixExpr      -- expand
-    | MulExpr "." PostfixExpr      -- dot
-    | MulExpr "~" PostfixExpr      -- rotate
-    | MulExpr ".~" PostfixExpr     -- dotRotate
-    | MulExpr kOp KeySpec          -- key
-    | MulExpr "@" PostfixExpr      -- atIndex
-    | MulExpr ">" PostfixExpr      -- displace
-    | MulExpr "||" PostfixExpr     -- motTimeScale  // deprecated in 11.1
+// Binary operators at lower precedence than postfix operators
+MulExpr
+    = MulExpr ".*" PostfixExpr -- dotStar
+    | MulExpr ".^" PostfixExpr -- dotExpand
+    | MulExpr dotStepsOp PostfixExpr -- dotSteps
+    | MulExpr ".->" PostfixExpr -- oldDotSteps
+    | MulExpr dotJamOp PostfixExpr -- dotJam      // deprecated in 11.1: write .d, or @i value
+    | MulExpr dotDurOp PostfixExpr -- dotDur
+    | MulExpr dotMirrorOp PostfixExpr  -- dotMirror   // removed in 7.0: parses only to give an error
+    | MulExpr dotLensOp PostfixExpr  -- dotLens
+    | MulExpr dotTieOp PostfixExpr  -- dotTie
+    | MulExpr ".," PostfixExpr  -- dotZip
+    | MulExpr stepsOp PostfixExpr  -- steps
+    | MulExpr "->" PostfixExpr  -- oldSteps
+
+    | MulExpr jamOp PostfixExpr   -- jam         // deprecated in 11.1: write d, or @i value
+    | MulExpr durOp PostfixExpr   -- dur
+    | MulExpr mirrorOp PostfixExpr   -- mirror      // removed in 7.0: parses only to give an error
+    | MulExpr lensOp PostfixExpr   -- lens
+    | MulExpr foldOp PostfixExpr   -- fold
+    | MulExpr pickOp PostfixExpr -- pick
+    | MulExpr "*" PostfixExpr  -- mul
+    | MulExpr "^" PostfixExpr  -- expand
+    | MulExpr "." PostfixExpr  -- dot
+    | MulExpr "~" PostfixExpr  -- rotate
+    | MulExpr ".~" PostfixExpr  -- dotRotate
+    | MulExpr kOp KeySpec       -- key
+    | MulExpr "@" PostfixExpr  -- atIndex
+    | MulExpr ">" PostfixExpr  -- displace
+    | MulExpr "||" PostfixExpr  -- motTimeScale  // deprecated in 11.1: write * [| k]
     | PostfixExpr
 
-  // Postfix operators (tighter than binary; apply to immediate left operand)
-  PostfixExpr
-    = PostfixExpr "/"                            -- subdivide
-    | PostfixExpr zipOp ~PriExpr                 -- zipColumns // removed in 10.0: parses only to give an error
-    | PostfixExpr tieOp                          -- tiePostfix // t
-    | PostfixExpr hspaces? ":" hspaces? "|" hspaces? (TimeScale | NumRef)  -- fill  // 12.0
+// Postfix operators (tie, repeat, fill, subdivide, zip, drop) at higher precedence than binary operators
+// Fill (12.0): X : | T repeats X until it lasts T, and cuts the last pass.
+// These apply to their immediate left operand.
+// zipColumns: postfix z, removed in 10.0. It parses only to give an error that
+// names the binary form; "A z B" is the binary zip in ZipExpr.
+PostfixExpr
+    = PostfixExpr "/"                          -- subdivide
+    | PostfixExpr zipOp ~PriExpr               -- zipColumns   // removed in 10.0: parses only to give an error
+    | PostfixExpr tieOp                        -- tiePostfix
+    | PostfixExpr hspaces? ":" hspaces? "|" hspaces? (TimeScale | NumRef)  -- fill
     | PostfixExpr hspaces? ":" hspaces? RandNum  -- repeatPostRand
     | PostfixExpr hspaces? ":" hspaces? NumRef   -- repeatPostName
     | PostfixExpr hspaces? ":" hspaces? number   -- repeatPost
-    | PostfixExpr hspaces? ":" hspaces? "%"      -- fillFrame  // 12.0: X : | %.duration
-    | PostfixExpr hspaces? "\\" hspaces? RandNum -- dropRand
-    | PostfixExpr hspaces? "\\" hspaces? number  -- drop
+    | PostfixExpr hspaces? ":" hspaces? "%"      -- fillFrame   // 12.0: X : | %.duration
+    | PostfixExpr hspaces? "\\" hspaces? RandNum  -- dropRand
+    | PostfixExpr hspaces? "\\" hspaces? number   -- drop
     | PriExpr
 
-  PriExpr
-    = globalPlaceholder            -- globalPlaceholder
-    | "%" ~("." memberProp)        -- frame   // 12.0: the placed voice, in a frame op
+PriExpr
+    = globalPlaceholder ~("." memberProp)  -- globalPlaceholder
+    | "%" ~("." memberProp)        -- frame   // 12.0: each placed voice, in a frame op
     | AtTarget                     -- atTarget
     | Pip                          -- pipAsMot
-    | ident                        -- ref
-    | "[[" NestedBody "]]"         -- nestedMot
-    | "[" AtIndexList "]"          -- atIndexMot
-    | "[" MotBody "]"              -- mot
-    | number                       -- numAsMot
-    | "(" Expr ")"                 -- parens
-    | Curly                        -- curlyAsExpr
+    | ident                          -- ref
+    | "[[" NestedBody "]]"       -- nestedMot
+    | "[" AtIndexList "]"  -- atIndexMot
+    | "[" MotBody "]"            -- mot
+    | number                        -- numAsMot
+    | "(" Expr ")"                  -- parens
+    | Curly                           -- curlyAsExpr
 
-  AtIndexList
+AtIndexList
     = NonemptyListOf<AtIndexEntry, atIndexSep>
 
-  atIndexSep = hspaces? "," hspaces?
+atIndexSep = hspaces? "," hspaces?
 
-  // An entry: the target, then binary operators, parsed as an ordinary
-  // MulExpr whose leftmost operand is the AtTarget; or the target and a value
-  // with no operator, which replaces it (11.1).
-  AtIndexEntry
-    = &"@" ZipExpr &(atIndexSep | "]")                    -- chain
-    | AtTarget hspaces? SingleValue &(atIndexSep | "]")    -- replace
+// One entry of X @ [...]: @index or @first..last, then one or more
+// operators with their arguments, read as an ordinary binary expression
+// whose leftmost operand is the target: @1 * -3, @1..3 m 2, @1 * [3] || 2.
+// The target may appear only there (checked in the parse action).
+// An entry with no operator replaces its target with the value (11.1):
+// @6 7, @0 2 | 2, @2 [5, 4], @1..3 [7 | 3], @4 [].
+AtIndexEntry
+    = &"@" ZipExpr &(atIndexSep | "]")          -- chain
+    | AtTarget hspaces? SingleValue &(atIndexSep | "]")  -- replace
 
-  AtTarget
+// The pips an entry works on: one index, or an inclusive range. A negative
+// index counts from the end of the mot.
+AtTarget
     = "@" index ".." index  -- range
     | "@" index             -- single
 
-  NestedBody
-    = ListOf<NestedElem, ",">      -- nestedAbsolute
+NestedBody
+    = ListOf<NestedElem, ",">       -- nestedAbsolute
 
-  NestedElem
-    = MotLiteral "/"               -- motSubdivide
-    | NestedMotLiteral "/"         -- nestedSubdivide
-    | SingleValue                  -- single
-    | MotLiteral                   -- mot
-    | NestedMotLiteral             -- nested
+NestedElem
+    = MotLiteral "/"                 -- motSubdivide
+    | NestedMotLiteral "/"           -- nestedSubdivide
+    | SingleValue                    -- single
+    | MotLiteral                     -- mot
+    | NestedMotLiteral               -- nested
 
-  MotLiteral = "[" MotBody "]"
-  NestedMotLiteral = "[[" NestedBody "]]"
-  // Abbreviated nested mot that closes with a single ']' so it can be followed by more values inside the same mot
-  NestedMotAbbrev = "[[" MotBody "]"
+MotLiteral = "[" MotBody "]"
+NestedMotLiteral = "[[" NestedBody "]]"
 
-  MotBody
-    = ListOf<Entry, ",">           -- absolute
+// Abbreviated nested mot that closes with a single ']' so it can be followed by more values inside the same mot
+NestedMotAbbrev = "[[" MotBody "]"
+
+MotBody
+    = ListOf<Entry, ",">            -- absolute
 
   Entry
     = Value hspaces? ":" hspaces? RandNum  -- repeatPip
-    | Value                                -- plain
+    | Value                                 -- plain
 
   Value
     = SingleValue
@@ -790,9 +1043,9 @@ Crux {
     | Range
     | Curly
     | CurlyPip
-    | ident hspaces? "*" hspaces? MotLiteral        -- inlineMulRefMot
-    | "(" Expr ")"                                  -- exprInMot
-    | ident                                         -- refInMot
+    | ident hspaces? "*" hspaces? MotLiteral      -- inlineMulRefMot
+    | "(" Expr ")"                                -- exprInMot
+    | ident                                   -- refInMot
 
   // Values that can appear on the right side of a diad &
   DiadValue
@@ -800,27 +1053,52 @@ Crux {
     | Range
     | Curly
     | CurlyPip
-    | ident                                         -- refInDiad
-    | "(" Expr ")"                                  -- exprInDiad
+    | ident                                   -- refInDiad
+    | "(" Expr ")"                            -- exprInDiad
 
   Range
-    = RandNum "->" RandNum         -- inclusive
+    = RandNum "->" RandNum      -- inclusive
 
-  // Arithmetic with names, inside a mot only: [P - 1 | 2, P * 2], [P -> P - 1]
+  // ---- Arithmetic with names, inside a mot only ----
+  // Inside [ ... ] a value may be arithmetic on numbers and on names bound
+  // to a single number, with no parentheses needed:
+  //   [P - 1 | 2, P * 2]   [P -> P - 1]   [2 * (P + 1)]
+  // Outside a mot, * and -> stay mot operators (T * 2 is fan-add, T -> 2
+  // is steps), so none of these rules are reachable from PriExpr.
+  //
+  // P * 2 can also be read as a mot expression. stepOrExpr keeps both
+  // readings: arithmetic when every name is a single number, the mot
+  // expression when a name holds a longer mot, so [(b1 * -2)] still works.
   MotNum
-    = RefRange hspaces? "|" hspaces? TimeScale             -- rangeWithTimeMulPipeImplicit
-    | RefRange hspaces? "|" hspaces? "/" hspaces? RandNum  -- rangeWithTimeDivPipe
-    | RefRange &valueEnd                                   -- rangeNoTimeScale
+    = MotRange hspaces? "|" hspaces? TimeScale             -- rangeWithTimeMulPipeImplicit
+    | MotRange hspaces? "|" hspaces? "/" hspaces? RandNum  -- rangeWithTimeDivPipe
+    | MotRange &valueEnd                                   -- rangeNoTimeScale
     | &(MulExpr valueEnd) RefStep &valueEnd                -- stepOrExpr
     | RefStep hspaces? "|" hspaces? TimeScale              -- withTimeMulPipeImplicit
     | RefStep hspaces? "|" hspaces? "*" hspaces? RandNum   -- withTimeMulPipe
     | RefStep hspaces? "|" hspaces? "/" hspaces? RandNum   -- withTimeDivPipe
     | RefStep &valueEnd                                    -- step
 
-  RefStep = ~(ident valueEnd) RefArithExpr
-  RefRange = RefRangeEnd "->" RefRangeEnd
-  RefRangeEnd = RefArithExpr | RandNum
-  NumRef = ident
+  // A lone name is left to refInMot, so [a] still splices the mot a.
+  RefStep
+    = ~(ident valueEnd) RefArithExpr
+
+  RefRange
+    = RefRangeEnd "->" RefRangeEnd
+
+  // A range inside a mot may chain through more points: [0 -> 2 -> 0]
+  // is [0, 1, 2, 1, 0]. Each point is a target, not a distance. Curly
+  // braces keep the two-point RefRange, and outside a mot -> is steps.
+  MotRange
+    = RefRangeEnd ("->" RefRangeEnd)+
+
+  RefRangeEnd
+    = RefArithExpr
+    | RandNum
+
+  // Identifier used where a number is expected. Must evaluate to one pip.
+  NumRef
+    = ident
 
   RefArithExpr
     = RefArithExpr hspaces? "+" hspaces? RefArithMulExpr  -- add
@@ -838,25 +1116,23 @@ Crux {
     | NumRef
     | number
 
-  valueEnd = "," | "]" | "&" | ":"
-
-  Pip
+Pip
     = Range hspaces? "|" hspaces? TimeScale               -- rangeWithTimeMulPipeImplicit
     | Range hspaces? "|" hspaces? "/" hspaces? RandNum    -- rangeWithTimeDivPipe
-    | Range                                               -- rangeNoTimeScale
-    | StepValue hspaces? "|" hspaces? TimeScale           -- withTimeMulPipeImplicit
-    | StepValue hspaces? "|" hspaces? "*" hspaces? RandNum -- withTimeMulPipe
-    | StepValue hspaces? "|" hspaces? "/" hspaces? RandNum -- withTimeDivPipe
-    | StepValue hspaces? "|"                              -- withPipeNoTs
-    | "|" hspaces? TimeScale                              -- pipeOnlyTs
-    | "|" hspaces? "*" hspaces? RandNum                   -- pipeOnlyMul
-    | "|" hspaces? "/" hspaces? RandNum                   -- pipeOnlyDiv
+    | Range                                                -- rangeNoTimeScale
+    | StepValue hspaces? "|" hspaces? TimeScale              -- withTimeMulPipeImplicit
+    | StepValue hspaces? "|" hspaces? "*" hspaces? RandNum  -- withTimeMulPipe
+    | StepValue hspaces? "|" hspaces? "/" hspaces? RandNum  -- withTimeDivPipe
+    | StepValue hspaces? "|"                                  -- withPipeNoTs
+    | "|" hspaces? TimeScale                               -- pipeOnlyTs
+    | "|" hspaces? "*" hspaces? RandNum                    -- pipeOnlyMul
+    | "|" hspaces? "/" hspaces? RandNum                    -- pipeOnlyDiv
     | "|"                                                 -- pipeBare
-    | StepValue                                           -- noTimeScale
+    | StepValue                                            -- noTimeScale
     | Special hspaces? "|" hspaces? TimeScale             -- specialWithTimeMulPipeImplicit
-    | Special hspaces? "|" hspaces? "*" hspaces? RandNum  -- specialWithTimeMulPipe
-    | Special hspaces? "|" hspaces? "/" hspaces? RandNum  -- specialWithTimeDivPipe
-    | Special                                             -- special
+    | Special hspaces? "|" hspaces? "*" hspaces? RandNum -- specialWithTimeMulPipe
+    | Special hspaces? "|" hspaces? "/" hspaces? RandNum -- specialWithTimeDivPipe
+    | Special                                              -- special
     | Curly hspaces? "|" hspaces? TimeScale               -- curlyWithTimeMulPipeImplicit
     | Curly hspaces? "|" hspaces? "*" hspaces? RandNum    -- curlyWithTimeMulPipe
     | Curly hspaces? "|" hspaces? "/" hspaces? RandNum    -- curlyWithTimeDivPipe
@@ -875,7 +1151,8 @@ Crux {
     | MemberAccess
     | number
 
-  // Parenthesized arithmetic for use in numeric contexts (requires parens to avoid ambiguity)
+  // Parenthesized arithmetic expressions for use in numeric contexts
+  // Require parens to avoid ambiguity with other uses of operators
   ParenArithExpr
     = "(" hspaces? ArithExpr hspaces? ")"
 
@@ -894,29 +1171,37 @@ Crux {
     | MemberAccess
     | number
 
-  // Curly-of-pips: choose one full pip-like value
-  CurlyPip
+// Curly-of-pips: choose one full pip-like value (number/special/pipe forms/etc.)
+CurlyPip
     = "{" ListOf<Pip, ","> "}" seedSuffix?
   Curly
     = "{" CurlyBody "}" seedSuffix?
   CurlyBody
-    = ListOf<CurlyEntry, ",">      -- list
+    = ListOf<CurlyEntry, ",">              -- list
   CurlyEntry
-    = RefRange           -- range
+    = RefRange  -- range
     | number "/" number  -- frac
-    | number             -- num
-    | MemberAccess       -- member
-    | ident              -- ref
+    | number  -- num
+    | MemberAccess  -- member
+    | ident   -- ref
 
+  // _.count is the pip count of the voice a global op is working on, and
+  // _.duration its time.
   MemberAccess
     = ident "." memberProp  -- prop
-    | "_" "." memberProp    -- placeholder   // _.count, in a global op
-    | "%" "." memberProp    -- frame         // %.duration, the frame duration (12.0)
+    | "_" "." memberProp    -- placeholder
+    | "%" "." memberProp    -- frame   // 12.0: %.duration, the frame duration
 
   // Only known properties, so x . y stays a tile-add of two mots.
+  // count is pips and duration is time (12.0). length is the old name of
+  // count, deprecated in 12.0.
   memberProp = ("count" | "duration" | "length") ~(letter | digit | "_")
 
-  // Lexical: a seed name must touch its sigil
+  // What follows a curly. Lexical, so a seed name must touch its sigil:
+  // {0, 1}$ m [1] is a frozen curly, then the mirror operator.
+  //   $      frozen: chosen once per run
+  //   $name  frozen-seeded: chosen once, from the seed
+  //   ?name  seeded: chosen at each evaluation, a sequence set by the seed
   seedSuffix
     = "$" seedChar+  -- frozenSeeded
     | "$"            -- frozen
@@ -925,7 +1210,7 @@ Crux {
 
   TimeScale
     = RandNum "/" RandNum  -- frac
-    | RandNum              -- plain
+    | RandNum               -- plain
 
   Special
     = specialChar
@@ -937,7 +1222,11 @@ Crux {
 
   globalPlaceholder = "_" ~(alnum | "_")
 
-  // Key context: X k K (see the operator list above)
+  // Key context: X k K. K is c (chromatic), a path of Roman numerals in the
+  // figure's own frame and time, as in [I | 4, V | 2, r], or any mot of
+  // degrees, as in [0] or [0 | 4, 3 | 4]. A path holds only numerals and
+  // rests; anything else is read as a mot. Inside k [...] the numeral words
+  // I to VII and i to vii are keys, not names.
   KeySpec
     = keyChromatic                              -- chromatic
     | "[" NonemptyListOf<KeyPathEntry, ","> "]" -- path
@@ -951,38 +1240,51 @@ Crux {
     | specialChar hspaces? "|" hspaces? "/" hspaces? RandNum -- restDiv
     | specialChar                                           -- rest
 
-  // Operator letters are lexical: the letter must not touch a letter, digit
-  // or _ after it, so "key", "pip" and "jam" are names and lens 3 is "l 3",
-  // not "l3" (j, l, f, t and m since 9.0).
+  // The key context operator letter. Lexical, so "key" stays a name.
   kOp = "k" ~(alnum | "_")
-  zipOp = "z" ~(alnum | "_")
-  pickOp = "p" ~(alnum | "_")
-  stepsOp = "s" ~(alnum | "_")
-  dotStepsOp = ".s" ~(alnum | "_")
-  jamOp = "j" ~(alnum | "_")
-  durOp = "d" ~(alnum | "_")
-  lensOp = "l" ~(alnum | "_")
-  foldOp = "f" ~(alnum | "_")
-  tieOp = "t" ~(alnum | "_")
-  mirrorOp = "m" ~(alnum | "_")
-  dotJamOp = ".j" ~(alnum | "_")
-  dotDurOp = ".d" ~(alnum | "_")
-  dotLensOp = ".l" ~(alnum | "_")
-  dotTieOp = ".t" ~(alnum | "_")
-  dotMirrorOp = ".m" ~(alnum | "_")
   keyChromatic = "c" ~(alnum | "_")
   keyNumeral = ("b" | "#")? keyRoman ("+" | "-" | "~")? ~(alnum | "_")
   keyRoman = "vii" | "iii" | "ii" | "iv" | "vi" | "v" | "i"
            | "VII" | "III" | "II" | "IV" | "VI" | "V" | "I"
 
+  // The zip operator letter. Lexical, so "zeta" stays a name.
+  zipOp = "z" ~(alnum | "_")
+
+  // Pick: X p I takes the pips of X at the indices in I. Lexical, so
+  // "pluck", "pip" and "p2" stay names.
+  pickOp = "p" ~(alnum | "_")
+
+  // Steps: A s k plays A transposed by 0, 1, ... k. k is a distance, not a
+  // target. Before 6.0 this was ->, which inside a mot is a range to a
+  // target; -> between mots now gives an error that names s.
+  stepsOp = "s" ~(alnum | "_")
+  dotStepsOp = ".s" ~(alnum | "_")
+
+  // Jam, lens, fold, tie and the removed mirror. Lexical like the letters
+  // above (9.0): "jam", "lens" and "tie" stay names, and the letter must not
+  // touch what follows it, so lens 3 is written l 3, not l3.
+  jamOp = "j" ~(alnum | "_")
+  lensOp = "l" ~(alnum | "_")
+  foldOp = "f" ~(alnum | "_")
+  tieOp = "t" ~(alnum | "_")
+  mirrorOp = "m" ~(alnum | "_")
+  dotJamOp = ".j" ~(alnum | "_")
+  // Duration (11.1): X .d R sets the durations of X from the timeScales of R.
+  durOp = "d" ~(alnum | "_")
+  dotDurOp = ".d" ~(alnum | "_")
+  dotLensOp = ".l" ~(alnum | "_")
+  dotTieOp = ".t" ~(alnum | "_")
+  dotMirrorOp = ".m" ~(alnum | "_")
+
   ident = (letter | "_") (alnum | "_")+  -- withChars
-        | letter                          -- single
+        | letter                             -- single
+
 
   number
     = sign? digit+ ("." digit+)?
     | sign? digit* "." digit+
 
-  // Prevent a bare number from capturing the start of a range
+  // Prevent bare number from capturing the start of a range
   PlainNumber
     = number ~ (hspaces? "->")
 
@@ -990,6 +1292,9 @@ Crux {
 
   // Index for [@index op value] and [@first..last op value] (lexical rule - no space skipping)
   index = sign? digit+
+
+  // What may follow a value inside a mot
+  valueEnd = "," | "]" | "&" | ":"
 
   hspace = " " | "\t"
   hspaces = hspace+

@@ -2,12 +2,17 @@
 
 ### Program Structure
 - **Sections**: Use `!` to separate sections. Each section returns its final mot value. Program returns an array of all section results.
+- **The `!` line**: `!` or `!N` stands alone on its line. Only a comment can share it. A `;` ends a line, so `[0, 1]; !8; [4, 5]` is legal (12.0).
 - **Assignments**: Variables persist across sections within the same program.
+- **Voice placeholder**: `_` is each voice's content. A statement with `_` is a `_` op: it runs on every voice and adds no voice. It was called the global placeholder before 12.0.
+- **The frame**: `%.duration = N` declares the frame duration. `%` is each voice after it is placed in the frame. A statement with `%` as its leftmost operand is a frame op, such as `% * [3, 0]` (12.0). See "The frame" in `GRAMMAR.md`.
+- **Properties**: `A.count` is the number of pips in A, and `A.duration` its time. `_.count`, `_.duration` and `%.duration` read the voice and the frame. `.length` is the old name of `.count` and warns (12.0).
 - **Directives**: a line `// #name value` is a comment to Crux. Directives are a convention of the hosts (Golden, Wad), not part of the language, and they are still changing. The current forms and examples are in the disrupterbox repo, `modules/golden/crux_directives.js` and its tests. Ask Andy about anything not covered there.
 
 ### Operators (fan vs cog)
 - Concatenation: `,` — concatenate mots.
 - Repeat: `Expr : N` — repeat a mot N times, unpacks to a fan add followed by an identity mot of length N. N may be a name bound to a number (`X : n`)
+- Fill: `Expr : | T` (postfix) repeats a mot until it lasts exactly T, and shortens the pip that crosses the end. `X : %` fills to the frame duration (12.0).
 - Subdivide: `/` (postfix) — scale the mot to one unit of time: divide each pip's timeScale by the mot's total duration.
 - Drop: `Expr \ N` (postfix) — drop N pips from the end; a negative N drops from the start.
 - Zip: `A z B` — round-robin interleave; `A z B z C` is one three-way zip. `z` binds looser than the other binary operators: `A * 2 z B * 3` is `(A * 2) z (B * 3)`. Postfix `(A, B)z` was removed in 10.0.
@@ -48,6 +53,11 @@ Pips:
 |---|---|---|
 | Concatenate `,` | `[0, 1], [2]` | `[0, 1, 2]` |
 | Repeat `Expr : N` | `[1] : 3` | `[1, 1, 1]` |
+| Fill `Expr : \| T` | `[0, 2, 4] : \| 8` | `[0, 2, 4, 0, 2, 4, 0, 2]` |
+| Fill as a cut | `[0 \| 2, 1 \| 2] : \| 3` | `[0 \| 2, 1]` |
+| Fill the frame `: %` | `%.duration = 5` then `[0, 1] : %` | `[0, 1, 0, 1, 0]` |
+| Properties | `A = [0 \| 2, 1]` then `[A.count, A.duration]` | `[2, 3]` |
+| Frame op `%` | `[0, 1]`, `!`, `[5]`, `!`, `% * [0, 7]`, one per line | `[0, 1, 7, 8]` and `[5, r, 12, r]` |
 | Subdivide `/` | `[[0,1,2]]/` | `[0\|/3, 1\|/3, 2\|/3]` |
 | Subdivide `/` (unequal) | `[[0, 1\|2]]/` | `[0\|/3, 1\|0.666667]` |
 | Drop `\` | `[0,1,2,3,4] \ 1` | `[0, 1, 2, 3]` |

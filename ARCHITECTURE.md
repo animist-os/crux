@@ -43,7 +43,9 @@ The interpreter implementation.
 
 - `Prog`, `FollowedBy` (comma concatenation)
 - `EvalAssign` (`:=`), `MacroAssign` (`=`), `MacroBinding`
-- `Ref`, `GlobalPlaceholder`, `GlobalOpStmt`, `GlobalOpMarker`
+- `Ref`, `GlobalPlaceholder`, `GlobalOpStmt`, `GlobalOpMarker` (the voice placeholder `_` and its `_` ops)
+- `FrameDecl` (`%.duration = N`), `FramePlaceholder` (`%`), `FrameOpStmt`, `FrameOpMarker` (12.0)
+- `FillOp` (`X : | T` and `X : %`, 12.0)
 
 #### Core data classes
 
@@ -202,6 +204,8 @@ Other binary operators with their own semantics (not fan/cog):
 
 Parallel voices use the section-level `!N` syntax rather than a binary
 operator; each `!`-separated section becomes one voice in the arrangement.
+Since 12.0 the voices can share a frame: `Prog.interp` places them in it and
+then runs the frame ops. The order of a run is in `GRAMMAR.md`, "The frame".
 
 ## Design Patterns
 

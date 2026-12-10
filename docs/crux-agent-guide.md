@@ -10,7 +10,9 @@ self-contained: copy it into any project that uses Crux.
 - Part 5 is how to work: transcribing, reducing, verifying, scoring.
 
 Full grammar: `GRAMMAR.md` in the Crux repo (github.com/animist-os/crux).
-Every example below was run through the interpreter on 2026-11-16.
+Every example below was run through the interpreter on 2026-11-16. The
+examples for Crux 12.0 (fill, the frame, `.count` and `.duration`) were run on
+2026-12-10.
 
 ## 1. The language
 
@@ -24,6 +26,8 @@ Every example below was run through the interpreter on 2026-11-16.
 | **program** | Definitions plus one or more sections. Its value is one mot per section. |
 | **fan** | An operator that applies the left mot once per right value and concatenates. Lengths multiply. |
 | **cog** | An operator that pairs positions. The right side cycles. The length stays that of the left side. |
+| **frame** | The one span of time that all voices share (12.0). `%.duration` is its length. `%` stands for each voice in it. |
+| **voice placeholder** | `_`: each voice's content, in a `_` op. Before 12.0 it was called the global placeholder. |
 
 A step is a relative pitch position, usually a scale degree. Crux does not know
 what key or scale it is in. A timeScale is relative too: 1 is whatever unit
@@ -37,6 +41,9 @@ the host sets.
 - **`;` also ends a statement, even inside a `//` comment.** `[0, 1] // a; [9]`
   evaluates to `[9]`. Never put `;` in a comment.
 - **Comments** start with `//` and run to the end of the line (or to a `;`).
+- **`!` or `!N` stands alone on its line** (12.0). Only a comment can share
+  the line: `!8 // enters late`. `[0, 1] ! [2]` and `!8 [4, 5]` are parse
+  errors. A `;` ends a line, so `[0, 1]; !8; [4, 5]` is legal.
 - **Concatenation needs a comma.** `[0, 1], [2]`. Two mots side by side with a
   space is a syntax error.
 - **`[1/4]` is a step of one quarter, not a duration.** A duration needs a
@@ -47,8 +54,9 @@ the host sets.
   `_`. A bare `_` is reserved. An unknown name is an error. The letters
   `d f j k l m p s t z` are also operators (`m` only to give its removal error)
   and `r` is the rest, so prefer upper-case or longer names. Assigning to one
-  of these letters gives a warning. An operator letter must not touch what
-  follows it: `B l 3`, not `B l3`.
+  of these letters gives a warning. So does an assignment to `count`,
+  `duration` or `length`, the property names. An operator letter must not
+  touch what follows it: `B l 3`, not `B l3`.
 - **Parenthesise operator expressions inside a concatenation**:
   `A, (B * [2]), C`.
 
@@ -88,17 +96,59 @@ A                      voice 2  -> [r | 2, 0, 2]
 - A name used in its own definition means its earlier value:
   `A = [0, 1]` then `A = A * [1, 0]` gives `[1, 2, 0, 1]`.
 - Definitions are shared by all sections.
-- `_` means "each voice's output". A statement that contains `_` is applied to
-  every voice after evaluation and adds no voice: `_ . [10]` transposes all
-  voices by 10. Write `_ t`, not `_t`.
-- A global op runs once per voice, with `_` bound to that voice. `_.count`
+- `_`, the voice placeholder, means "each voice's content". A statement that
+  contains `_` is a `_` op. It runs on every voice after evaluation and adds
+  no voice: `_ . [10]` transposes all voices by 10. Write `_ t`, not `_t`.
+  Before 12.0 these were the "global placeholder" and the "global op". They
+  were never global: a `_` op works on each voice alone.
+- A `_` op runs once per voice, with `_` bound to that voice. `_.count`
   is that voice's pip count and `_.duration` its time. An assignment that uses
   `_` (or a name defined with `_`) is deferred: it adds no voice and is worked
-  out per voice when a global op uses it: `starts = [0 -> _.count - 3]`, then
-  `_ p starts`. `.length` is the old name of `.count` and warns.
+  out per voice when a `_` op uses it: `starts = [0 -> _.count - 3]`, then
+  `_ p starts`.
 - A voice is the value of its last line, and an assignment counts. Put
   definitions above a voice's expression, not after it (warning
   `assignment-after-output`).
+
+The frame (12.0). `%` is the frame: each voice after it is placed in one
+span of time that all voices share. Full rules: "The frame" in `GRAMMAR.md`.
+
+```
+%.duration = 16        declare the frame duration, above the first expression
+[0, 2, 4] : %          fill to the frame: [0, 2, 4] five times, then 0
+!8
+[7, 6]                 voice 2: [r | 8, 7, 6, r | 6], placed in the frame
+```
+
+- `%.duration = N` declares the frame duration. N is a number, a fraction or
+  arithmetic on numbers, above 0. One per program, above the first expression.
+- With no declaration the frame duration is the host's (1.7), else the end
+  of the longest voice after the `_` ops, offset included.
+- `%.duration` reads it. A read in a voice or a `_` op needs a declared or
+  host duration. Without one it is an error. So is `%.count`.
+- The frame is in use when the program declares it or has a frame op. Then
+  every voice is placed: its offset becomes a leading rest, a short voice gets
+  a rest at its end, and a long voice is cut, with a `voice-cut` warning.
+- A frame op is a statement with `%` as its leftmost operand: `% * [3, 0]`.
+  It runs on each placed voice after placement, in the order written. Only
+  `*`, `^`, `s`, `f`, `>`, `k`, `,` and the postfix `:`, `: |`, `: %`, `/` and `t`
+  can work on `%`, so that the voices keep one length. The right side makes
+  its random choices once for all voices.
+- `_` and `%` do not share a statement. Every `_` op is written above the
+  frame ops. `%` is not an operand in an assignment.
+
+```
+[0, 1, 2, 3]
+!8
+[4, 5]
+!
+% * [3, 0]             frame 10 from voice 2. Voice 2 enters at 8 and at 18
+                       -> [3, 4, 5, 6, r | 6, 0, 1, 2, 3, r | 6] and
+                          [r | 8, 7, 8, r | 8, 4, 5], 20 long
+```
+
+The same program with `_ * [3, 0]` in the last line has no `%`. It runs as
+before 12.0: `[3, 4, 5, 6, 0, 1, 2, 3]` and `[r | 8, 7, 8, 4, 5]`, not padded.
 
 ### 1.5 Operators
 
@@ -110,6 +160,9 @@ then `,`, then assignment. When in doubt, add parentheses.
 | `,` concatenate | `[0, 1], [2 \| 1/2, r]` | `[0, 1, 2 \| 1/2, r]` |
 | `: N` repeat | `[0, 1, 2] : 2` | `[0, 1, 2, 0, 1, 2]` |
 | `: name` repeat | `n = 2` then `[0, 1] : n` | `[0, 1, 0, 1]` |
+| `: \| T` fill a time | `[0, 2, 4] : \| 8` | `[0, 2, 4, 0, 2, 4, 0, 2]` |
+| `: \| T` cut at a time | `[0 \| 2, 1 \| 2] : \| 3` | `[0 \| 2, 1]` |
+| `: %` fill the frame | `%.duration = 5` then `[0, 1] : %` | `[0, 1, 0, 1, 0]` |
 | `*` fan add (transpose) | `[0, 1, 2] * [0, 3]` | `[0, 1, 2, 3, 4, 5]` |
 | `*` with negative timeScale (reverse) | `[0, 1, 2] * [0 \| -1]` | `[2, 1, 0]` |
 | `*` with a timeScale (stretch) | `[0, 1, 2] * [0 \| 2]` | `[0 \| 2, 1 \| 2, 2 \| 2]` |
@@ -142,6 +195,19 @@ Also available, see `GRAMMAR.md`: `.^`, `.,`, `.l`, `.t`, `.s`,
 so `A * 2 z B * 3` needs no parentheses. Postfix `(A, B)z` was removed in 10.0).
 
 Facts worth remembering:
+
+- Fill (12.0): `X : | T` repeats X until the result lasts exactly T, and
+  shortens the pip that crosses the end. `X : 3` is a count, `X : | 3` a
+  time. T is a number, a fraction, a property read, arithmetic in
+  parentheses, a curly or a name. X is evaluated once for each pass, so a
+  curly chooses again in each pass. `X : A.duration`, with no pipe, is a
+  count and gives a `count-from-duration` warning.
+- Properties (12.0): `A.count` is the number of pips in A, and `A.duration`
+  its time, the sum of the absolute values of its timeScales.
+  `[A.count, A.duration]` with `A = [0 | 2, 1 | -3]` gives `[2, 5]`. They
+  stand wherever a number can. `X.count` and `X.duration` are always property
+  reads. `.length` is the old name of `.count`: it still runs, with a
+  `deprecated-property` warning. `tools/migrate-length.js` rewrites it.
 
 - With `*` and `.`, steps add and timeScales multiply. `A * [3]` is "A a
   fourth higher" in a seven-note scale. `A * [0, -1, -2]` is a falling sequence.
@@ -215,7 +281,7 @@ at 0. Each later section starts at its `!`, so a comment line after a `!` is
 in the next section and one before it is in the section it follows. A `!` in
 a comment starts no section. Lines are 1-based. `voice` is the 1-based index
 of the section in `sections`, or null for a section that plays nothing (for
-example one of global ops only). `golden.CruxSectionRanges(source)` gives the
+example one of `_` ops or frame ops only). `golden.CruxSectionRanges(source)` gives the
 same ranges without a run. These are new in 11.0.0.
 
 In ES modules: `import './src/index.js'` then `globalThis.golden.crux_interp`.
@@ -231,6 +297,46 @@ const result = golden.crux_interp('A * [0, 7]', env); // A resolves from env
 returns the environment. `crux_interp(source, seedEnv)` copies `seedEnv`, so
 the program's own assignments win and the caller's map is not changed. With no
 `seedEnv`, `crux_interp` behaves as before. Lup's global Crux panel uses this.
+
+The frame duration (12.0). A host can pass a frame duration in Crux units as
+a third argument:
+
+```js
+const result = golden.crux_interp(source, env, { frameDuration: 16 });
+```
+
+- The second argument stays the bindings map. Pass `undefined` when there are
+  no bindings.
+- A program's own `%.duration = N` wins over the option.
+- A value that is not a finite number above 0 throws.
+- A program with no `%` in its text returns the same voices and the same
+  `duration` whatever the host passes.
+- `result.frame` is `{ duration, source, used }`. `source` is `declared`,
+  `host`, `voice N` or `none`. `used` says whether the voices were placed in
+  the frame.
+- `result.duration` is the end of the longest voice. With the frame in use it
+  is measured as time, the absolute values of the timeScales.
+- `crux_trace(source, options)`, `crux_fold(source, options)`,
+  `crux_program_metrics(source, options)` and
+  `crux_program_tiers(source, options)` take `frameDuration` in their options
+  and pass it on.
+- Golden does not pass its loop as the frame duration yet. That is a later
+  change in the disrupterbox repo. Wad and Lup pass nothing.
+
+Warnings. `result.warnings` (and `golden.CruxWarnings(source)` for the parse
+warnings alone) is a list of `{ kind, name, message, position, line, column }`.
+A warning never stops a run. The kinds:
+
+| Kind | When |
+|---|---|
+| `reserved-name` | an assignment to an operator letter, `r`, `count`, `duration` or `length` |
+| `assignment-after-output` | a definition after a voice's expression replaces it |
+| `deprecated-operator` | `j`, `.j` or `\|\|` (11.1) |
+| `fan-duration` | `d` with more than one pip on the right (11.1) |
+| `deprecated-property` | `.length` (12.0). Write `.count` |
+| `count-from-duration` | `X : A.duration`, a count read from a time (12.0). Write `X : \| A.duration` or `X : %` |
+| `voice-cut` | placement cut a voice at the frame duration, or a voice entered at or after it (12.0). It also has `voice` and `lost` |
+| `frame-random` | the frame duration came from a voice after random choices (12.0). Set `%.duration` |
 
 A run is one call of `crux_interp`. A curly `{...}` can be evaluated many
 times in a run: inside a repeat, or through a name used more than once. The
@@ -281,7 +387,7 @@ frozen choices with no `CRUX_SEED` as unseeded.
 
 ### 1.8 Trace and fold
 
-`golden.crux_trace(source)` returns the `crux_interp` result, with two more
+`golden.crux_trace(source, options)` returns the `crux_interp` result, with two more
 fields (`trace: true`, `unseededRandom`) and an `origin` on each pip.
 `crux_interp` itself is not changed. The code is in `src/fold/trace.js`.
 
@@ -322,8 +428,12 @@ a new pip from nothing the trace can follow.
   side (`@1 ..., @2 ...`) are one run over two operand pips: no `from`.
   The operators inside an `@` entry (`@1..3 ^ -1`) add no frames of their own:
   each pip of the entry has the one `@` frame, as if the `@` had made it.
-- A `_` global statement adds an `op: '_'` frame, with the frames of its
-  operators outside it.
+- A `_` op adds an `op: '_'` frame, with the frames of its operators outside
+  it. A frame op adds an `op: '%'` frame in the same way (12.0).
+- A fill (12.0) adds `:` frames, with the pass as `copy`. The pip that the
+  fill cut has `cut: true`, and `arg.ts` is its new time over its old time.
+  A pip that placement cut has an `op: 'place'` frame with `cut: true`. The
+  rests that an offset or placement adds have no origin.
 
 `golden.crux_fold(source)` (or `golden.crux_fold_model(trace)`, from
 `src/fold/model.js`) turns a trace into plain data for a viewer. It throws if

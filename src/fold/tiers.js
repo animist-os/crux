@@ -37,6 +37,11 @@
 import '../index.js';
 import './trace.js';
 
+// The run option of crux_interp (12.0), from the options of a fold entry point.
+function frameOption(options) {
+  return options && options.frameDuration != null ? { frameDuration: options.frameDuration } : undefined;
+}
+
 const DEF_LINE = /^([A-Za-z_][A-Za-z0-9_]*)\s*:?=\s*(.*?)\s*(\/\/\s*(.*))?$/;
 
 export function readCore(text, names) {
@@ -109,7 +114,7 @@ export function tiers(notes, core) {
 export function programTiers(source, options = {}) {
   const text = options.core;
   if (!text || !String(text).trim()) return null;
-  const trace = golden.crux_trace(source);
+  const trace = golden.crux_trace(source, frameOption(options));
   const core = readCore(text, defLines(source).map(d => d.name));
   if (!core || !core.names.length) return null;
   const notes = tierNotes(trace, source);

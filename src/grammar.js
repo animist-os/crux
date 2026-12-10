@@ -32,7 +32,8 @@ export const g = ohm.grammar(String.raw`
       | hspaces? number                               -- num
 
     Stmt
-      = EvalAssignStmt
+      = FrameDeclStmt
+      | EvalAssignStmt
       | UnlockedAssignStmt
       | MacroAssignStmt
       | ExprStmt
@@ -52,6 +53,13 @@ export const g = ohm.grammar(String.raw`
 
     ExprStmt
       = Expr
+
+    // The frame declaration (12.0): %.duration = N, where N is a number, a
+    // fraction or arithmetic on numbers. Any other N parses as -- other, so
+    // that the parse action can give a plain error.
+    FrameDeclStmt
+      = "%" "." "duration" "=" ArithExpr &(nl | end)  -- num
+      | "%" "." "duration" "=" Expr                    -- other
 
   Expr
       = FollowedByExpr
@@ -111,6 +119,7 @@ export const g = ohm.grammar(String.raw`
       | PostfixExpr hspaces? ":" hspaces? RandNum  -- repeatPostRand
       | PostfixExpr hspaces? ":" hspaces? NumRef   -- repeatPostName
       | PostfixExpr hspaces? ":" hspaces? number   -- repeatPost
+      | PostfixExpr hspaces? ":" hspaces? "%"      -- fillFrame   // 12.0: X : | %.duration
       | PostfixExpr hspaces? "\\" hspaces? RandNum  -- dropRand
       | PostfixExpr hspaces? "\\" hspaces? number   -- drop
       | PriExpr
@@ -334,6 +343,7 @@ export const g = ohm.grammar(String.raw`
     MemberAccess
       = ident "." memberProp  -- prop
       | "_" "." memberProp    -- placeholder
+      | "%" "." memberProp    -- frame   // 12.0: %.duration, the frame duration
 
     // Only known properties, so x . y stays a tile-add of two mots.
     // count is pips and duration is time (12.0). length is the old name of

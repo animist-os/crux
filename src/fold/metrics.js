@@ -47,6 +47,11 @@ import '../index.js';
 import './trace.js';
 import './tiers.js';
 
+// The run option of crux_interp (12.0), from the options of a fold entry point.
+function frameOption(options) {
+  return options && options.frameDuration != null ? { frameDuration: options.frameDuration } : undefined;
+}
+
 const DEF_LINE = /^([A-Za-z_][A-Za-z0-9_]*)\s*:?=\s*(.*?)\s*(\/\/\s*(.*))?$/;
 const STRUCT_OPS = new Set(['^', '~', '\\', 'z', '.,', '>>', 'f', 's', 'l', '/']);
 const INLINE_SHAPE_OPS = new Set(['^', '~', '\\', 'z', '.,', '>>', 'f', 's', 'l', '/', '.', '@']);
@@ -74,11 +79,11 @@ function parseDefLines(source) {
   return { defs, lines };
 }
 
-function evaluateDefs(source) {
+function evaluateDefs(source, run) {
   const { defs, lines } = parseDefLines(source);
   if (!defs.length) return defs;
   try {
-    const r = golden.crux_interp(lines.join('\n') + '\n' + defs.map(d => d.name).join('\n!\n'));
+    const r = golden.crux_interp(lines.join('\n') + '\n' + defs.map(d => d.name).join('\n!\n'), undefined, run);
     if (r.sections.length === defs.length) {
       defs.forEach((d, k) => {
         d.value = r.sections[k].values.map(p => ({ s: p.tag === 'r' || p.tag === 'x' ? null : p.step, d: p.timeScale }));
@@ -88,7 +93,7 @@ function evaluateDefs(source) {
   } catch (e) { /* fall back to per-definition evaluation */ }
   for (let k = 0; k < defs.length; k++) {
     try {
-      const r = golden.crux_interp(lines.slice(0, k + 1).join('\n') + '\n' + defs[k].name);
+      const r = golden.crux_interp(lines.slice(0, k + 1).join('\n') + '\n' + defs[k].name, undefined, run);
       defs[k].value = r.sections[0].values.map(p => ({ s: p.tag === 'r' || p.tag === 'x' ? null : p.step, d: p.timeScale }));
     } catch (e) {
       defs[k].value = [];
@@ -117,7 +122,7 @@ function buildDefInfo(rawDefs) {
 }
 
 export function reductionMetrics(trace, source, options = {}) {
-  const rawDefs = Array.isArray(options.defs) ? options.defs : evaluateDefs(source);
+  const rawDefs = Array.isArray(options.defs) ? options.defs : evaluateDefs(source, frameOption(options));
   const defMap = buildDefInfo(rawDefs);
 
   let core = options.core ?? null;
@@ -477,7 +482,7 @@ export function reductionMetrics(trace, source, options = {}) {
 }
 
 export function programMetrics(source, options = {}) {
-  const trace = golden.crux_trace(source);
+  const trace = golden.crux_trace(source, frameOption(options));
   return reductionMetrics(trace, source, options);
 }
 

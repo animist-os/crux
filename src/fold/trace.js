@@ -347,13 +347,14 @@ function install() {
   return () => { for (const [obj, key, fn] of saved.reverse()) obj[key] = fn; };
 }
 
-golden.crux_trace = function (source) {
+// options (12.0): { frameDuration }, passed on to crux_interp.
+golden.crux_trace = function (source, options) {
   if (T) throw new Error('crux_trace is not re-entrant');
   T = { use: 0, app: 0, cap: null, unseededRandom: false,
     positionMap: golden._cruxInternals.preprocessSource(source).positionMap };
   const uninstall = install();
   try {
-    const result = golden.crux_interp(source);
+    const result = golden.crux_interp(source, undefined, options);
     return { ...result, trace: true, unseededRandom: T.unseededRandom, source };
   } finally {
     uninstall();

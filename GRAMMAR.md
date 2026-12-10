@@ -15,6 +15,8 @@ Cog (elementwise): Pair positions; RHS cycles as needed to cover LHS.  Length wi
 - **The `!` line**: `!` or `!N` stands alone on its line. Only a comment can share the line (`!8 // enters late`). A statement before or after it on the same line (`[0, 1] ! [2]`, `!8 [4, 5]`), or a second `!` (`[1]!!4`), is a parse error (since 12.0). A line is a logical line: `;` ends a line as a newline does, so `[0, 1]; !8; [4, 5]` is legal.
 - **`!` before the first voice**: a `!` or `!N` above the first statement gives the first voice its offset. `!4` then `[0, 1]` gives `[r | 4, 0, 1]`. The empty section before the `!` plays nothing.
 - **Statement**: either an assignment or an expression.
+- **Frame declaration**: `%.duration = N` sets the frame duration, in Crux units (since 12.0). N is a number, a fraction or arithmetic on numbers (`%.duration = 16 * 4`), above 0. It takes no names, curlies or property reads. One per program, above the first expression; definitions can come before it. It adds nothing to its voice.
+- **Frame duration**: the declared one, else one the host passes (`crux_interp(source, bindings, { frameDuration })`), else the end of the longest voice after the `_` ops, offset included. `%.duration` reads it. A read in a voice or a `_` op needs a declared or host duration: without one it is an error. `%.count` is an error. `X : %` is `X : | %.duration`. The run result has `frame: { duration, source, used }`, with `source` one of `declared`, `host`, `voice N` or `none`.
 - **Locked Assignment**: `Name = Expr` — stores the expression AST for later substitution (macro-like behavior). When referenced, the original expression structure is preserved and evaluated in place. Every use of the name in a run makes the same random choices: the first use records them in order and later uses replay them. A choice is recorded by the innermost locked name being evaluated.
 - **Redefining a name**: other names in a definition are looked up when it is used, so `B = A * [2]` follows a later `A = ...`. A name used in its own definition is different: it means the value the name had before. `A = [0, 1]` then `A = A * [1, 0]` gives `[1, 2, 0, 1]`. This also holds through other names: with `C = A * [2]`, `A = C, [9]` uses the earlier `A` in `C`. A name used in its own first definition is undeclared.
 - **Unlocked Assignment**: `Name ?= Expr` — as `=`, but every use makes its random choices again, each curly by its flavor. This was the meaning of `=` before 3.0.0.
@@ -636,7 +638,8 @@ Crux {
     | hspaces? number                               -- num
 
   Stmt
-    = EvalAssignStmt
+    = FrameDeclStmt
+    | EvalAssignStmt
     | UnlockedAssignStmt
     | MacroAssignStmt
     | ExprStmt
@@ -656,6 +659,12 @@ Crux {
 
   ExprStmt
     = Expr
+
+  // The frame declaration (12.0). Any N but arithmetic on numbers parses as
+  // -- other, which gives an error.
+  FrameDeclStmt
+    = "%" "." "duration" "=" ArithExpr &(nl | end)  -- num
+    | "%" "." "duration" "=" Expr                    -- other
 
   Expr
     = FollowedByExpr
@@ -707,6 +716,7 @@ Crux {
     | PostfixExpr hspaces? ":" hspaces? RandNum  -- repeatPostRand
     | PostfixExpr hspaces? ":" hspaces? NumRef   -- repeatPostName
     | PostfixExpr hspaces? ":" hspaces? number   -- repeatPost
+    | PostfixExpr hspaces? ":" hspaces? "%"      -- fillFrame  // 12.0: X : | %.duration
     | PostfixExpr hspaces? "\\" hspaces? RandNum -- dropRand
     | PostfixExpr hspaces? "\\" hspaces? number  -- drop
     | PriExpr
@@ -898,6 +908,7 @@ Crux {
   MemberAccess
     = ident "." memberProp  -- prop
     | "_" "." memberProp    -- placeholder   // _.count, in a global op
+    | "%" "." memberProp    -- frame         // %.duration, the frame duration (12.0)
 
   // Only known properties, so x . y stays a tile-add of two mots.
   memberProp = ("count" | "duration" | "length") ~(letter | digit | "_")

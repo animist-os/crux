@@ -60,6 +60,24 @@ step of that plan.
   The pip that the cut shortened has `cut: true`, and `arg.ts` is its new
   time over its old time. The fold model keeps that time. The cost model
   counts `: |` as one operator, so a fill costs what a repeat costs.
+- The frame: `%.duration = N` declares the frame duration. N is a number,
+  a fraction or arithmetic on numbers, above 0. It stands above the first
+  expression, once. It is not a statement of a voice. A name, a curly, a
+  property read or a mot in N is an error.
+- `crux_interp(source, bindings, { frameDuration })`: a host passes a frame
+  duration in Crux units. The declaration wins. A value that is not a finite
+  number above 0 is an error. `crux_trace`, `crux_fold`,
+  `crux_program_metrics` and `crux_program_tiers` take the same option and
+  pass it on.
+- The frame duration is the declared one, else the host one, else the end
+  of the longest voice after the `_` ops, offset included. `%.duration`
+  reads it. A read in a voice or a `_` op with no declared or host duration
+  is an error that names the declaration. `%.count` is an error.
+- `X : %` fills X to the frame duration. A count that reads `%.duration`
+  warns (`count-from-duration`) and names `: %`.
+- The run result has `frame: { duration, source, used }`. `source` is
+  `declared`, `host`, `voice N` or `none`. `used` is true when the program
+  declares the frame.
 
 ## 11.1.0 (2026-12-09)
 

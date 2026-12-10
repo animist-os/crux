@@ -1087,6 +1087,11 @@ function touch(n, rec) {
 }
 
 golden.crux_fold_model = foldModel;
+
+// The run option of crux_interp (12.0), from the options of a fold entry point.
+function frameOption(options) {
+  return options && options.frameDuration != null ? { frameDuration: options.frameDuration } : undefined;
+}
 golden.crux_fold = function (source, options) {
-  return foldModel(golden.crux_trace(source), options);
+  return foldModel(golden.crux_trace(source, frameOption(options)), options);
 };

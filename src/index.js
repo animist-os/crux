@@ -61,6 +61,16 @@ function noteRunWarning(w) {
 // The env key a global op binds to the voice it is working on (_).
 const GLOBAL_PLACEHOLDER_KEY = '__globalPlaceholder__';
 
+// The env key that holds the frame duration once Crux knows it (12.0): from
+// the start of a run when it is declared or the host passes it.
+const FRAME_KEY = '__frameDuration__';
+
+// The frame declaration of the parse in progress, and whether an expression
+// statement came before the statement being parsed (reset by
+// parseWithWarnings).
+let _frameDecl = null;
+let _seenExprStmt = false;
+
 // Names whose assignments are deferred, in the parse in progress (reset by
 // parseWithWarnings). A name is deferred when its expression uses _, or uses a
 // name that is deferred: wl = _.count, then n = wl - 1.
@@ -105,7 +115,7 @@ function noteAssignmentAfterOutput(stmtNodes, stmts) {
   let lastIdx = -1;
   for (let i = stmts.length - 1; i >= 0; i--) {
     const st = stmts[i];
-    if (st instanceof GlobalOpStmt) continue;
+    if (st instanceof GlobalOpStmt || st instanceof FrameDecl) continue;
     if (st instanceof MacroAssign && st.deferred) continue;
     lastIdx = i;
     break;
@@ -115,7 +125,7 @@ function noteAssignmentAfterOutput(stmtNodes, stmts) {
   if (!(last instanceof EvalAssign || last instanceof MacroAssign)) return;
   for (let i = 0; i < lastIdx; i++) {
     const st = stmts[i];
-    if (st instanceof GlobalOpStmt || st instanceof EvalAssign || st instanceof MacroAssign) continue;
+    if (st instanceof GlobalOpStmt || st instanceof FrameDecl || st instanceof EvalAssign || st instanceof MacroAssign) continue;
     const exprPos = stmtNodes[i].source.startIdx;
     _parseWarnings.push({
       kind: 'assignment-after-output',
@@ -199,6 +209,29 @@ function noteDeprecatedProperty(propNode) {
   });
 }
 
+// A declaration stands above the first expression statement, once.
+function checkFrameDeclPlace(node) {
+  if (_frameDecl) {
+    throw atEntryError(node, 'A program has one frame declaration. Remove the second "%.duration = N".');
+  }
+  if (_seenExprStmt) {
+    throw atEntryError(node, 'The frame declaration "%.duration = N" must stand above the first expression of the program. Move it to the top. Definitions can come before it.');
+  }
+}
+
+function frameDeclValueError(node, what) {
+  return atEntryError(node, `The frame duration takes a number, a fraction or arithmetic on numbers, such as "%.duration = 16 * 4". It takes no ${what}.`);
+}
+
+// True if an arithmetic AST holds a property read.
+function usesMemberAccess(node) {
+  if (node instanceof MemberAccess) return true;
+  if (node && typeof node === 'object' && 'left' in node && 'right' in node) {
+    return usesMemberAccess(node.left) || usesMemberAccess(node.right);
+  }
+  return false;
+}
+
 // X : A.duration repeats X A.duration times. That is seldom what is meant, so a
 // count that is a direct .duration read warns and names the fill (12.0). Only a
 // direct read: not through a name and not inside arithmetic.
@@ -210,7 +243,9 @@ function noteCountFromDuration(rn, spec) {
     kind: 'count-from-duration',
     name: read,
     position: rn.source.startIdx,
-    message: `": ${read}" is a count: it repeats the mot ${read} times. To repeat the mot until it lasts that time, write ": | ${read}".`,
+    message: spec.objName === FRAME_KEY
+      ? `": ${read}" is a count: it repeats the mot ${read} times. To repeat the mot until it lasts the frame, write ": %".`
+      : `": ${read}" is a count: it repeats the mot ${read} times. To repeat the mot until it lasts that time, write ": | ${read}".`,
   });
 }
 
@@ -242,6 +277,7 @@ const s = g.createSemantics().addOperation('parse', {
     }
     const prog = new Prog(sections, offsets);
     prog.sectionStarts = starts;
+    prog.frameDeclared = _frameDecl ? _frameDecl.duration : null;
     return prog;
   },
 
@@ -303,7 +339,27 @@ const s = g.createSemantics().addOperation('parse', {
     return new MacroAssign(name.sourceString, parsed, false, usesPlaceholder);
   },
 
+  // %.duration = N (12.0). A declaration, not a statement of a voice.
+  FrameDeclStmt_num(_pct, _dot, _duration, _eq, expr, _end) {
+    checkFrameDeclPlace(this);
+    const parsed = expr.parse();
+    if (usesMemberAccess(parsed)) throw frameDeclValueError(this, 'property read');
+    const n = typeof parsed === 'number' ? parsed : parsed.eval(new Map());
+    if (!Number.isFinite(n) || n <= 0) {
+      throw atEntryError(this, `The frame duration must be a number above 0, got ${expr.sourceString.trim()}.`);
+    }
+    _frameDecl = new FrameDecl(n);
+    return _frameDecl;
+  },
+
+  FrameDeclStmt_other(_pct, _dot, _duration, _eq, expr) {
+    checkFrameDeclPlace(this);
+    const text = expr.sourceString;
+    throw frameDeclValueError(this, text.includes('{') ? 'curly' : /[A-Za-z_]/.test(text) ? 'name' : 'mot');
+  },
+
   ExprStmt(expr) {
+    _seenExprStmt = true;
     _hasGlobalPlaceholder = false;
     const parsed = expr.parse();
     if (_hasGlobalPlaceholder) {
@@ -890,6 +946,19 @@ const s = g.createSemantics().addOperation('parse', {
     return new MemberAccess(obj.sourceString, prop.sourceString);
   },
 
+  // %.duration (12.0): the frame duration. The frame has no pip count.
+  MemberAccess_frame(_pct, _dot, prop) {
+    if (prop.sourceString !== 'duration') {
+      throw atEntryError(this, `The frame has no pip count, so "%.${prop.sourceString}" is an error. %.duration is the frame duration.`);
+    }
+    return new MemberAccess(FRAME_KEY, 'duration', '%');
+  },
+
+  // X : % (12.0) is X : | %.duration.
+  PostfixExpr_fillFrame(expr, _h1, _colon, _h2, _pct) {
+    return new FillOp(expr.parse(), new MemberAccess(FRAME_KEY, 'duration', '%'));
+  },
+
   MemberAccess_placeholder(_underscore, _dot, prop) {
     noteDeprecatedProperty(prop);
     _hasGlobalPlaceholder = true;
@@ -1224,6 +1293,9 @@ const repeatRewriteSem = g.createSemantics().addOperation('collectRepeatSuffixRe
   },
   PostfixExpr_repeatPostName(x, _h1, _colon, _h2, _ref) { return x.collectRepeatSuffixRewrites(); },
   PostfixExpr_fill(x, _h1, _colon, _h2, _pipe, _h3, _t) { return x.collectRepeatSuffixRewrites(); },
+  PostfixExpr_fillFrame(x, _h1, _colon, _h2, _pct) { return x.collectRepeatSuffixRewrites(); },
+  FrameDeclStmt_num(_p, _d, _du, _eq, _e, _end) { return []; },
+  FrameDeclStmt_other(_p, _d, _du, _eq, _e) { return []; },
   PostfixExpr_repeatPostRand(_expr, h1, _colon, _h2, rn) {
     const raw = String(rn.sourceString).trim();
     // Only rewrite when RN is plainly numeric; leave curly/refs as-is
@@ -1331,6 +1403,13 @@ const tsSemantics = g.createSemantics().addOperation('collectTs', {
   PostfixExpr_repeatPostName(expr, _h1, _colon, _h2, _ref) { return expr.collectTs(); },
   // The fill time is a timeScale: its index is collected with the others.
   PostfixExpr_fill(expr, _h1, _colon, _h2, _pipe, _h3, t) { return [...expr.collectTs(), ...t.collectTs()]; },
+  PostfixExpr_fillFrame(expr, _h1, _colon, _h2, _pct) { return expr.collectTs(); },
+  FrameDeclStmt_num(_p, _d, _du, _eq, _e, _end) { return []; },
+  FrameDeclStmt_other(_p, _d, _du, _eq, _e) { return []; },
+  // A property read holds no timeScale literal.
+  MemberAccess_prop(_o, _d, _p) { return []; },
+  MemberAccess_placeholder(_o, _d, _p) { return []; },
+  MemberAccess_frame(_o, _d, _p) { return []; },
   PostfixExpr_drop(x, _h1, _bs, _h2, _n) { return x.collectTs(); },
   PostfixExpr_dropRand(x, _h1, _bs, _h2, rn) { return [...x.collectTs(), ...rn.collectTs()]; },
   PriExpr_globalPlaceholder(_underscore) { return []; },
@@ -1506,7 +1585,7 @@ function getFinalRootAstAndEnv(prog, seedEnv) {
   // Process all sections to build up the environment
   for (const stmts of prog.sections) {
     for (const stmt of stmts) {
-      if (stmt instanceof GlobalOpStmt) continue;
+      if (stmt instanceof GlobalOpStmt || stmt instanceof FrameDecl) continue;
       if (stmt instanceof MacroAssign && stmt.deferred) {
         env.set(stmt.name, stmt.expr);
         continue;
@@ -1532,11 +1611,19 @@ class Prog {
     this.offsets = Array.isArray(offsets) ? offsets : sections.map(() => 0);
   }
 
-  interp(seedEnv) {
+  interp(seedEnv, options = {}) {
     // seedEnv (optional): bindings supplied by the host, e.g. the globals another
     // program defined (see golden.crux_env). Copied, so this program's own
     // assignments overlay locally and the caller's map is not changed.
     const env = seedEnv ? new Map(seedEnv) : new Map();
+    // The frame duration Crux knows before it evaluates a voice (12.0): the
+    // declared one, else the one the host passes (options.frameDuration).
+    const host = options && options.frameDuration != null ? options.frameDuration : null;
+    const declared = this.frameDeclared ?? null;
+    let frame = declared !== null ? { duration: declared, source: 'declared' }
+      : host !== null ? { duration: host, source: 'host' } : null;
+    env.delete(FRAME_KEY);
+    if (frame) env.set(FRAME_KEY, frame.duration);
     const sections = [];
     const sectionOffsets = [];
     const globalOps = [];
@@ -1552,7 +1639,7 @@ class Prog {
           globalOps.push(result);
           continue;
         }
-        if (result === DEFERRED_ASSIGN) continue;
+        if (result === DEFERRED_ASSIGN || result === FRAME_DECL) continue;
         lastValue = result;
         hasNonGlobalStmt = true;
       }
@@ -1570,6 +1657,22 @@ class Prog {
       }
     }
     env.delete('__globalPlaceholder__');
+
+    // The frame duration from the voices, when it was not known: the end of
+    // the longest voice after the _ ops, offset included. A tie goes to the
+    // first voice.
+    if (!frame) {
+      frame = { duration: 0, source: 'none' };
+      for (let i = 0; i < sections.length; i++) {
+        const end = (sectionOffsets[i] || 0) + motTime(sections[i]);
+        if (frame.source === 'none' || (end > frame.duration && !sameTime(end, frame.duration))) {
+          frame = { duration: end, source: `voice ${i + 1}` };
+        }
+      }
+      env.set(FRAME_KEY, frame.duration);
+    }
+    // In use when the program declares the frame. PR 5 adds the frame ops.
+    const frameUsed = declared !== null;
 
     // Prepend a leading rest to each voice that has a positive entry offset.
     // This places the voice at absolute time N in the arrangement timeline by
@@ -1622,6 +1725,7 @@ class Prog {
       pip_depth,
       duration,
       quanta_count: duration,
+      frame: { duration: frame.duration, source: frame.source, used: frameUsed },
     };
   }
 }
@@ -1764,6 +1868,19 @@ class GlobalOpStmt {
 // What a deferred assignment (one that uses _) returns: it adds nothing to its
 // section.
 const DEFERRED_ASSIGN = Object.freeze({ deferredAssign: true });
+
+// %.duration = N (12.0). The run reads prog.frameDeclared before it evaluates
+// a voice. The statement itself adds nothing to its section.
+const FRAME_DECL = Object.freeze({ frameDecl: true });
+class FrameDecl {
+  constructor(duration) {
+    this.duration = duration;
+  }
+
+  eval(_env) {
+    return FRAME_DECL;
+  }
+}
 
 class GlobalOpMarker {
   constructor(expr) {
@@ -3066,6 +3183,12 @@ class MemberAccess {
   }
 
   eval(env) {
+    if (this.objName === FRAME_KEY) {
+      if (!env.has(FRAME_KEY)) {
+        throw new Error('The frame duration is not known here. A read of %.duration in a voice or in a _ op needs a declared frame: write "%.duration = N" at the top of the program, or run it under a host that passes a frame duration.');
+      }
+      return env.get(FRAME_KEY);
+    }
     if (!env.has(this.objName)) {
       if (this.objName === GLOBAL_PLACEHOLDER_KEY) {
         throw new Error(`_.${this.propName} used outside of a global operation`);
@@ -4509,6 +4632,8 @@ function locateWarning(w, input, positionMap) {
 function parseWithWarnings(matchResult, input, positionMap) {
   _parseWarnings = [];
   _deferredNames = new Set();
+  _frameDecl = null;
+  _seenExprStmt = false;
   let ast;
   let found;
   try {
@@ -4558,7 +4683,7 @@ function sectionRanges(prog, input, positionMap) {
   return prog.sections.map((stmts, i) => {
     const start = starts[i];
     const end = i + 1 < starts.length ? starts[i + 1] : input.length;
-    const plays = stmts.some(st => !(st instanceof GlobalOpStmt) && !(st instanceof MacroAssign && st.deferred));
+    const plays = stmts.some(st => !(st instanceof GlobalOpStmt) && !(st instanceof FrameDecl) && !(st instanceof MacroAssign && st.deferred));
     const line_start = lineAt(start);
     const line_end = end > start ? lineAt(end - 1) : line_start;
     return { start, end, line_start, line_end, voice: plays ? ++voice : null };
@@ -4598,14 +4723,20 @@ golden.CruxSectionRanges = function (input) {
   return parse(input).sectionRanges;
 };
 
-golden.crux_interp = function (input, seedEnv) {
+// options (12.0): { frameDuration }, the frame duration in Crux units that the
+// host passes. Used only when the program declares none.
+golden.crux_interp = function (input, seedEnv, options) {
+  const frameDuration = options ? options.frameDuration : undefined;
+  if (frameDuration != null && (typeof frameDuration !== 'number' || !Number.isFinite(frameDuration) || frameDuration <= 0)) {
+    throw new Error(`crux_interp: options.frameDuration must be a finite number above 0, got ${frameDuration}`);
+  }
   const prog = parse(input);
   resetRunRng();
   const saved = _runWarnings;
   _runWarnings = [];
   let value, runWarnings;
   try {
-    value = prog.interp(seedEnv);
+    value = prog.interp(seedEnv, { frameDuration });
   } finally {
     runWarnings = _runWarnings;
     _runWarnings = saved;
@@ -4645,6 +4776,7 @@ golden._cruxInternals = {
   PickOp, pickIndex,
   // Time (12.0): the time of a pip or a mot, and the tolerance for equal times.
   TIME_EPSILON, sameTime, pipTime, motTime, cutAtTime, MAX_FILL_PIPS,
+  FrameDecl, FRAME_KEY,
   TieOp, DotTie, AtIndexOp, DropTransform, KeyOp,
   // Number of at-index entries being evaluated: inside one, the trace adds no frames.
   atEntryDepth: () => _atTargets.length,

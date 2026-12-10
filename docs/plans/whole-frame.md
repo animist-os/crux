@@ -275,9 +275,10 @@ key path over all voices.
 
 A statement with both a `_` operand and a `%` operand is an error. A property
 read is a number, not an operand: `_ : | %.duration` is a `_` op, and
-`F = %.duration` binds an ordinary name. The read happens where the name is
-evaluated, so the rule for an early read holds there. With the deprecated
-`:=` that is at the statement. The `%` of a short fill is such a
+`F = %.duration` binds an ordinary name. An assignment evaluates its
+expression at its statement, because an assignment can be a voice's output.
+So `F = %.duration` needs a declared or host duration, wherever F is used.
+In a frame op with neither, write `%.duration` itself. The `%` of a short fill is such a
 read, so `_ : %` is a `_` op too.
 
 `%` as an operand in an assignment (`A = %`) is an error in the first version. Draft 1 deferred such names, as names that use `_` are

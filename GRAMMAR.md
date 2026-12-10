@@ -17,7 +17,8 @@ Cog (elementwise): Pair positions; RHS cycles as needed to cover LHS.  Length wi
 - **Statement**: either an assignment or an expression.
 - **Frame declaration**: `%.duration = N` sets the frame duration, in Crux units (since 12.0). N is a number, a fraction or arithmetic on numbers (`%.duration = 16 * 4`), above 0. It takes no names, curlies or property reads. One per program, above the first expression; definitions can come before it. It adds nothing to its voice.
 - **Frame duration**: the declared one, else one the host passes (`crux_interp(source, bindings, { frameDuration })`), else the end of the longest voice after the `_` ops, offset included. `%.duration` reads it. A read in a voice or a `_` op needs a declared or host duration: without one it is an error. `%.count` is an error. `X : %` is `X : | %.duration`. The run result has `frame: { duration, source, used }`, with `source` one of `declared`, `host`, `voice N` or `none`.
-- **Placement**: a program that declares the frame places every voice in it, so every voice lasts the frame duration F. The offset is a leading rest, a voice that ends before F gets a rest at its end, and a voice that goes past F, or enters at or after F, is cut at F with a `voice-cut` warning. A program with no declaration is not placed.
+- **Placement**: a program that declares the frame places every voice in it, so every voice lasts the frame duration F. The offset is a leading rest, a voice that ends before F gets a rest at its end, and a voice that goes past F, or enters at or after F, is cut at F with a `voice-cut` warning. A program with no declaration and no frame op is not placed.
+- **Frame op**: a statement with a `%` operand (since 12.0), such as `% * [3, 0]`. It runs on each placed voice after placement, in the order written, and adds nothing to its own voice. `%` is the leftmost operand. Only `*`, `^`, `s`, `f`, `>`, `k`, `,` and the postfix `:`, `: |`, `: %`, `/` and `t` can work on it, so that the voices keep the same length. The right side makes its random choices once for all voices. `%` cannot be an operand in an assignment or share a statement with `_`, and every `_` op must be written above the frame ops. `_` is the placeholder with none of these limits.
 - **Locked Assignment**: `Name = Expr` — stores the expression AST for later substitution (macro-like behavior). When referenced, the original expression structure is preserved and evaluated in place. Every use of the name in a run makes the same random choices: the first use records them in order and later uses replay them. A choice is recorded by the innermost locked name being evaluated.
 - **Redefining a name**: other names in a definition are looked up when it is used, so `B = A * [2]` follows a later `A = ...`. A name used in its own definition is different: it means the value the name had before. `A = [0, 1]` then `A = A * [1, 0]` gives `[1, 2, 0, 1]`. This also holds through other names: with `C = A * [2]`, `A = C, [9]` uses the earlier `A` in `C`. A name used in its own first definition is undeclared.
 - **Unlocked Assignment**: `Name ?= Expr` — as `=`, but every use makes its random choices again, each curly by its flavor. This was the meaning of `=` before 3.0.0.
@@ -724,6 +725,7 @@ Crux {
 
   PriExpr
     = globalPlaceholder            -- globalPlaceholder
+    | "%" ~("." memberProp)        -- frame   // 12.0: the placed voice, in a frame op
     | AtTarget                     -- atTarget
     | Pip                          -- pipAsMot
     | ident                        -- ref

@@ -89,6 +89,26 @@ step of that plan.
   every program in `examples/` and `test/fixtures/`.
 - Trace: a pip that placement cut has a `place` frame with `cut: true`. The
   rests that placement adds have no origin, as the rest of an offset.
+- Frame ops: a statement with a `%` operand runs once on each placed voice,
+  after placement, in the order written. `%` is the voice. `% * [3, 0]` on a
+  frame of 10 plays every voice in the frame twice and lasts 20. The frame is
+  in use when the program declares it or has a frame op. A section of frame
+  ops is not a voice. `%.duration` in a frame op reads the frame duration,
+  also when it came from the voices.
+- Allowed on `%`: `*`, `^`, `s`, `f`, `>`, `k`, `,`, and the postfix `:`,
+  `: |`, `: %`, `/` and `t`. `%` is the leftmost operand. The cog operators,
+  `\`, `l`, `p`, `@` and `d` would give voices of different lengths, `~` and
+  `z` move notes by the pad rests, and `j`, `.j` and `||` are deprecated.
+  Each is a parse error that names `_`. So is `%` on the right of an
+  operator, `%` in an assignment, a statement with both `_` and `%`, and a
+  `_` op written after a frame op.
+- The right side of a frame op makes its random choices once, and every
+  voice gets the same ones, as with a locked name. After each frame op the
+  voices must last the same time, or the run stops with an error.
+- `frame-random`: a warning when the frame is in use, its duration came from
+  a voice, and the run had made an open or frozen choice by then.
+- Trace: `%` adds a `%` frame, as `_` adds a `_` frame. A rest of an offset
+  or of placement keeps no origin through an exact operator.
 
 ## 11.1.0 (2026-12-09)
 

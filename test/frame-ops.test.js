@@ -1,0 +1,220 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import '../src/index.js';
+import '../src/fold/trace.js';
+import '../src/fold/model.js';
+import { programMetrics } from '../src/fold/metrics.js';
+import { migrateLength } from '../tools/migrate-length.js';
+
+// Frame ops (12.0): a statement with a % operand runs on each placed voice.
+// See docs/plans/whole-frame.md, "Operations on the frame".
+
+const golden = globalThis.golden;
+const { motTime, sameTime } = golden._cruxInternals;
+const run = (src, options) => golden.crux_interp(src, undefined, options);
+const strs = (src, options) => run(src, options).sections.map(String);
+const err = text => new RegExp(`^Error: Line \\d+, col \\d+: ${text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`);
+const USE = ' Use _, which has no such limit.';
+
+test('frame op: plan example, % * [3, 0] on a frame of 10', () => {
+  const r = run('[0, 1, 2, 3]\n!8\n[4, 5]\n!\n% * [3, 0]');
+  assert.deepEqual(r.frame, { duration: 10, source: 'voice 2', used: true });
+  // Voice 2 enters at 8 and again at 18. The output lasts 20.
+  assert.deepEqual(r.sections.map(String), ['[3, 4, 5, 6, r | 6, 0, 1, 2, 3, r | 6]', '[r | 8, 7, 8, r | 8, 4, 5]']);
+  assert.equal(r.duration, 20);
+  assert.deepEqual(r.section_ranges.map(x => x.voice), [1, 2, null]);
+});
+
+test('frame op: the _ twin of the plan example runs as before 12.0', () => {
+  const r = run('[0, 1, 2, 3]\n!8\n[4, 5]\n!\n_ * [3, 0]');
+  assert.deepEqual(r.sections.map(String), ['[3, 4, 5, 6, 0, 1, 2, 3]', '[r | 8, 7, 8, 4, 5]']);
+  assert.equal(r.frame.used, false);
+  assert.equal(r.duration, 12);
+});
+
+test('frame op: the whole frame backward, and one key path over all voices', () => {
+  assert.deepEqual(strs('%.duration = 4\n[0, 1]\n!\n[5]\n% * [0 | -1]'), ['[r | 2, 1, 0]', '[r | 3, 5]']);
+  const k = run('%.duration = 4\n[0, 1, 2, 3]\n!\n[4, 5 | 3]\n% k [I | 2, V | 2]');
+  const names = v => v.values.map(p => p.key.area.name);
+  assert.deepEqual(k.sections.map(names), [['I', 'I', 'V', 'V'], ['I', 'I']]);
+});
+
+test('frame op: each allowed operator keeps the voices the same length', () => {
+  const voices = '%.duration = 6\n[0, 1 | 2]\n!2\n[5, 6, 7 | /2]\n';
+  for (const op of ['% * [3, 0]', '% ^ [1, -1]', '% s 2', '% f [0, 1]', '% > [1]', '% > [-1]', '% k [I | 3, V | 3]',
+    '% , [0 | 2]', '% : 3', '% : {2, 3}', 'n = 2\n% : n', '% : | 9', '% : %', '% : | %.duration', '% /', '% t',
+    '(% * [3, 0]) : 2', '%']) {
+    const r = run(voices + op);
+    const times = r.sections.map(motTime);
+    assert.ok(times.every(t => sameTime(t, times[0])), `${op}: ${times}`);
+    assert.equal(r.frame.duration, 6, op);
+    assert.ok(sameTime(r.duration, times[0]), op);
+  }
+  // Shorter and longer outputs; %.duration stays the frame duration.
+  assert.equal(run(voices + '% > [-1]').duration, 5);
+  assert.equal(run(voices + '% /').duration, 1);
+  assert.equal(run(voices + '% * [0, 0]\n% : | (%.duration * 3)').duration, 18);
+});
+
+test('frame op: frame ops compose in the order written', () => {
+  assert.deepEqual(strs('%.duration = 2\n[0]\n% * [1]\n% * [0, 10]'), ['[1, r, 11, r]']);
+  assert.deepEqual(strs('%.duration = 2\n[0]\n% * [0, 10]\n% * [1]'), ['[1, r, 11, r]']);
+  assert.deepEqual(strs('%.duration = 2\n[0]\n% : 2\n% , [9]'), ['[0, r, 0, r, 9]']);
+});
+
+test('frame op: a section of frame ops is not a voice, and a bare % changes nothing', () => {
+  const r = run('[0, 1]\n!\n% * [2]\n% , [7]');
+  assert.deepEqual(r.sections.map(String), ['[2, 3, 7]']);
+  assert.deepEqual(r.section_ranges.map(x => x.voice), [1, null]);
+  assert.deepEqual(strs('[0, 1]\n!\n[2]\n%'), ['[0, 1]', '[2, r]']);
+});
+
+test('frame op: in use with no declaration, at the duration from the voices', () => {
+  assert.deepEqual(run('[0]\n!\n[1, 2]\n%').frame, { duration: 2, source: 'voice 2', used: true });
+  assert.deepEqual(run('[0]\n%', { frameDuration: 3 }).frame, { duration: 3, source: 'host', used: true });
+  assert.deepEqual(strs('[0]\n%', { frameDuration: 3 }), ['[0, r | 2]']);
+});
+
+test('frame op: the right side chooses once for all voices', () => {
+  for (let i = 0; i < 20; i++) {
+    const r = run('[0]\n!\n[10]\n!\n[20, 21]\n% * [{0 -> 9}]');
+    const [a, b, c] = r.sections.map(v => v.values[0].step);
+    assert.deepEqual([b - a, c - a], [10, 20]);
+    const t = run('[0]\n!\n[1]\n% * [0 | {1, 2}]');
+    assert.ok(sameTime(motTime(t.sections[0]), motTime(t.sections[1])));
+  }
+  // A _ op still chooses again for each voice.
+  let differ = 0;
+  for (let i = 0; i < 20; i++) {
+    const [a, b] = run('[0]\n!\n[0]\n_ * [{0 -> 99}]').sections.map(v => v.values[0].step);
+    if (a !== b) differ++;
+  }
+  assert.ok(differ > 0);
+  // A locked name on the right replays as it does elsewhere.
+  for (let i = 0; i < 10; i++) {
+    // Voice 1 is X, and X on the right replays the same choice: 2x and x.
+    const r = run('X = [{0 -> 99}]\nX\n!\n[0]\n% * X');
+    const [a, b] = r.sections.map(v => v.values[0].step);
+    assert.equal(a, 2 * b);
+  }
+});
+
+test('frame op: % is the leftmost operand, and on no right side', () => {
+  assert.throws(() => golden.parse('[0]\n[1] * %'), err('"%" can only be the leftmost operand of a frame op, not on the right of "*".' + USE));
+  assert.throws(() => golden.parse('[0]\n% * [1] , %'), err('"%" can only be the leftmost operand of a frame op, not on the right of ",".' + USE));
+  assert.throws(() => golden.parse('[0]\n[(% * 2)]'), err('"%" must be the leftmost operand of a frame op, as in "% * [3, 0]".' + USE));
+  assert.throws(() => golden.parse('[0]\n[%]'), /Line 2, col 3/);
+  assert.equal(golden.parse('[0]\n(% * [3, 0]) : 2').sections[0].length, 2);
+});
+
+test('frame op: refused operators, each with its reason', () => {
+  const cases = {
+    '.': 'it would give voices of different lengths', '.*': 'it would give voices of different lengths',
+    '.^': 'it would give voices of different lengths', '.s': 'it would give voices of different lengths',
+    '.d': 'it would give voices of different lengths', '.l': 'it would give voices of different lengths',
+    '.t': 'it would give voices of different lengths', '.,': 'it would give voices of different lengths',
+    l: 'it would give voices of different lengths', p: 'it would give voices of different lengths',
+    d: 'it would give voices of different lengths', '@': 'it would give voices of different lengths',
+    '~': 'it moves notes by the pad rests of each voice', '.~': 'it moves notes by the pad rests of each voice',
+    z: 'it moves notes by the pad rests of each voice',
+    j: 'it is deprecated', '.j': 'it is deprecated', '||': 'it is deprecated',
+  };
+  for (const [op, why] of Object.entries(cases)) {
+    const rhs = op === '@' ? '[@0 * 2]' : '[1]';
+    assert.throws(() => golden.parse(`[0]\n% ${op} ${rhs}`), err(`"${op}" cannot work on the frame: ${why}.${USE}`), op);
+  }
+  assert.throws(() => golden.parse('[0]\n% \\ 1'), err(`"\\" cannot work on the frame: it would give voices of different lengths.${USE}`));
+  assert.throws(() => golden.parse('[0]\n% * [1] ~ [1]'), /"~" cannot work on the frame/);
+});
+
+test('frame op: _ and % do not mix, and _ ops come first', () => {
+  const MIX = 'A statement cannot have both _ and % as operands, or a name defined with _ and a % operand. Write the _ op and the frame op as two statements.';
+  assert.throws(() => golden.parse('[0]\n% * _'), err(MIX));
+  assert.throws(() => golden.parse('[0]\n% : _.count'), err(MIX));
+  assert.throws(() => golden.parse('[0]\nw = _.count\n% : w'), err(MIX));
+  assert.throws(() => golden.parse('[0]\n% * [3]\n!\n_ * [1]'),
+    err('This _ op is written after a frame op, but every _ op runs before the voices are placed in the frame. Move it above the frame ops.'));
+  // A read of % is not an operand.
+  assert.deepEqual(strs('[0, 1]\n_ : %', { frameDuration: 3 }), ['[0, 1, 0]']);
+  assert.deepEqual(strs('[0, 1]\n_ : | %.duration', { frameDuration: 3 }), ['[0, 1, 0]']);
+  assert.equal(run('[0, 1]\n_ : %', { frameDuration: 3 }).frame.used, false);
+  assert.deepEqual(strs('%.duration = 3\n[0, 1]\n% : | %.duration'), ['[0, 1, r]']);
+  // A _ op above the frame ops is fine.
+  assert.deepEqual(strs('[0]\n_ * [1]\n% * [0, 2]'), ['[1, 3]']);
+});
+
+test('frame op: % cannot be an operand in an assignment', () => {
+  for (const [src, name] of [['A = %\n[0]', 'A'], ['B ?= % * [3, 0]\n[0]', 'B'], ['C := %\n[0]', 'C']]) {
+    assert.throws(() => golden.parse(src), err(`"%" cannot be an operand in an assignment, so "${name}" cannot hold a frame op. Write the frame op as a statement, as in "% * [3, 0]".`));
+  }
+  // A read binds an ordinary name, read at its statement.
+  assert.throws(() => run('F = %.duration\n[0]\n% : | F'), /The frame duration is not known here/);
+  assert.deepEqual(strs('[0]\n% : | (%.duration * 2)'), ['[0, 0]']);
+});
+
+test('frame op: %.duration in a frame op is the frame duration', () => {
+  // The frame came from the voices: a read in a frame op still works.
+  assert.deepEqual(strs('[0, 1, 2]\n!\n[5]\n% , [%.duration]'), ['[0, 1, 2, 3]', '[5, r | 2, 3]']);
+  // After an op that changes the length it is still F.
+  assert.deepEqual(strs('[0, 1]\n% : 2\n% , [%.duration]'), ['[0, 1, 0, 1, 2]']);
+});
+
+test('frame op: the invariant is checked after each op', () => {
+  // No allowed form breaks it. A hole would throw this error, so test the
+  // check itself by running a frame op the parse would refuse.
+  const prog = golden.parse('[0 | 2]\n!\n[1, 2]\n%');
+  const op = prog.sections.flat().find(st => st instanceof golden._cruxInternals.FrameOpStmt);
+  op.expr = golden.parse('[0]\n_ .d [| 1]').sections[0][1].expr;
+  const fakeEnv = new Map();
+  assert.throws(() => {
+    // _ is not bound in a frame op, so bind the voice to it for this test.
+    const orig = golden._cruxInternals.GlobalPlaceholder.prototype.eval;
+    golden._cruxInternals.GlobalPlaceholder.prototype.eval = env => env.get('__frameVoice__');
+    try { prog.interp(fakeEnv); } finally { golden._cruxInternals.GlobalPlaceholder.prototype.eval = orig; }
+  }, /^Error: The frame op "%" made voices of different lengths \(1, 2\)\. A frame op must keep the voices the same length\.$/);
+});
+
+test('frame-random: the frame follows random choices', () => {
+  const ws = run('[0, {1, 2}] : {1, 2}\n!\n[3]\n% * [0]').warnings;
+  assert.deepEqual(ws.map(w => w.kind), ['frame-random']);
+  assert.equal(ws[0].message, 'The frame duration follows random choices, so it can change from run to run. Set %.duration to fix it.');
+  assert.equal(ws[0].line, 4);
+  // Not with a declaration, a host duration, no frame op, a seeded choice, or
+  // a choice on the right of the frame op only.
+  for (const [src, options] of [
+    ['%.duration = 3\n[{0, 1}]\n% * [0]'], ['[{0, 1}]\n% * [0]', { frameDuration: 2 }], ['[{0, 1}]\n!\n[1]'],
+    ['[{0, 1}?s]\n% * [0]'], ['[0]\n% * [{0, 1}]'],
+  ]) assert.deepEqual(run(src, options).warnings.map(w => w.kind), [], src);
+  // A frozen choice counts, as for run.random.
+  assert.deepEqual(run('[{0, 1}$]\n% * [0]').warnings.map(w => w.kind), ['frame-random']);
+});
+
+test('frame op: trace maps output pips back through the op, rests have no origin', () => {
+  const src = 'A = [0, 1]\nA\n!2\n[4]\n!\n% * [3, 0]';
+  const t = golden.crux_trace(src);
+  const [v1, v2] = t.sections;
+  const ops = p => golden.crux_trace_frames(p).map(f => f.op ?? f.kind);
+  assert.deepEqual(ops(v1.values[0]), ['lit', 'ref', '%', '*']);
+  assert.equal(golden.crux_trace_frames(v1.values[0])[1].name, 'A');
+  assert.equal(v1.values[2].tag, 'r');
+  assert.equal(v1.values[2].origin, undefined);
+  assert.equal(v2.values[0].origin, undefined);
+  assert.deepEqual(ops(v2.values[1]), ['lit', '%', '*']);
+  // The fold view runs and shows the frame op's copies as operator nodes.
+  const m = golden.crux_fold(src);
+  const kids = m.instances[0].children.filter(c => c.kind === 'op');
+  assert.deepEqual(kids.map(c => [c.op, c.copy]), [['*', 0], ['*', 1]]);
+  assert.equal(programMetrics(src).notes, 6);
+});
+
+test('frame op: the AST utilities accept frame ops', () => {
+  const src = '[0, 1 | 2]\n!\n[3]\n% * [3, 0]\n% : %';
+  assert.equal(typeof golden.CruxProgramInfo(src).pip_count, 'number');
+  assert.equal(typeof golden.computeHeightFromLeaves(src), 'number');
+  assert.ok(Array.isArray(golden.findAllPipsWithPositions(src)));
+  assert.deepEqual(golden.findAllTimescaleIndices(src), [src.indexOf('| 2') + 2]);
+  assert.ok(Array.isArray(golden.findNumericValueIndicesAtDepth(src, 0)));
+  assert.deepEqual(golden.CruxSectionRanges(src).map(x => x.voice), [1, 2]);
+  assert.deepEqual(golden.CruxWarnings(src), []);
+  assert.equal(migrateLength(src).text, src);
+});

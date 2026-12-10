@@ -71,6 +71,14 @@ const FRAME_KEY = '__frameDuration__';
 let _frameDecl = null;
 let _seenExprStmt = false;
 
+// Frame ops (12.0): the statement being parsed has a % operand, and a frame
+// op came before it in the program text (reset by parseWithWarnings).
+let _hasFrameOperand = false;
+let _seenFrameOp = false;
+
+// The env key a frame op binds to the placed voice it is working on (%).
+const FRAME_VOICE_KEY = '__frameVoice__';
+
 // Names whose assignments are deferred, in the parse in progress (reset by
 // parseWithWarnings). A name is deferred when its expression uses _, or uses a
 // name that is deferred: wl = _.count, then n = wl - 1.
@@ -98,7 +106,12 @@ function usesAnyName(ast, names) {
 function parseNotingPlaceholder(expr, name) {
   const outer = _hasGlobalPlaceholder;
   _hasGlobalPlaceholder = false;
+  _hasFrameOperand = false;
   const parsed = expr.parse();
+  if (_hasFrameOperand) {
+    _hasFrameOperand = false;
+    throw atEntryError(expr, `"%" cannot be an operand in an assignment, so "${name}" cannot hold a frame op. Write the frame op as a statement, as in "% * [3, 0]".`);
+  }
   const usesPlaceholder = _hasGlobalPlaceholder || usesAnyName(parsed, _deferredNames);
   _hasGlobalPlaceholder = outer;
   if (usesPlaceholder) _deferredNames.add(name);
@@ -115,7 +128,7 @@ function noteAssignmentAfterOutput(stmtNodes, stmts) {
   let lastIdx = -1;
   for (let i = stmts.length - 1; i >= 0; i--) {
     const st = stmts[i];
-    if (st instanceof GlobalOpStmt || st instanceof FrameDecl) continue;
+    if (st instanceof GlobalOpStmt || st instanceof FrameDecl || st instanceof FrameOpStmt) continue;
     if (st instanceof MacroAssign && st.deferred) continue;
     lastIdx = i;
     break;
@@ -125,7 +138,7 @@ function noteAssignmentAfterOutput(stmtNodes, stmts) {
   if (!(last instanceof EvalAssign || last instanceof MacroAssign)) return;
   for (let i = 0; i < lastIdx; i++) {
     const st = stmts[i];
-    if (st instanceof GlobalOpStmt || st instanceof FrameDecl || st instanceof EvalAssign || st instanceof MacroAssign) continue;
+    if (st instanceof GlobalOpStmt || st instanceof FrameDecl || st instanceof FrameOpStmt || st instanceof EvalAssign || st instanceof MacroAssign) continue;
     const exprPos = stmtNodes[i].source.startIdx;
     _parseWarnings.push({
       kind: 'assignment-after-output',
@@ -207,6 +220,61 @@ function noteDeprecatedProperty(propNode) {
     position,
     message: 'The property .length is deprecated. Write .count: A.count is the number of pips in A, and A.duration is its time. tools/migrate-length.js rewrites old programs.',
   });
+}
+
+// The operators a frame op may apply to %, by the name of their grammar case
+// (12.0). Every one keeps the voices the same length and does not depend on
+// where the pad rests are.
+const FRAME_OP_ALLOWED = {
+  MulExpr_mul: '*', MulExpr_expand: '^', MulExpr_steps: 's', MulExpr_fold: 'f',
+  MulExpr_displace: '>', MulExpr_key: 'k', FollowedByExpr_fby: ',',
+  PostfixExpr_repeatPost: ':', PostfixExpr_repeatPostRand: ':', PostfixExpr_repeatPostName: ':',
+  PostfixExpr_fill: ': |', PostfixExpr_fillFrame: ': %', PostfixExpr_subdivide: '/', PostfixExpr_tiePostfix: 't',
+};
+// The operators that are errors on %, with the reason.
+const FRAME_OP_LENGTHS = 'it would give voices of different lengths';
+const FRAME_OP_RESTS = 'it moves notes by the pad rests of each voice';
+const FRAME_OP_REFUSED = {
+  MulExpr_dot: ['.', FRAME_OP_LENGTHS], MulExpr_dotStar: ['.*', FRAME_OP_LENGTHS], MulExpr_dotExpand: ['.^', FRAME_OP_LENGTHS],
+  MulExpr_dotSteps: ['.s', FRAME_OP_LENGTHS], MulExpr_dotDur: ['.d', FRAME_OP_LENGTHS], MulExpr_dotLens: ['.l', FRAME_OP_LENGTHS],
+  MulExpr_dotTie: ['.t', FRAME_OP_LENGTHS], MulExpr_dotZip: ['.,', FRAME_OP_LENGTHS], MulExpr_lens: ['l', FRAME_OP_LENGTHS],
+  MulExpr_pick: ['p', FRAME_OP_LENGTHS], MulExpr_atIndex: ['@', FRAME_OP_LENGTHS], MulExpr_dur: ['d', FRAME_OP_LENGTHS],
+  PostfixExpr_drop: ['\\', FRAME_OP_LENGTHS], PostfixExpr_dropRand: ['\\', FRAME_OP_LENGTHS],
+  MulExpr_rotate: ['~', FRAME_OP_RESTS], MulExpr_dotRotate: ['.~', FRAME_OP_RESTS], ZipExpr_zip: ['z', FRAME_OP_RESTS],
+  MulExpr_jam: ['j', 'it is deprecated'], MulExpr_dotJam: ['.j', 'it is deprecated'], MulExpr_motTimeScale: ['||', 'it is deprecated'],
+};
+
+// True if a parse node holds a % operand.
+function holdsFrameOperand(node) {
+  if (node.ctorName === 'PriExpr_frame') return true;
+  return node.children.some(holdsFrameOperand);
+}
+
+// A frame op has % as its leftmost operand, and only allowed operators on the
+// way from % up to the statement. Their right sides hold no %.
+function checkFrameOpForm(expr) {
+  let n = expr;
+  for (;;) {
+    const name = n.ctorName;
+    if (name === 'PriExpr_frame') return;
+    if (name === 'PriExpr_parens') { n = n.child(1); continue; }
+    if (n.numChildren === 1 && !n.child(0).isTerminal()) { n = n.child(0); continue; }
+    const allowed = FRAME_OP_ALLOWED[name];
+    const refused = FRAME_OP_REFUSED[name];
+    const op = allowed || (refused && refused[0]);
+    if (!op) {
+      throw atEntryError(n, '"%" must be the leftmost operand of a frame op, as in "% * [3, 0]". Use _, which has no such limit.');
+    }
+    const left = n.child(0);
+    const right = n.children.slice(1);
+    if (right.some(holdsFrameOperand)) {
+      throw atEntryError(n, `"%" can only be the leftmost operand of a frame op, not on the right of "${op}". Use _, which has no such limit.`);
+    }
+    if (refused && holdsFrameOperand(left)) {
+      throw atEntryError(n, `"${op}" cannot work on the frame: ${refused[1]}. Use _, which has no such limit.`);
+    }
+    n = left;
+  }
 }
 
 // A declaration stands above the first expression statement, once.
@@ -361,9 +429,24 @@ const s = g.createSemantics().addOperation('parse', {
   ExprStmt(expr) {
     _seenExprStmt = true;
     _hasGlobalPlaceholder = false;
+    _hasFrameOperand = false;
     const parsed = expr.parse();
+    // A frame op (12.0): a statement with a % operand.
+    if (_hasFrameOperand) {
+      _hasFrameOperand = false;
+      if (_hasGlobalPlaceholder || usesAnyName(parsed, _deferredNames)) {
+        _hasGlobalPlaceholder = false;
+        throw atEntryError(this, 'A statement cannot have both _ and % as operands, or a name defined with _ and a % operand. Write the _ op and the frame op as two statements.');
+      }
+      checkFrameOpForm(expr);
+      _seenFrameOp = true;
+      return new FrameOpStmt(parsed, this.sourceString.trim(), this.source.startIdx);
+    }
     if (_hasGlobalPlaceholder) {
       _hasGlobalPlaceholder = false;
+      if (_seenFrameOp) {
+        throw atEntryError(this, 'This _ op is written after a frame op, but every _ op runs before the voices are placed in the frame. Move it above the frame ops.');
+      }
       return new GlobalOpStmt(parsed);
     }
     return parsed;
@@ -583,6 +666,11 @@ const s = g.createSemantics().addOperation('parse', {
   PriExpr_globalPlaceholder(_underscore) {
     _hasGlobalPlaceholder = true;
     return new GlobalPlaceholder();
+  },
+
+  PriExpr_frame(_pct) {
+    _hasFrameOperand = true;
+    return new FramePlaceholder();
   },
   PriExpr_ref(name) {
     return new Ref(name.sourceString, name.source.startIdx);
@@ -1585,7 +1673,7 @@ function getFinalRootAstAndEnv(prog, seedEnv) {
   // Process all sections to build up the environment
   for (const stmts of prog.sections) {
     for (const stmt of stmts) {
-      if (stmt instanceof GlobalOpStmt || stmt instanceof FrameDecl) continue;
+      if (stmt instanceof GlobalOpStmt || stmt instanceof FrameDecl || stmt instanceof FrameOpStmt) continue;
       if (stmt instanceof MacroAssign && stmt.deferred) {
         env.set(stmt.name, stmt.expr);
         continue;
@@ -1628,6 +1716,7 @@ class Prog {
     const sectionOffsets = [];
     const sectionIndex = []; // the section of each voice, for warnings
     const globalOps = [];
+    const frameOps = [];
 
     for (let secIdx = 0; secIdx < this.sections.length; secIdx++) {
       const stmts = this.sections[secIdx];
@@ -1638,6 +1727,10 @@ class Prog {
         const result = stmt.eval(env);
         if (result instanceof GlobalOpMarker) {
           globalOps.push(result);
+          continue;
+        }
+        if (result instanceof FrameOpMarker) {
+          frameOps.push(result.stmt);
           continue;
         }
         if (result === DEFERRED_ASSIGN || result === FRAME_DECL) continue;
@@ -1663,7 +1756,11 @@ class Prog {
     // The frame duration from the voices, when it was not known: the end of
     // the longest voice after the _ ops, offset included. A tie goes to the
     // first voice.
+    // Whether the run had made an open or frozen choice when it found the
+    // frame duration from the voices (frame-random below).
+    let randomFrame = false;
     if (!frame) {
+      randomFrame = runState().draws > 0;
       frame = { duration: 0, source: 'none' };
       for (let i = 0; i < sections.length; i++) {
         const end = (sectionOffsets[i] || 0) + motTime(sections[i]);
@@ -1673,8 +1770,14 @@ class Prog {
       }
       env.set(FRAME_KEY, frame.duration);
     }
-    // In use when the program declares the frame. PR 5 adds the frame ops.
-    const frameUsed = declared !== null;
+    // In use when the program declares the frame or has a frame op.
+    const frameUsed = declared !== null || frameOps.length > 0;
+    if (frameUsed && randomFrame && frame.source.startsWith('voice')) {
+      noteRunWarning({
+        kind: 'frame-random', name: '%.duration', position: frameOps.length ? frameOps[0].position : 0,
+        message: 'The frame duration follows random choices, so it can change from run to run. Set %.duration to fix it.',
+      });
+    }
 
     // Prepend a leading rest to each voice that has a positive entry offset.
     // This places the voice at absolute time N in the arrangement timeline by
@@ -1686,6 +1789,7 @@ class Prog {
         const position = (this.sectionStarts && this.sectionStarts[sectionIndex[i]]) || 0;
         sections[i] = placeVoice(sections[i], sectionOffsets[i] || 0, frame.duration, i + 1, position);
       }
+      runFrameOps(frameOps, sections, env);
     } else {
       for (let i = 0; i < sections.length; i++) {
         const offset = sectionOffsets[i] || 0;
@@ -1773,6 +1877,31 @@ function placeVoice(mot, offset, F, voice, position) {
     message: `Voice ${voice} lasts ${round(end)}, past the end of the frame at ${round(F)}. It is cut at ${round(F)}. Time lost: ${round(end - F)}.`,
   });
   return new Mot(kept);
+}
+
+// The frame ops (12.0), in the order written, on each placed voice. % is the
+// voice. The right side makes its choices once for all voices: each op has a
+// lock record, as a locked name has (enterLock). The first voice records the
+// choices and the others replay them. After each op every voice must last the
+// same time.
+function runFrameOps(frameOps, sections, env) {
+  for (const op of frameOps) {
+    const record = { locked: true };
+    for (let i = 0; i < sections.length; i++) {
+      env.set(FRAME_VOICE_KEY, sections[i]);
+      const leave = enterLock(record);
+      try {
+        sections[i] = requireMot(op.expr.eval(env));
+      } finally {
+        leave();
+      }
+    }
+    const times = sections.map(motTime);
+    if (times.some(t => !sameTime(t, times[0]))) {
+      throw new Error(`The frame op "${op.text}" made voices of different lengths (${times.map(t => Number(t.toFixed(9))).join(', ')}). A frame op must keep the voices the same length.`);
+    }
+  }
+  env.delete(FRAME_VOICE_KEY);
 }
 
 // Under crux_trace a pip has an origin (src/fold/trace.js). A pip that
@@ -1940,6 +2069,33 @@ class FrameDecl {
 class GlobalOpMarker {
   constructor(expr) {
     this.expr = expr;
+  }
+}
+
+// % (12.0): the placed voice a frame op is working on.
+class FramePlaceholder {
+  eval(env) {
+    if (env.has(FRAME_VOICE_KEY)) return env.get(FRAME_VOICE_KEY);
+    throw new Error('% used outside of a frame op');
+  }
+}
+
+// A frame op (12.0): a statement with a % operand. It adds nothing to its
+// section. The run applies it to each placed voice, after placement.
+class FrameOpStmt {
+  constructor(expr, text, position) {
+    this.expr = expr;
+    this.text = text;
+    this.position = position;
+  }
+  eval(_env) {
+    return new FrameOpMarker(this);
+  }
+}
+
+class FrameOpMarker {
+  constructor(stmt) {
+    this.stmt = stmt;
   }
 }
 
@@ -4689,6 +4845,8 @@ function parseWithWarnings(matchResult, input, positionMap) {
   _deferredNames = new Set();
   _frameDecl = null;
   _seenExprStmt = false;
+  _hasFrameOperand = false;
+  _seenFrameOp = false;
   let ast;
   let found;
   try {
@@ -4738,7 +4896,7 @@ function sectionRanges(prog, input, positionMap) {
   return prog.sections.map((stmts, i) => {
     const start = starts[i];
     const end = i + 1 < starts.length ? starts[i + 1] : input.length;
-    const plays = stmts.some(st => !(st instanceof GlobalOpStmt) && !(st instanceof FrameDecl) && !(st instanceof MacroAssign && st.deferred));
+    const plays = stmts.some(st => !(st instanceof GlobalOpStmt) && !(st instanceof FrameDecl) && !(st instanceof FrameOpStmt) && !(st instanceof MacroAssign && st.deferred));
     const line_start = lineAt(start);
     const line_end = end > start ? lineAt(end - 1) : line_start;
     return { start, end, line_start, line_end, voice: plays ? ++voice : null };
@@ -4831,7 +4989,7 @@ golden._cruxInternals = {
   PickOp, pickIndex,
   // Time (12.0): the time of a pip or a mot, and the tolerance for equal times.
   TIME_EPSILON, sameTime, pipTime, motTime, cutAtTime, MAX_FILL_PIPS,
-  FrameDecl, FRAME_KEY,
+  FrameDecl, FRAME_KEY, FramePlaceholder, FrameOpStmt,
   TieOp, DotTie, AtIndexOp, DropTransform, KeyOp,
   // Number of at-index entries being evaluated: inside one, the trace adds no frames.
   atEntryDepth: () => _atTargets.length,

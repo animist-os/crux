@@ -78,6 +78,8 @@ function exactMap(name, node, out, cap) {
   const op = EXACT[name];
   const res = new Array(n);
   const put = (k, src, extra) => {
+    // A rest of an offset or of placement (12.0) has no origin, and keeps none.
+    if (!originOf(src) && src.tag === 'r') { res[k] = out.values[k]; return; }
     res[k] = clonePip(out.values[k], { kind: 'op', op, app, exact: true, ...extra, next: originOf(src) });
   };
   if (name === 'FollowedBy') {
@@ -229,6 +231,7 @@ function genericMap(op, out, cap) {
     let index = byObj.has(p) ? byObj.get(p) : -1;
     if (index < 0 && p.origin) index = xs.findIndex(q => q.origin === p.origin && sameValue(p, q));
     if (index >= 0) {
+      if (!originOf(xs[index]) && p.tag === 'r') return p; // a rest of an offset or of placement (12.0)
       return clonePip(p, { kind: 'op', op, app, exact: false, kept: true, copy: 0, index, arg: null, next: originOf(xs[index]) });
     }
     // Changed pip: keep the operand pip it came from, when that can be known.
@@ -287,6 +290,14 @@ function post(name, node, out, cap) {
     return withValues(out, vals.map((p, index) =>
       clonePip(p, { kind: 'op', op: '_', app, exact: true, copy: 0, index, arg: null, next: originOf(p) })));
   }
+  if (name === 'FramePlaceholder') {
+    // % in a frame op (12.0): the placed voice, as _ is the voice in a _ op.
+    // The rests of the offset and of placement have no origin and get none.
+    const app = ++T.app;
+    return withValues(out, vals.map((p, index) => (p.origin
+      ? clonePip(p, { kind: 'op', op: '%', app, exact: true, copy: 0, index, arg: null, next: p.origin })
+      : p)));
+  }
   if (name === 'KeyOp') return out; // a key context keeps its pips (and their origins); its key mot is not traced
   if (name === 'NestedMot' || name === 'NestedMotExpr') {
     // Structural: the same pips, copied. Carry the origin across.
@@ -329,7 +340,7 @@ function install() {
       return out;
     };
   };
-  for (const name of ['Mot', 'NestedMot', 'NestedMotExpr', 'Ref', 'GlobalPlaceholder', 'KeyOp',
+  for (const name of ['Mot', 'NestedMot', 'NestedMotExpr', 'Ref', 'GlobalPlaceholder', 'FramePlaceholder', 'KeyOp',
     ...Object.keys(EXACT), ...Object.keys(GENERIC)]) wrapEval(name);
   // Pips made by mul/expand/withDiad keep the left pip's origin.
   for (const m of ['mul', 'expand', 'withDiad']) {

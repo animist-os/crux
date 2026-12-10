@@ -126,6 +126,7 @@ export const g = ohm.grammar(String.raw`
 
   PriExpr
       = globalPlaceholder ~("." memberProp)  -- globalPlaceholder
+      | "%" ~("." memberProp)        -- frame   // 12.0: each placed voice, in a frame op
       | AtTarget                     -- atTarget
       | Pip                          -- pipAsMot
       | ident                          -- ref

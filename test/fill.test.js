@@ -30,7 +30,7 @@ test('fill: repeats X until it lasts T, and cuts the last pass', () => {
 });
 
 test('fill: a T shorter than one pass cuts the mot', () => {
-  assert.equal(str('[0 -> 7] : | 3'), '[0, 1, 2]');
+  assert.equal(str('[0...7] : | 3'), '[0, 1, 2]');
   assert.equal(str('[0 | 2, 1 | 2] : | 3'), '[0 | 2, 1]');
 });
 
@@ -104,10 +104,10 @@ test('fill: a fill that makes too many pips stops with an error', () => {
 test('fill: X is evaluated once for each pass', () => {
   // A literal curly chooses again in each pass. A locked name replays.
   const fresh = new Set();
-  for (let i = 0; i < 10; i++) fresh.add(new Set(voice('[{0 -> 99}] : | 8').values.map(p => p.step)).size);
+  for (let i = 0; i < 10; i++) fresh.add(new Set(voice('[{0...99}] : | 8').values.map(p => p.step)).size);
   assert.ok([...fresh].some(n => n > 1));
   for (let i = 0; i < 10; i++) {
-    assert.equal(new Set(voice('X = [{0 -> 99}]\nX : | 8').values.map(p => p.step)).size, 1);
+    assert.equal(new Set(voice('X = [{0...99}]\nX : | 8').values.map(p => p.step)).size, 1);
   }
 });
 
@@ -124,12 +124,12 @@ test('fill: the same choices as X : n for the n passes it makes', () => {
     return { out, t };
   };
   const cases = [
-    ['', '[{0 -> 9}]', 8],
-    ['X = [{0 -> 9}]\n', 'X', 8],
-    ['X ?= [{0 -> 9}, 1]\n', 'X', 7],
-    ['', '[{0 -> 9}$, {0 -> 9}?s]', 6],
-    ['', '([{0 -> 9}], [5 | {1, 2}])', 9],
-    ['', '[0 | {1, 2, 3}, {0 -> 4}]', 7.5],
+    ['', '[{0...9}]', 8],
+    ['X = [{0...9}]\n', 'X', 8],
+    ['X ?= [{0...9}, 1]\n', 'X', 7],
+    ['', '[{0...9}$, {0...9}?s]', 6],
+    ['', '([{0...9}], [5 | {1, 2}])', 9],
+    ['', '[0 | {1, 2, 3}, {0...4}]', 7.5],
   ];
   for (const [head, x, T] of cases) {
     for (const seed of ['a', 'b', 'c', 'd', 'e', 'f']) {

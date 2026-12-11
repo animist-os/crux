@@ -98,8 +98,8 @@ test('fold: v2 marks the notes that @ changes as edited', () => {
 });
 
 test('fold: refuses unseeded random choices, accepts seeded ones', () => {
-  assert.throws(() => fold('[{1 -> 6}, 2]'), /seed/);
-  const m = fold('[{1 -> 6}$c0de, 2]');
+  assert.throws(() => fold('[{1...6}, 2]'), /seed/);
+  const m = fold('[{1...6}$c0de, 2]');
   assert.equal(m.counts.notes, 2);
   assert.throws(() => foldModel(golden.crux_interp('[0]')), /crux_trace/);
 });

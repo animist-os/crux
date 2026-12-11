@@ -65,7 +65,7 @@ nugd = nugb * 1 ~ 2 @[@3 * -2]
 d = ([4], nugd, (nugd * [-1]), [1]) * [| 1/2]
 subject = ar, br, nugc, d
 // The link carries a voice from the end of the subject up to the countersubject.
-link = ([0, -3], [0 -> 5]) * [| 1/2]
+link = ([0, -3], [0...5]) * [| 1/2]
 // The pedal plays bar 4 of the subject with eighth notes at the end.
 nugp = (nugc \ 2), [1, -3]
 

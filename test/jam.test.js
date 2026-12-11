@@ -8,7 +8,7 @@ const pips = src => String(run(src).sections.at(-1));
 const kinds = src => run(src).warnings.map(w => w.kind);
 
 test('.j sets timeScales from the right side, and keeps the steps', () => {
-  assert.equal(pips('[0 -> 3] .j [|, | /2]'), '[0, 1 | /2, 2, 3 | /2]');
+  assert.equal(pips('[0...3] .j [|, | /2]'), '[0, 1 | /2, 2, 3 | /2]');
   assert.equal(pips('[0 | 2, 1 | 3] .j [|]'), '[0, 1]');
   assert.equal(pips('[0, 1, 2] .j [| 2]'), '[0 | 2, 1 | 2, 2 | 2]');
   // The steps on the right are not read: the rhythm of any mot can be used.
@@ -31,7 +31,7 @@ test('.j keeps rests, diads and the key of the left pips', () => {
 });
 
 test('.j on one pip of an @ entry', () => {
-  assert.equal(pips('[0 -> 5] @ [@-1 .j | 4]'), '[0, 1, 2, 3, 4, 5 | 4]');
+  assert.equal(pips('[0...5] @ [@-1 .j | 4]'), '[0, 1, 2, 3, 4, 5 | 4]');
 });
 
 test('j, d and .d are parse errors that name .j', () => {

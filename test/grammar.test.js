@@ -105,20 +105,20 @@ test('curly-of-pips supports outer timescale pipe', () => {
 });
 
 test('range expands inclusively', () => {
-  assert.equal(evalToString('[0->3]'), '[0, 1, 2, 3]');
-  assert.equal(evalToString('[3->1]'), '[3, 2, 1]');
+  assert.equal(evalToString('[0...3]'), '[0, 1, 2, 3]');
+  assert.equal(evalToString('[3...1]'), '[3, 2, 1]');
 });
 
 // 13.0: "|" on a range is an error, also with the old spelling ->.
 test('range followed by pipe timescale is an error since 13.0', () => {
   assert.throws(() => evalToString('[1 -> 4 | 2]'), /A range cannot take "\|"/);
   assert.throws(() => evalToString('[0 -> 2 | 1/2]'), /A range cannot take "\|"/);
-  assert.equal(evalToString('[1 -> 4] * [0 | 2]'), '[1 | 2, 2 | 2, 3 | 2, 4 | 2]');
+  assert.equal(evalToString('[1...4] * [0 | 2]'), '[1 | 2, 2 | 2, 3 | 2, 4 | 2]');
 });
 
 test('range followed by pipe divide is an error since 13.0', () => {
   assert.throws(() => evalToString('[1 -> 5 | /2]'), /A range cannot take "\|"/);
-  assert.equal(evalToString('[1 -> 5] * [0 | /2]'), '[1 | /2, 2 | /2, 3 | /2, 4 | /2, 5 | /2]');
+  assert.equal(evalToString('[1...5] * [0 | /2]'), '[1 | /2, 2 | /2, 3 | /2, 4 | /2, 5 | /2]');
 });
 
 test(':N multiplies by a zero-mot of length N', () => {
@@ -276,7 +276,7 @@ test('-> and .-> between mots are errors that give the core form', () => {
 });
 
 test('a name may start with s', () => {
-  assert.equal(evalToString('sx = [1]\nsx * [0 -> 2]'), '[1, 2, 3]');
+  assert.equal(evalToString('sx = [1]\nsx * [0...2]'), '[1, 2, 3]');
   assert.equal(evalToString('s = [1, 2]\ns . [10]'), '[11, 12]');
   // 13.0: "s ..." is the name s, then postfix dots; "s s" is the error for postfix s.
   assert.equal(evalToString('s = [1, 4]\ns ...'), '[1, 2, 3, 4]');
@@ -300,13 +300,13 @@ test('s, .s, f, l and .l were removed in 12.0: each is an error that gives the f
   }
   // The core forms give what the operators gave.
   for (const [old, now] of [
-    ['[0, 3] s [4]', '[0, 3] * [0 -> 4]'],
-    ['[0, 3] .s [1, 2]', '[0, 3] . [[0 -> 1], [0 -> 2]]'],
+    ['[0, 3] s [4]', '[0, 3] * [0...4]'],
+    ['[0, 3] .s [1, 2]', '[0, 3] . [[0...1], [0...2]]'],
     ['[0, 1, 2] f [1]', '[0, 1, 2] * [0, 1 | -1]'],
     ['[0 | 2, 1 | 3] f [0, 2 | 2]', '[0 | 2, 1 | 3] * [0, 0 | -1, 2 | -2]'],
-    ['A = [0, 1, 2, 3]\nA l [2]', 'A = [0, 1, 2, 3]\nA p ([0 -> 1] * [0 -> A.count - 2])'],
-    ['A = [0, 1, 2, 3]\nA l [-2]', 'A = [0, 1, 2, 3]\nA p ([0 -> 1] * [A.count - 2 -> 0])'],
-    ['A = [0, 1, 2]\nA .l [2]', 'A = [0, 1, 2]\n(A, A) p ([0 -> 1] * [0 -> A.count - 1])'],
+    ['A = [0, 1, 2, 3]\nA l [2]', 'A = [0, 1, 2, 3]\nA p ([0...1] * [0...A.count - 2])'],
+    ['A = [0, 1, 2, 3]\nA l [-2]', 'A = [0, 1, 2, 3]\nA p ([0...1] * [A.count - 2...0])'],
+    ['A = [0, 1, 2]\nA .l [2]', 'A = [0, 1, 2]\n(A, A) p ([0...1] * [0...A.count - 1])'],
   ]) assert.equal(evalToString(now), sflEval(old), now);
 });
 
@@ -373,7 +373,7 @@ test('random ranged a -> b bounds the integer range', () => {
   const results = new Set();
 
   for (let i = 0; i < 30; i++) {
-    const out = evalToString('[0, {-2 -> 2}, 3]');
+    const out = evalToString('[0, {-2...2}, 3]');
     const m = out.match(/^\[(\-?\d+), (\-?\d+), (\-?\d+)\]$/);
     assert.ok(m, `Output ${i} shape mismatch: ${out}`);
     const rnd = parseInt(m[2], 10);
@@ -390,7 +390,7 @@ test('range endpoints support curly choice', () => {
   const validPattern = /^\[(\-1|\-1, 0|\-1, 0, 1|\-1, 0, 1, 2)\]$/;
 
   for (let i = 0; i < 30; i++) {
-    const out = evalToString('[-1 -> {0, 1, 2}]');
+    const out = evalToString('[-1...{0, 1, 2}]');
     // Accept k ∈ {0,1,2}: [-1], [-1,0], [-1,0,1], or [-1,0,1,2]
     assert.match(out, validPattern, `Output ${i}: ${out} doesn't match expected pattern`);
     results.add(out);
@@ -604,7 +604,7 @@ test('drop count is randomly chosen from curly list', () => {
   const validOutputs = ['[0, 1, 2, 3, 4, 5, 6, 7]', '[0, 1, 2, 3, 4, 5]'];
 
   for (let i = 0; i < 30; i++) {
-    const out = evalToString('[0 -> 8] \\ {1,3}');
+    const out = evalToString('[0...8] \\ {1,3}');
     assert.ok(validOutputs.includes(out), `Output ${i}: ${out} is not one of ${validOutputs.join(', ')}`);
     results.add(out);
   }
@@ -711,7 +711,7 @@ test('spread operations with nested mots now preserve unit duration', () => {
 
 test('nested with tags and ranges (with / postfix)', () => {
   assert.equal(evalToString('[[0, r]]/'), '[0 | /2, r | /2]');
-  assert.equal(evalToString('[[0->2]]/'), '[0 | /3, 1 | /3, 2 | /3]');
+  assert.equal(evalToString('[[0...2]]/'), '[0 | /3, 1 | /3, 2 | /3]');
 });
 
 test('identifier inside mot literal with explicit timescales', () => {
@@ -788,7 +788,7 @@ test('random range step with random choice timescale', () => {
   const validPattern = /^\[(-?[012])( \| ([123]))?\]$/;
 
   for (let i = 0; i < 30; i++) {
-    const out = evalToString('[{-2 -> 2} | {2,1,3}]');
+    const out = evalToString('[{-2...2} | {2,1,3}]');
     // Each output should match: step in [-2,2], optional timescale from {1,2,3}
     assert.match(out, validPattern, `Output ${i}: ${out} doesn't match expected pattern`);
     results.add(out);
@@ -837,7 +837,7 @@ test('pip-level repetition with random count', () => {
   const validPattern = /^\[5(?:, 5)*\]$/;
 
   for (let i = 0; i < 30; i++) {
-    const out = evalToString('[5: {2 -> 4}]');
+    const out = evalToString('[5: {2...4}]');
     assert.ok(validPattern.test(out), `Output ${i}: ${out} should be repeated 5s`);
     // Count how many 5s
     const count = (out.match(/5/g) || []).length;
@@ -898,7 +898,7 @@ test('dotZip operator interleaves LHS and RHS per pip', () => {
 });
 
 test('dotZip operator cycles RHS with range LHS', () => {
-  assert.equal(evalToString('[0 -> 3] ., [-7]'), '[0, -7, 1, -7, 2, -7, 3, -7]');
+  assert.equal(evalToString('[0...3] ., [-7]'), '[0, -7, 1, -7, 2, -7, 3, -7]');
 });
 
 test('dotZip operator with shorter RHS - RHS cycles', () => {
@@ -943,21 +943,21 @@ test('z operator with unequal lengths', () => {
 });
 
 test('findNumericValueIndicesAtDepth finds range endpoints at correct depth', () => {
-  const source = '[0->3] * [5->7]';
+  const source = '[0...3] * [5...7]';
   const depthZero = golden.findNumericValueIndicesAtDepth(source, 0);
   const depthOne = golden.findNumericValueIndicesAtDepth(source, 1);
 
   // At depth 0 (root), there are no mot literals
   assert.deepEqual(depthZero, []);
-  // At depth 1 (children of Mul), we have [0->3] and [5->7]
-  assert.deepEqual(depthOne, [1, 4, 10, 13]);
+  // At depth 1 (children of Mul), we have [0...3] and [5...7]
+  assert.deepEqual(depthOne, [1, 5, 11, 15]);
 });
 
 test('findNumericValueIndicesAtDepth includes range endpoints', () => {
-  const source = '[0->3, 5]';
+  const source = '[0...3, 5]';
   const indices = golden.findNumericValueIndicesAtDepth(source, 0);
   // Should include both endpoints of the range (0 and 3) and plain pips (5)
-  assert.deepEqual(indices, [1, 4, 7]);
+  assert.deepEqual(indices, [1, 5, 8]);
 });
 
 test('findNumericValueIndicesAtDepth includes curly choice positions', () => {
@@ -968,10 +968,10 @@ test('findNumericValueIndicesAtDepth includes curly choice positions', () => {
 });
 
 test('findNumericValueIndicesAtDepth handles nested expressions', () => {
-  const source = 'a = [0->2]\nb = [3->5]\na * b';
+  const source = 'a = [0...2]\nb = [3...5]\na * b';
   const indices = golden.findNumericValueIndicesAtDepth(source, 1);
   // At depth 1, we should find the range endpoints in mots assigned to a and b
-  assert.deepEqual(indices, [5, 8, 16, 19]);
+  assert.deepEqual(indices, [5, 9, 17, 21]);
 });
 
 test('findAllTimescaleIndices finds timescale literals', () => {
@@ -1003,17 +1003,17 @@ test('findAllTimescaleIndices handles fractional timescales', () => {
 });
 
 test('findNumericValueIndicesAtDepth with tie operator (transparent)', () => {
-  const source = '[0->3, 1->2] t';
+  const source = '[0...3, 1...2] t';
   const indices = golden.findNumericValueIndicesAtDepth(source, 0);
   // TieOp is transparent, so depth 0 is the mot itself
-  assert.deepEqual(indices, [1, 4, 7, 10]);
+  assert.deepEqual(indices, [1, 5, 8, 12]);
 });
 
 test('findNumericValueIndicesAtDepth with subdivide operator (transparent)', () => {
-  const source = '[0->2, 3->5]/';
+  const source = '[0...2, 3...5]/';
   const indices = golden.findNumericValueIndicesAtDepth(source, 0);
   // Subdivide is transparent, so depth 0 is the mot itself
-  assert.deepEqual(indices, [1, 4, 7, 10]);
+  assert.deepEqual(indices, [1, 5, 8, 12]);
 });
 
 test('findAllTimescaleIndices multi-section program with comments and subdivisions', () => {
@@ -1059,17 +1059,17 @@ test('findNumericValueIndicesAtDepth multi-section program with nested expressio
 // #bpm 110
 // #preset ZT_Synth10
 // #filterVerb 0.6
-A = [1->3, {2,4,6}]
+A = [1...3, {2,4,6}]
 B = A . [{0,1},{2,3},[{5,7} | 3/2, 2|/2]/]
 A, B, A, B
 !
-([-10->-8] * [0|2]):8
+([-10...-8] * [0|2]):8
 !
-([-17->-15] * [0|4]):4
+([-17...-15] * [0|4]):4
 !
-([-6->-4] * [0|2]):8
+([-6...-4] * [0|2]):8
 !
-([13->15] * [0|2]):9`;
+([13...15] * [0|2]):9`;
   // Test depth 0 - should find numeric values at the top level (ranges and random choices)
   const indicesDepth0 = golden.findNumericValueIndicesAtDepth(source, 0);
   assert.ok(Array.isArray(indicesDepth0));
@@ -1097,9 +1097,9 @@ nug =  [1 | /2, -1 | /2, 0]
 nug2 = nug . [1,1,4]
 aun = [1, 0]
 
-haydn = [-5] * [0 | 3/2, 1 | /2, 2, 1, 3, 2, 1 | /2, -1 | /2, 0, 5 -> 1, 2 | /2, 0 | /2, 4]
+haydn = [-5] * [0 | 3/2, 1 | /2, 2, 1, 3, 2, 1 | /2, -1 | /2, 0, 5...1, 2 | /2, 0 | /2, 4]
 
-haydn2 = [-5] * [0 -> 2, 1, 2, nug ,5 -> 1, nug2  ] . [0 | 3/2,0 | /2,0,0,aun]`;
+haydn2 = [-5] * [0...2, 1, 2, nug ,5...1, nug2  ] . [0 | 3/2,0 | /2,0,0,aun]`;
 
   const indices = findAllTimescaleIndices(source);
   assert.ok(Array.isArray(indices));
@@ -1167,7 +1167,7 @@ test('.count on mot', () => {
 
 test('.count with computed timescale', () => {
   // Use length directly as denominator
-  const result = evalToString('p = [0->47]\npa = p * [-7 | 47/p.count]');
+  const result = evalToString('p = [0...47]\npa = p * [-7 | 47/p.count]');
   // p.count = 48, so 47/48
   assert.match(result, /\[-7 \| 0\.9791/); // 47/48 ≈ 0.979167
 });
@@ -1185,7 +1185,7 @@ test('arithmetic expression - addition', () => {
 });
 
 test('arithmetic expression - subtraction', () => {
-  const result = evalToString('p = [0->9]\nq = p * [7 | (p.count - 1)/p.count]');
+  const result = evalToString('p = [0...9]\nq = p * [7 | (p.count - 1)/p.count]');
   // p.count = 10, so (10-1)/10 = 9/10 = 0.9
   assert.match(result, /\[7 \| 0\.9,/);
 });
@@ -1197,13 +1197,13 @@ test('arithmetic expression - multiplication', () => {
 });
 
 test('arithmetic expression - division', () => {
-  const result = evalToString('p = [0->7]\nq = p * [1 | 1/(p.count / 2)]');
+  const result = evalToString('p = [0...7]\nq = p * [1 | 1/(p.count / 2)]');
   // p.count = 8, so 8 / 2 = 4, then 1/4 = 0.25 (displays as /4)
   assert.match(result, /\[1 \| \/4,/);
 });
 
 test('arithmetic expression - complex nested', () => {
-  const result = evalToString('p = [0->11]\nq = p * [3 | (p.length - 4)/(p.length + 12)]');
+  const result = evalToString('p = [0...11]\nq = p * [3 | (p.length - 4)/(p.length + 12)]');
   // p.length = 12, so (12-4)/(12+12) = 8/24 = 1/3 (displays as /3)
   assert.match(result, /\[3 \| \/3,/);
 });
@@ -1214,22 +1214,22 @@ test('arithmetic expression - complex nested', () => {
 
 test('macro assignment (=) preserves nested structure in dot operator', () => {
   // This is the user's specific example
-  const withMacro = evalToString('R = [[0,0], [0,0,0,0], 0, 0]\na = [0 -> 9] . R\na');
-  const direct = evalToString('[0 -> 9] . [[0,0], [0,0,0,0], 0, 0]');
+  const withMacro = evalToString('R = [[0,0], [0,0,0,0], 0, 0]\na = [0...9] . R\na');
+  const direct = evalToString('[0...9] . [[0,0], [0,0,0,0], 0, 0]');
   assert.equal(withMacro, direct, 'Macro assignment should preserve nested structure');
 });
 
 test('evaluating assignment (:=) flattens nested structure', () => {
   // With := the nested structure is lost
-  const withEval = evalToString('R := [[0,0], [0,0,0,0], 0, 0]\na = [0 -> 9] . R\na');
+  const withEval = evalToString('R := [[0,0], [0,0,0,0], 0, 0]\na = [0...9] . R\na');
   // R becomes [0, 0, 0, 0, 0, 0, 0, 0] (flattened), so dot cycles through it
-  const direct = evalToString('[0 -> 9] . [0, 0, 0, 0, 0, 0, 0, 0]');
+  const direct = evalToString('[0...9] . [0, 0, 0, 0, 0, 0, 0, 0]');
   assert.equal(withEval, direct, 'Evaluating assignment should flatten structure');
 });
 
 test('macro vs eval assignment produce different results for nested mots', () => {
-  const withMacro = evalToString('R = [[0,0], [0,0,0,0], 0, 0]\n[0 -> 9] . R');
-  const withEval = evalToString('R := [[0,0], [0,0,0,0], 0, 0]\n[0 -> 9] . R');
+  const withMacro = evalToString('R = [[0,0], [0,0,0,0], 0, 0]\n[0...9] . R');
+  const withEval = evalToString('R := [[0,0], [0,0,0,0], 0, 0]\n[0...9] . R');
   assert.notEqual(withMacro, withEval, 'Macro and eval assignments should produce different results');
 });
 
@@ -1300,7 +1300,7 @@ test('.length still reads the pip count, with a warning that names .count', () =
   assert.match(ws[0].message, /\.count/);
   assert.deepEqual(golden.crux_interp(src).warnings.map(w => w.kind), ['deprecated-property']);
   // On _, with spaces at the dot, and one warning per use.
-  assert.equal(evalToString('[0, 1, 2]\n_ p [0 -> _ . length - 1]'), '[0, 1, 2]');
+  assert.equal(evalToString('[0, 1, 2]\n_ p [0..._ . length - 1]'), '[0, 1, 2]');
   assert.equal(golden.CruxWarnings('q = [0, 1]\n[q.length * 2], [q.length]').length, 2);
   assert.deepEqual(golden.CruxWarnings('q = [0, 1]\n[q.count]'), []);
 });
@@ -1340,7 +1340,7 @@ test('macro referencing eval', () => {
 test('mixed macro and eval in complex expression', () => {
   // pat is macro (nested structure preserved), mel is eval ([0, 1, 2, 3])
   // Note: avoid variable names starting with 'r' as it conflicts with rest special
-  const program = 'pat = [[0,0], [0,0,0,0]]\nmel := [0 -> 3]\nmel .* pat';
+  const program = 'pat = [[0,0], [0,0,0,0]]\nmel := [0...3]\nmel .* pat';
   const direct = evalToString('[0, 1, 2, 3] .* [[0,0], [0,0,0,0]]');
   assert.equal(evalToString(program), direct);
 });
@@ -1404,43 +1404,43 @@ test('eval loses subdivision pattern in RHS of dot', () => {
 
 // @ operator tests
 test('@ operator: single target with positive value', () => {
-  assert.equal(evalToString('[0 -> 9] @ [@5 * 7]'), '[0, 1, 2, 3, 4, 12, 6, 7, 8, 9]');
+  assert.equal(evalToString('[0...9] @ [@5 * 7]'), '[0, 1, 2, 3, 4, 12, 6, 7, 8, 9]');
 });
 
 test('@ operator: single target with negative value', () => {
-  assert.equal(evalToString('[0 -> 9] @ [@5 * -7]'), '[0, 1, 2, 3, 4, -2, 6, 7, 8, 9]');
+  assert.equal(evalToString('[0...9] @ [@5 * -7]'), '[0, 1, 2, 3, 4, -2, 6, 7, 8, 9]');
 });
 
 test('@ operator: negative index from end', () => {
-  assert.equal(evalToString('[0 -> 9] @ [@-1 * -7]'), '[0, 1, 2, 3, 4, 5, 6, 7, 8, 2]');
+  assert.equal(evalToString('[0...9] @ [@-1 * -7]'), '[0, 1, 2, 3, 4, 5, 6, 7, 8, 2]');
 });
 
 test('@ operator: negative index second from end', () => {
-  assert.equal(evalToString('[0 -> 4] @ [@-2 * 10]'), '[0, 1, 2, 13, 4]');
+  assert.equal(evalToString('[0...4] @ [@-2 * 10]'), '[0, 1, 2, 13, 4]');
 });
 
 test('@ operator: multiple targets without length change', () => {
-  assert.equal(evalToString('[0 -> 9] @ [@2 * -7, @4 * 7]'), '[0, 1, -5, 3, 11, 5, 6, 7, 8, 9]');
+  assert.equal(evalToString('[0...9] @ [@2 * -7, @4 * 7]'), '[0, 1, -5, 3, 11, 5, 6, 7, 8, 9]');
 });
 
 test('@ operator: single target with subdivision', () => {
-  assert.equal(evalToString('[0 -> 9] @ [@5 * [1,0,-1]/]'), '[0, 1, 2, 3, 4, 6 | /3, 5 | /3, 4 | /3, 6, 7, 8, 9]');
+  assert.equal(evalToString('[0...9] @ [@5 * [1,0,-1]/]'), '[0, 1, 2, 3, 4, 6 | /3, 5 | /3, 4 | /3, 6, 7, 8, 9]');
 });
 
 test('@ operator: multiple targets with length compensation', () => {
   // @2 transforms index 2 (value 2) with [1,0,-1] -> becomes 3 pips: 3, 2, 1
   // @5 now targets original index 5, which shifted to index 7 after the +2 length change
   // Original value at index 5 was 5, so 5 + (-7) = -2
-  assert.equal(evalToString('[0 -> 9] @ [@2 * [1,0,-1], @5 * -7]'), '[0, 1, 3, 2, 1, 3, 4, -2, 6, 7, 8, 9]');
+  assert.equal(evalToString('[0...9] @ [@2 * [1,0,-1], @5 * -7]'), '[0, 1, 3, 2, 1, 3, 4, -2, 6, 7, 8, 9]');
 });
 
 test('@ operator: with assignment', () => {
-  assert.equal(evalToString('a = [0 -> 9]\na @ [@5 * -7]'), '[0, 1, 2, 3, 4, -2, 6, 7, 8, 9]');
+  assert.equal(evalToString('a = [0...9]\na @ [@5 * -7]'), '[0, 1, 2, 3, 4, -2, 6, 7, 8, 9]');
 });
 
 test('@ operator: mot literal on RHS transforms to multiple pips', () => {
   // [1, 0, -1] without / still creates 3 pips but with original timescale
-  assert.equal(evalToString('[0 -> 4] @ [@2 * [1, 0, -1]]'), '[0, 1, 3, 2, 1, 3, 4]');
+  assert.equal(evalToString('[0...4] @ [@2 * [1, 0, -1]]'), '[0, 1, 3, 2, 1, 3, 4]');
 });
 
 test('@ operator: index 0', () => {
@@ -1449,21 +1449,21 @@ test('@ operator: index 0', () => {
 
 test('@ operator: chained with other operators', () => {
   // First create a mot, then apply @ transformation
-  assert.equal(evalToString('([0 -> 4] * [0]) @ [@2 * 100]'), '[0, 1, 102, 3, 4]');
+  assert.equal(evalToString('([0...4] * [0]) @ [@2 * 100]'), '[0, 1, 102, 3, 4]');
 });
 
 test('@ operator: pipe-only timescale |N preserves step', () => {
   // |4 should preserve the step but apply timescale 4
-  assert.equal(evalToString('[0 -> 4] @ [@2 .j |4]'), '[0, 1, 2 | 4, 3, 4]');
+  assert.equal(evalToString('[0...4] @ [@2 .j |4]'), '[0, 1, 2 | 4, 3, 4]');
 });
 
 test('@ operator: pipe-only divide |/N preserves step', () => {
   // |/2 should preserve the step but divide timescale by 2
-  assert.equal(evalToString('[0 -> 4] @ [@2 .j |/2]'), '[0, 1, 2 | /2, 3, 4]');
+  assert.equal(evalToString('[0...4] @ [@2 .j |/2]'), '[0, 1, 2 | /2, 3, 4]');
 });
 
 test('@ operator: jam with a bare pipe sets the duration to 1', () => {
-  assert.equal(evalToString('[0 -> 4] @ [@2 .j |]'), '[0, 1, 2, 3, 4]');
+  assert.equal(evalToString('[0...4] @ [@2 .j |]'), '[0, 1, 2, 3, 4]');
 });
 
 // @ in 4.0: each entry names an operator; a range is one mot.
@@ -1540,12 +1540,12 @@ test('@ 11.1: an entry with no operator replaces its target', () => {
   assert.equal(evalToString('[0, 1, 2] @ [@1 [5, 4]]'), '[0, 5, 4, 2]');
   assert.equal(evalToString('[0, 1, 2] @ [@1 [5, 4]/]'), '[0, 5 | /2, 4 | /2, 2]');
   assert.equal(evalToString('[0, 1, 2] @ [@1 []]'), '[0, 2]');
-  assert.equal(evalToString('[0 -> 5] @ [@1...3 [7 | 3]]'), '[0, 7 | 3, 4, 5]');
-  assert.equal(evalToString('[0 -> 5] @ [@-1 9, @0 2 & 4]'), '[2 & 4, 1, 2, 3, 4, 9]');
+  assert.equal(evalToString('[0...5] @ [@1...3 [7 | 3]]'), '[0, 7 | 3, 4, 5]');
+  assert.equal(evalToString('[0...5] @ [@-1 9, @0 2 & 4]'), '[2 & 4, 1, 2, 3, 4, 9]');
   assert.equal(evalToString('A = [9, 8]\n[0, 1, 2] @ [@2 A, @0 * 3]'), '[3, 1, 9, 8]');
   assert.equal(evalToString('[0, 1, 2] @ [@1 {4}]'), '[0, 4, 2]');
   // Indices are those of the original mot, as for other entries.
-  assert.equal(evalToString('[0 -> 5] @ [@1 [7, 7, 7], @3 -1]'), '[0, 7, 7, 7, 2, -1, 4, 5]');
+  assert.equal(evalToString('[0...5] @ [@1 [7, 7, 7], @3 -1]'), '[0, 7, 7, 7, 2, -1, 4, 5]');
   // An entry that replaces and one with an operator cannot share a pip.
   atErr('[0, 1, 2] @ [@1 5, @1 * 2]', /both change pip 1/);
 });
@@ -1734,7 +1734,7 @@ test('diad: fan-add distributes over diad steps', () => {
 });
 
 test('diad: cog with range expands diad across positions', () => {
-  assert.equal(evalToString('[0 -> 4] . [0 & 4, -7]'), '[0 & 4, -6, 2 & 6, -4, 4 & 8]');
+  assert.equal(evalToString('[0...4] . [0 & 4, -7]'), '[0 & 4, -6, 2 & 6, -4, 4 & 8]');
 });
 
 test('diad: timeScale on left pip applies to diad', () => {
@@ -1991,17 +1991,17 @@ test('directive lines: a program plays the same with or without them', () => {
 
 // Identifiers in numeric positions (range endpoints, parenthesised arithmetic)
 test('identifier as range endpoint', () => {
-  assert.equal(evalToString('P = 3\n[0 -> P]'), '[0, 1, 2, 3]');
-  assert.equal(evalToString('P = 3\n[P -> 1]'), '[3, 2, 1]');
+  assert.equal(evalToString('P = 3\n[0...P]'), '[0, 1, 2, 3]');
+  assert.equal(evalToString('P = 3\n[P...1]'), '[3, 2, 1]');
 });
 
 test('identifier inside parenthesised arithmetic in a range', () => {
-  assert.equal(evalToString('P = 3\n[P -> (P -1)]'), '[3, 2]');
-  assert.equal(evalToString('P := 3\n[(P * 2) -> 4]'), '[6, 5, 4]');
+  assert.equal(evalToString('P = 3\n[P...(P -1)]'), '[3, 2]');
+  assert.equal(evalToString('P := 3\n[(P * 2)...4]'), '[6, 5, 4]');
 });
 
 test('identifier range program from issue', () => {
-  const prog = parse('P = 3\nA = [0 -> P]\nb1 = [P -> (P -1)]\nb2 = b1 * -2\nA\n!\nb1\n!\nb2');
+  const prog = parse('P = 3\nA = [0...P]\nb1 = [P...(P -1)]\nb2 = b1 * -2\nA\n!\nb1\n!\nb2');
   const out = prog.interp().sections.map(s => s.toString());
   assert.deepEqual(out, ['[0, 1, 2, 3]', '[3, 2]', '[1, 0]']);
 });
@@ -2013,7 +2013,7 @@ test('computed step in a mot is evaluated', () => {
 });
 
 test('identifier in range inside curly resolves', () => {
-  assert.equal(evalToString('P = 0\n[{P -> 0}]'), '[0]');
+  assert.equal(evalToString('P = 0\n[{P...0}]'), '[0]');
 });
 
 test('bare identifier in a mot is still a mot reference', () => {
@@ -2032,7 +2032,7 @@ test('parenthesised expression in a mot is still an expression', () => {
 });
 
 test('zip of identifier ranges', () => {
-  assert.equal(evalToString('P = 3\nb1 = [P -> (P - 1)]\nb1 z b1 * -2'), '[3, 1, 2, 0]');
+  assert.equal(evalToString('P = 3\nb1 = [P...(P - 1)]\nb1 z b1 * -2'), '[3, 1, 2, 0]');
 });
 
 test('parenthesised identifier expression is a mot expression, not arithmetic', () => {
@@ -2044,17 +2044,17 @@ test('parenthesised identifier expression is a mot expression, not arithmetic', 
 // Arithmetic with names inside a mot, no parentheses needed
 test('arithmetic with names inside a mot needs no parentheses', () => {
   assert.equal(evalToString('P = 3\n[P - 1 | 2, P * 2]'), '[2 | 2, 6]');
-  assert.equal(evalToString('P = 3\n[P -> P -1]'), '[3, 2]');
-  assert.equal(evalToString('P = 3\n[P - 1 -> 5]'), '[2, 3, 4, 5]');
-  assert.equal(evalToString('P = 3\n[0 -> P * 2] * [0 | /2]'), '[0 | /2, 1 | /2, 2 | /2, 3 | /2, 4 | /2, 5 | /2, 6 | /2]');
+  assert.equal(evalToString('P = 3\n[P...P -1]'), '[3, 2]');
+  assert.equal(evalToString('P = 3\n[P - 1...5]'), '[2, 3, 4, 5]');
+  assert.equal(evalToString('P = 3\n[0...P * 2] * [0 | /2]'), '[0 | /2, 1 | /2, 2 | /2, 3 | /2, 4 | /2, 5 | /2, 6 | /2]');
   assert.throws(() => evalToString('P = 3\n[0 -> P * 2 | /2]'), /A range cannot take "\|"/);
   assert.equal(evalToString('P = 3\n[2 * (P - 1), (P - 1) * 2, P / 2, P | 2]'), '[4, 4, 1.5, 3 | 2]');
-  assert.equal(evalToString('P = 3\n[P-1, P*2, 0->P-1]'), '[2, 6, 0, 1, 2]');
+  assert.equal(evalToString('P = 3\n[P-1, P*2, 0...P-1]'), '[2, 6, 0, 1, 2]');
 });
 
 test('number-only arithmetic inside a mot needs no parentheses', () => {
   assert.equal(evalToString('[3 - 1, 2 * 3, 1/2]'), '[2, 6, 0.5]');
-  assert.equal(evalToString('[0 -> 4 - 1]'), '[0, 1, 2, 3]');
+  assert.equal(evalToString('[0...4 - 1]'), '[0, 1, 2, 3]');
 });
 
 test('arithmetic value behaves like a plain number in operators', () => {
@@ -2081,15 +2081,15 @@ test('outside a mot, * and s stay mot operators', () => {
   assert.equal(evalToString('P = 3\nP * 2'), '[5]');
   assert.equal(sflEval('T = [0, 1, 2]\nT s [2]'), '[0, 1, 2, 1, 2, 3, 2, 3, 4]');
   assert.equal(sflEval('P = 3\nP s [5]'), '[3, 4, 5, 6, 7, 8]');
-  assert.equal(evalToString('P = 3\nP * [0 -> 5]'), '[3, 4, 5, 6, 7, 8]');
+  assert.equal(evalToString('P = 3\nP * [0...5]'), '[3, 4, 5, 6, 7, 8]');
   assert.throws(() => evalToString('P = 3\nP -> 5'), /no longer the steps operator/);
   // Two bare numbers are one range pip, as in a mot.
-  assert.equal(evalToString('3 -> 5'), '[3, 4, 5]');
+  assert.equal(evalToString('3...5'), '[3, 4, 5]');
 });
 
 test('names and arithmetic in a range inside curly', () => {
-  assert.equal(evalToString('P = 3\n[{P -> P}$aa]'), '[3]');
-  assert.equal(evalToString('P = 3\n[{P - 1 -> P - 1}$aa]'), '[2]');
+  assert.equal(evalToString('P = 3\n[{P...P}$aa]'), '[3]');
+  assert.equal(evalToString('P = 3\n[{P - 1...P - 1}$aa]'), '[2]');
 });
 
 test('dot between two names is tile-add, not member access', () => {
@@ -2099,7 +2099,7 @@ test('dot between two names is tile-add, not member access', () => {
 });
 
 test('member access is still available for length', () => {
-  assert.equal(evalToString('x = [0, 4, 2, 1]\n[0 -> (x.length)]'), '[0, 1, 2, 3, 4]');
+  assert.equal(evalToString('x = [0, 4, 2, 1]\n[0...(x.length)]'), '[0, 1, 2, 3, 4]');
   assert.equal(evalToString('x = [0, 4, 2, 1]\nlengthy = [1]\nx . lengthy'), '[1, 5, 3, 2]');
 });
 
@@ -2158,23 +2158,23 @@ test('binary zip: depth analysis counts it as one transform', () => {
 
 // Chained ranges inside a mot: every point is a target
 test('chained range turns at each point', () => {
-  assert.equal(evalToString('[0 -> 2 -> 0]'), '[0, 1, 2, 1, 0]');
-  assert.equal(evalToString('[0 -> 3 -> 1 -> 4]'), '[0, 1, 2, 3, 2, 1, 2, 3, 4]');
-  assert.equal(evalToString('[5, 0 -> 2 -> 0, 7]'), '[5, 0, 1, 2, 1, 0, 7]');
+  assert.equal(evalToString('[0...2...0]'), '[0, 1, 2, 1, 0]');
+  assert.equal(evalToString('[0...3...1...4]'), '[0, 1, 2, 3, 2, 1, 2, 3, 4]');
+  assert.equal(evalToString('[5, 0...2...0, 7]'), '[5, 0, 1, 2, 1, 0, 7]');
 });
 
 test('chained range does not repeat a point', () => {
-  assert.equal(evalToString('[0 -> 0 -> 0]'), '[0]');
-  assert.equal(evalToString('[0 -> 2 -> 2 -> 0]'), '[0, 1, 2, 1, 0]');
+  assert.equal(evalToString('[0...0...0]'), '[0]');
+  assert.equal(evalToString('[0...2...2...0]'), '[0, 1, 2, 1, 0]');
 });
 
 // 13.0: "|" on a range is an error; the walk restarts at each joint.
 test('chained range takes names and arithmetic; a time scale is an error', () => {
-  assert.equal(evalToString('P = 3\n[0 -> P -> 0]'), '[0, 1, 2, 3, 2, 1, 0]');
-  assert.equal(evalToString('P = 3\n[P -> P * 2 -> 0]'), '[3, 4, 5, 6, 5, 4, 3, 2, 1, 0]');
+  assert.equal(evalToString('P = 3\n[0...P...0]'), '[0, 1, 2, 3, 2, 1, 0]');
+  assert.equal(evalToString('P = 3\n[P...P * 2...0]'), '[3, 4, 5, 6, 5, 4, 3, 2, 1, 0]');
   assert.throws(() => evalToString('[0 -> 2 -> 0 | 2]'), /A range cannot take "\|"/);
   assert.throws(() => evalToString('[0 -> 2 -> 0 | /2]'), /A range cannot take "\|"/);
-  assert.equal(evalToString('[0 -> 2 -> 0] * [0 | 2]'), '[0 | 2, 1 | 2, 2 | 2, 1 | 2, 0 | 2]');
+  assert.equal(evalToString('[0...2...0] * [0 | 2]'), '[0 | 2, 1 | 2, 2 | 2, 1 | 2, 0 | 2]');
 });
 
 test('chained range plays a fractional point; the walk restarts at each joint', () => {
@@ -2188,7 +2188,7 @@ test('chained range: multi-pip name is an error, curly chain does not parse', ()
 
 test('chained range does not reach outside a mot; steps is a fan over a range', () => {
   assert.equal(sflEval('[0, 1] s [-2]'), '[0, 1, -1, 0, -2, -1]');
-  assert.equal(evalToString('[0, 1] * [0 -> -2]'), '[0, 1, -1, 0, -2, -1]');
+  assert.equal(evalToString('[0, 1] * [0...-2]'), '[0, 1, -1, 0, -2, -1]');
   // 2 -> -2 after s is a range pip: the right operand is [2, 1, 0, -1, -2].
   assert.equal(sflEval('[0] s [2 -> -2]'), '[0, 1, 2, 0, 1, 0, 0, -1, 0, -1, -2]');
   assert.equal(sflEval('[0] s [2] s [-2]'), '[0, 1, 2, -1, 0, 1, -2, -1, 0]');
@@ -2196,20 +2196,20 @@ test('chained range does not reach outside a mot; steps is a fan over a range', 
 });
 
 test('chained range reports its middle points', () => {
-  const found = golden.findAllPipsWithPositions('[0 -> 2 -> 0]');
+  const found = golden.findAllPipsWithPositions('[0...2...0]');
   assert.deepEqual(found.map(e => [e.motPath.replace(/.*\]\[/, '['), e.position, e.pip.step]),
-    [['[start]', 1, 0], ['[via0]', 6, 2], ['[end]', 11, 0]]);
+    [['[start]', 1, 0], ['[via0]', 5, 2], ['[end]', 9, 0]]);
 });
 
 test('chained range: a merged point reports the note that sounds it', () => {
-  const found = golden.findAllPipsWithPositions('[0 -> 2 -> 2 -> 0]');
+  const found = golden.findAllPipsWithPositions('[0...2...2...0]');
   const via = found.filter(e => e.rangeVia !== undefined);
-  assert.deepEqual(via.map(e => [e.position, e.pip.step]), [[6, 2], [11, 2]]);
+  assert.deepEqual(via.map(e => [e.position, e.pip.step]), [[5, 2], [9, 2]]);
 });
 
 test('chained range: points report one realisation of random endpoints', () => {
   for (let i = 0; i < 20; i++) {
-    const found = golden.findAllPipsWithPositions('[{0 -> 3} -> 5 -> {0 -> 3}]');
+    const found = golden.findAllPipsWithPositions('[{0...3}...5...{0...3}]');
     const steps = found.map(e => e.pip.step);
     assert.equal(steps[1], 5);
     assert.ok(steps[0] >= 0 && steps[0] <= 3 && steps[2] >= 0 && steps[2] <= 3);
@@ -2218,8 +2218,8 @@ test('chained range: points report one realisation of random endpoints', () => {
 
 // A name used in its own definition means its earlier value (6.0.1).
 test('a definition that uses its own name reads the earlier value', () => {
-  const a = evalToString('A = [0, 1] * [0 -> -3]\nA = A * [1, 0]\nA * A');
-  assert.equal(a, evalToString('B = [0, 1] * [0 -> -3]\nA = B * [1, 0]\nA * A'));
+  const a = evalToString('A = [0, 1] * [0...-3]\nA = A * [1, 0]\nA * A');
+  assert.equal(a, evalToString('B = [0, 1] * [0...-3]\nA = B * [1, 0]\nA * A'));
   assert.equal(evalToString('A = [0, 1]\nA = A * [1, 0]\nA'), '[1, 2, 0, 1]');
   assert.equal(evalToString('A = [0, 1]\nA := A * [1, 0]\nA'), '[1, 2, 0, 1]');
   assert.equal(evalToString('A = [0]\nA = A, [1]\nA = A, [2]\nA = A * [10]\nA'), '[10, 11, 12]');
@@ -2260,15 +2260,15 @@ test('^ [-1] inverts, keeps both steps of a diad, and gives 0 (not -0)', () => {
 });
 
 // Pick (8.1.0): X p I takes the pips of X at the indices in I.
-const TOON = 'toon = [2 -> -3 -> -1]\n'; // [2, 1, 0, -1, -2, -3, -2, -1]
+const TOON = 'toon = [2...-3...-1]\n'; // [2, 1, 0, -1, -2, -3, -2, -1]
 
 test('p takes pips by index, in the order of I', () => {
-  assert.equal(evalToString(TOON + 'toon p [4 -> 7]'), '[-2, -3, -2, -1]');
-  assert.equal(evalToString(TOON + 'toon p [4 -> 7]'), evalToString(TOON + 'toon \\ -4'));
-  assert.equal(evalToString(TOON + 'toon p [-4 -> -1]'), '[-2, -3, -2, -1]');
+  assert.equal(evalToString(TOON + 'toon p [4...7]'), '[-2, -3, -2, -1]');
+  assert.equal(evalToString(TOON + 'toon p [4...7]'), evalToString(TOON + 'toon \\ -4'));
+  assert.equal(evalToString(TOON + 'toon p [-4...-1]'), '[-2, -3, -2, -1]');
   assert.equal(evalToString(TOON + 'toon p [0, 2, 4, 6]'), '[2, 0, -2, -2]');
-  assert.equal(evalToString(TOON + 'toon p [7 -> 0]'), '[-1, -2, -3, -2, -1, 0, 1, 2]');
-  assert.equal(evalToString(TOON + 'toon p [-1 -> -8]'), '[-1, -2, -3, -2, -1, 0, 1, 2]');
+  assert.equal(evalToString(TOON + 'toon p [7...0]'), '[-1, -2, -3, -2, -1, 0, 1, 2]');
+  assert.equal(evalToString(TOON + 'toon p [-1...-8]'), '[-1, -2, -3, -2, -1, 0, 1, 2]');
   assert.equal(evalToString(TOON + 'toon p [0, 0, 7]'), '[2, 2, -1]');
   assert.equal(evalToString('[0, 1, 2] p 1'), '[1]');
 });
@@ -2285,7 +2285,7 @@ test('p: fractional indices are cut toward zero', () => {
 });
 
 test('p: the I timeScale stretches the picked pip; its sign is ignored', () => {
-  assert.equal(evalToString(TOON + 'toon p ([4 -> 7] * [0 | 2])'), '[-2 | 2, -3 | 2, -2 | 2, -1 | 2]');
+  assert.equal(evalToString(TOON + 'toon p ([4...7] * [0 | 2])'), '[-2 | 2, -3 | 2, -2 | 2, -1 | 2]');
   assert.equal(evalToString('[0 | 2, 1] p [0 | 3, 1 | -1]'), '[0 | 6, 1]');
 });
 
@@ -2302,13 +2302,13 @@ test('p keeps tags, diads and keys of the picked pip', () => {
 });
 
 test('p: curlies in I keep their flavours', () => {
-  const a = evalToString(TOON + 'toon p [{0 -> 7}$beef]');
-  assert.equal(a, evalToString(TOON + 'toon p [{0 -> 7}$beef]'));
+  const a = evalToString(TOON + 'toon p [{0...7}$beef]');
+  assert.equal(a, evalToString(TOON + 'toon p [{0...7}$beef]'));
   assert.match(a, /^\[-?\d\]$/);
 });
 
 test('p works inside an @ entry', () => {
-  assert.equal(evalToString('[0 -> 5] @ [@2...5 p [-1 -> -4]]'), '[0, 1, 5, 4, 3, 2]');
+  assert.equal(evalToString('[0...5] @ [@2...5 p [-1...-4]]'), '[0, 1, 5, 4, 3, 2]');
 });
 
 test('p is lexical: names that start with p, and a name p, still parse', () => {
@@ -2333,9 +2333,9 @@ test('postfix : with a name: errors and edge cases', () => {
 
 test('walking window with repetition, written with p', () => {
   const src = [
-    'window_size = 3', 'window_repeats = 2', 'window_walk = 2', 'foo = [0 -> 6]',
-    'window = [0 -> window_size - 1]',
-    'starts = [0 -> (foo.length - window_size) / window_walk] ^ window_walk',
+    'window_size = 3', 'window_repeats = 2', 'window_walk = 2', 'foo = [0...6]',
+    'window = [0...window_size - 1]',
+    'starts = [0...(foo.length - window_size) / window_walk] ^ window_walk',
     'foo p (window * ([0] : window_repeats) * starts)',
   ].join('\n');
   assert.equal(evalToString(src), '[0, 1, 2, 0, 1, 2, 2, 3, 4, 2, 3, 4, 4, 5, 6, 4, 5, 6]');
@@ -2344,7 +2344,7 @@ test('walking window with repetition, written with p', () => {
 test('_.count is the pip count of the voice a global op works on', () => {
   const r = golden.crux_interp('[0, 1, 2]\n!\n[5, 6, 7, 8]\n[_.count] \\ 0');
   assert.deepEqual(r.sections.map(s => s.values.map(p => p.step)), [[3], [4]]);
-  assert.equal(evalToString('[0, 1, 2]\n_ p [0 -> _.count - 1]'), '[0, 1, 2]');
+  assert.equal(evalToString('[0, 1, 2]\n_ p [0..._.count - 1]'), '[0, 1, 2]');
 });
 
 test('_ . name is still the cog dot when the name is not a property', () => {
@@ -2385,7 +2385,7 @@ test('.count and .duration work where .length works', () => {
   assert.equal(evalToString(x + '[5] : (x.duration - x.count)'), '[5]');
   assert.equal(evalToString(x + '[x.duration * 2, x.count + 1]'), '[6, 3]');
   assert.equal(evalToString(x + '[0 | x.duration]'), '[0 | 3]');
-  assert.equal(evalToString(x + '[0 -> x.duration]'), '[0, 1, 2, 3]');
+  assert.equal(evalToString(x + '[0...x.duration]'), '[0, 1, 2, 3]');
   assert.equal(evalToString(x + '[5] : {x.duration, x.duration}'), '[5, 5, 5]');
   assert.deepEqual(golden.CruxWarnings(x + '[x.duration, x.count]'), []);
 });

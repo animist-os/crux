@@ -7,7 +7,7 @@ const golden = globalThis.golden;
 const notArrow = w => w.kind !== 'deprecated-operator';
 
 test('assigning to r gives a warning, and the program still runs', () => {
-  const ws = golden.CruxWarnings('r = [0 -> -2]\n[1, 2]').filter(notArrow);
+  const ws = golden.CruxWarnings('r = [0...-2]\n[1, 2]').filter(notArrow);
   assert.equal(ws.length, 1);
   assert.equal(ws[0].kind, 'reserved-name');
   assert.equal(ws[0].name, 'r');
@@ -15,7 +15,7 @@ test('assigning to r gives a warning, and the program still runs', () => {
   assert.equal(ws[0].column, 1);
   assert.match(ws[0].message, /rest/);
 
-  const result = golden.crux_interp('r = [0 -> -2]\n[1, 2]');
+  const result = golden.crux_interp('r = [0...-2]\n[1, 2]');
   const rw = result.warnings.filter(notArrow);
   assert.equal(rw.length, 1);
   assert.equal(rw[0].name, 'r');
@@ -55,7 +55,7 @@ test('positions are in the original source, across semicolons and lines', () => 
 });
 
 test('ordinary names, and names that start with an operator letter, do not warn', () => {
-  for (const src of ['x = [0 -> -2]\nx', 'rr = [0]\nrr', 'rest = [0]\nrest', 'key = [0]\nkey',
+  for (const src of ['x = [0...-2]\nx', 'rr = [0]\nrr', 'rest = [0]\nrest', 'key = [0]\nkey',
     'pip = [0]\npip', 'steps = [0]\nsteps', 'zeta = [0]\nzeta', 'jam = [0]\njam', 'lens = [0]\nlens', 'fold = [0]\nfold', 'tie = [0]\ntie', 'mm = [0]\nmm', 'c = [0]\nc', '[r, 1, 2]']) {
     assert.deepEqual(golden.CruxWarnings(src).filter(notArrow), [], src);
   }

@@ -27,15 +27,15 @@ const run = (code, seed) => withSeed(seed, () => golden.crux_interp(code));
 const DEFS = 'aa = [0]\nbb = [0, 1]\ncc = [0, 1, 2]\nP = [0]\nQ = [1]\nR = [2]\nS = [3]\n';
 const CASES = [
   ['number list, step', '[{0, 1, 2, 3, 4, 5}X]'],
-  ['range, step', '[{0 -> 99}X]'],
+  ['range, step', '[{0...99}X]'],
   ['named mots', '[{P, Q, R, S}X]'],
   ['member values, repeat count', '[0]:{aa.length, bb.length, cc.length}X'],
   ['whole pips', '[{0 | 2, 1 | 2, 2, 3 | 1/2}X]'],
   ['timescale', '[0 | {1, 2, 3, 4}X]'],
   ['repeat count', '[0]:{1, 2, 3, 4}X'],
   ['drop count', '[0, 1, 2, 3, 4, 5, 6, 7]\\{1, 2, 3, 4}X'],
-  ['range endpoint', '[0 -> {3, 4, 5, 6}X]'],
-  ['bare curly expression', '{0 -> 99}X'],
+  ['range endpoint', '[0...{3, 4, 5, 6}X]'],
+  ['bare curly expression', '{0...99}X'],
 ];
 const USES = 12;
 // One run: the expression is evaluated USES times, once per section, through
@@ -71,19 +71,19 @@ for (const [name, expr] of CASES) {
 }
 
 test('a run seed gives the same result each time, for every flavor', () => {
-  const code = 'A = [{0 -> 9}]\nB ?= [{0 -> 9}]\n[{0, 1}], A:4, B:4, [{0 -> 9}$]:4, [{0 -> 9}?x]:4';
+  const code = 'A = [{0...9}]\nB ?= [{0...9}]\n[{0, 1}], A:4, B:4, [{0...9}$]:4, [{0...9}?x]:4';
   for (const seed of SEEDS) assert.deepEqual(steps(run(code, seed)), steps(run(code, seed)));
 });
 
 test('the first choice of ?name is the choice of $name', () => {
   for (const seed of SEEDS) {
-    assert.equal(steps(run('[{0 -> 99}?beef]', seed))[0], steps(run('[{0 -> 99}$beef]', seed))[0]);
+    assert.equal(steps(run('[{0...99}?beef]', seed))[0], steps(run('[{0...99}$beef]', seed))[0]);
   }
 });
 
 test('separate curlies with one ?name each have their own sequence', () => {
-  const a = steps(run('A ?= [{0 -> 99}?beef]\n' + Array(8).fill('A').join(', '), 'a1'));
-  const b = steps(run('A ?= [{0 -> 99}?beef]\nB ?= [{0 -> 99}?beef]\n' + Array(8).fill('A, B').join(', '), 'a1'));
+  const a = steps(run('A ?= [{0...99}?beef]\n' + Array(8).fill('A').join(', '), 'a1'));
+  const b = steps(run('A ?= [{0...99}?beef]\nB ?= [{0...99}?beef]\n' + Array(8).fill('A, B').join(', '), 'a1'));
   assert.deepEqual(b.filter((_, i) => i % 2 === 0), a);
 });
 
@@ -91,13 +91,13 @@ test('a seed name must touch its sigil', () => {
   assert.throws(() => golden.crux_interp('[{0, 1}? beef]'));
   assert.throws(() => golden.crux_interp('[{0, 1}?]'));
   // a bare $ then the mirror operator, not the seed "m"
-  const r = run('[{0 -> 9}$ ] ^ [-1] * [0, 2]', 'a1');
+  const r = run('[{0...9}$ ] ^ [-1] * [0, 2]', 'a1');
   assert.equal(steps(r).length, 2);
 });
 
 test('$H and $heisenberg are plain seeds again', () => {
   for (const mark of ['$H', '$heisenberg']) {
-    const firsts = SEEDS.map(seed => steps(run(`A = [{0 -> 99}${mark}]\nA, A`, seed))[0]);
+    const firsts = SEEDS.map(seed => steps(run(`A = [{0...99}${mark}]\nA, A`, seed))[0]);
     assert.equal(distinct(firsts), 1, mark);
   }
 });
@@ -128,9 +128,9 @@ test('freeze seeds keeps each flavor and leaves seeded curlies alone', () => {
   assert.match(out, /^\[\{0, 1\}\?[0-9a-f]{4}, \{0, 1\}\$[0-9a-f]{4}, \{0, 1\}\$beef, \{0, 1\}\?cafe\] \^ \[\{0, 1\}\$[0-9a-f]{4} \]$/);
   // The rewritten program plays the same kind of thing: seeded curlies vary,
   // frozen-seeded ones do not.
-  const frozen = golden.CruxRewriteCurlySeeds('A ?= [{0 -> 99}$]\nA, A, A, A');
+  const frozen = golden.CruxRewriteCurlySeeds('A ?= [{0...99}$]\nA, A, A, A');
   assert.equal(distinct(steps(run(frozen, 'a1'))), 1);
-  const open = golden.CruxRewriteCurlySeeds('A ?= [{0 -> 99}]\nA, A, A, A');
+  const open = golden.CruxRewriteCurlySeeds('A ?= [{0...99}]\nA, A, A, A');
   assert.ok(distinct(steps(run(open, 'a1'))) > 1);
 });
 
@@ -138,17 +138,17 @@ test('freeze seeds keeps each flavor and leaves seeded curlies alone', () => {
 
 test('= locks: every use makes the same choices; ?= chooses again', () => {
   for (const seed of SEEDS) {
-    assert.equal(distinct(steps(run('A = [{0 -> 99}]\nA, A, A, A, A, A', seed))), 1, seed);
+    assert.equal(distinct(steps(run('A = [{0...99}]\nA, A, A, A, A, A', seed))), 1, seed);
   }
-  const unlocked = SEEDS.filter(seed => distinct(steps(run('A ?= [{0 -> 99}]\nA, A, A, A, A, A', seed))) > 1);
+  const unlocked = SEEDS.filter(seed => distinct(steps(run('A ?= [{0...99}]\nA, A, A, A, A, A', seed))) > 1);
   assert.equal(unlocked.length, SEEDS.length);
   // a new run makes new choices
-  assert.ok(distinct(SEEDS.map(seed => steps(run('A = [{0 -> 99}]\nA', seed))[0])) > 1);
+  assert.ok(distinct(SEEDS.map(seed => steps(run('A = [{0...99}]\nA', seed))[0])) > 1);
 });
 
 test('a locked name records choices made inside an unlocked name', () => {
   // A ?= [{0, 1}]; B = A, A; B, B: two separate choices, the same pair twice
-  const code = 'A ?= [{0 -> 99}]\nB = A, A\nB, B';
+  const code = 'A ?= [{0...99}]\nB = A, A\nB, B';
   let differ = 0;
   for (const seed of SEEDS) {
     const s = steps(run(code, seed));
@@ -160,7 +160,7 @@ test('a locked name records choices made inside an unlocked name', () => {
 
 test('an unlocked name replays a locked name inside it', () => {
   // A = [{0, 1}]; B ?= A, [{0, 1}]; B, B
-  const code = 'A = [{0 -> 99}]\nB ?= A, [{0 -> 99}]\nB, B';
+  const code = 'A = [{0...99}]\nB ?= A, [{0...99}]\nB, B';
   let differ = 0;
   for (const seed of SEEDS) {
     const s = steps(run(code, seed));
@@ -172,7 +172,7 @@ test('an unlocked name replays a locked name inside it', () => {
 
 test('a repeat inside a locked name varies, and the name gives the same values at each use', () => {
   for (const seed of SEEDS) {
-    const s = steps(run('A = [{0 -> 99}]:4\nA, A', seed));
+    const s = steps(run('A = [{0...99}]:4\nA, A', seed));
     assert.ok(distinct(s.slice(0, 4)) > 1, seed);
     assert.deepEqual(s.slice(4), s.slice(0, 4), seed);
   }
@@ -181,7 +181,7 @@ test('a repeat inside a locked name varies, and the name gives the same values a
 test('a replay that runs out makes new choices and adds them to the record', () => {
   // X is unlocked, so its choices are recorded by A. Redefined with more
   // curlies, A asks for more choices than its record has.
-  const code = 'X ?= [5]\nA = X, [{0 -> 99}]\nA\n!\nX ?= [{0 -> 99}], [{0 -> 99}]\nA, A';
+  const code = 'X ?= [5]\nA = X, [{0...99}]\nA\n!\nX ?= [{0...99}], [{0...99}]\nA, A';
   let fresh = 0;
   for (const seed of SEEDS) {
     const r = run(code, seed);
@@ -197,19 +197,19 @@ test('a replay that runs out makes new choices and adds them to the record', () 
 
 test('the . operator replays a locked mask and still sees its nesting', () => {
   for (const seed of SEEDS) {
-    const s = steps(run('M = [[0, {0 -> 99}], {0 -> 99}]\n[0, 0] . M, M', seed));
+    const s = steps(run('M = [[0, {0...99}], {0...99}]\n[0, 0] . M, M', seed));
     assert.equal(s.length, 6, 'the nested pair subdivides the first pip');
     assert.deepEqual(s.slice(0, 3), s.slice(3), seed);
   }
   const unlocked = SEEDS.filter(seed => {
-    const s = steps(run('M ?= [[0, {0 -> 99}], {0 -> 99}]\n[0, 0] . M, M', seed));
+    const s = steps(run('M ?= [[0, {0...99}], {0...99}]\n[0, 0] . M, M', seed));
     return s.slice(0, 3).join() !== s.slice(3).join();
   });
   assert.ok(unlocked.length > SEEDS.length / 2);
 });
 
 test('locked names from crux_env keep their kind; the record starts empty in each run', () => {
-  const env = golden.crux_env('A = [{0 -> 99}]\nU ?= [{0 -> 99}]');
+  const env = golden.crux_env('A = [{0...99}]\nU ?= [{0...99}]');
   const firsts = [];
   for (const seed of SEEDS) {
     const a = withSeed(seed, () => golden.crux_interp('A, A, A, A', env));
@@ -223,7 +223,7 @@ test('locked names from crux_env keep their kind; the record starts empty in eac
 });
 
 test('crux_trace gives the same pips as crux_interp with locked names', () => {
-  const code = 'A = [{0 -> 9}, {0 -> 9}]\nB ?= A, [{0 -> 9}?x]\nM = [[0, {0 -> 9}$], 0]\n(B, A, B) . M, A:2, [{0 -> 9}$]';
+  const code = 'A = [{0...9}, {0...9}]\nB ?= A, [{0...9}?x]\nM = [[0, {0...9}$], 0]\n(B, A, B) . M, A:2, [{0...9}$]';
   for (const seed of SEEDS) {
     const plain = withSeed(seed, () => golden.crux_interp(code));
     const traced = withSeed(seed, () => golden.crux_trace(code));
@@ -232,7 +232,7 @@ test('crux_trace gives the same pips as crux_interp with locked names', () => {
 });
 
 test(':= still parses and evaluates once', () => {
-  for (const seed of SEEDS) assert.equal(distinct(steps(run('A := [{0 -> 99}]\nA, A, A, A', seed))), 1);
+  for (const seed of SEEDS) assert.equal(distinct(steps(run('A := [{0...99}]\nA, A, A, A', seed))), 1);
 });
 
 test('cost model: seeds, a bare $ and ?=', async () => {

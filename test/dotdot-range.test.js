@@ -97,7 +97,7 @@ test('ranges repeat with ":"', () => {
 test('"|" on any end of a range is an error in both forms; the message names the three forms', () => {
   for (const src of ['[0...3|2]', '[0..3|2]', '[0...3|/2]', '[0..3 | /2]', '[0|2...3]', '[0|2..3]', '[0|/2...3]',
     'P = 3\n[0...P | 2]', 'P = 3\n[0..P | /2]', 'P = 1\n[P|2...3]', '[0...2...0 | 2]', '0...3 | 2', '0..3 | /2',
-    '[0 -> 3 | 2]', '[{0, 1}...3 | 2]']) {
+    '[0 -> 3 | 2]', '[{0, 1}...3 | 2]', 'N = 2\n[0...1 | N]', '[0...3 | * 2]', '[0 | {1,2}...3]']) {
     assert.throws(() => ev(src), PIPE, src);
   }
   // The three forms.

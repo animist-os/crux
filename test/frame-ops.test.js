@@ -41,7 +41,7 @@ test('frame op: the whole frame backward, and one key path over all voices', () 
 
 test('frame op: each allowed operator keeps the voices the same length', () => {
   const voices = '%.duration = 6\n[0, 1 | 2]\n!2\n[5, 6, 7 | /2]\n';
-  for (const op of ['% * [3, 0]', '% ^ [1, -1]', '% * [0 -> 2]', '% * [0, 0 | -1, 1 | -1]', '% > [1]', '% > [-1]', '% k [I | 3, V | 3]',
+  for (const op of ['% * [3, 0]', '% ^ [1, -1]', '% * [0...2]', '% * [0, 0 | -1, 1 | -1]', '% > [1]', '% > [-1]', '% k [I | 3, V | 3]',
     '% , [0 | 2]', '% : 3', '% : {2, 3}', 'n = 2\n% : n', '% : | 9', '% : %', '% : | %.duration', '% /', '% t',
     '(% * [3, 0]) : 2', '%']) {
     const r = run(voices + op);
@@ -77,7 +77,7 @@ test('frame op: in use with no declaration, at the duration from the voices', ()
 
 test('frame op: the right side chooses once for all voices', () => {
   for (let i = 0; i < 20; i++) {
-    const r = run('[0]\n!\n[10]\n!\n[20, 21]\n% * [{0 -> 9}]');
+    const r = run('[0]\n!\n[10]\n!\n[20, 21]\n% * [{0...9}]');
     const [a, b, c] = r.sections.map(v => v.values[0].step);
     assert.deepEqual([b - a, c - a], [10, 20]);
     const t = run('[0]\n!\n[1]\n% * [0 | {1, 2}]');
@@ -86,14 +86,14 @@ test('frame op: the right side chooses once for all voices', () => {
   // A _ op still chooses again for each voice.
   let differ = 0;
   for (let i = 0; i < 20; i++) {
-    const [a, b] = run('[0]\n!\n[0]\n_ * [{0 -> 99}]').sections.map(v => v.values[0].step);
+    const [a, b] = run('[0]\n!\n[0]\n_ * [{0...99}]').sections.map(v => v.values[0].step);
     if (a !== b) differ++;
   }
   assert.ok(differ > 0);
   // A locked name on the right replays as it does elsewhere.
   for (let i = 0; i < 10; i++) {
     // Voice 1 is X, and X on the right replays the same choice: 2x and x.
-    const r = run('X = [{0 -> 99}]\nX\n!\n[0]\n% * X');
+    const r = run('X = [{0...99}]\nX\n!\n[0]\n% * X');
     const [a, b] = r.sections.map(v => v.values[0].step);
     assert.equal(a, 2 * b);
   }

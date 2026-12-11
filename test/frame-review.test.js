@@ -48,7 +48,7 @@ test('review 3: a voice that ends within the tolerance of F ends on F', () => {
   assert.deepEqual(r.sections.map(motTime), [3, 3]);
   assert.equal(run('%.duration = 1\n[0 | 0.9999999992]').sections[0].values[0].timeScale, 1);
   for (let i = 0; i < 20; i++) {
-    const v = run('%.duration = 1\n[0 | 0.9999999992]\n!\n[10]\n((% * [{1 -> 9}]) : | 4) , [{20 -> 99}]').sections;
+    const v = run('%.duration = 1\n[0 | 0.9999999992]\n!\n[10]\n((% * [{1...9}]) : | 4) , [{20...99}]').sections;
     assert.deepEqual(v[1].values.map(p => p.step), v[0].values.map((p, k) => (k < 4 ? p.step + 10 : p.step)));
   }
 });
@@ -118,8 +118,8 @@ test('review 7: a property read as a timeScale, in every position', () => {
 });
 
 test('review 8: a fill that would make too many pips stops at the cap', () => {
-  assert.throws(() => run('[0 -> 150000] : | 150001'), /^Error: Fill: more than 100000 pips \(MAX_FILL_PIPS\) to fill 150001$/);
-  assert.equal(run('[0 -> 99999] : | 100000').sections[0].values.length, 100000);
+  assert.throws(() => run('[0...150000] : | 150001'), /^Error: Fill: more than 100000 pips \(MAX_FILL_PIPS\) to fill 150001$/);
+  assert.equal(run('[0...99999] : | 100000').sections[0].values.length, 100000);
 });
 
 test('review 9: a pip count read from .duration warns', () => {
@@ -132,13 +132,13 @@ test('review 9: a pip count read from .duration warns', () => {
 
 test('review 10: migrate-length, one edit per offset', () => {
   assert.equal(migrateLength('A=[0,1]; n=2; [A.length * n]').text, 'A=[0,1]; n=2; [A.count * n]');
-  const lib = 'foo = [0 -> 9]\nwindow_size = 3\nwindow_walk = 2\nw = [0 -> (foo.length - window_size) / window_walk]\nw';
+  const lib = 'foo = [0...9]\nwindow_size = 3\nwindow_walk = 2\nw = [0...(foo.length - window_size) / window_walk]\nw';
   assert.equal(migrateLength(lib).text, lib.replace('foo.length', 'foo.count'));
   assert.equal(migrateLength(lib).edits.length, 1);
 });
 
 test('review 10: migrate-length, stdin is checked as a file is', () => {
-  const src = 'A=[0,1]; [A.length, {0 -> 99}$s]';
+  const src = 'A=[0,1]; [A.length, {0...99}$s]';
   assert.equal(migrateAndCheck(src).changed, true);
   const cli = path.join(root, 'tools/migrate-length.js');
   const left = spawnSync(process.execPath, [cli], { input: src, encoding: 'utf8' });

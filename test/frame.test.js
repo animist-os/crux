@@ -121,7 +121,7 @@ test('X : % fills to the frame duration', () => {
 test('plan example: no declaration, a fill under a host', () => {
   // [0, 2] : % then [0 -> 7]: under a host of 16 voice 1 fills 16 and voice 2
   // stays 8 long. Nothing is placed. With no host it is frame-not-known.
-  const src = '[0, 2] : %\n!\n[0 -> 7]';
+  const src = '[0, 2] : %\n!\n[0...7]';
   const r = run(src, { frameDuration: 16 });
   assert.equal(golden._cruxInternals.motTime(r.sections[0]), 16);
   assert.equal(r.sections[1].toString(), '[0, 1, 2, 3, 4, 5, 6, 7]');
@@ -159,7 +159,7 @@ const { motTime, sameTime } = golden._cruxInternals;
 const kinds = r => r.warnings.map(w => w.kind);
 
 test('placement: a voice that ends before F gets one rest, an empty voice is one rest', () => {
-  assert.deepEqual(strs('%.duration = 12\n[0 -> 7]'), ['[0, 1, 2, 3, 4, 5, 6, 7, r | 4]']);
+  assert.deepEqual(strs('%.duration = 12\n[0...7]'), ['[0, 1, 2, 3, 4, 5, 6, 7, r | 4]']);
   assert.deepEqual(strs('A = [0, 1]\n%.duration = 4\nA'), ['[0, 1, r | 2]']);
   assert.deepEqual(strs('%.duration = 4\n[]'), ['[r | 4]']);
   assert.deepEqual(strs('%.duration = 4\n!2\n[]'), ['[r | 4]']);
@@ -202,9 +202,9 @@ test('placement: a voice that enters at or after F is one rest of F', () => {
 
 test('placement: every voice lasts F', () => {
   for (const src of [
-    '%.duration = 7\n[0 -> 9]\n!2\n[0 | 3]\n!\n[]\n!6.5\n[1, 2]',
+    '%.duration = 7\n[0...9]\n!2\n[0 | 3]\n!\n[]\n!6.5\n[1, 2]',
     '%.duration = 17/2\n[0, 1] : %\n!1/3\n[0 | 1/3] : 30\n!8\n[0]',
-    '%.duration = 5\n[{0 -> 9} | {1, 2}] : 4\n!\n[0 | 1/10] : 49\n!\n_ , [0]',
+    '%.duration = 5\n[{0...9} | {1, 2}] : 4\n!\n[0 | 1/10] : 49\n!\n_ , [0]',
     '%.duration = 3\n[0 | -2, 1 | 2] : 3',
   ]) {
     golden.CRUX_SEED = 'place';
@@ -220,8 +220,8 @@ test('placement: only when the frame is in use', () => {
   // A host duration or a read does not place the voices.
   assert.deepEqual(strs('[0, 1]\n!4\n[2]', { frameDuration: 3 }), ['[0, 1]', '[r | 4, 2]']);
   assert.deepEqual(strs('[0, 1] : | %.duration\n!\n[2]', { frameDuration: 3 }), ['[0, 1, 0]', '[2]']);
-  // 13.0: -> warns that it is deprecated; nothing else.
-  assert.deepEqual(run('[0 -> 7]', { frameDuration: 2 }).warnings.map(w => w.kind), ['deprecated-operator']);
+  // No warning.
+  assert.deepEqual(run('[0...7]', { frameDuration: 2 }).warnings.map(w => w.kind), []);
   // The declaration wins over the host.
   assert.deepEqual(strs('%.duration = 3\n[0]', { frameDuration: 100 }), ['[0, r | 2]']);
 });
@@ -229,7 +229,7 @@ test('placement: only when the frame is in use', () => {
 test('plan examples that need no frame op', () => {
   // [0, 2, 4] : % in a frame of 16: five passes and a 0.
   assert.deepEqual(strs('%.duration = 16\n[0, 2, 4] : %'), ['[0, 2, 4, 0, 2, 4, 0, 2, 4, 0, 2, 4, 0, 2, 4, 0]']);
-  assert.deepEqual(strs('[0 -> 7] : | 3'), ['[0, 1, 2]']);
+  assert.deepEqual(strs('[0...7] : | 3'), ['[0, 1, 2]']);
   assert.deepEqual(strs('[0 | 2, 1 | 2] : | 3'), ['[0 | 2, 1]']);
   // _ * [3, 0] has no %: it runs as before 12.0, and nothing is padded.
   const u = run('[0, 1, 2, 3]\n!8\n[4, 5]\n!\n_ * [3, 0]');
@@ -242,11 +242,11 @@ test('plan examples that need no frame op', () => {
   assert.equal(a.sections[1].toString(), '[7, 6, 7, 6, 7, 6, 7, 6, r | 24]');
   assert.equal(a.sections[2].toString(), '[r | 16, 0, 8, r | 14]');
   // A voice at 16 that fills to the end of the frame.
-  const b = run('%.duration = 32\n[0 -> 7] : %\n!16\n[7, 6] : | (%.duration - 16)');
+  const b = run('%.duration = 32\n[0...7] : %\n!16\n[7, 6] : | (%.duration - 16)');
   assert.equal(b.sections[1].values.length, 17);
   assert.ok(sameTime(motTime(b.sections[1]), 32));
   // [0 -> 7] in a frame of 12: 8 long and 4 of rest.
-  assert.deepEqual(strs('%.duration = 12\n[0 -> 7]'), ['[0, 1, 2, 3, 4, 5, 6, 7, r | 4]']);
+  assert.deepEqual(strs('%.duration = 12\n[0...7]'), ['[0, 1, 2, 3, 4, 5, 6, 7, r | 4]']);
 });
 
 test('placement: the trace maps the pips, and marks a pip that placement cut', () => {

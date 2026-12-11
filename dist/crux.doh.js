@@ -16,8 +16,8 @@
 // the result back here. See docs/crux-rebuild.md in the disrupterbox repo.
 //
 // Source:    crux/src/{grammar,index,decompose}.js, crux/src/fold/{trace,thematic,model}.js
-// Version:   12.2.0 (source 0aba46063a7f)
-// Generated: 2026-12-11T16:56:44.950Z
+// Version:   12.2.0 (source c80214926fed)
+// Generated: 2026-12-11T17:20:56.160Z
 // =============================================================================
 Doh.Module('crux', [
   'ohm',
@@ -5877,10 +5877,14 @@ function rangeFailureHint(source, pos) {
   const lineEnd = source.indexOf('\n', pos);
   const before = source.slice(lineStart, pos);
   const after = source.slice(pos, lineEnd < 0 ? source.length : lineEnd);
-  // "|" on the left end of a range: [0|2...3]
-  if (/\|[^,[\]&|{}]*?(\.\.|->)[^,[\]&|{}]*$/.test(before) || (/\|[^,[\]&|{}]*$/.test(before) && /^\s*(\.\.|->)/.test(after))) {
+  // "|" on the left end of a range: [0|2...3], [0 | {1,2}...3]
+  if (/\|\s*(\{[^{}]*\}[$?\w]*)?[^,[\]&|{}]*?(\.\.|->)[^,[\]&|{}]*$/.test(before) || (/\|[^,[\]&|{}]*$/.test(before) && /^\s*(\.\.|->)/.test(after))) {
     return RANGE_PIPE_MESSAGE;
   }
+  // "|" on the right end, with what the duration rules do not read: [0...3 | * 2],
+  // [0...1 | N]. Not after a diad, whose range may take "|".
+  const entry = before.slice(Math.max(before.lastIndexOf(','), before.lastIndexOf('[')) + 1);
+  if (!entry.includes('&') && /(\.\.|->)[^,[\]&|{}]*\|[^,[\]&|]*$/.test(entry)) return RANGE_PIPE_MESSAGE;
   // A chain in curlies: {0...3...1}
   if (/\{[^{}]*(\.\.|->)[^{}]*$/.test(before) && /^[^{}]*?(\.\.|->)/.test(before.slice(before.lastIndexOf('{')).replace(/^\{[^.>-]*(\.\.\.?|->)/, '') + after)) {
     return 'A range in curlies has two points, as in {0...3}. To choose among more, write the numbers: {0, 1, 2, 3}.';
@@ -6237,8 +6241,8 @@ golden.findAllPipsWithPositions = function(source) {
 
 // === Version (stamped by crux/build.js from crux/package.json) ===
 golden.cruxVersion = "12.2.0";
-golden.cruxBuiltAt = "2026-12-11T16:56:44.950Z";
-golden.cruxSourceHash = "0aba46063a7f";
+golden.cruxBuiltAt = "2026-12-11T17:20:56.160Z";
+golden.cruxSourceHash = "c80214926fed";
 
 // === Decomposition Engine ===
 // Crux Decomposition Engine

@@ -28,7 +28,7 @@ VC = (Tri * [0, 4]), (Sev * [4]), (Tri * [0, 3, 0]), (Sev * [4]), (Tri * [0])
 // Bridge, bars 9 to 14. F7 turns to IV. Under IV the bass falls by step,
 // IV, IV/3, ii7, so chords and bass part company here.
 BC = (Sev * [0]), (Tri * [3, 3]), (Sev * [1]), (Sev * [4]), (Tri * [0])
-BB = [0], [3 -> 1], [4, 0]
+BB = [0], [3...1], [4, 0]
 
 // Coda, bars 15 to 22. I bVII IV I, twice. With the lane in IV, degree 6 is
 // E-flat. bVII to IV to I is two plagal moves in a row: each root goes down

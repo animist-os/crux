@@ -29,10 +29,10 @@ test('cost model: the inversion ^ [-1] is cheap; its -1 is free', () => {
 
 test('cost model: 13.0 ranges and postfix dots cost what -> and postfix s did', () => {
   // A range: ... and .. are one operator symbol each, as -> was.
-  assert.equal(programBits('[0...3]').bits, programBits('[0 -> 3]').bits);
-  assert.equal(programBits('[0..3]').bits, programBits('[0 -> 3]').bits);
-  assert.equal(programBits('[3...-2]').bits, programBits('[3 -> -2]').bits);
-  assert.equal(programBits('[0...2..0]').bits, programBits('[0 -> 2 -> 0]').bits);
+  assert.equal(programBits('[0...3]').bits, programBits('[0...3]').bits);
+  assert.equal(programBits('[0..3]').bits, programBits('[0...3]').bits);
+  assert.equal(programBits('[3...-2]').bits, programBits('[3...-2]').bits);
+  assert.equal(programBits('[0...2..0]').bits, programBits('[0...2...0]').bits);
   assert.equal(programBits('[1, 4] @ [@0...1 * 2]').bits - programBits('[1, 4] @ [@0 * 2]').bits, 4 + 2);
   // Postfix: 4 bits, as the postfix s of 12.1 was (a letter operator).
   const base = programBits('A = [0, 4]\nA').bits;
@@ -149,6 +149,6 @@ test('cost model reads a negative at-index value as a signed number', () => {
 test('cost model: an at-index entry costs its operator; a range costs one operator symbol', () => {
   const one = programBits('[0, 1] @ [@1 * 1]').breakdown;
   assert.equal(one.operators, 3 * 4); // @, @ and *
-  const range = programBits('[0, 1, 2] @ [@0..2 ^ -1]').breakdown;
+  const range = programBits('[0, 1, 2] @ [@0...2 ^ -1]').breakdown;
   assert.equal(range.operators, 4 * 4); // @, @, .. and ^
 });

@@ -221,7 +221,7 @@ test('trace: pick is exact and records the index it took', () => {
 
 test('trace: a definition picked from a theme folds onto the theme', async () => {
   const { foldModel } = await import('../src/fold/model.js');
-  const src = ['// #core / toon', 'toon = [2 -> -3 -> -1]', 'turn = toon p [4 -> 7]', 'toon, turn'].join('\n');
+  const src = ['// #core / toon', 'toon = [2...-3...-1]', 'turn = toon p [4...7]', 'toon, turn'].join('\n');
   // Crux does not read the `// #core` line (11.0.0); a host passes it.
   const m = foldModel(golden.crux_trace(src), { core: '/ toon' });
   assert.equal(m.stops.at(-1), 'toon');

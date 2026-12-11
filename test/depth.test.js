@@ -64,7 +64,7 @@ test('height from leaves: chain has height 2', () => {
 });
 
 test('indices at depth: numeric-only detection with concat returns range endpoints', () => {
-  const src = '[0->1, {2,3}] * [4->5], [r, {6,7,8}]';
+  const src = '[0...1, {2,3}] * [4...5], [r, {6,7,8}]';
   // Compute expected starts by direct string search
   const pos0 = src.indexOf('0');
   const pos1 = src.indexOf('1');
@@ -82,7 +82,7 @@ test('indices at depth: numeric-only detection with concat returns range endpoin
 });
 
 test('indices at depth or above: aggregates depth 1 and 0 layers', () => {
-  const src = '[0->1, {2,3}] * [4->5], [r, {6,7}]';
+  const src = '[0...1, {2,3}] * [4...5], [r, {6,7}]';
   const pos0 = src.indexOf('0');
   const pos1 = src.indexOf('1');
   const pos2 = src.indexOf('2');
@@ -97,7 +97,7 @@ test('indices at depth or above: aggregates depth 1 and 0 layers', () => {
 });
 
 test('indices include endpoints of a range inside a mot', () => {
-  const src = '[1 -> -2,2,3, 5]';
+  const src = '[1...-2,2,3, 5]';
   const idxs = findNumericValueIndicesAtDepthOrAbove(src, 0);
   // Expect the positions of the two range endpoints '1' and '-2'
   const a = src.indexOf('1');
@@ -116,7 +116,7 @@ test('indices include numeric entries inside curly choice', () => {
 });
 
 test('references inline for depth and height by default', () => {
-  const src = 'foo = [0->1, {2,3}] * [4->5]\nbar = foo * [{6,7}]';
+  const src = 'foo = [0...1, {2,3}] * [4...5]\nbar = foo * [{6,7}]';
   const leaves = computeMotDepthsFromRoot(src); // from final statement
   // Leaves in order: [0->1, {2,3}] (depth 2), [4->5] (depth 2), [{6,7}] (depth 1)
   assert.equal(leaves.length, 3);

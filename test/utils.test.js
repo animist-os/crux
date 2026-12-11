@@ -98,7 +98,7 @@ test('findAllTimescaleIndices: no timescales', () => {
 // ===================================================================
 
 test('findNumericValueIndicesAtDepth: basic range endpoints', () => {
-  const src = '[0->5]';
+  const src = '[0...5]';
   const indices = findNumericValueIndicesAtDepth(src, 0);
   assert.deepEqual(indices, [src.indexOf('0'), src.indexOf('5')]);
   assert.deepEqual(indices.map(i => src[i]), ['0', '5']);
@@ -112,28 +112,28 @@ test('findNumericValueIndicesAtDepth: random choice positions', () => {
 });
 
 test('findNumericValueIndicesAtDepth: with leading whitespace', () => {
-  const src = '  [0->5, {1,2}]';
+  const src = '  [0...5, {1,2}]';
   const indices = findNumericValueIndicesAtDepth(src, 0);
   assert.deepEqual(indices, [src.indexOf('0'), src.indexOf('5'), src.indexOf('1'), src.indexOf('2')]);
   assert.deepEqual(indices.map(i => src[i]), ['0', '5', '1', '2']);
 });
 
 test('findNumericValueIndicesAtDepth: with trailing whitespace', () => {
-  const src = '[0->5, {1,2}]  ';
+  const src = '[0...5, {1,2}]  ';
   const indices = findNumericValueIndicesAtDepth(src, 0);
   assert.deepEqual(indices, [src.indexOf('0'), src.indexOf('5'), src.indexOf('1'), src.indexOf('2')]);
   assert.deepEqual(indices.map(i => src[i]), ['0', '5', '1', '2']);
 });
 
 test('findNumericValueIndicesAtDepth: with comments', () => {
-  const src = '// comment\n[0->5, {1,2}]';
+  const src = '// comment\n[0...5, {1,2}]';
   const indices = findNumericValueIndicesAtDepth(src, 0);
   assert.deepEqual(indices, [src.indexOf('0'), src.indexOf('5'), src.indexOf('1'), src.indexOf('2')]);
   assert.deepEqual(indices.map(i => src[i]), ['0', '5', '1', '2']);
 });
 
 test('findNumericValueIndicesAtDepth: multi-section with comments before separator', () => {
-  const src = 'x = [0->1]\n// comment\n!\ny = [2->3]';
+  const src = 'x = [0...1]\n// comment\n!\ny = [2...3]';
   const indicesDepth0 = findNumericValueIndicesAtDepth(src, 0);
   // Last section has depth 0
   assert.deepEqual(indicesDepth0, [src.indexOf('2'), src.lastIndexOf('3')]);
@@ -141,7 +141,7 @@ test('findNumericValueIndicesAtDepth: multi-section with comments before separat
 });
 
 test('findNumericValueIndicesAtDepth: negative numbers in range', () => {
-  const src = '[1 -> -2]';
+  const src = '[1...-2]';
   const indices = findNumericValueIndicesAtDepth(src, 0);
   // Should find '1' and the start of '-2' (which is the '-' sign)
   // Note: The parser captures the position where the number token starts
@@ -151,7 +151,7 @@ test('findNumericValueIndicesAtDepth: negative numbers in range', () => {
 });
 
 test('findNumericValueIndicesAtDepth: empty result for wrong depth', () => {
-  const src = '[0->5]';
+  const src = '[0...5]';
   const indices = findNumericValueIndicesAtDepth(src, 5);
   assert.deepEqual(indices, []);
 });
@@ -161,7 +161,7 @@ test('findNumericValueIndicesAtDepth: empty result for wrong depth', () => {
 // ===================================================================
 
 test('findNumericValueIndicesAtDepthOrAbove: aggregates multiple depths', () => {
-  const src = '[0->1] * [2->3]';
+  const src = '[0...1] * [2...3]';
   const indices = findNumericValueIndicesAtDepthOrAbove(src, 1);
   // Should include both mots at depth 1
   assert.deepEqual(indices, [
@@ -173,7 +173,7 @@ test('findNumericValueIndicesAtDepthOrAbove: aggregates multiple depths', () => 
 });
 
 test('findNumericValueIndicesAtDepthOrAbove: with whitespace', () => {
-  const src = '  [0->1] * [2->3]  ';
+  const src = '  [0...1] * [2...3]  ';
   const indices = findNumericValueIndicesAtDepthOrAbove(src, 1);
   assert.deepEqual(indices, [
     src.indexOf('0'),
@@ -184,7 +184,7 @@ test('findNumericValueIndicesAtDepthOrAbove: with whitespace', () => {
 });
 
 test('findNumericValueIndicesAtDepthOrAbove: includes range endpoints at all depths', () => {
-  const src = '[0->1] * [2->3], [4->5]';
+  const src = '[0...1] * [2...3], [4...5]';
   // "OrAbove" means shallower or equal depth (closer to root)
   // With minDepth=1, we get depth 0 and depth 1 (all depths <= 1)
   const indices = findNumericValueIndicesAtDepthOrAbove(src, 1);
@@ -274,7 +274,7 @@ test('computeHeightFromLeaves: multi-section with comments before separator', ()
 
 test('comprehensive: user example with comments before section separator', () => {
   const src = `S = [9] * [0,1,0] . [[0,0],[0,0,0,0],[0,0]]
-T = [4 -> 7] . [[0,0], [0,0], [0,0,0,0]]
+T = [4...7] . [[0,0], [0,0], [0,0,0,0]]
 B = [0] * [1, 1, 1, 0, 0, 1, 0, 1, 1, 1]
 
 woven = B z T z S z T z S z T
@@ -349,7 +349,7 @@ test('semicolon: findAllTimescaleIndices with multiple semicolons', () => {
 });
 
 test('semicolon: findNumericValueIndicesAtDepth with semicolon', () => {
-  const src = 'x = [0]; y = [1->5, {2,3}]';
+  const src = 'x = [0]; y = [1...5, {2,3}]';
   const indices = findNumericValueIndicesAtDepth(src, 0);
   const expected = [src.indexOf('1'), src.indexOf('5'), src.indexOf('2'), src.lastIndexOf('3')];
   assert.deepEqual(indices, expected);
@@ -357,14 +357,14 @@ test('semicolon: findNumericValueIndicesAtDepth with semicolon', () => {
 });
 
 test('semicolon: findNumericValueIndicesAtDepth with spaces around semicolon', () => {
-  const src = 'x = [0]  ;  y = [1->5]';
+  const src = 'x = [0]  ;  y = [1...5]';
   const indices = findNumericValueIndicesAtDepth(src, 0);
   assert.deepEqual(indices, [src.indexOf('1'), src.indexOf('5')]);
   assert.deepEqual(indices.map(i => src[i]), ['1', '5']);
 });
 
 test('semicolon: findNumericValueIndicesAtDepthOrAbove', () => {
-  const src = 'x = [0->1]; y = [2->3] * [4->5]';
+  const src = 'x = [0...1]; y = [2...3] * [4...5]';
   const indices = findNumericValueIndicesAtDepthOrAbove(src, 1);
   // Should get the mul's operands at depth 1
   assert.ok(indices.includes(src.indexOf('2')));
@@ -446,7 +446,7 @@ test('findPipAtPosition: handles negative numbers', () => {
 });
 
 test('findPipAtPosition: handles ranges', () => {
-  const src = '[1->5]';
+  const src = '[1...5]';
   const result = findPipAtPosition(src, src.indexOf('1'));
   assert.ok(result);
   assert.equal(result.pip.step, 1);
@@ -513,7 +513,7 @@ test('findAllPipsWithPositions: includes motPath for structural tracking', () =>
 });
 
 test('findAllPipsWithPositions: handles ranges', () => {
-  const src = '[1->3]';
+  const src = '[1...3]';
   const results = findAllPipsWithPositions(src);
   assert.ok(results.length >= 2); // At least start and end positions
   assert.ok(results.some(r => r.rangeStart));
@@ -646,7 +646,7 @@ test('findNumericValueIndicesAtDepthOrAbove: includes plain numeric pips', () =>
 });
 
 test('findNumericValueIndicesAtDepth: plain pips mixed with ranges', () => {
-  const src = '[1, 2->5, 7]';
+  const src = '[1, 2...5, 7]';
   const indices = findNumericValueIndicesAtDepth(src, 0);
   // Should find plain pip 1, 7, and range endpoints 2, 5
   assert.equal(indices.length, 4);

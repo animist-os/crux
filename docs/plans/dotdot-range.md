@@ -1,6 +1,6 @@
 # Ranges with `...` and `..`: replace `->`
 
-Status: plan, draft 4, 2026-12-11. Not built. Draft 3 (with postfix `s`) is in
+Status: plan, draft 4, 2026-12-11. PR 1 and PR 3 are built on branch `crux-13`. Draft 3 (with postfix `s`) is in
 `docs/backups/dotdot-range.2026-12-11.draft3.md`. Draft 1 is in
 `docs/backups/dotdot-range.2026-12-11.draft1.md`.
 
@@ -77,8 +77,16 @@ between(1/2, 3)   -> 1.5, 2.5
 Fractional ends are not an error in a mot. The walk is by 1 from the left
 end, so the values keep the fraction of the left end.
 
+A `...` range counts: it gives its right point only when the walk lands on
+it (within the tolerance). `[0...11/3]` is `[0, 1, 2, 3]` and `[1/2...3]`
+is `[0.5, 1.5, 2.5]`, as `->` gives in 12.x. Andy chose this on 2026-12-11
+after the build: three library programs ("Windowed Walk", "test global
+walk", "Super Minimal Walking") compute a range end with a division, and
+Crux has no way to round down. Postfix `...` is different: it never
+removes a pip, so `[0, 1.5] ...` is `[0, 1, 1.5]`.
+
 In a chain the walk starts again at each written joint:
-`[0...1.5...0]` is `[0, 1, 1.5, 0.5, 0]`, and `[1.5..0]` is `[0.5]`. The
+`[0...1.5...0]` is `[0, 1, 1.5, 0.5]`, and `[1.5..0]` is `[0.5]`. The
 walk stops with an error if a step of 1 does not change the value (numbers
 past 2^53), so it cannot hang.
 
@@ -86,11 +94,13 @@ past 2^53), so it cannot hang.
 
 - `a..b` is `between(a, b)`. It can be empty: `[0..1]` is `[]`, and
   `[3, 0..1, 4]` is `[3, 4]`.
-- `a...b` is a, `between(a, b)`, b. When a equals b it is one pip:
+- `a...b` is a, `between(a, b)`, and b when the walk lands on b. When a
+  equals b it is one pip:
   `[2...2]` is `[2]`, as `[2 -> 2]` is today.
 - Chains are allowed, and the two forms can mix: `a...b..c...d`. The values
   between each pair are always given. A point (an end or a joint) is given
-  one time if a `...` touches it, and is not given if only `..` touches it.
+  one time if a `...` count starts at it or lands on it, and is not given
+  if only `..` touches it.
 
 ```text
 [0...2...0]   -> [0, 1, 2, 1, 0]
@@ -282,9 +292,11 @@ reports a program that has a name `indexes`.
   `...` and gives a warning that names `...`. This lets the bundle deploy
   before the library write, and lets a cached 13.0 client read an old row.
   A later version makes it an error.
-- The warning keeps the spelling, not every old result. `[1/2 -> 3]` gains
-  the 3, and `{0 -> 5/2}` becomes an error. The migration audit finds
-  these; the library survey found none.
+- The warning keeps the spelling, not every old result: `{0 -> 5/2}`
+  becomes an error, and a chain with a fractional joint
+  (`[0 -> 5/2 -> 0]`) no longer snaps to whole steps. The migration audit
+  finds these; no library program changes its notes (all 169 rows compared
+  against 12.2.0, 2026-12-11).
 - Between mots (`X -> Y`): stays an error. Update the message to name postfix `...`
   and `...`.
 
@@ -363,7 +375,7 @@ From a grep for `->`. Many hits are comments or doc arrows; check each.
   form.
 - Compares the full pips, old and new, under several seeds for each
   program. A program whose pips change is reported and not rewritten.
-  Known causes: a fractional end (`[1/2 -> 3]` gains the 3), a `|` on an
+  Known causes: a chain with a fractional joint, a `|` on an
   end.
 - A range with an end that the tool cannot prove whole (a curly with a
   fraction in it, a name bound to a fraction) is reported, also when the

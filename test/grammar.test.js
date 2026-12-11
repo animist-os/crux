@@ -2178,7 +2178,7 @@ test('chained range takes names and arithmetic; a time scale is an error', () =>
 });
 
 test('chained range plays a fractional point; the walk restarts at each joint', () => {
-  assert.equal(evalToString('[0 -> 5/2 -> 0]'), '[0, 1, 2, 2.5, 1.5, 0.5, 0]');
+  assert.equal(evalToString('[0 -> 5/2 -> 0]'), '[0, 1, 2, 2.5, 1.5, 0.5]');
 });
 
 test('chained range: multi-pip name is an error, curly chain does not parse', () => {

@@ -1,7 +1,7 @@
 // Crux - Musical Motif DSL
 // Bundled Distribution
-// Version:   12.2.0 (source 2db059c47126)
-// Generated: 2026-12-11T16:41:35.105Z
+// Version:   12.2.0 (source 0aba46063a7f)
+// Generated: 2026-12-11T16:56:44.950Z
 //
 // NOTE: This bundle requires ohm-js as a peer dependency
 
@@ -704,7 +704,7 @@ function noteReservedName(nameNode) {
 // tools/migrate-jam.js rewrites old programs.
 const DEPRECATED_OPS = {
   // 13.0: -> as a range still reads as ..., with its new meaning.
-  '->': '"->" is deprecated as a range. Write "...": [0...3] is [0, 1, 2, 3], and {0...7} picks one whole number from 0 to 7. "->" now reads as "...", so a fractional end is kept and a curly end must be a whole number.',
+  '->': '"->" is deprecated as a range. Write "...": [0...3] is [0, 1, 2, 3], and {0...7} picks one whole number from 0 to 7. "->" now reads as "...", so a curly end must be a whole number.',
   '||': '"||" is deprecated. Write "A * [| k]" for "A || k" when k is above 0: * with one pip of step 0 multiplies every duration by its timeScale. tools/migrate-jam.js rewrites old programs.',
 };
 
@@ -4412,8 +4412,8 @@ class Range {
   }
 
   // The values between each pair of neighbouring points are always given
-  // (see between). A point is given once if a ... touches it, and not given
-  // if only .. touches it. Two neighbouring points that are equal and both
+  // (see between). A point is given once if a ... count starts at it or
+  // lands on it, and not given if only .. touches it. Two neighbouring points that are equal and both
   // given are one pip: [0...0...0] is [0]. Each written point is evaluated
   // once, so a curly joint is one draw. A given point keeps its own source
   // position; a value between takes the position of the point it leaves.
@@ -4424,7 +4424,12 @@ class Range {
   chainPips(rng = Math.random, env = null) {
     const values = [this.start, ...this.via, this.end].map(v => resolveRandNumToNumber(v, rng, env));
     const positions = [this.startPos, ...this.viaPos, this.endPos];
-    const given = values.map((_, i) => this.ops[i - 1] === 'inclusive' || this.ops[i] === 'inclusive');
+    // A ... count gives its right point only when it lands on it: [0...3.67]
+    // is [0, 1, 2, 3], as [0 -> 3.67] was in 12.x. A point that starts a ...
+    // count is always given.
+    const lands = (a, b) => { const d = Math.abs(b - a); return Math.abs(d - Math.round(d)) <= RANGE_EPSILON; };
+    const given = values.map((v, i) => this.ops[i] === 'inclusive'
+      || (this.ops[i - 1] === 'inclusive' && lands(values[i - 1], v)));
     const result = [];
     const points = [];
     let lastIsPoint = false; // the last pip is the point before this one
@@ -6222,8 +6227,8 @@ golden.findAllPipsWithPositions = function(source) {
 
 // === Version (stamped by crux/build.js from crux/package.json) ===
 golden.cruxVersion = "12.2.0";
-golden.cruxBuiltAt = "2026-12-11T16:41:35.105Z";
-golden.cruxSourceHash = "2db059c47126";
+golden.cruxBuiltAt = "2026-12-11T16:56:44.950Z";
+golden.cruxSourceHash = "0aba46063a7f";
 
 // === Decomposition Engine ===
 // Crux Decomposition Engine

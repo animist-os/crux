@@ -58,7 +58,7 @@ test('between: ascending, descending, empty, equal ends, fractional ends', () =>
   assert.equal(between('2..2'), '[]');
   assert.equal(between('0..3/2'), '[1]');
   assert.equal(between('1/2..3'), '[1.5, 2.5]');
-  assert.equal(between('1/2...3'), '[0.5, 1.5, 2.5, 3]');
+  assert.equal(between('1/2...3'), '[0.5, 1.5, 2.5]');
   // A value within 1e-9 of the end counts as the end.
   assert.equal(between('0.2..1.2000000000000002'), '[]');
   assert.equal(between('0.2...1.2000000000000002'), '[0.2, 1.2000000000000002]');
@@ -323,7 +323,13 @@ test('no leading-dot decimals; the other dot forms do not change', () => {
 
 test('the no-progress error for a very large end; fractional chains', () => {
   assert.throws(() => ev('[100000000000000000...100000000000000100]'), /cannot be walked in steps of 1/);
-  assert.equal(ev('[0...1.5...0]'), '[0, 1, 1.5, 0.5, 0]');
+  assert.equal(ev('[0...1.5...0]'), '[0, 1, 1.5, 0.5]');
+  // A ... count gives its right point only when it lands on it.
+  assert.equal(ev('[0...11/3]'), '[0, 1, 2, 3]');
+  assert.equal(ev('[3...0.5]'), '[3, 2, 1]');
+  assert.equal(ev('[0.5...2.5]'), '[0.5, 1.5, 2.5]');
+  assert.equal(ev('[0...1.5..0]'), '[0, 1, 0.5]');
+  assert.equal(ev('[0, 1.5] ...'), '[0, 1, 1.5]');
   assert.equal(ev('[1.5..0]'), '[0.5]');
 });
 
@@ -348,7 +354,7 @@ test('-> in each old place gives the ... result and a warning', () => {
     assert.deepEqual(kinds(now), [], now);
   }
   // The warning keeps the spelling, not every old result.
-  assert.equal(ev('[1/2 -> 3]'), '[0.5, 1.5, 2.5, 3]');
+  assert.equal(ev('[1/2 -> 3]'), '[0.5, 1.5, 2.5]');
   assert.throws(() => ev('{0 -> 5/2}'), /must be whole numbers/);
   // One warning for each ->, at its place.
   const r = run('[0 -> 2, 5 -> 3]');

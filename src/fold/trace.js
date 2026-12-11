@@ -6,8 +6,13 @@
 //   returns the frames as an array, innermost first.
 //
 // Frames:
-//   { kind: 'lit', pos, step, ts, tag }              the literal pip
-//   { kind: 'ref', name, use, index, pos }           passed through definition `name`
+//   { kind: 'lit', pos, step, ts, tag }              the literal pip (pos is null and
+//                                                     external is true for a pip
+//                                                     from the host's seedEnv)
+//   { kind: 'ref', name, use, index, pos }           passed through definition `name`;
+//                                                     a call of a user operator (14.0)
+//                                                     is such a use, with `call: true`
+//                                                     and the place of the call
 //   { kind: 'op', op, app, copy, index, arg, exact } passed through an operator
 //                                                     (a fill frame can also carry `cut`)
 //
@@ -68,8 +73,28 @@ function mapPos(pos) {
   return T.positionMap && T.positionMap[pos] != null ? T.positionMap[pos] : pos;
 }
 
-function litFrame(p) {
+// node: the AST node that made the pip, when known. A pip written in a
+// binding of the host's seedEnv has no place in the traced source.
+function litFrame(p, node = null) {
+  if (T.external && (T.external.has(p) || (node && T.external.has(node)))) {
+    return { kind: 'lit', pos: null, external: true, step: p.step, ts: p.timeScale, tag: p.tag ?? null, next: null };
+  }
   return { kind: 'lit', pos: mapPos(p.sourcePos), step: p.step, ts: p.timeScale, tag: p.tag ?? null, next: null };
+}
+
+// Every object reachable from the bindings of a seedEnv: their ASTs and the
+// pips of their values (14.0).
+function externalObjects(seedEnv) {
+  const seen = new WeakSet();
+  const walk = node => {
+    if (!node || typeof node !== 'object' || seen.has(node)) return;
+    seen.add(node);
+    if (node instanceof Map || node instanceof Set) return;
+    if (Array.isArray(node)) { node.forEach(walk); return; }
+    for (const k of Object.keys(node)) walk(node[k]);
+  };
+  for (const [name, value] of seedEnv) if (typeof name === 'string') walk(value);
+  return seen;
 }
 
 function originOf(p) {
@@ -289,18 +314,28 @@ function post(name, node, out, cap) {
   const vals = out.values;
   if (name === 'Mot') {
     if (!vals.some(p => !p.origin && !p.padRest)) return out;
-    return withValues(out, vals.map(p => (p.origin || p.padRest ? p : clonePip(p, litFrame(p)))));
+    return withValues(out, vals.map(p => (p.origin || p.padRest ? p : clonePip(p, litFrame(p, node)))));
   }
-  if (name === 'Ref') {
+  if (name === 'Ref' && node.name === '$') name = 'Hole';
+  if (name === 'Ref' || name === 'Call') {
+    // A reference, or a call of a user operator (14.0): a use of a definition.
     const use = ++T.use;
-    const pos = mapPos(node.pos);
+    const external = T.external && T.external.has(node);
+    const pos = external ? null : mapPos(node.pos);
+    const frame = { kind: 'ref', name: node.name, use, index: 0, pos };
+    if (name === 'Call') frame.call = true;
+    if (external) frame.external = true;
     return withValues(out, vals.map((p, index) =>
-      clonePip(p, { kind: 'ref', name: node.name, use, index, pos, next: originOf(p) || litFrame(p) })));
+      clonePip(p, { ...frame, index, next: originOf(p) || litFrame(p) })));
   }
-  if (name === 'GlobalPlaceholder') {
+  if (name === 'GlobalPlaceholder' || name === 'Hole') {
+    // _ in a _ op, or a read of an operand in the body of a user operator
+    // (_ or $, 14.0): each read is a use of its own.
     const app = ++T.app;
+    const use = ++T.use;
+    const op = name === 'Hole' ? '$' : '_';
     return withValues(out, vals.map((p, index) =>
-      clonePip(p, { kind: 'op', op: '_', app, exact: true, copy: 0, index, arg: null, next: originOf(p) })));
+      clonePip(p, { kind: 'op', op, app, use, exact: true, copy: 0, index, arg: null, next: originOf(p) })));
   }
   if (name === 'FramePlaceholder') {
     // % in a frame op (12.0): the placed voice, as _ is the voice in a _ op.
@@ -352,7 +387,7 @@ function install() {
       return out;
     };
   };
-  for (const name of ['Mot', 'NestedMot', 'NestedMotExpr', 'Ref', 'GlobalPlaceholder', 'FramePlaceholder', 'KeyOp',
+  for (const name of ['Mot', 'NestedMot', 'NestedMotExpr', 'Ref', 'Call', 'GlobalPlaceholder', 'FramePlaceholder', 'KeyOp',
     ...Object.keys(EXACT), ...Object.keys(GENERIC)]) wrapEval(name);
   // Pips made by mul/expand/withDiad keep the left pip's origin, and a rest
   // that placement added stays marked (12.0), so a copy of it by any frame
@@ -373,14 +408,19 @@ function install() {
   return () => { for (const [obj, key, fn] of saved.reverse()) obj[key] = fn; };
 }
 
-// options (12.0): { frameDuration }, passed on to crux_interp.
+// options (12.0): { frameDuration }, passed on to crux_interp, and (14.0)
+// seedEnv, the host's bindings, passed on as crux_interp's seedEnv.
 golden.crux_trace = function (source, options) {
   if (T) throw new Error('crux_trace is not re-entrant');
+  let seedEnv = options && options.seedEnv ? options.seedEnv : undefined;
+  // Read once: crux_interp gets the entries, and the trace knows their pips.
+  if (seedEnv && !(seedEnv instanceof Map)) seedEnv = new Map(seedEnv);
   T = { use: 0, app: 0, cap: null, unseededRandom: false,
-    positionMap: golden._cruxInternals.preprocessSource(source).positionMap };
+    positionMap: golden._cruxInternals.preprocessSource(source).positionMap,
+    external: seedEnv ? externalObjects(seedEnv) : null };
   const uninstall = install();
   try {
-    const result = golden.crux_interp(source, undefined, options);
+    const result = golden.crux_interp(source, seedEnv, options);
     return { ...result, trace: true, unseededRandom: T.unseededRandom, source };
   } finally {
     uninstall();

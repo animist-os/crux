@@ -30,7 +30,9 @@
 // Module API: migrateGluedOps(text) -> { text, edits, failed }, where each edit
 // is { offset, line, before, after } with offset and line in the input text.
 import fs from 'node:fs';
-import { g } from '../src/grammar.js';
+// The 13.0 grammar: this tool reads where a parse fails, and the 14.0 grammar
+// reads a glued word as a call.
+import { g13 as g } from '../src/grammar.js';
 import '../src/index.js';
 
 const { preprocessSource } = golden._cruxInternals;

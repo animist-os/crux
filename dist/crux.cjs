@@ -1,7 +1,7 @@
 // Crux - Musical Motif DSL
 // Bundled Distribution
-// Version:   13.0.0 (source c80214926fed)
-// Generated: 2026-12-11T17:30:43.486Z
+// Version:   13.0.0 (source 7f52263f88fe)
+// Generated: 2026-12-11T23:18:22.875Z
 //
 // NOTE: This bundle requires ohm-js as a peer dependency
 
@@ -12,7 +12,8 @@ if (!ohm) {
 }
 
 // === Grammar ===
-const g = ohm.grammar(String.raw`
+// The 13.0 grammar text. The 14.0 grammars below are built from it.
+const BASE = String.raw`
   Crux {
 
     Prog
@@ -518,7 +519,180 @@ const g = ohm.grammar(String.raw`
     nls = nl+
 
   }
-  `);
+  `;
+
+// The 13.0 grammar. The migrate tools that read parse failures use it.
+const g13 = ohm.grammar(BASE);
+
+// 14.0 grammars. They are written as rules in Ohm's forms for a grammar
+// that extends another (+= tries a new alternative first, := replaces a rule,
+// = adds one), and applied to the 13.0 text, so that each 14.0 grammar is a
+// flat grammar of its own: Ohm reads a grammar that extends another, even an
+// empty one, about a fifth slower. The rule and case names stay those of
+// 13.0, so a program that parses under 13.0 gives the same tree.
+function flatten(base, rules) {
+  let text = base;
+  const added = [];
+  for (const chunk of rules.split(/\n[ \t]*\n/)) {
+    const code = chunk.split('\n').filter(l => !l.trim().startsWith('//')).join('\n').trim();
+    if (!code) continue;
+    const m = /^(\w+)\s*(\+=|:=|=)\s*([\s\S]*)$/.exec(code);
+    if (!m) throw new Error('grammar.js: cannot read the rule ' + code.slice(0, 40));
+    const [, name, op, body] = m;
+    if (op === '=') { added.push(chunk); continue; }
+    const head = new RegExp(`\\n( {2,4})${name}\\n( +)= [^\\n]*(\\n\\2\\| [^\\n]*)*`);
+    const found = head.exec(text);
+    if (!found) throw new Error(`grammar.js: no rule ${name} to change`);
+    const [all, outer, inner] = found;
+    const now = op === ':='
+      ? `\n${outer}${name}\n${inner}= ${body}`
+      : all.replace(`\n${inner}= `, `\n${inner}= ${body}\n${inner}| `);
+    text = text.slice(0, found.index) + now + text.slice(found.index + all.length);
+  }
+  const end = text.lastIndexOf('}');
+  return text.slice(0, end) + added.join('\n\n') + '\n' + text.slice(end);
+}
+
+// 14.0: the pin of a curly is "==" ({0, 1}==, {0, 1}==beef), so that "$" can
+// be the right hole of a user operator. "$" after a curly still parses, so
+// that the parse action can give an error that names "==" (or, for
+// tools/migrate-user-operators.js, read it as before).
+const PIN_RULES = String.raw`
+    // What follows a curly. Lexical, so a seed name must touch its sigil:
+    // {0, 1}== m [1] is a frozen curly, then the mirror operator.
+    //   ==      frozen: chosen once per run
+    //   ==name  frozen-seeded: chosen once, from the seed
+    //   ?name   seeded: chosen at each evaluation, a sequence set by the seed
+    //   $, $name  the pin of 13.0: an error that names ==
+    seedSuffix
+      := "==" seedChar+  -- frozenSeeded
+      | "=="             -- frozen
+      | "?" seedChar+    -- seeded
+      | "$" seedChar*    -- oldPin
+
+`;
+
+// With no calls: the grammar that gives the message of a program that does
+// not parse, so that the message does not list the call forms.
+const gNoCalls = ohm.grammar(flatten(BASE, PIN_RULES));
+
+// 14.0: user operators. One new alternative reads a call word after a
+// complete MulExpr, and a flat tail after it: the operands, operators and
+// postfixes that follow, in source order. The parse action of the call groups
+// the tail (see resolveCall in index.js), because the grammar cannot know
+// which names take a right operand.
+const CALL_RULES = String.raw`
+
+  // X name Y, X name: a call. Tried before the 13.0 alternatives, which never
+  // match a call word, so every program that parses under 13.0 parses the
+  // same way here. A call word does not touch what stands before it: the
+  // lexified ~#nameChar is read before any space is skipped, so r_x is never
+  // the rest r and a call _x, and (A d)nb is not a call.
+  MulExpr
+      += MulExpr ~#nameChar callWord (~#(nameChar callWord) CallItem)*  -- call
+
+  // @N name ...: the replace of 13.0 (13.0 tried chain first, but chain
+  // never matched a name right after the target). Read first, so that a call
+  // in chain does not take it. @N name word ... is left to chain. The name
+  // must stand apart from the target: @1hi keeps the reading of 13.0.
+  AtIndexEntry
+      += &(AtTarget #hspaces callWord) ~(AtTarget hspaces? ident callWord) AtTarget hspaces? SingleValue &(atIndexSep | "]")  -- replaceWord
+
+  // One part of the tail of a call. The postfixes come first, with the
+  // lookaheads of their PostfixExpr forms. An operand is a PriExpr: the
+  // postfixes after it are parts of their own.
+  CallItem
+      = "/"                                   -- subdivide
+      | tieOp                                 -- tie
+      | dots ~RandNum                         -- dotsPost
+      | delayOp ~("[" | "|") PostfixArg       -- delayArg
+      | delayOp ~("[" | "|")                  -- delayBare
+      | anticOp ~"[" PostfixArg               -- anticArg
+      | anticOp ~"["                          -- anticBare
+      | ":" "|" (TimeScale | NumRef)          -- fill
+      | ":" RandNum                           -- repeatRand
+      | ":" NumRef                            -- repeatName
+      | ":" "%"                               -- fillFrame
+      | "\\" RandNum                          -- dropRand
+      | binOp PostfixExpr                     -- bin
+      | kOp KeySpec                           -- key
+      | ~callOpLetter &(ident "." memberProp) PriExpr  -- propOperand
+      | callWord                              -- word
+      | ~callOpLetter ~zipOp PriExpr          -- operand
+      | letter ~(alnum | "_") &("," | ")" | "]" | nl | end)  -- letterOperand
+
+  // The binary operators of MulExpr, longest first.
+  binOp
+      = ".*" | ".^" | dotStepsOp | ".->" | dotJamOp | dotDurOp | dotMirrorOp | dotLensOp | dotTieOp | ".,"
+      | stepsOp | "->" | jamOp | durOp | mirrorOp | lensOp | foldOp | pickOp
+      | "*" | "^" | ".~" | "." | "~" | "@" | ">" | "||"
+
+  // A name of two or more characters in the place of an operator. Single
+  // letters stay with the built-in operators. A property read (food.count)
+  // is read as an operand before a name is read as a call word.
+  callWord = (letter | "_") (alnum | "_")+
+
+  // The operator letters that cannot be an operand in a call tail. The rest
+  // r can.
+  callOpLetter = ("a" | "d" | "f" | "j" | "k" | "l" | "m" | "p" | "s" | "t" | "z") ~(alnum | "_")
+
+  // $ (14.0): the right hole. It stands where an operand can, and, in a mot,
+  // where a name can ([0...$ - 1], [$], {0, $}, $.count). Right after a
+  // curly, $ is the old pin (see seedSuffix in CruxPins).
+  PriExpr
+      += "$" ~("." memberProp)  -- dollar
+
+  MemberAccess
+      += "$" "." memberProp  -- dollar
+
+  NumRef
+      := ident | "$"
+
+  RefStep
+      := ~((ident | "$") valueEnd) RefArithExpr
+
+  // A call in a mot stands in parentheses: [(A win 2), 9]. bareCall parses
+  // only to give the error that says so. Its lookahead reads only a name or
+  // a number and a word, so it costs little on the values 13.0 reads.
+  SingleValue
+      := &((ident | number) callWord) MulExpr          -- bareCall
+      | SingleValue hspaces? "&" ~"&" hspaces? DiadValue  -- diad
+      | MotLiteral hspaces? "*" hspaces? MotLiteral   -- inlineMulMots
+      | MotLiteral "/"                                -- motSubdivide
+      | NestedMotLiteral "/"                          -- nestedSubdivide
+      | NestedMotLiteral
+      | NestedMotAbbrev
+      | MotLiteral
+      | ~(Pip valueEnd) MotNum
+      | Pip
+      | Range
+      | Curly
+      | CurlyPip
+      | (ident | "$") hspaces? "*" hspaces? MotLiteral      -- inlineMulRefMot
+      | "(" Expr ")"                                -- exprInMot
+      | (ident | "$")                                   -- refInMot
+
+  DiadValue
+      := Pip
+      | Range
+      | Curly
+      | CurlyPip
+      | (ident | "$")                           -- refInDiad
+      | "(" Expr ")"                            -- exprInDiad
+
+  CurlyEntry
+      := RefRange  -- range
+      | number "/" number  -- frac
+      | number  -- num
+      | MemberAccess  -- member
+      | (ident | "$")   -- ref
+
+  nameChar = alnum | "_"
+
+`;
+
+const g = ohm.grammar(flatten(BASE, PIN_RULES + '\n\n' + CALL_RULES));
+
 
 // === Main Implementation ===
 // this just makes the code portable to golden
@@ -541,8 +715,6 @@ function wrapArithNode(node) {
   }
   return node;
 }
-
-let _hasGlobalPlaceholder = false;
 
 // Single letters that the grammar reads as operators. A program may still
 // assign to one (r = [0 -> -2] parses), but later uses of the name can be read
@@ -594,53 +766,169 @@ const FRAME_KEY = Symbol('frameDuration');
 let _frameDecl = null;
 let _seenExprStmt = false;
 
-// Frame ops (12.0): the statement being parsed has a % operand, and a frame
-// op came before it in the program text (reset by parseWithWarnings).
-let _hasFrameOperand = false;
+// Frame ops (12.0): a frame op came before the statement being parsed, in the
+// program text (reset by parseWithWarnings).
 let _seenFrameOp = false;
 
 // The env key a frame op binds to the placed voice it is working on (%). A
 // Symbol, as FRAME_KEY is.
 const FRAME_VOICE_KEY = Symbol('frameVoice');
 
-// Names whose assignments are deferred, in the parse in progress (reset by
-// parseWithWarnings). A name is deferred when its expression uses _, or uses a
-// name that is deferred: wl = _.count, then n = wl - 1.
-let _deferredNames = new Set();
+// The free holes of each name defined so far, in the parse in progress (14.0;
+// reset by parseWithWarnings, from the host's bindings). A hole is free when
+// nothing in the expression fills it: "_" (the left hole), "%" (the frame).
+// A name with a free hole is open: its definition is deferred. In 13.0 terms
+// a name is deferred when its expression uses _, or uses a name that is
+// deferred: wl = _.count, then n = wl - 1.
+let _holesTable = new Map();
 
-// True if the AST names one of `names` (as a Ref, a NumRef or name.count).
-function usesAnyName(ast, names) {
-  if (names.size === 0) return false;
-  const seen = new Set();
-  const walk = node => {
-    if (!node || typeof node !== 'object' || seen.has(node)) return false;
-    seen.add(node);
-    if ((node instanceof Ref || node instanceof NumRef) && names.has(node.name)) return true;
-    if (node instanceof MemberAccess && names.has(node.objName)) return true;
-    if (Array.isArray(node)) return node.some(walk);
-    if (node instanceof Map || node instanceof Set) return false;
-    for (const k of Object.keys(node)) if (walk(node[k])) return true;
-    return false;
-  };
-  return walk(ast);
+// The holes written in the statement being parsed (14.0). The parse action
+// of each hole adds it, so that a hole in a mot that the parse folds away
+// (as [[_.count | 0]/]) still counts, as the flags of 13.0 did.
+let _writtenHoles = new Set();
+
+// A definition with the place of its name, for errors in a call (14.0).
+function placed(assign, nameNode) {
+  assign.where = sourcePlace(nameNode);
+  return assign;
 }
 
-// Parse an assignment's expression and report whether it is deferred: it uses
-// _, or a deferred name. Records the name as deferred or not.
+// The input and position map of the parse in progress (14.0), so that the
+// places a call keeps for its errors are in the source as given (with ";").
+let _parseInput = null;
+let _parsePositionMap = null;
+
+// "line L, col C" of a parse node, in the source as given.
+function sourcePlace(node) {
+  try {
+    const at = node.source.startIdx;
+    if (_parseInput === null) {
+      const lc = node.source.getLineAndColumn();
+      return `line ${lc.lineNum}, col ${lc.colNum}`;
+    }
+    const pos = _parsePositionMap ? (_parsePositionMap[at] ?? at) : at;
+    const before = _parseInput.slice(0, pos).split('\n');
+    return `line ${before.length}, col ${before[before.length - 1].length + 1}`;
+  } catch (e) {
+    return '';
+  }
+}
+
+// A name read in a value: $ is the right hole (14.0).
+function noteHoleName(name) {
+  if (name === '$') _writtenHoles.add('$');
+}
+
+// Parse an expression and return it with the holes written in it.
+function parseWritten(expr) {
+  const saved = _writtenHoles;
+  _writtenHoles = new Set();
+  try {
+    const parsed = expr.parse();
+    return { parsed, written: _writtenHoles };
+  } finally {
+    _writtenHoles = saved;
+  }
+}
+
+// The free holes of an AST. lookup(name) gives the free holes of a name it
+// uses (as a Ref, a NumRef or name.count), or undefined. With written, the
+// holes written in the AST count too: _, _.count and the like, and %. A read
+// of %.duration is not a hole.
+function freeHoles(ast, lookup, written = true, callsAsUses = false) {
+  const holes = new Set();
+  const seen = new Set();
+  const add = set => { if (set) for (const h of set) holes.add(h); };
+  const walk = node => {
+    if (!node || typeof node !== 'object' || seen.has(node)) return;
+    seen.add(node);
+    if (node instanceof GlobalPlaceholder) { if (written) holes.add('_'); return; }
+    if (node instanceof FramePlaceholder) { if (written) holes.add('%'); return; }
+    if (node instanceof MemberAccess) {
+      if (node.placeholder) { if (written) holes.add('_'); } else if (node.objName === '$') { if (written) holes.add('$'); } else if (!node.frame) add(lookup(node.objName));
+      return;
+    }
+    if (node instanceof Ref || node instanceof NumRef) {
+      if (node.name === '$') { if (written) holes.add('$'); } else add(lookup(node.name));
+      return;
+    }
+    if (node instanceof Call) {
+      // A call fills the _ and $ of its name; a free % of the name stays.
+      // callsAsUses: count every hole of the name, as for a reference (the
+      // check of 12.0 on a frame op, kept as it was until 14.0's frame work).
+      const callee = lookup(node.name);
+      if (callsAsUses) add(callee);
+      else if (callee && callee.has('%')) holes.add('%');
+      walk(node.left);
+      walk(node.right);
+      return;
+    }
+    if (Array.isArray(node)) { node.forEach(walk); return; }
+    if (node instanceof Map || node instanceof Set) return;
+    for (const k of Object.keys(node)) walk(node[k]);
+  };
+  walk(ast);
+  return holes;
+}
+
+// The free holes of a name, from the table of the parse in progress.
+function tableHoles(name) {
+  return _holesTable.get(name);
+}
+
+// The table of free holes a parse starts from: the host's bindings (seedEnv).
+// A binding from crux_env carries its holes. For any other MacroBinding they
+// are worked out from its expression, against the whole seed: a name it uses
+// is looked up in the seed, and its own name means the binding it had before
+// (MacroBinding.self). A cycle adds no holes. Any other value is closed.
+function holesTableFrom(seedEnv) {
+  const table = new Map();
+  if (!seedEnv) return table;
+  const seed = seedEnv instanceof Map ? seedEnv : new Map(seedEnv);
+  const memo = new Map();
+  const busy = new Set();
+  const holesOf = binding => {
+    if (!(binding instanceof MacroBinding)) return new Set();
+    if (binding.holes) return new Set(binding.holes);
+    if (memo.has(binding)) return memo.get(binding);
+    if (busy.has(binding)) return new Set();
+    busy.add(binding);
+    const self = binding.self;
+    const lookup = name => {
+      const b = self && name === self.name ? (self.had ? self.prior : undefined) : seed.get(name);
+      return b === undefined ? undefined : holesOf(b);
+    };
+    const holes = freeHoles(binding.expr, lookup, true);
+    busy.delete(binding);
+    memo.set(binding, holes);
+    return holes;
+  };
+  for (const [name, value] of seed) {
+    if (typeof name === 'string') table.set(name, holesOf(value));
+  }
+  return table;
+}
+
+// A seedEnv as an entry point takes it: the entries for the parse, and what
+// the run reads. A Map or an array is read again; a one-shot iterator gives
+// the run a one-shot iterator over the same entries, as before 14.0.
+function splitSeed(seedEnv) {
+  if (!seedEnv || seedEnv instanceof Map || Array.isArray(seedEnv)) return { parseSeed: seedEnv || null, runSeed: seedEnv };
+  const once = typeof seedEnv[Symbol.iterator] === 'function' && seedEnv[Symbol.iterator]() === seedEnv;
+  const entries = [...seedEnv];
+  return { parseSeed: entries, runSeed: once ? entries[Symbol.iterator]() : entries };
+}
+
+// Parse an assignment's expression and report whether it is deferred: it has
+// a free hole. Records the name's free holes in the table.
 function parseNotingPlaceholder(expr, name) {
-  const outer = _hasGlobalPlaceholder;
-  _hasGlobalPlaceholder = false;
-  _hasFrameOperand = false;
-  const parsed = expr.parse();
-  if (_hasFrameOperand) {
-    _hasFrameOperand = false;
+  const { parsed, written } = parseWritten(expr);
+  if (written.has('%')) {
     throw atEntryError(expr, `"%" cannot be an operand in an assignment, so "${name}" cannot hold a frame op. Write the frame op as a statement, as in "% * [3, 0]".`);
   }
-  const usesPlaceholder = _hasGlobalPlaceholder || usesAnyName(parsed, _deferredNames);
-  _hasGlobalPlaceholder = outer;
-  if (usesPlaceholder) _deferredNames.add(name);
-  else _deferredNames.delete(name);
-  return { parsed, usesPlaceholder };
+  const holes = new Set([...written, ...freeHoles(parsed, tableHoles, false)]);
+  _holesTable.set(name, holes);
+  return { parsed, usesPlaceholder: holes.size > 0, holes };
 }
 
 // A section's output is the value of its last statement that is not a global
@@ -725,6 +1013,11 @@ let _legacyJam = false;
 // form to write. Read only by tools/migrate-steps-fold-lens.js: parse and run
 // them as in 11.1, to compare an old program with its rewrite.
 let _legacyStepsFoldLens = false;
+
+// tools/migrate-user-operators.js: read "$" after a curly as the pin of 13.0
+// (frozen, or frozen-seeded with a name). Otherwise it is an error that names
+// "==" (14.0).
+let _legacyPins = false;
 const STEPS_FOLD_LENS_ERRORS = {
   s: '"X s [k]" (steps with a mot on the right) was removed in Crux 12.0. Write "X * [0...k]": [0, 3] * [0...2] plays [0, 3] 0, 1 and 2 steps up. Since 13.0, postfix "X ..." fills the leaps of X with steps: [0, 3] ... plays [0, 1, 2, 3].',
   '.s': '".s" (cog steps) was removed in Crux 12.0. Write "X . [[0...k]]": [0, 3] . [[0...2]] makes each pip a run of three.',
@@ -911,6 +1204,490 @@ function noteDeprecatedOp(opNode, op) {
   });
 }
 
+// One constructor per binary operator of MulExpr (14.0). The 13.0 parse
+// actions and the tail of a call (resolveCall) share them. left parses the
+// left operand when called, so that each operator keeps its order of checks
+// and parses.
+const BIN = {
+  mul(left, _times, y) {
+    return new Mul(left(), y.parse());
+  },
+  expand(left, _hat, y) {
+    return new Expand(left(), y.parse());
+  },
+  dotStar(left, _dotStar, y) {
+    return new Dot(left(), y.parse());
+  },
+  dotExpand(left, _dotHat, y) {
+    return new DotExpand(left(), y.parse());
+  },
+  jam(left, j, y) {
+    if (!_legacyJam) throw atEntryError(j, JAM_ERRORS.j);
+    const op = new LegacyJamOp(left(), y.parse());
+    op.opPos = j.source.startIdx; // read by tools/migrate-jam.js
+    return op;
+  },
+  dotJam(left, _dj, y) {
+    if (_legacyJam) return new LegacyDotJam(left(), y.parse());
+    return new DotJam(left(), y.parse());
+  },
+  dur(left, d, y) {
+    if (!_legacyJam) throw atEntryError(d, JAM_ERRORS.d);
+    return new DotJam(left(), y.parse());
+  },
+  dotDur(left, dd, y) {
+    if (!_legacyJam) throw atEntryError(dd, JAM_ERRORS['.d']);
+    return new DotJam(left(), y.parse());
+  },
+  steps(left, op, y) {
+    if (!_legacyStepsFoldLens) throw stepsFoldLensError(op, 's');
+    return new Steps(left(), y.parse());
+  },
+  dotSteps(left, op, y) {
+    if (!_legacyStepsFoldLens) throw stepsFoldLensError(op, '.s');
+    return new DotSteps(left(), y.parse());
+  },
+  oldSteps(_left, arrow, _y) {
+    throw stepsArrowError(arrow, '->', '[0, 3] * [0...2]');
+  },
+  oldDotSteps(_left, arrow, _y) {
+    throw stepsArrowError(arrow, '.->', '[0, 3] . [[0...2]]');
+  },
+  mirror(_left, op, _y) {
+    throw mirrorRemovedError(op, 'm');
+  },
+  dotMirror(_left, op, _y) {
+    throw mirrorRemovedError(op, '.m');
+  },
+  lens(left, op, y) {
+    if (!_legacyStepsFoldLens) throw stepsFoldLensError(op, 'l');
+    return new Lens(left(), y.parse());
+  },
+  dotLens(left, op, y) {
+    if (!_legacyStepsFoldLens) throw stepsFoldLensError(op, '.l');
+    return new DotLens(left(), y.parse());
+  },
+  dotTie(left, _dott, y) {
+    return new DotTie(left(), y.parse());
+  },
+  dotZip(left, _dotcomma, y) {
+    return new DotZip(left(), y.parse());
+  },
+  fold(left, op, y) {
+    if (!_legacyStepsFoldLens) throw stepsFoldLensError(op, 'f');
+    return new FoldOp(left(), y.parse());
+  },
+  pick(left, _p, y) {
+    return new PickOp(left(), y.parse());
+  },
+  dot(left, _dot, y) {
+    return new Dot(left(), y.parse());
+  },
+  rotate(left, _tilde, y) {
+    return new RotateOp(left(), y.parse());
+  },
+  dotRotate(left, _dottilde, y) {
+    return new DotRotate(left(), y.parse());
+  },
+  key(left, _k, spec) {
+    return new KeyOp(left(), spec.parse());
+  },
+  atIndex(left, _at, y) {
+    return new AtIndexOp(left(), y.parse());
+  },
+  displace(left, _gt, y) {
+    return new DisplaceOp(left(), y.parse());
+  },
+  motTimeScale(left, doublePipe, y) {
+    noteDeprecatedOp(doublePipe, '||');
+    return new MotTimeScaleOp(left(), y.parse());
+  },
+};
+
+// One constructor per postfix operator (14.0), shared as BIN is. left parses
+// the operand when called. leftNode is anything with a sourceString: the
+// operand's parse node, or the text of the left side of a call.
+const POST = {
+  dropRand(left, leftNode, backslash, rn) {
+    const piped = notePipeThenDrop(leftNode, backslash, rn);
+    return new DropTransform(left(), rn.parse(), backslash.source.startIdx, piped);
+  },
+  subdivide(left) {
+    return new Subdivide(left());
+  },
+  tie(left) {
+    return new TieOp(left());
+  },
+  // Postfix dots (13.0): X ... fills each leap of X; X .. keeps only the
+  // notes between its pips.
+  dotsPost(left, dots) {
+    return new DotsPost(left(), dots.sourceString === '..');
+  },
+  // Delay and anticipation (12.2): move the boundaries between pips.
+  delay(left, arg) { return new BoundaryShift(left(), arg ? arg.parse() : null, 1); },
+  antic(left, arg) { return new BoundaryShift(left(), arg ? arg.parse() : null, -1); },
+  // X : | T fills the time T (12.0). T is a timeScale or a name.
+  fill(left, target) {
+    const saved = _inFillTarget;
+    _inFillTarget = true;
+    let time;
+    try { time = target.parse(); } finally { _inFillTarget = saved; }
+    return new FillOp(left(), time);
+  },
+  repeatRand(left, rn) {
+    const parsedExpr = left();
+    const randSpec = rn.parse(); // number or RandomRange/RandomChoice
+    noteCountFromDuration(rn, randSpec);
+    // If the randSpec parsed to a plain number, behave like numeric repeat
+    if (typeof randSpec === 'number') {
+      const zeroMot = new Mot(Array(randSpec).fill(new Pip(0, 1)));
+      return new Mul(parsedExpr, zeroMot);
+    }
+    return new RepeatByCount(parsedExpr, randSpec);
+  },
+  // X : name repeats X as many times as the number bound to name.
+  repeatName(left, ref) {
+    return new RepeatByCount(left(), ref.parse());
+  },
+  // X : % (12.0) is X : | %.duration.
+  fillFrame(left) {
+    return new FillOp(left(), frameDurationRead());
+  },
+};
+
+// User operators (14.0). The grammar reads a call word after a complete
+// MulExpr, then a flat tail (CallItem in grammar.js). resolveCall groups it.
+// In this version every call is an error: parseInternal then gives the parse
+// error of 13.0, so a program that does not parse under 13.0 gets the same
+// message as before. callSummary (in _cruxInternals) runs the grouping alone,
+// for the tests.
+
+// The shapes callSummary passes: { name: 'bin' | 'post' }, or null.
+let _callShapes = null;
+// The summaries of the calls of the parse in progress, under callSummary.
+let _callProbe = null;
+
+// True if a parse node holds a call (14.0).
+function cstHasCall(node) {
+  if (node.ctorName === 'MulExpr_call') return true;
+  return !node.isTerminal() && node.children.some(cstHasCall);
+}
+
+// The shape of a call from the free holes of its name: 'bin' when it has
+// a free _ and a free $, 'post' when it has a free _ and no free $, null when
+// it is not an operator.
+function shapeOfHoles(holes) {
+  if (!holes || !holes.has('_')) return null;
+  return holes.has('$') ? 'bin' : 'post';
+}
+
+// The shape of a call of `name`, from the table of the parse in progress.
+function callShape(name) {
+  if (_callShapes) return _callShapes[name] ?? null;
+  return shapeOfHoles(tableHoles(name));
+}
+
+// The holes as a short text, to keep on a call and compare at the use.
+const holesKey = holes => [...(holes || [])].sort().join('');
+
+// A name in the place of an operator that cannot be called there. The
+// error says why, by what the name is.
+function notAnOperatorError(n, name) {
+  const holes = _callShapes ? null : tableHoles(name);
+  if (!_callShapes && !holes) {
+    // A glued operator letter (9.0): x l3 is x l 3 when l3 is not a name.
+    const glued = /^([adfjklmpstz])([A-Za-z0-9_]+)$/.exec(name);
+    if (glued) {
+      const [, op, rest] = glued;
+      let where = '';
+      try { where = n.source.getLineAndColumnMessage(); } catch (e) { /* no position */ }
+      return new Error(`${where}"${op}" is an operator and must not touch what follows it. Write "${op} ${rest}", not "${name}", or use another name if "${name}" is a name.`);
+    }
+    return atEntryError(n, `"${name}" stands where an operator goes, but no name "${name}" is defined above. A user operator is a name defined with _, as in "${name} = _ * [0, 7]", above the line that calls it.`);
+  }
+  if (holes && holes.has('$')) {
+    return atEntryError(n, `"${name}" has $ but no _, so it cannot be called: it is a helper. Use it inside a definition that has _, as in "take = _ p ${name}".`);
+  }
+  if (holes && holes.has('%')) {
+    return atEntryError(n, `"${name}" has only the frame % open, so it takes no operand. Write it alone as a statement.`);
+  }
+  return atEntryError(n, `"${name}" stands where an operator goes, but its definition has no _, so it is not a user operator. Write an operator between the two, as in "X, ${name}" or "X * ${name}".`);
+}
+
+// The binary operators of a call tail, by their text, to their BIN names.
+const BIN_BY_TEXT = {
+  '.*': 'dotStar', '.^': 'dotExpand', '.s': 'dotSteps', '.->': 'oldDotSteps', '.j': 'dotJam',
+  '.d': 'dotDur', '.m': 'dotMirror', '.l': 'dotLens', '.t': 'dotTie', '.,': 'dotZip',
+  s: 'steps', '->': 'oldSteps', j: 'jam', d: 'dur', m: 'mirror', l: 'lens', f: 'fold', p: 'pick',
+  '*': 'mul', '^': 'expand', '.~': 'dotRotate', '.': 'dot', '~': 'rotate', '@': 'atIndex',
+  '>': 'displace', '||': 'motTimeScale',
+};
+
+// The postfix kinds of a call tail (CallItem_<kind>).
+const CALL_POSTFIX = new Set(['subdivide', 'tie', 'dotsPost', 'delayArg', 'delayBare', 'anticArg', 'anticBare',
+  'fill', 'repeatRand', 'repeatName', 'fillFrame', 'dropRand']);
+
+// Apply one postfix item of a call tail to an operand. left parses the
+// operand; leftNode has the operand's text (for the drop warning).
+function applyCallPostfix(kind, n, left, leftNode, sum) {
+  const c = i => n.child(i);
+  switch (kind) {
+    case 'subdivide': return { ast: POST.subdivide(left), sum: `(/ ${sum})` };
+    case 'tie': return { ast: POST.tie(left), sum: `(t ${sum})` };
+    case 'dotsPost': return { ast: POST.dotsPost(left, c(0)), sum: `(${c(0).sourceString} ${sum})` };
+    case 'delayArg': return { ast: POST.delay(left, c(1)), sum: `(d ${sum} ${c(1).sourceString.trim()})` };
+    case 'delayBare': return { ast: POST.delay(left, null), sum: `(d ${sum})` };
+    case 'anticArg': return { ast: POST.antic(left, c(1)), sum: `(a ${sum} ${c(1).sourceString.trim()})` };
+    case 'anticBare': return { ast: POST.antic(left, null), sum: `(a ${sum})` };
+    case 'fill': return { ast: POST.fill(left, c(2)), sum: `(: | ${sum} ${c(2).sourceString.trim()})` };
+    case 'repeatRand': return { ast: POST.repeatRand(left, c(1)), sum: `(: ${sum} ${c(1).sourceString.trim()})` };
+    case 'repeatName': return { ast: POST.repeatName(left, c(1)), sum: `(: ${sum} ${c(1).sourceString.trim()})` };
+    case 'fillFrame': return { ast: POST.fillFrame(left), sum: `(: % ${sum})` };
+    case 'dropRand': return { ast: POST.dropRand(left, leftNode, c(0), c(1)), sum: `(\\ ${sum} ${c(1).sourceString.trim()})` };
+    default: throw new Error(`Crux: unknown postfix in a call: ${kind}`);
+  }
+}
+
+// Group the tail of a call, left to right, as the binary operators are. A
+// binary call takes the next operand: a PriExpr or a name, with the postfixes
+// that follow it, since a postfix binds tighter than a binary operator. A
+// postfix anywhere else applies to all of the left side: A nb t is (A nb) t.
+// Returns { ast, summary }.
+function resolveCall(node, leftNode, wordNode, tail) {
+  const items = [{ kind: 'word', node: wordNode }];
+  for (const it of tail.children) {
+    const c = it.child(0);
+    items.push({ kind: c.ctorName.slice('CallItem_'.length), node: c });
+  }
+  const base = node.source.startIdx;
+  const textBefore = n => ({ sourceString: node.sourceString.slice(0, n.source.startIdx - base) });
+  let acc = leftNode.parse();
+  let sum = leftNode.sourceString.trim();
+  for (let i = 0; i < items.length;) {
+    const { kind, node: n } = items[i];
+    if (kind === 'word') {
+      const name = n.sourceString;
+      const shape = callShape(name);
+      if (shape === 'post') {
+        acc = newCall(name, 'post', acc, null, n);
+        sum = `(${name} ${sum})`;
+        i++;
+        continue;
+      }
+      if (shape !== 'bin') throw notAnOperatorError(n, name);
+      const r = items[i + 1];
+      // A one-letter name that is also an operator letter (t, d, a, p...) is
+      // the right operand when it is defined: [1] pair t, with t = [7].
+      const letterName = r && (r.kind === 'letterOperand'
+        || (['tie', 'delayBare', 'anticBare'].includes(r.kind) && tableHoles(r.node.sourceString.trim()) !== undefined));
+      if (!r || (r.kind !== 'operand' && r.kind !== 'propOperand' && r.kind !== 'word' && !letterName)) {
+        throw atEntryError(n, `"${name}" takes a right operand, as in "X ${name} 3". Nothing that can be an operand follows it.`);
+      }
+      let right = r.kind === 'word' || letterName
+        ? new Ref(r.node.sourceString.trim(), r.node.source.startIdx)
+        : r.node.children[r.node.children.length - 1].parse();
+      let rsum = r.node.sourceString.trim();
+      let j = i + 2;
+      for (; j < items.length && CALL_POSTFIX.has(items[j].kind); j++) {
+        const prev = right;
+        const out = applyCallPostfix(items[j].kind, items[j].node, () => prev, r.node, rsum);
+        right = out.ast;
+        rsum = out.sum;
+      }
+      acc = newCall(name, 'bin', acc, right, n);
+      sum = `(${name} ${sum} ${rsum})`;
+      i = j;
+      continue;
+    }
+    const prev = acc;
+    if (kind === 'bin') {
+      const op = n.child(0);
+      const text = op.sourceString.trim();
+      acc = BIN[BIN_BY_TEXT[text]](() => prev, op, n.child(1));
+      sum = `(${text} ${sum} ${n.child(1).sourceString.trim()})`;
+    } else if (kind === 'key') {
+      acc = BIN.key(() => prev, n.child(0), n.child(1));
+      sum = `(k ${sum} ${n.child(1).sourceString.trim()})`;
+    } else if (CALL_POSTFIX.has(kind)) {
+      const out = applyCallPostfix(kind, n, () => prev, textBefore(n), sum);
+      acc = out.ast;
+      sum = out.sum;
+    } else {
+      const before = node.sourceString.slice(0, n.source.startIdx - base).trim();
+      const prevItem = items[i - 1];
+      const post = prevItem && prevItem.kind === 'word' && callShape(prevItem.node.sourceString) === 'post';
+      throw atEntryError(n, post
+        ? `"${prevItem.node.sourceString}" takes no right operand, so "${n.sourceString.trim()}" after "${before}" has no operator before it. Write an operator, as in "${before}, ${n.sourceString.trim()}".`
+        : `"${n.sourceString.trim()}" follows "${before}" with no operator between them. Write an operator, as in "${before}, ${n.sourceString.trim()}".`);
+    }
+    i++;
+  }
+  return { ast: acc, summary: sum };
+}
+
+// tools/migrate-user-operators.js: the replace entries whose value names an
+// open name, recorded by the parse in progress, or null.
+let _entryProbe = null;
+
+// An entry with no operator (11.1): the value replaces the target.
+function replaceEntry(targetNode, valueNode, text) {
+  if (_entryProbe) {
+    const lone = valueNode.child(0).ctorName === 'SingleValue_refInMot';
+    const name = /^[A-Za-z_][A-Za-z0-9_]*/.exec(valueNode.sourceString.trim());
+    const holes = name && tableHoles(name[0]);
+    if (holes && holes.has('_')) {
+      _entryProbe.push({ start: valueNode.source.startIdx, end: valueNode.source.endIdx, name: name[0], lone });
+    }
+  }
+  const t = targetNode.parse();
+  const value = motLiteralFromValues([valueNode.parse()]);
+  return { first: t.first, last: t.last, between: t.between, target: t.text, expr: value, text, pos: targetNode.source.startIdx };
+}
+
+// An entry @N name ... whose name is open (14.0): a call on the target. The
+// value was read as the replace of 13.0, so the three shapes that can be a
+// call are taken apart here: the name alone, name * [mot], and name * 2 (and
+// other mot arithmetic, read as the mot expression). Any other shape is an
+// error. Longer forms (@1 nb win 2) are read by chain.
+function entryCall(entry, targetNode, valueNode, name, holes) {
+  const text = entry.sourceString.trim();
+  const target = targetNode.source.sourceString.slice(targetNode.source.startIdx, targetNode.source.endIdx).trim();
+  const shape = shapeOfHoles(holes);
+  const t = targetNode.parse();
+  const nameNode = { source: valueNode.source };
+  const call = () => {
+    if (shape !== 'post') {
+      throw atEntryError(entry, `at-index entry "${text}": "${name}" takes a right operand, as in "${target} ${name} 2".`);
+    }
+    return newCall(name, 'post', t, null, nameNode);
+  };
+  // The case of SingleValue: a named alternative, or MotNum for mot arithmetic.
+  let v = valueNode.child(0);
+  let ast = null;
+  if (v.ctorName === 'SingleValue_refInMot') {
+    ast = call();
+  } else if (v.ctorName === 'SingleValue_inlineMulRefMot') {
+    ast = new Mul(call(), v.child(4).parse());
+  } else if (v.ctorName === 'MotNum' && v.child(0).ctorName === 'MotNum_stepOrExpr') {
+    // The mot reading of name * 2: the call takes the place of the name.
+    const mulNode = v.child(0).child(0);
+    const parsed = mulNode.parse();
+    let node = parsed;
+    let parent = null;
+    while (node && !(node instanceof Ref) && node.x) { parent = node; node = node.x; }
+    if (node instanceof Ref && node.name === name && parent) {
+      parent.x = call();
+      ast = parsed;
+    }
+  }
+  if (!ast) {
+    throw atEntryError(entry, `at-index entry "${text}": "${name}" is a user operator, so the entry calls it on ${target}, and "${valueNode.sourceString.trim().slice(name.length).trim()}" cannot follow the call here. To put the value of ${name} in place of the pip, write "${target} [${name}]"; to call it and go on, write an operator after it, as in "${target} ${name} * [0, 7]".`);
+  }
+  return { first: t.first, last: t.last, between: t.between, target: t.text, expr: ast, text, pos: targetNode.source.startIdx };
+}
+
+// A call of a user operator (14.0): name, 'bin' or 'post', the left operand,
+// the right operand or null, the place of the name, and the free holes the
+// name had where the call is written.
+class Call {
+  constructor(name, shape, left, right, pos = null, holes = '', where = '') {
+    this.name = name;
+    this.shape = shape;
+    this.left = left;
+    this.right = right;
+    this.pos = pos;
+    this.holes = holes;
+    this.where = where; // "line L, col C", for errors
+  }
+
+  eval(env) {
+    const binding = env.get(this.name);
+    const caller = _callStack.length ? _callStack[_callStack.length - 1].name : null;
+    const at = caller ? `where "${caller}" calls it` : 'where it is called';
+    if (!(binding instanceof MacroBinding) || binding instanceof OperandBinding) {
+      throw new Error(`${this.where ? this.where[0].toUpperCase() + this.where.slice(1) + ': ' : ''}"${this.name}" is called ${at}, but it is ${binding === undefined ? 'not defined' : 'not a user operator'} now.`);
+    }
+    const holes = holesOfBinding(binding, env);
+    const shape = shapeOfHoles(holes);
+    if (shape !== this.shape || holesKey(holes) !== this.holes) {
+      const was = this.shape === 'bin' ? 'a right operand' : 'no right operand';
+      const now = shape === 'bin' ? 'takes a right operand' : shape === 'post' ? 'takes no right operand' : 'is not a user operator';
+      throw new Error(`${this.where ? this.where[0].toUpperCase() + this.where.slice(1) + ': ' : ''}"${this.name}" took ${was} ${at}, but it ${now} now. A call keeps the shape and the holes its name had where the call is written: define the new "${this.name}" under another name.`);
+    }
+    // The body reads _ and $ as lazy operands, with the hole bindings of
+    // this place. Names are looked up where the body runs, as for any name.
+    const body = new Map(env);
+    const [left, right] = this.operands(env);
+    body.set(GLOBAL_PLACEHOLDER_KEY, left);
+    if (right) body.set('$', right);
+    else body.delete('$');
+    _callStack.push({ name: this.name, where: this.where });
+    try {
+      return binding.evalIn(body);
+    } catch (e) {
+      // Name the call once for each call it went through.
+      if (e && typeof e.message === 'string' && !(e._cruxCalls && e._cruxCalls.has(this))) {
+        if (!e._cruxCalls) Object.defineProperty(e, '_cruxCalls', { value: new Set() });
+        e._cruxCalls.add(this);
+        e.message += `\nIn the body of "${this.name}"${binding.where ? ` (defined at ${binding.where})` : ''}, called at ${this.where || 'an unknown place'}.`;
+      }
+      throw e;
+    } finally {
+      _callStack.pop();
+    }
+  }
+}
+
+// The operand bindings of this call. Inside the read of an operand, the nth
+// evaluation of this call in that read gets the same bindings at every read,
+// so that reading an operand twice replays its choices (twice = _, _ on
+// ([{0...99}] hold)). Anywhere else each evaluation gets new bindings.
+Call.prototype.operands = function (env) {
+  const make = () => [new OperandBinding(this.left, env, '_'), this.right ? new OperandBinding(this.right, env, '$') : null];
+  const scope = _operandReads[_operandReads.length - 1];
+  if (!scope) return make();
+  const n = scope.counts.get(this) || 0;
+  scope.counts.set(this, n + 1);
+  let made = scope.owner.nested.get(this);
+  if (!made) scope.owner.nested.set(this, made = []);
+  if (!made[n]) made[n] = make();
+  return made[n];
+};
+
+// The reads of operands in progress, innermost last: { owner, counts }.
+const _operandReads = [];
+
+// The calls being evaluated, innermost last (14.0), for errors.
+const _callStack = [];
+
+// A new call node from the resolver, with the holes of the name where it is
+// written and its place.
+function newCall(name, shape, left, right, n) {
+  const where = sourcePlace(n);
+  const holes = _callShapes ? (shape === 'bin' ? '$_' : '_') : holesKey(tableHoles(name));
+  return new Call(name, shape, left, right, n.source.startIdx, holes, where);
+}
+
+// The free holes of a binding: from the parse that made it, or worked out
+// from its expression with the bindings of env.
+function holesOfBinding(binding, env, busy = new Set()) {
+  if (binding.holes) return binding.holes;
+  // Worked out for this run only: a host's binding is not changed.
+  const cache = runState().holesCache || (runState().holesCache = new WeakMap());
+  if (cache.has(binding)) return cache.get(binding);
+  if (busy.has(binding)) return new Set();
+  busy.add(binding);
+  const self = binding.self;
+  const lookup = name => {
+    const b = self && name === self.name ? (self.had ? self.prior : undefined) : env.get(name);
+    return b instanceof MacroBinding ? holesOfBinding(b, env, busy) : b === undefined ? undefined : new Set();
+  };
+  const holes = freeHoles(binding.expr, lookup, true);
+  busy.delete(binding);
+  cache.set(binding, holes);
+  return holes;
+}
+
 const s = g.createSemantics().addOperation('parse', {
   Prog_empty(_leadingNls, _trailingNls) {
     return new Prog([], []);
@@ -975,21 +1752,21 @@ const s = g.createSemantics().addOperation('parse', {
   // _ is deferred the same way as =.
   EvalAssignStmt(name, _colonEquals, expr) {
     noteReservedName(name);
-    const { parsed, usesPlaceholder } = parseNotingPlaceholder(expr, name.sourceString);
-    if (usesPlaceholder) return new MacroAssign(name.sourceString, parsed, true, true);
+    const { parsed, usesPlaceholder, holes } = parseNotingPlaceholder(expr, name.sourceString);
+    if (usesPlaceholder) return placed(new MacroAssign(name.sourceString, parsed, true, true, holes), name);
     return new EvalAssign(name.sourceString, parsed);
   },
 
   MacroAssignStmt(name, _equals, expr) {
     noteReservedName(name);
-    const { parsed, usesPlaceholder } = parseNotingPlaceholder(expr, name.sourceString);
-    return new MacroAssign(name.sourceString, parsed, true, usesPlaceholder);
+    const { parsed, usesPlaceholder, holes } = parseNotingPlaceholder(expr, name.sourceString);
+    return placed(new MacroAssign(name.sourceString, parsed, true, usesPlaceholder, holes), name);
   },
 
   UnlockedAssignStmt(name, _equals, expr) {
     noteReservedName(name);
-    const { parsed, usesPlaceholder } = parseNotingPlaceholder(expr, name.sourceString);
-    return new MacroAssign(name.sourceString, parsed, false, usesPlaceholder);
+    const { parsed, usesPlaceholder, holes } = parseNotingPlaceholder(expr, name.sourceString);
+    return placed(new MacroAssign(name.sourceString, parsed, false, usesPlaceholder, holes), name);
   },
 
   // %.duration = N (12.0). A declaration, not a statement of a voice.
@@ -1013,22 +1790,25 @@ const s = g.createSemantics().addOperation('parse', {
 
   ExprStmt(expr) {
     _seenExprStmt = true;
-    _hasGlobalPlaceholder = false;
-    _hasFrameOperand = false;
-    const parsed = expr.parse();
+    // The phase of the statement comes from the holes written in it. A name
+    // with a free _ does not make a _ op (14.0 changes that).
+    const { parsed, written } = parseWritten(expr);
+    // Only a call fills $ (14.0).
+    if (written.has('$') || freeHoles(parsed, tableHoles, false).has('$')) {
+      throw atEntryError(this, HOLE_OUTSIDE);
+    }
     // A frame op (12.0): a statement with a % operand.
-    if (_hasFrameOperand) {
-      _hasFrameOperand = false;
-      if (_hasGlobalPlaceholder || usesAnyName(parsed, _deferredNames)) {
-        _hasGlobalPlaceholder = false;
+    if (written.has('%')) {
+      if (written.has('_') || freeHoles(parsed, tableHoles, false, true).has('_')) {
         throw atEntryError(this, 'A statement cannot have both _ and % as operands, or a name defined with _ and a % operand. Write the _ op and the frame op as two statements.');
       }
       checkFrameOpForm(expr);
       _seenFrameOp = true;
       return new FrameOpStmt(positivePath(parsed), this.sourceString.trim(), this.source.startIdx);
     }
-    if (_hasGlobalPlaceholder) {
-      _hasGlobalPlaceholder = false;
+    // A statement with a free _ is a _ op (14.0): the _ written, or the _ of
+    // an open name it uses (w alone, with w = _ * [0, 7], or win3).
+    if (written.has('_') || freeHoles(parsed, tableHoles, false).has('_')) {
       if (_seenFrameOp) {
         throw atEntryError(this, 'This _ op is written after a frame op, but every _ op runs before the voices are placed in the frame. Move it above the frame ops.');
       }
@@ -1047,24 +1827,19 @@ const s = g.createSemantics().addOperation('parse', {
   },
 
   PostfixExpr_dropRand(expr, _h1, _backslash, _h2, rn) {
-    const piped = notePipeThenDrop(expr, _backslash, rn);
-    return new DropTransform(expr.parse(), rn.parse(), _backslash.source.startIdx, piped);
+    return POST.dropRand(() => expr.parse(), expr, _backslash, rn);
   },
 
   PostfixExpr_subdivide(expr, _slash) {
-    const x = expr.parse();
-    return new Subdivide(x);
+    return POST.subdivide(() => expr.parse());
   },
 
   PostfixExpr_tiePostfix(expr, _t) {
-    const x = expr.parse();
-    return new TieOp(x);
+    return POST.tie(() => expr.parse());
   },
 
-  // Postfix dots (13.0): X ... fills each leap of X; X .. keeps only the
-  // notes between its pips.
   PostfixExpr_dotsPost(expr, dots) {
-    return new DotsPost(expr.parse(), dots.sourceString === '..');
+    return POST.dotsPost(() => expr.parse(), dots);
   },
 
   // Postfix steps (12.1, 12.2) was replaced by postfix dots in 13.0.
@@ -1077,10 +1852,10 @@ const s = g.createSemantics().addOperation('parse', {
   },
 
   // Delay and anticipation (12.2): move the boundaries between pips.
-  PostfixExpr_delayBare(expr, _d) { return new BoundaryShift(expr.parse(), null, 1); },
-  PostfixExpr_delayArg(expr, _d, arg) { return new BoundaryShift(expr.parse(), arg.parse(), 1); },
-  PostfixExpr_anticBare(expr, _a) { return new BoundaryShift(expr.parse(), null, -1); },
-  PostfixExpr_anticArg(expr, _a, arg) { return new BoundaryShift(expr.parse(), arg.parse(), -1); },
+  PostfixExpr_delayBare(expr, _d) { return POST.delay(() => expr.parse(), null); },
+  PostfixExpr_delayArg(expr, _d, arg) { return POST.delay(() => expr.parse(), arg); },
+  PostfixExpr_anticBare(expr, _a) { return POST.antic(() => expr.parse(), null); },
+  PostfixExpr_anticArg(expr, _a, arg) { return POST.antic(() => expr.parse(), arg); },
 
   PostfixArg_frac(n, _slash, d) {
     return Number(n.sourceString) / Number(d.sourceString);
@@ -1111,141 +1886,124 @@ const s = g.createSemantics().addOperation('parse', {
 
   // X : | T fills the time T (12.0). T is a timeScale or a name.
   PostfixExpr_fill(expr, _h1, _colon, _h2, _pipe, _h3, target) {
-    const saved = _inFillTarget;
-    _inFillTarget = true;
-    let time;
-    try { time = target.parse(); } finally { _inFillTarget = saved; }
-    return new FillOp(expr.parse(), time);
+    return POST.fill(() => expr.parse(), target);
   },
 
   PostfixExpr_repeatPostRand(expr, _h1, _colon, _h2, rn) {
-    const parsedExpr = expr.parse();
-    const randSpec = rn.parse(); // number or RandomRange/RandomChoice
-    noteCountFromDuration(rn, randSpec);
-    // If the randSpec parsed to a plain number, behave like numeric repeat
-    if (typeof randSpec === 'number') {
-      const zeroMot = new Mot(Array(randSpec).fill(new Pip(0, 1)));
-      return new Mul(parsedExpr, zeroMot);
-    }
-    return new RepeatByCount(parsedExpr, randSpec);
+    return POST.repeatRand(() => expr.parse(), rn);
   },
 
-  // X : name repeats X as many times as the number bound to name.
   PostfixExpr_repeatPostName(expr, _h1, _colon, _h2, ref) {
-    return new RepeatByCount(expr.parse(), ref.parse());
+    return POST.repeatName(() => expr.parse(), ref);
+  },
+
+  // A call (14.0): see resolveCall.
+  MulExpr_call(left, word, tail) {
+    const { ast, summary } = resolveCall(this, left, word, tail);
+    if (_callProbe) _callProbe.push(summary);
+    return ast;
   },
 
   MulExpr_mul(x, _times, y) {
-    return new Mul(x.parse(), y.parse());
+    return BIN.mul(() => x.parse(), _times, y);
   },
 
   MulExpr_expand(x, _hat, y) {
-    return new Expand(x.parse(), y.parse());
+    return BIN.expand(() => x.parse(), _hat, y);
   },
 
   MulExpr_dotStar(x, _dotStar, y) {
-    return new Dot(x.parse(), y.parse());
+    return BIN.dotStar(() => x.parse(), _dotStar, y);
   },
 
   MulExpr_dotExpand(x, _dotHat, y) {
-    return new DotExpand(x.parse(), y.parse());
+    return BIN.dotExpand(() => x.parse(), _dotHat, y);
   },
 
   MulExpr_jam(x, j, y) {
-    if (!_legacyJam) throw atEntryError(j, JAM_ERRORS.j);
-    const op = new LegacyJamOp(x.parse(), y.parse());
-    op.opPos = j.source.startIdx; // read by tools/migrate-jam.js
-    return op;
+    return BIN.jam(() => x.parse(), j, y);
   },
 
   MulExpr_dotJam(x, _dj, y) {
-    if (_legacyJam) return new LegacyDotJam(x.parse(), y.parse());
-    return new DotJam(x.parse(), y.parse());
+    return BIN.dotJam(() => x.parse(), _dj, y);
   },
 
   MulExpr_dur(x, d, y) {
-    if (!_legacyJam) throw atEntryError(d, JAM_ERRORS.d);
-    return new DotJam(x.parse(), y.parse());
+    return BIN.dur(() => x.parse(), d, y);
   },
 
   MulExpr_dotDur(x, dd, y) {
-    if (!_legacyJam) throw atEntryError(dd, JAM_ERRORS['.d']);
-    return new DotJam(x.parse(), y.parse());
+    return BIN.dotDur(() => x.parse(), dd, y);
   },
 
   // s, .s, f, l and .l were removed in 12.0. They still parse, to give an
   // error that names the form to write (or, for tools/migrate-steps-fold-lens.js,
   // to run as before).
   MulExpr_steps(x, op, y) {
-    if (!_legacyStepsFoldLens) throw stepsFoldLensError(op, 's');
-    return new Steps(x.parse(), y.parse());
+    return BIN.steps(() => x.parse(), op, y);
   },
 
   MulExpr_dotSteps(x, op, y) {
-    if (!_legacyStepsFoldLens) throw stepsFoldLensError(op, '.s');
-    return new DotSteps(x.parse(), y.parse());
+    return BIN.dotSteps(() => x.parse(), op, y);
   },
 
   MulExpr_oldSteps(_x, arrow, _y) {
-    throw stepsArrowError(arrow, '->', '[0, 3] * [0...2]');
+    return BIN.oldSteps(() => _x.parse(), arrow, _y);
   },
 
   MulExpr_oldDotSteps(_x, arrow, _y) {
-    throw stepsArrowError(arrow, '.->', '[0, 3] . [[0...2]]');
+    return BIN.oldDotSteps(() => _x.parse(), arrow, _y);
   },
 
   
 
   // m and .m were removed in 7.0. They still parse, to give this error.
   MulExpr_mirror(_x, op, _y) {
-    throw mirrorRemovedError(op, 'm');
+    return BIN.mirror(() => _x.parse(), op, _y);
   },
 
   MulExpr_dotMirror(_x, op, _y) {
-    throw mirrorRemovedError(op, '.m');
+    return BIN.dotMirror(() => _x.parse(), op, _y);
   },
 
   MulExpr_lens(x, op, y) {
-    if (!_legacyStepsFoldLens) throw stepsFoldLensError(op, 'l');
-    return new Lens(x.parse(), y.parse());
+    return BIN.lens(() => x.parse(), op, y);
   },
 
   MulExpr_dotLens(x, op, y) {
-    if (!_legacyStepsFoldLens) throw stepsFoldLensError(op, '.l');
-    return new DotLens(x.parse(), y.parse());
+    return BIN.dotLens(() => x.parse(), op, y);
   },
   MulExpr_dotTie(x, _dott, y) {
-    return new DotTie(x.parse(), y.parse());
+    return BIN.dotTie(() => x.parse(), _dott, y);
   },
 
   
 
   MulExpr_dotZip(x, _dotcomma, y) {
-    return new DotZip(x.parse(), y.parse());
+    return BIN.dotZip(() => x.parse(), _dotcomma, y);
   },
 
   MulExpr_fold(x, op, y) {
-    if (!_legacyStepsFoldLens) throw stepsFoldLensError(op, 'f');
-    return new FoldOp(x.parse(), y.parse());
+    return BIN.fold(() => x.parse(), op, y);
   },
 
   MulExpr_pick(x, _p, y) {
-    return new PickOp(x.parse(), y.parse());
+    return BIN.pick(() => x.parse(), _p, y);
   },
 
   MulExpr_dot(x, _dot, y) {
-    return new Dot(x.parse(), y.parse());
+    return BIN.dot(() => x.parse(), _dot, y);
   },
 
   MulExpr_rotate(x, _tilde, y) {
-    return new RotateOp(x.parse(), y.parse());
+    return BIN.rotate(() => x.parse(), _tilde, y);
   },
   MulExpr_dotRotate(x, _dottilde, y) {
-    return new DotRotate(x.parse(), y.parse());
+    return BIN.dotRotate(() => x.parse(), _dottilde, y);
   },
 
   MulExpr_key(x, _k, spec) {
-    return new KeyOp(x.parse(), spec.parse());
+    return BIN.key(() => x.parse(), _k, spec);
   },
 
   KeySpec_chromatic(_c) {
@@ -1277,29 +2035,33 @@ const s = g.createSemantics().addOperation('parse', {
   },
 
   MulExpr_atIndex(x, _at, y) {
-    return new AtIndexOp(x.parse(), y.parse());
+    return BIN.atIndex(() => x.parse(), _at, y);
   },
 
   MulExpr_displace(x, _gt, y) {
-    return new DisplaceOp(x.parse(), y.parse());
+    return BIN.displace(() => x.parse(), _gt, y);
   },
 
   MulExpr_motTimeScale(x, doublePipe, y) {
-    noteDeprecatedOp(doublePipe, '||');
-    return new MotTimeScaleOp(x.parse(), y.parse());
+    return BIN.motTimeScale(() => x.parse(), doublePipe, y);
   },
 
   PriExpr_globalPlaceholder(_underscore) {
-    _hasGlobalPlaceholder = true;
+    _writtenHoles.add('_');
     return new GlobalPlaceholder();
   },
 
   PriExpr_frame(_pct) {
-    _hasFrameOperand = true;
+    _writtenHoles.add('%');
     return new FramePlaceholder();
   },
   PriExpr_ref(name) {
     return new Ref(name.sourceString, name.source.startIdx);
+  },
+  // $ (14.0): the right operand of a call, read as a name.
+  PriExpr_dollar(_d) {
+    _writtenHoles.add('$');
+    return new Ref('$', this.source.startIdx);
   },
   PriExpr_pipAsMot(pip) {
     return new Mot([pip.parse()]);
@@ -1381,10 +2143,22 @@ const s = g.createSemantics().addOperation('parse', {
   // An entry with no operator (11.1): the value replaces the target, the one
   // pip or the whole range. "@6 7" gives a pip of duration 1; "@2 [5, 4]"
   // puts two pips in the place of one; "@4 []" removes the pip.
+  // @N name ... (14.0): the replace of 13.0, read first so that a call in
+  // chain does not take it.
+  AtIndexEntry_replaceWord(_t, _h0, word, targetNode, _h, valueNode, _end) {
+    // An open name in an entry is a call (14.0): @1 nb, @1 nb * [0, 7],
+    // @1 nb * 2. A closed name replaces the target, as in 13.0.
+    const name = word.sourceString;
+    const holes = tableHoles(name);
+    if (!_entryProbe && holes && holes.has('_')) return entryCall(this, targetNode, valueNode, name, holes);
+    // An open name with no free _ (a helper with $) cannot be called, and is
+    // not a value either.
+    if (!_entryProbe && holes && holes.size) throw notAnOperatorError(word, name);
+    return replaceEntry(targetNode, valueNode, this.sourceString.trim());
+  },
+
   AtIndexEntry_replace(targetNode, _h, valueNode, _end) {
-    const t = targetNode.parse();
-    const value = motLiteralFromValues([valueNode.parse()]);
-    return { first: t.first, last: t.last, between: t.between, target: t.text, expr: value, text: this.sourceString.trim(), pos: targetNode.source.startIdx };
+    return replaceEntry(targetNode, valueNode, this.sourceString.trim());
   },
 
   PriExpr_atTarget(t) {
@@ -1514,12 +2288,14 @@ const s = g.createSemantics().addOperation('parse', {
   },
   SingleValue_inlineMulRefMot(name, _h1, _star, _h2, motNode) {
     // Convert `ident * [mot]` inside a Mot into a NestedMotExpr of the Mul
+    noteHoleName(name.sourceString);
     const ref = new Ref(name.sourceString, name.source.startIdx);
     const rhs = motNode.parse(); // Mot
     return new NestedMotExpr(new Mul(ref, rhs));
   },
   SingleValue_refInMot(name) {
     // Treat bare identifier inside a Mot as a nested subdivision of the referenced motif
+    noteHoleName(name.sourceString);
     return new NestedMotExpr(new Ref(name.sourceString, name.source.startIdx));
   },
   SingleValue_exprInMot(_op, expr, _cp) {
@@ -1527,6 +2303,7 @@ const s = g.createSemantics().addOperation('parse', {
     return new NestedMotExpr(expr.parse());
   },
   DiadValue_refInDiad(name) {
+    noteHoleName(name.sourceString);
     return new NestedMotExpr(new Ref(name.sourceString, name.source.startIdx));
   },
   DiadValue_exprInDiad(_op, expr, _cp) {
@@ -1557,6 +2334,14 @@ const s = g.createSemantics().addOperation('parse', {
   },
   seedSuffix_seeded(_sigil, chars) {
     return { mode: 'seeded', seed: stringToSeed(chars.sourceString) };
+  },
+  // The pin of 13.0 (14.0 writes ==).
+  seedSuffix_oldPin(_sigil, chars) {
+    const name = chars.sourceString;
+    if (_legacyPins) {
+      return name ? { mode: 'frozenSeeded', seed: stringToSeed(name) } : { mode: 'frozen', seed: null };
+    }
+    throw atEntryError(this, `The pin of a curly is "==" since Crux 14.0: write "==${name}", not "$${name}", right after the "}". tools/migrate-user-operators.js rewrites old programs.`);
   },
 
   CurlyBody_list(entries) {
@@ -1606,6 +2391,7 @@ const s = g.createSemantics().addOperation('parse', {
   },
 
   CurlyEntry_ref(name) {
+    noteHoleName(name.sourceString);
     return new Ref(name.sourceString, name.source.startIdx);
   },
 
@@ -1614,6 +2400,7 @@ const s = g.createSemantics().addOperation('parse', {
   },
 
   NumRef(name) {
+    noteHoleName(name.sourceString);
     return new NumRef(name.sourceString);
   },
 
@@ -1660,7 +2447,9 @@ const s = g.createSemantics().addOperation('parse', {
   MotNum_stepOrExpr(mulExpr, _end1, step, _end2) {
     const arith = step.parse();
     const pos = step.source.startIdx;
-    if (!arithUsesName(arith) || mulExpr.source.endIdx !== step.source.endIdx) {
+    // A call is never part of mot arithmetic (14.0): when the mot reading
+    // holds one, keep the arithmetic, as 13.0 does.
+    if (!arithUsesName(arith) || mulExpr.source.endIdx !== step.source.endIdx || cstHasCall(mulExpr)) {
       return new Pip(arith, 1, null, pos);
     }
     let where = '';
@@ -1712,15 +2501,30 @@ const s = g.createSemantics().addOperation('parse', {
     return frameDurationRead();
   },
 
-  // X : % (12.0) is X : | %.duration.
   PostfixExpr_fillFrame(expr, _h1, _colon, _h2, _pct) {
-    return new FillOp(expr.parse(), frameDurationRead());
+    return POST.fillFrame(() => expr.parse());
+  },
+
+  // $.count, $.duration, $.indexes (14.0): the right operand of a call.
+  MemberAccess_dollar(_d, _dot, prop) {
+    noteDeprecatedProperty(prop);
+    _writtenHoles.add('$');
+    return new MemberAccess('$', prop.sourceString, '$');
+  },
+
+  // [A win 2, 9]: a call in a mot needs parentheses (14.0).
+  SingleValue_bareCall(_name, _word, expr) {
+    const text = expr.sourceString.trim();
+    throw atEntryError(expr, `Inside a mot, a call stands in parentheses: write "(${text})" for "${text}". Without them, "*" and the other signs in a mot are arithmetic.`);
   },
 
   MemberAccess_placeholder(_underscore, _dot, prop) {
     noteDeprecatedProperty(prop);
-    _hasGlobalPlaceholder = true;
-    return new MemberAccess(GLOBAL_PLACEHOLDER_KEY, prop.sourceString, '_');
+    _writtenHoles.add('_');
+    // Marked, so that a name spelled as the key is not read as _ (14.0).
+    const read = new MemberAccess(GLOBAL_PLACEHOLDER_KEY, prop.sourceString, '_');
+    Object.defineProperty(read, 'placeholder', { value: true }); // not enumerable: the AST shape stays as before
+    return read;
   },
 
   // Parenthesized arithmetic expression
@@ -2045,6 +2849,8 @@ const repeatRewriteSem = g.createSemantics().addOperation('collectRepeatSuffixRe
   KeySpec_path(_open, _entries, _close) { return []; },
   KeySpec_expr(expr) { return expr.collectRepeatSuffixRewrites(); },
   MulExpr_atIndex(x, _op, y) { return [...x.collectRepeatSuffixRewrites(), ...y.collectRepeatSuffixRewrites()]; },
+  // A call (14.0): its left side only. The tail is left as written.
+  MulExpr_call(x, _word, _tail) { return x.collectRepeatSuffixRewrites(); },
   PostfixExpr_subdivide(x, _slash) { return x.collectRepeatSuffixRewrites(); },
   PostfixExpr_zipColumns(x, _z) { return x.collectRepeatSuffixRewrites(); },
   PostfixExpr_tiePostfix(x, _t) { return x.collectRepeatSuffixRewrites(); },
@@ -2102,6 +2908,17 @@ const repeatRewriteSem = g.createSemantics().addOperation('collectRepeatSuffixRe
   },
   EmptyListOf() { return []; },
   _terminal() { return []; }
+});
+
+// The pins of 13.0 ("$" after a curly) in a parse tree (14.0, for
+// tools/migrate-user-operators.js).
+const pinSites = g.createSemantics().addOperation('pins', {
+  _nonterminal(...children) { return children.flatMap(c => c.pins()); },
+  _iter(...children) { return children.flatMap(c => c.pins()); },
+  _terminal() { return []; },
+  seedSuffix_oldPin(_sigil, chars) {
+    return [{ start: this.source.startIdx, end: this.source.endIdx, name: chars.sourceString }];
+  },
 });
 
 // Collect all source indices of timescale numbers across the entire program.
@@ -2172,6 +2989,30 @@ const tsSemantics = g.createSemantics().addOperation('collectTs', {
   KeySpec_path(_open, _entries, _close) { return []; },
   KeySpec_expr(expr) { return expr.collectTs(); },
   MulExpr_atIndex(x, _op, y) { return [...x.collectTs(), ...y.collectTs()]; },
+  // A call (14.0) and the parts of its tail.
+  MulExpr_call(x, _word, tail) { return [...x.collectTs(), ...tail.collectTs()]; },
+  CallItem(item) { return item.collectTs(); },
+  CallItem_subdivide(_s) { return []; },
+  CallItem_tie(_t) { return []; },
+  CallItem_dotsPost(_d) { return []; },
+  CallItem_delayArg(_d, _n) { return []; },
+  CallItem_delayBare(_d) { return []; },
+  CallItem_anticArg(_a, _n) { return []; },
+  CallItem_anticBare(_a) { return []; },
+  CallItem_fill(_colon, _pipe, t) { return t.collectTs(); },
+  CallItem_repeatRand(_colon, rn) { return rn.collectTs(); },
+  CallItem_repeatName(_colon, _ref) { return []; },
+  CallItem_fillFrame(_colon, _pct) { return []; },
+  CallItem_dropRand(_bs, rn) { return rn.collectTs(); },
+  CallItem_bin(_op, y) { return y.collectTs(); },
+  CallItem_key(_k, spec) { return spec.collectTs(); },
+  CallItem_word(_w) { return []; },
+  CallItem_operand(x) { return x.collectTs(); },
+  CallItem_letterOperand(_l, _end) { return []; },
+  CallItem_propOperand(_n, _d, _p, x) { return x.collectTs(); },
+  PriExpr_dollar(_d) { return []; },
+  MemberAccess_dollar(_d, _dot, _p) { return []; },
+  SingleValue_bareCall(_l, _w, _x) { return []; },
   PostfixExpr_subdivide(x, _slash) { return x.collectTs(); },
   PostfixExpr_zipColumns(x, _z) { return x.collectTs(); },
   PostfixExpr_tiePostfix(x, _t) { return x.collectTs(); },
@@ -2203,6 +3044,7 @@ const tsSemantics = g.createSemantics().addOperation('collectTs', {
   AtIndexList(list) { return list.collectTs(); },
   AtIndexEntry_chain(_at, expr, _end) { return expr.collectTs(); },
   AtIndexEntry_replace(_target, _h, value, _end) { return value.collectTs(); },
+  AtIndexEntry_replaceWord(_t, _h0, _w, _target, _h, value, _end) { return value.collectTs(); },
   PriExpr_atTarget(_t) { return []; },
   PriExpr_nestedMot(_ob, body, _cb) { return body.collectTs(); },
   NestedBody_nestedAbsolute(values) { return values.collectTs(); },
@@ -2687,13 +3529,16 @@ class EvalAssign {
 // the current context. A locked name makes the same choices at every use in a
 // run (see enterLock).
 class MacroAssign {
-  constructor(name, expr, locked = true, deferred = false) {
+  constructor(name, expr, locked = true, deferred = false, holes = null) {
     this.name = name;
     this.expr = expr;
     this.locked = locked;
     // deferred: the expression uses _, so it has a value only inside a global
     // op. Bound with no evaluation; the statement adds nothing to its section.
     this.deferred = deferred;
+    // The free holes of the expression (14.0), as the parse found them.
+    this.holes = holes || new Set();
+    this.where = ''; // "line L, col C" of the name, for errors in calls
   }
 
   eval(env) {
@@ -2705,6 +3550,8 @@ class MacroAssign {
       ? { name: this.name, had: env.has(this.name), prior: env.get(this.name) }
       : null;
     const binding = new MacroBinding(this.expr, this.locked, self, this.name);
+    binding.holes = this.holes;
+    binding.where = this.where;
     env.set(this.name, binding);
     if (this.deferred) return DEFERRED_ASSIGN;
     // Evaluate once to return the "preview" value, but don't store that.
@@ -2747,6 +3594,39 @@ class MacroBinding {
   }
 }
 
+// An operand of a call (14.0): the operand's expression, with the hole
+// bindings of the place of the call, read lazily by the body as _ or $. It is
+// locked: it makes its choices once for the call, and each call has its own
+// record. An operand that is a locked name keeps that name's record, since
+// the innermost locked binding records.
+class OperandBinding extends MacroBinding {
+  constructor(expr, env, name) {
+    super(expr, true, null, name);
+    this.env = env;
+    this.holes = new Set();
+    // The target of the @ entry the call stands in, if any: an entry in the
+    // body must not change what the operand's @N reads.
+    this.targets = _atTargets.length ? _atTargets.slice() : null;
+    // The operands of the calls inside this operand, kept for its lifetime.
+    this.nested = new Map();
+  }
+
+  envFor(_env) {
+    return this.env;
+  }
+
+  evalIn(_env) {
+    _operandReads.push({ owner: this, counts: new Map() });
+    const saved = this.targets ? _atTargets.splice(0, _atTargets.length, ...this.targets) : null;
+    try {
+      return withLock(this, () => this.expr.eval(this.env));
+    } finally {
+      if (saved) _atTargets.splice(0, _atTargets.length, ...saved);
+      _operandReads.pop();
+    }
+  }
+}
+
 const MAX_MACRO_DEPTH = 500;
 let _macroDepth = 0;
 
@@ -2754,41 +3634,82 @@ let _macroDepth = 0;
 // also through the definitions of other names it uses: in A = C, [9] with
 // C = A * [2], A is used through C.
 function refersToName(ast, name, env) {
-  const seen = new Set();
-  const via = node => {
+  // scope: names that a definition with a previous self reads as its earlier
+  // binding (14.0), on the way down. Such a name is not the current `name`.
+  const seenBindings = new Set();
+  const lookup = (other, scope) => (scope.has(other) ? scope.get(other) : env && env.get(other));
+  const via = (node, scope) => {
     const other = node instanceof MemberAccess ? node.objName : node.name;
-    const b = env && env.get(other);
-    return b instanceof MacroBinding && !b.self ? walk(b.expr) : false;
+    const b = lookup(other, scope);
+    if (!(b instanceof MacroBinding) || seenBindings.has(b)) return false;
+    seenBindings.add(b);
+    let inner = scope;
+    if (b.self) {
+      inner = new Map(scope);
+      inner.set(b.self.name, b.self.had ? b.self.prior : undefined);
+    }
+    return walk(b.expr, inner, new Set());
   };
-  const walk = node => {
+  const names = node => (node instanceof MemberAccess ? node.objName : node.name);
+  const walk = (node, scope, seen) => {
     if (!node || typeof node !== 'object' || seen.has(node)) return false;
     seen.add(node);
-    if ((node instanceof Ref || node instanceof NumRef) && node.name === name) return true;
-    if (node instanceof MemberAccess && node.objName === name) return true;
-    if (node instanceof Ref || node instanceof NumRef || node instanceof MemberAccess) return via(node);
-    if (Array.isArray(node)) return node.some(walk);
+    const isUse = node instanceof Ref || node instanceof NumRef || node instanceof MemberAccess || node instanceof Call;
+    if (isUse) {
+      // A call uses its name too (14.0), then its operands.
+      if (names(node) === name && !scope.has(name)) return true;
+      if (via(node, scope)) return true;
+      if (!(node instanceof Call)) return false;
+    }
+    if (Array.isArray(node)) return node.some(n => walk(n, scope, seen));
     if (node instanceof Map || node instanceof Set) return false;
-    for (const k of Object.keys(node)) if (walk(node[k])) return true;
+    for (const k of Object.keys(node)) if (walk(node[k], scope, seen)) return true;
     return false;
   };
-  return walk(ast);
+  return walk(ast, new Map(), new Set());
 }
 
 // The macro binding a Ref names, or null. Lets operators look at the AST
 // structure of a named operand. Evaluate parts of binding.expr inside
 // withLock(binding, ...) so a locked name replays its choices.
 function macroBindingOf(ast, env) {
-  if (ast instanceof Ref && env.has(ast.name)) {
-    const binding = env.get(ast.name);
-    if (binding instanceof MacroBinding) return binding;
+  let binding = null;
+  if (ast instanceof Ref && env.has(ast.name)) binding = env.get(ast.name);
+  else if (ast instanceof GlobalPlaceholder && env.has(GLOBAL_PLACEHOLDER_KEY)) binding = env.get(GLOBAL_PLACEHOLDER_KEY);
+  if (!(binding instanceof MacroBinding)) return null;
+  // An operand that is a name or a hole (14.0): the structure is that of
+  // what it names, as for the written form, read in the operand's env and
+  // inside the operand's lock and then the name's.
+  if (binding instanceof OperandBinding && (binding.expr instanceof Ref || binding.expr instanceof GlobalPlaceholder)) {
+    const inner = macroBindingOf(binding.expr, binding.env);
+    if (inner) {
+      const innerLocks = inner instanceof StructView ? inner.locks : [inner];
+      return new StructView(inner.expr, inner.envFor(binding.env), [binding, ...innerLocks]);
+    }
   }
-  return null;
+  return binding;
+}
+
+// The structure of an operand that names a definition (14.0): the AST to
+// read, the env to read it in, and the bindings whose locks enclose the
+// reading, outermost first. Read with enterLock as a binding is.
+class StructView {
+  constructor(expr, env, locks) {
+    this.expr = expr;
+    this.env = env;
+    this.locks = locks;
+  }
+
+  envFor(_env) {
+    return this.env;
+  }
 }
 
 class GlobalPlaceholder {
   eval(env) {
     if (env.has(GLOBAL_PLACEHOLDER_KEY)) {
-      return env.get(GLOBAL_PLACEHOLDER_KEY);
+      const v = env.get(GLOBAL_PLACEHOLDER_KEY);
+      return v instanceof MacroBinding ? v.evalIn(env) : v;
     }
     throw new Error('_ placeholder used outside of a global operation');
   }
@@ -4093,6 +5014,10 @@ function curlyRng(value, warm) {
 // the record has, new ones are made and added.
 let _lockStack = [];
 function enterLock(binding) {
+  if (binding instanceof StructView) {
+    const leaves = binding.locks.map(enterLock);
+    return () => { for (let i = leaves.length - 1; i >= 0; i--) leaves[i](); };
+  }
   if (!binding || !binding.locked) return () => {};
   const r = runState();
   let choices = r.records.get(binding);
@@ -4193,6 +5118,7 @@ class Ref {
 
   eval(env) {
     if (!env.has(this.name)) {
+      if (this.name === '$') throw new Error(HOLE_OUTSIDE);
       throw new Error('undeclared identifier: ' + this.name);
     }
     const binding = env.get(this.name);
@@ -4213,6 +5139,7 @@ class NumRef {
 
   eval(env) {
     if (!env || !env.has(this.name)) {
+      if (this.name === '$') throw new Error(HOLE_OUTSIDE);
       throw new Error('undeclared identifier: ' + this.name);
     }
     let value = env.get(this.name);
@@ -4234,6 +5161,8 @@ class NumRef {
     throw err;
   }
 }
+
+const HOLE_OUTSIDE = '"$" is the right operand of a user operator, and no call fills it here. Use $ in a definition with _, as in "win = _ p ([0...$ - 1] * [0..._.count - $])", and call it as "X win 3".';
 
 // True when an arithmetic node refers to a name (NumRef) anywhere.
 function arithUsesName(node) {
@@ -4295,6 +5224,7 @@ class MemberAccess {
       if (this.objName === GLOBAL_PLACEHOLDER_KEY) {
         throw new Error(`_.${this.propName} used outside of a global operation`);
       }
+      if (this.objName === '$') throw new Error(HOLE_OUTSIDE);
       throw new Error('undeclared identifier: ' + this.objName);
     }
     let obj = env.get(this.objName);
@@ -4689,13 +5619,14 @@ function collectCurlySeedsFromSource(input) {
 }
 
 // Give every curly that lacks a seed a 4-hex seed and keep its flavor: an
-// open curly `{...}` becomes seeded `{...}?hhhh`, a frozen `{...}$` becomes
-// frozen-seeded `{...}$hhhh`. A curly that has a seed is left as it is.
+// open curly `{...}` becomes seeded `{...}?hhhh`, a frozen `{...}==` becomes
+// frozen-seeded `{...}==hhhh`. A curly that has a seed is left as it is, and
+// so is the old pin `$` (an error since 14.0).
 function rewriteCurlySeeds(input, seedProvider = generateSeed4) {
   const lines = input.split(/\r?\n/);
   const out = [];
-  // Group 1: a bare `$`. Otherwise the curly must have no suffix at all.
-  const pattern = /\{[^{}]*\}(?:(\s*\$)(?![0-9A-Za-z_])|(?!\s*\$|\s*\?[0-9A-Za-z_]))/g;
+  // Group 1: a bare `==`. Otherwise the curly must have no suffix at all.
+  const pattern = /\{[^{}]*\}(?:(\s*==)(?![0-9A-Za-z_])|(?!\s*==|\s*\$|\s*\?[0-9A-Za-z_]))/g;
   const seedOne = (m, bare) => bare ? m + seedProvider() : m + '?' + seedProvider();
   for (const line of lines) {
     const idx = line.indexOf('//');
@@ -5429,6 +6360,13 @@ golden.collectMotLeavesWithDepth = function(root, env, { followRefs = true, excl
       return;
     }
 
+    if (node instanceof Call) {
+      // A call (14.0) counts as one transform over its operands.
+      visit(node.left, depth + 1);
+      if (node.right) visit(node.right, depth + 1);
+      return;
+    }
+
     if (excludeConcat && node instanceof FollowedBy) {
       visit(node.x, depth);
       visit(node.y, depth);
@@ -5546,6 +6484,13 @@ golden.computeExprHeight = function(root, env, { followRefs = true, excludeConca
 
     if (node instanceof ZipInfix) {
       const h = 1 + Math.max(0, ...node.parts.map(height));
+      memo.set(node, h);
+      return h;
+    }
+
+    if (node instanceof Call) {
+      // A call (14.0) counts as one transform over its operands.
+      const h = 1 + Math.max(height(node.left), node.right ? height(node.right) : 0);
       memo.set(node, h);
       return h;
     }
@@ -5849,6 +6794,8 @@ function parseFailureMessage(matchResult, source) {
   const msg = matchResult.message;
   const dotsHint = rangeFailureHint(source, matchResult.getRightmostFailurePosition());
   if (dotsHint) return msg.slice(0, msg.lastIndexOf('\n') + 1) + dotsHint;
+  const callHint = callFailureHint(source, matchResult.getRightmostFailurePosition());
+  if (callHint) return msg + '\n' + callHint;
   if (!msg.endsWith(GLUED_OP_REASON)) return msg;
   const pos = matchResult.getRightmostFailurePosition();
   const m = /(\.?[a-z])$/.exec(source.slice(Math.max(0, pos - 2), pos));
@@ -5860,6 +6807,46 @@ function parseFailureMessage(matchResult, source) {
   return msg.slice(0, msg.length - GLUED_OP_REASON.length) + hint;
 }
 
+// Hints for parse failures near a user operator (14.0): a one-letter
+// operator name, a call word with no space before it, and $ outside a
+// definition. Only for a name the source defines with a hole.
+// The word at pos, or the one that ends there, or ''.
+function wordAt(source, pos) {
+  let start = pos;
+  while (start > 0 && /[A-Za-z0-9_]/.test(source[start - 1])) start--;
+  const word = /^[A-Za-z_][A-Za-z0-9_]*/.exec(source.slice(start));
+  return word ? word[0] : '';
+}
+
+// True if the source defines `name` on a line with _ or $ in it: a name with
+// a hole, by the text alone (for messages of a parse that failed).
+function definedOpenName(source, name) {
+  if (!name) return false;
+  return new RegExp(`(^|\\n)[ \\t]*${name}[ \\t]*(\\?=|:=|=)[^\\n]*(\\b_\\b|\\$)`).test(source);
+}
+
+function callFailureHint(source, pos) {
+  const definedOpen = name => definedOpenName(source, name);
+  if (source[pos] === '$') {
+    return '"$" is the right operand of a user operator, and an operator is missing before it. Use $ in a definition with _, as in "win = _ p ([0...$ - 1] * [0..._.count - $])".';
+  }
+  // The word at the failure, or the one that ends there.
+  let start = pos;
+  while (start > 0 && /[A-Za-z0-9_]/.test(source[start - 1])) start--;
+  const word = /^[A-Za-z_][A-Za-z0-9_]*/.exec(source.slice(start));
+  if (!word) return null;
+  const name = word[0];
+  pos = start;
+  if (name.length === 1 && /[ \t]/.test(source[pos - 1] || '') && definedOpen(name)) {
+    return `"${name}" is defined with a hole, but a user operator's name has two or more characters, so "${name}" cannot be called. Rename it, as in "${name}${name} = ..." and "X ${name}${name}".`;
+  }
+  if (name.length > 1 && /[\])0-9]/.test(source[pos - 1] || '') && definedOpen(name)) {
+    const before = /[^\s]*$/.exec(source.slice(0, pos))[0];
+    return `A call word needs a space before it: write "${before} ${name}", not "${before}${name}".`;
+  }
+  return null;
+}
+
 // Plainer messages for parse failures at a range or at postfix dots (13.0),
 // from the text on the line before and after the failure.
 function rangeFailureHint(source, pos) {
@@ -5868,7 +6855,7 @@ function rangeFailureHint(source, pos) {
   const before = source.slice(lineStart, pos);
   const after = source.slice(pos, lineEnd < 0 ? source.length : lineEnd);
   // "|" on the left end of a range: [0|2...3], [0 | {1,2}...3]
-  if (/\|\s*(\{[^{}]*\}[$?\w]*)?[^,[\]&|{}]*?(\.\.|->)[^,[\]&|{}]*$/.test(before) || (/\|[^,[\]&|{}]*$/.test(before) && /^\s*(\.\.|->)/.test(after))) {
+  if (/\|\s*(\{[^{}]*\}[$?=\w]*)?[^,[\]&|{}]*?(\.\.|->)[^,[\]&|{}]*$/.test(before) || (/\|[^,[\]&|{}]*$/.test(before) && /^\s*(\.\.|->)/.test(after))) {
     return RANGE_PIPE_MESSAGE;
   }
   // "|" on the right end, with what the duration rules do not read: [0...3 | * 2],
@@ -5892,22 +6879,24 @@ function rangeFailureHint(source, pos) {
   return null;
 }
 
-function parseInternal(input, preprocess = true) {
-  if (!preprocess) {
-    const matchResult = g.match(input);
-    if (matchResult.failed()) {
-      throw new Error(parseFailureMessage(matchResult, input));
-    }
-    const ast = parseWithWarnings(matchResult, input, null);
-    return { ast, positionMap: null };
-  }
-
-  const { source, positionMap } = preprocessSource(input);
+function parseInternal(input, preprocess = true, seedEnv = null) {
+  const { source, positionMap } = preprocess ? preprocessSource(input) : { source: input, positionMap: null };
   const matchResult = g.match(source);
+  // A program that does not parse gives the message of the grammar with no
+  // calls (13.0 with the pin of 14.0), which does not list the call forms.
+  // Every program that it reads, the grammar with calls reads the same way.
   if (matchResult.failed()) {
-    throw new Error(parseFailureMessage(matchResult, source));
+    // The message of the grammar with no calls, unless that grammar stops at
+    // a call of a name the program defines with a hole and the grammar with
+    // calls read farther: then the failure is after the call, and its place
+    // is the one to show.
+    const plain = gNoCalls.match(source);
+    const at = plain.failed() ? plain.getRightmostFailurePosition() : -1;
+    const farther = at >= 0 && matchResult.getRightmostFailurePosition() > at && definedOpenName(source, wordAt(source, at));
+    const use = plain.failed() && !farther ? plain : matchResult;
+    throw new Error(parseFailureMessage(use, source));
   }
-  const ast = parseWithWarnings(matchResult, input, positionMap);
+  const ast = parseWithWarnings(matchResult, input, positionMap, seedEnv);
   return { ast, positionMap };
 }
 
@@ -5923,12 +6912,14 @@ function locateWarning(w, input, positionMap) {
 // Run the parse semantics and attach the warnings it found to the AST as
 // ast.warnings. Positions are in the original input; line and column are
 // 1-based.
-function parseWithWarnings(matchResult, input, positionMap) {
+function parseWithWarnings(matchResult, input, positionMap, seedEnv = null) {
   _parseWarnings = [];
-  _deferredNames = new Set();
+  _holesTable = holesTableFrom(seedEnv);
+  _writtenHoles = new Set();
+  _parseInput = String(input);
+  _parsePositionMap = positionMap;
   _frameDecl = null;
   _seenExprStmt = false;
-  _hasFrameOperand = false;
   _seenFrameOp = false;
   let ast;
   let found;
@@ -5993,9 +6984,11 @@ function parseRaw(input) {
 }
 
 // Public parse function with preprocessing for convenience (semicolons, trim).
-// Returns just the AST for backward compatibility
-function parse(input) {
-  const { ast } = parseInternal(input, true);
+// Returns just the AST for backward compatibility. seedEnv (optional): the
+// host's bindings, as crux_interp takes them. The parse reads which of them
+// are open (14.0).
+function parse(input, seedEnv) {
+  const { ast } = parseInternal(input, true, seedEnv || null);
   return ast;
 }
 
@@ -6003,9 +6996,9 @@ golden.parse = parse;
 
 // Warnings for a source without running it: the parse warnings, as in
 // crux_interp's result. Returns [] when the source does not parse.
-golden.CruxWarnings = function (input) {
+golden.CruxWarnings = function (input, seedEnv) {
   try {
-    return parse(input).warnings || [];
+    return parse(input, seedEnv).warnings || [];
   } catch (_) {
     return [];
   }
@@ -6015,8 +7008,8 @@ golden.CruxWarnings = function (input) {
 // prog.sectionRanges, as crux_interp returns it in section_ranges. Throws when
 // the source does not parse. Hosts read their comment directives before a run
 // and use this to tell which section a line is in.
-golden.CruxSectionRanges = function (input) {
-  return parse(input).sectionRanges;
+golden.CruxSectionRanges = function (input, seedEnv) {
+  return parse(input, seedEnv).sectionRanges;
 };
 
 // options (12.0): { frameDuration }, the frame duration in Crux units that the
@@ -6026,13 +7019,14 @@ golden.crux_interp = function (input, seedEnv, options) {
   if (frameDuration != null && (typeof frameDuration !== 'number' || !Number.isFinite(frameDuration) || frameDuration <= 0)) {
     throw new Error(`crux_interp: options.frameDuration must be a finite number above 0, got ${frameDuration}`);
   }
-  const prog = parse(input);
+  const { parseSeed, runSeed } = splitSeed(seedEnv);
+  const prog = parse(input, parseSeed);
   resetRunRng();
   const saved = _runWarnings;
   _runWarnings = [];
   let value, runWarnings;
   try {
-    value = prog.interp(seedEnv, { frameDuration });
+    value = prog.interp(runSeed, { frameDuration });
   } finally {
     runWarnings = _runWarnings;
     _runWarnings = saved;
@@ -6056,9 +7050,10 @@ golden.crux_interp = function (input, seedEnv, options) {
 // is copied and layered under the source's own bindings. Throws on a bad
 // reference. Hosts use this to share definitions between programs.
 golden.crux_env = function (input, seedEnv) {
-  const prog = parse(input);
+  const { parseSeed, runSeed } = splitSeed(seedEnv);
+  const prog = parse(input, parseSeed);
   resetRunRng();
-  const env = seedEnv ? new Map(seedEnv) : new Map();
+  const env = runSeed ? new Map(runSeed) : new Map();
   // A declared frame duration is known while the source runs (12.0). It is
   // not a binding, so it is not in the map returned.
   env.delete(FRAME_KEY);
@@ -6088,6 +7083,51 @@ golden._cruxInternals = {
   setLegacyJam: on => { _legacyJam = !!on; },
   // Returns the previous setting, so that a caller can put it back.
   setLegacyStepsFoldLens: on => { const was = _legacyStepsFoldLens; _legacyStepsFoldLens = !!on; return was; },
+  // tools/migrate-user-operators.js: read the pin "$" of 13.0. Returns the
+  // previous setting.
+  setLegacyPins: on => { const was = _legacyPins; _legacyPins = !!on; return was; },
+  // tools/migrate-user-operators.js: where a 13.0 text needs a rewrite for
+  // 14.0, in offsets of the text as given. pins: each "$" after a curly
+  // ({ start, end, name }, the "$" and its seed name). entries: each replace
+  // entry whose value starts with an open name ({ start, end, name, lone },
+  // lone when the value is the name alone). error: the parse error that
+  // stopped the search for entries, or null. Null when the text does not
+  // match the grammar.
+  migrationSites: input => {
+    const savedPins = _legacyPins;
+    const savedProbe = _entryProbe;
+    _legacyPins = true;
+    _entryProbe = [];
+    try {
+      const { source, positionMap } = preprocessSource(input);
+      const match = g.match(source);
+      if (match.failed()) return null;
+      // A parse error stops the search for entries, not for pins.
+      let error = null;
+      try { parseWithWarnings(match, input, positionMap); } catch (e) { error = String(e && e.message); }
+      const at = i => (positionMap ? (positionMap[i] ?? i) : i);
+      const span = x => ({ ...x, start: at(x.start), end: at(x.end - 1) + 1 });
+      return { pins: pinSites(match).pins().map(span), entries: _entryProbe.map(span), error };
+    } finally {
+      _legacyPins = savedPins;
+      _entryProbe = savedProbe;
+    }
+  },
+  // test/call-grammar.test.js (14.0): parse with calls allowed, and return
+  // how each call groups, as "(name left right)". shapes: { name: 'bin' |
+  // 'post' }.
+  callSummary: (input, shapes, seedEnv) => {
+    const saved = [_callShapes, _callProbe];
+    _callShapes = shapes || null;
+    _callProbe = [];
+    try {
+      parseInternal(input, true, seedEnv || null);
+      return _callProbe;
+    } finally {
+      [_callShapes, _callProbe] = saved;
+    }
+  },
+  Call,
 };
 
 // Find the pip at a specific character position in the source code.
@@ -6231,8 +7271,8 @@ golden.findAllPipsWithPositions = function(source) {
 
 // === Version (stamped by crux/build.js from crux/package.json) ===
 golden.cruxVersion = "13.0.0";
-golden.cruxBuiltAt = "2026-12-11T17:30:43.486Z";
-golden.cruxSourceHash = "c80214926fed";
+golden.cruxBuiltAt = "2026-12-11T23:18:22.875Z";
+golden.cruxSourceHash = "7f52263f88fe";
 
 // === Decomposition Engine ===
 // Crux Decomposition Engine
@@ -7463,8 +8503,13 @@ golden.decompose = function (input, options = {}) {
 //   returns the frames as an array, innermost first.
 //
 // Frames:
-//   { kind: 'lit', pos, step, ts, tag }              the literal pip
-//   { kind: 'ref', name, use, index, pos }           passed through definition `name`
+//   { kind: 'lit', pos, step, ts, tag }              the literal pip (pos is null and
+//                                                     external is true for a pip
+//                                                     from the host's seedEnv)
+//   { kind: 'ref', name, use, index, pos }           passed through definition `name`;
+//                                                     a call of a user operator (14.0)
+//                                                     is such a use, with `call: true`
+//                                                     and the place of the call
 //   { kind: 'op', op, app, copy, index, arg, exact } passed through an operator
 //                                                     (a fill frame can also carry `cut`)
 //
@@ -7523,8 +8568,28 @@ function mapPos(pos) {
   return T.positionMap && T.positionMap[pos] != null ? T.positionMap[pos] : pos;
 }
 
-function litFrame(p) {
+// node: the AST node that made the pip, when known. A pip written in a
+// binding of the host's seedEnv has no place in the traced source.
+function litFrame(p, node = null) {
+  if (T.external && (T.external.has(p) || (node && T.external.has(node)))) {
+    return { kind: 'lit', pos: null, external: true, step: p.step, ts: p.timeScale, tag: p.tag ?? null, next: null };
+  }
   return { kind: 'lit', pos: mapPos(p.sourcePos), step: p.step, ts: p.timeScale, tag: p.tag ?? null, next: null };
+}
+
+// Every object reachable from the bindings of a seedEnv: their ASTs and the
+// pips of their values (14.0).
+function externalObjects(seedEnv) {
+  const seen = new WeakSet();
+  const walk = node => {
+    if (!node || typeof node !== 'object' || seen.has(node)) return;
+    seen.add(node);
+    if (node instanceof Map || node instanceof Set) return;
+    if (Array.isArray(node)) { node.forEach(walk); return; }
+    for (const k of Object.keys(node)) walk(node[k]);
+  };
+  for (const [name, value] of seedEnv) if (typeof name === 'string') walk(value);
+  return seen;
 }
 
 function originOf(p) {
@@ -7744,18 +8809,28 @@ function post(name, node, out, cap) {
   const vals = out.values;
   if (name === 'Mot') {
     if (!vals.some(p => !p.origin && !p.padRest)) return out;
-    return withValues(out, vals.map(p => (p.origin || p.padRest ? p : clonePip(p, litFrame(p)))));
+    return withValues(out, vals.map(p => (p.origin || p.padRest ? p : clonePip(p, litFrame(p, node)))));
   }
-  if (name === 'Ref') {
+  if (name === 'Ref' && node.name === '$') name = 'Hole';
+  if (name === 'Ref' || name === 'Call') {
+    // A reference, or a call of a user operator (14.0): a use of a definition.
     const use = ++T.use;
-    const pos = mapPos(node.pos);
+    const external = T.external && T.external.has(node);
+    const pos = external ? null : mapPos(node.pos);
+    const frame = { kind: 'ref', name: node.name, use, index: 0, pos };
+    if (name === 'Call') frame.call = true;
+    if (external) frame.external = true;
     return withValues(out, vals.map((p, index) =>
-      clonePip(p, { kind: 'ref', name: node.name, use, index, pos, next: originOf(p) || litFrame(p) })));
+      clonePip(p, { ...frame, index, next: originOf(p) || litFrame(p) })));
   }
-  if (name === 'GlobalPlaceholder') {
+  if (name === 'GlobalPlaceholder' || name === 'Hole') {
+    // _ in a _ op, or a read of an operand in the body of a user operator
+    // (_ or $, 14.0): each read is a use of its own.
     const app = ++T.app;
+    const use = ++T.use;
+    const op = name === 'Hole' ? '$' : '_';
     return withValues(out, vals.map((p, index) =>
-      clonePip(p, { kind: 'op', op: '_', app, exact: true, copy: 0, index, arg: null, next: originOf(p) })));
+      clonePip(p, { kind: 'op', op, app, use, exact: true, copy: 0, index, arg: null, next: originOf(p) })));
   }
   if (name === 'FramePlaceholder') {
     // % in a frame op (12.0): the placed voice, as _ is the voice in a _ op.
@@ -7807,7 +8882,7 @@ function install() {
       return out;
     };
   };
-  for (const name of ['Mot', 'NestedMot', 'NestedMotExpr', 'Ref', 'GlobalPlaceholder', 'FramePlaceholder', 'KeyOp',
+  for (const name of ['Mot', 'NestedMot', 'NestedMotExpr', 'Ref', 'Call', 'GlobalPlaceholder', 'FramePlaceholder', 'KeyOp',
     ...Object.keys(EXACT), ...Object.keys(GENERIC)]) wrapEval(name);
   // Pips made by mul/expand/withDiad keep the left pip's origin, and a rest
   // that placement added stays marked (12.0), so a copy of it by any frame
@@ -7828,14 +8903,19 @@ function install() {
   return () => { for (const [obj, key, fn] of saved.reverse()) obj[key] = fn; };
 }
 
-// options (12.0): { frameDuration }, passed on to crux_interp.
+// options (12.0): { frameDuration }, passed on to crux_interp, and (14.0)
+// seedEnv, the host's bindings, passed on as crux_interp's seedEnv.
 golden.crux_trace = function (source, options) {
   if (T) throw new Error('crux_trace is not re-entrant');
+  let seedEnv = options && options.seedEnv ? options.seedEnv : undefined;
+  // Read once: crux_interp gets the entries, and the trace knows their pips.
+  if (seedEnv && !(seedEnv instanceof Map)) seedEnv = new Map(seedEnv);
   T = { use: 0, app: 0, cap: null, unseededRandom: false,
-    positionMap: golden._cruxInternals.preprocessSource(source).positionMap };
+    positionMap: golden._cruxInternals.preprocessSource(source).positionMap,
+    external: seedEnv ? externalObjects(seedEnv) : null };
   const uninstall = install();
   try {
-    const result = golden.crux_interp(source, undefined, options);
+    const result = golden.crux_interp(source, seedEnv, options);
     return { ...result, trace: true, unseededRandom: T.unseededRandom, source };
   } finally {
     uninstall();

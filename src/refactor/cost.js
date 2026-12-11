@@ -21,8 +21,16 @@
 //   key numeral          5 bits  (in a key context path, X k [I | 4, V]: 3 for the
 //                                 degree, 2 for the mode, as a key lane entry's key)
 //   curly seed           4 bits for the sigil + 4 bits per character of the name
-//                                ({0, 1}$beef, {0, 1}?beef). A bare $ (frozen) is
-//                                an operator symbol, 4 bits
+//                                ({0, 1}==beef, {0, 1}?beef). A bare == (frozen,
+//                                14.0; $ before) is an operator symbol, 4 bits
+//   hole _ $ %           4 bits  (14.0: an operator symbol, as the left and right
+//                                 operand of a user operator and the frame;
+//                                 %.duration is the hole and a property read)
+//   call of an operator  its name, as a reference (14.0), and its operands as
+//                        written; the definition is paid once where it stands.
+//                        Outside a mot "-3" after a name is a number, the
+//                        right operand of a call ([2] op -3); inside a mot
+//                        [P -3] is P minus 3.
 //   [ ] ( ) , = &        1 bit   (structure, roughly a stop code per item)
 //   ?=                   2 bits  (= and one bit for unlocked)
 //   newline, '!'         0       (voices and statements are fixed overhead)
@@ -33,8 +41,9 @@ export const integerBits = n => (n === 0 ? 1 : 1 + gamma(Math.abs(n)));
 // `...` and `..` (13.0) are one operator symbol each: a range ([0...3],
 // [@1...3 * 2]) or the postfix form (X ..., X ..). `...` is matched first.
 const MULTI = ['.s', '...', '..', '.*', '.^', '.d', '.j', '.l', '.t', '.c', '.,', '.g', '.r', '.~', '->', '||', ':='];
-// A seed after a curly: $name or ?name, the name touching the sigil.
-const SEED = /^[$?][A-Za-z0-9_]+/;
+// A seed after a curly: ==name or ?name (14.0; $name before), the name
+// touching the sigil, or the bare pin ==.
+const SEED = /^(==|[$?])([A-Za-z0-9_]*)/;
 const SINGLE_OPS = new Set(['*', '^', '.', '~', '@', '>', ':', '/', '\\', '{', '}', '$', '+', '-']);
 const STRUCTURE = new Set(['[', ']', '(', ')', ',', '=', '&']);
 const LETTER_OPS = new Set(['a', 'd', 'j', 'l', 'c', 'g', 'r', 'p', 'f', 's', 't', 'z', 'k']);
@@ -53,6 +62,7 @@ export function tokenize(code) {
   const tokens = [];
   let i = 0;
   let keyPath = 0; // bracket depth inside `k [ ... ]`, where Roman numerals are keys
+  const open = []; // the open brackets and parentheses, innermost last
   while (i < text.length) {
     const c = text[i];
     if (keyPath > 0) {
@@ -68,7 +78,9 @@ export function tokenize(code) {
     const num = /^-?\d+(?:\.\d+)?(?:\/\d+)?/.exec(text.slice(i));
     // A leading '-' is a sign only after an operator/separator, not after a value.
     const prev = tokens[tokens.length - 1];
-    const signAllowed = !prev || ['op', 'struct', 'nl', 'pipe', 'at'].includes(prev.type);
+    // After a name outside a mot it is a sign too (14.0): [2] op -3.
+    const signAllowed = !prev || ['op', 'struct', 'nl', 'pipe', 'at'].includes(prev.type)
+      || (prev.type === 'id' && open[open.length - 1] !== '[');
     if (num && (num[0][0] !== '-' || signAllowed)) {
       tokens.push({ type: 'num', text: num[0] });
       i += num[0].length;
@@ -76,7 +88,11 @@ export function tokenize(code) {
     }
     if (prev?.type === 'op' && prev.text === '}') {
       const seed = SEED.exec(text.slice(i));
-      if (seed) { tokens.push({ type: 'seed', text: seed[0] }); i += seed[0].length; continue; }
+      if (seed && (seed[2] || seed[1] === '==')) {
+        tokens.push(seed[2] ? { type: 'seed', text: seed[0], name: seed[2] } : { type: 'op', text: '==' });
+        i += seed[0].length;
+        continue;
+      }
     }
     if (text.startsWith('?=', i)) { tokens.push({ type: 'struct', text: '?=' }); i += 2; continue; }
     // Fill (12.0): ': |' with any spaces is one operator, not ':' and a '|'.
@@ -92,7 +108,14 @@ export function tokenize(code) {
     if (c === '|') { tokens.push({ type: 'pipe', text: c }); i++; continue; }
     if (c === '!') { tokens.push({ type: 'bang', text: c }); i++; continue; }
     if (c === '@') { tokens.push({ type: 'at', text: c }); i++; continue; }
-    if (STRUCTURE.has(c)) { tokens.push({ type: 'struct', text: c }); i++; continue; }
+    if (c === '%') { tokens.push({ type: 'op', text: c }); i++; continue; }
+    if (STRUCTURE.has(c)) {
+      if (c === '[' || c === '(') open.push(c);
+      else if (c === ']' || c === ')') open.pop();
+      tokens.push({ type: 'struct', text: c });
+      i++;
+      continue;
+    }
     if (SINGLE_OPS.has(c)) { tokens.push({ type: 'op', text: c }); i++; continue; }
     throw new Error(`Cost tokenizer: unexpected character '${c}'.`);
   }
@@ -161,13 +184,14 @@ export function programBits(code, options = {}) {
     else if (t.type === 'id') {
       if (defined.has(t.text) || external.has(t.text)) breakdown.names += nameBits;
       else if (t.text === 'r') breakdown.rests += 1;
+      else if (t.text === '_') breakdown.operators += 4;
       else if (LETTER_OPS.has(t.text)) breakdown.operators += 4;
       else throw new Error(`Cost tokenizer: undefined name '${t.text}'.`);
     } else if (t.type === 'numeral') breakdown.keys += 5;
     else if (t.type === 'op' || t.type === 'at') breakdown.operators += 4;
     else if (t.type === 'pipe') breakdown.durations += 1;
     else if (t.type === 'struct') breakdown.structure += t.text === '?=' ? 2 : 1;
-    else if (t.type === 'seed') breakdown.operators += 4 + 4 * (t.text.length - 1);
+    else if (t.type === 'seed') breakdown.operators += 4 + 4 * t.name.length;
   });
   const bits = Object.values(breakdown).reduce((a, b) => a + b, 0);
   return { bits, breakdown, names: defined.size };

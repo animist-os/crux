@@ -23,3 +23,5 @@
 2026-12-11T17:53:49Z	codex	gpt-6.2-astra, medium, review of tools/migrate-range.js on branch crux-13: 10 findings, all fixed in 33bab1f
 2026-12-11T17:53:49Z	codex	gpt-6.2-astra, medium, two tries at the 13.0 grammar and interpreter diff: both timed out at the 3-minute limit, no findings returned; supervisor probed about 100 inputs by hand
 2026-12-11T17:53:49Z	opus-sub	Crux 13.0 PRs 1 to 4 built by three Opus 5.5 builders under supervision (docs/plans/dotdot-range.md)
+2026-12-11T20:38:12Z	codex	gpt-6.2-astra, medium, two turns (the first cut off by a rate limit) on the working-tree diff of user-operators PR 1a and 1b: 9 findings (5 must fix, 4 should fix); sent to the builder
+2026-12-11T23:01:04Z	codex	gpt-6.2-astra, medium, two turns (the first cut off by the shell time limit) on the working-tree diff of user-operators PR 3a and 3b (calls): findings sent to the builder

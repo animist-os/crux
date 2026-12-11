@@ -107,7 +107,7 @@ test('"|" on any end of a range is an error in both forms; the message names the
 });
 
 test('curlies: {0...7} and {0..7} with each seed suffix', () => {
-  for (const suffix of ['', '?beef', '$', '$beef']) {
+  for (const suffix of ['', '?beef', '==', '==beef']) {
     for (const seed of ['a', 'b', 'c']) {
       golden.CRUX_SEED = seed;
       try {

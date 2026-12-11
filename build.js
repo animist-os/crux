@@ -98,10 +98,10 @@ let decomposeContent = fs.readFileSync(decomposePath, 'utf8');
 // Remove ES6 imports since we'll use require or global ohm
 grammarContent = grammarContent.replace(/^import \* as ohm from ['"]ohm-js['"];?\s*\n/m, '');
 grammarContent = grammarContent.replace(/^export \{ g \};?\s*\n?/m, '');
-grammarContent = grammarContent.replace(/^export const g = /m, 'const g = ');
+grammarContent = grammarContent.replace(/^export const (\w+) = /gm, 'const $1 = ');
 
 indexContent = indexContent.replace(/^import \* as ohm from ['"]ohm-js['"];?\s*\n/m, '');
-indexContent = indexContent.replace(/^import \{ g \} from ['"]\.\/grammar\.js['"];?\s*\n/m, '');
+indexContent = indexContent.replace(/^import \{[^}]*\} from ['"]\.\/grammar\.js['"];?\s*\n/m, '');
 
 decomposeContent = decomposeContent.replace(/^import ['"]\.\/index\.js['"];?\s*\n/m, '');
 

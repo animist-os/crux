@@ -1,9 +1,9 @@
 # User operators: definitions with holes
 
-Status: approved 2026-12-11, draft 6. Not built. For Crux 14.0.0. The build
-waits until the 13.0 range change (`docs/plans/dotdot-range.md`) and the
-other open sessions on this repo are done and committed. An Opus 5.5 session
-builds it (see *For the builder*). Draft 4 folded in a review
+Status: approved 2026-12-11, draft 6. **Build stopped part way on
+2026-12-11, at the owner's request.** PRs 1a, 1b, 2, 3a and 3b are built and
+reviewed in the working tree. PR 4 is started. PRs 5 to 7 are not started.
+Nothing is committed. See *Where the build stands* at the end. Draft 4 folded in a review
 by gpt-6.2-astra (16 findings, see *Review*). Draft 3 is in
 `docs/backups/user-operators.2026-12-11.draft3.md`. The examples use the
 12.2 range `->`, because those forms were run. In 13.0 `[0 -> k]` is
@@ -498,3 +498,107 @@ None.
   the built `modules/golden/crux.js`, and never `git add crux`.
 - The library run on unet.run is Andy's, as for 12.0. Give him the script
   and a dry-run report.
+
+## Build notes (2026-12-11, after the builder's feasibility read)
+
+The builder read the plan against the 13.0 code and built a prototype
+grammar. It compared parse trees on 6080 programs that parse today: none
+stops parsing, and no tree changes. These notes replace the plan where they
+differ.
+
+- **Grammar.** The 13.0 rules stay as they are. One new alternative,
+  `MulExpr callWord CallItem*`, collects a flat tail after the first call
+  word. That tail is the neutral sequence. So the code that walks rule names
+  (`checkFrameOpForm`, the frame tables, the migrate tools) keeps working.
+  The 13.0 grammar stays available for the migrate tools.
+- **Resolution** runs in the semantic action of the call, in source order,
+  with the table of free holes. A separate walker computes free holes.
+- **`@` entries.** A new first alternative reads `@N word ...`. A closed
+  name builds the replace of today. An open name becomes a call for three
+  shapes: `@1 nb`, `@1 nb * [0, 7]`, and `@1 nb * 2`. Note the last one:
+  with a closed name `@1 base * 2` is arithmetic, and with an open name it
+  is the call and then `* 2`. Other shapes with an open name are errors.
+- **`$` in a mot** stands in each place where a name can. An operand of one
+  pip reads as a number by the rule for a name: a rest reads as 0, a diad
+  gives its first note, and the time is dropped. `[$]` subdivides, as
+  `[name]` does.
+- **Holes are checked at the use, like the shape.** Each reference and call
+  records the free holes its name had where it was written. A redefinition
+  that changes them is an error at the use.
+- **The refuse list of 14.0 is the 13.0 list** (`FRAME_OP_REFUSED`), which
+  is longer than the list in this plan.
+- **The pin mark.** A space can stand between `}` and the mark today, so the
+  `$` error and the migrate tool cover `} $` too.
+- **Postfix calls bind at the binary level**, as the plan says: `A * B nb`
+  is `(A * B) nb`, but `A * B t` is `A * (B t)`.
+- **Hosts** must pass their prelude to `crux_trace`, `CruxWarnings` and
+  `CruxSectionRanges` too. Golden plays through `crux_trace`.
+- **Error texts.** Two words side by side now reach the resolver. It keeps
+  the glued-operator text for a word that starts with an operator letter.
+
+PR sequence as built: 1a grammar and resolver, with every call an error;
+1b free holes, the table and `seedEnv`; 2 pin mark and migrate tool; 3a
+calls; 3b entries and statements; 4 trace, fold, cost; 5a frame mark with no
+new forms; 5b frame new forms; 6 docs; 7 hosts. Codex review on 1b, 3a, 5a
+and 5b.
+
+Left for later, not in 14.0: `_` in a mot where a name can stand (`[_]`),
+to match `$`.
+
+## Where the build stands (2026-12-11, 15:30)
+
+The work is in the working tree of this repo, on top of 1e872e7 (13.0.0).
+No commit was made: the build session cannot write to git. The version is
+still 13.0.0. `modules/golden/crux.js` in disrupterbox is not touched, so
+Golden runs 13.0.
+
+| PR | State | Checked by |
+|---|---|---|
+| 1a grammar and resolver | built | suite, tree compare, astra |
+| 1b free holes, table, `seedEnv` | built | suite, compares, astra (5 faults found and fixed) |
+| 2 pin mark `==`, migrate tool | built | suite, compares |
+| 3a calls | built | suite, 16 call programs against their written-out forms, astra |
+| 3b entries and statements | built | the same |
+| review fixes for PR 3 | built: 2 to 8 and 11 to 13 checked by the supervisor. 10 is not checked | supervisor probes |
+| 4 trace, fold, cost | started: a first version of the trace frames (a call, a read of `_` or `$`) and of the cost tokens, each with tests. Not reviewed. Fold and the check of the tools are not done | suite only |
+| 5a, 5b frame | not started | |
+| 6 docs, version 14.0.0 | not started | |
+| 7 hosts | not started | |
+
+Suite at the stop: 1194 tests, 1191 pass, 3 fail. The 3 are the Invention 1
+fixture tests (an old `j` form). They failed before this work.
+
+What runs now: user operators with `_` and `$`, helper names, calls in `@`
+entries, an open name as a `_` op, the pin `==`, the `$` pin error, and
+`tools/migrate-user-operators.js`. What does not: `%` in a call or on the
+right of an operator, and `A = % * [3, 0]`. Frame forms are as in 13.0.
+
+Decisions made during the build:
+
+- A plain reference keeps late lookup, as in 13.0. Only a call checks its
+  shape and holes at the use. (The reviewer asked for the check on
+  references too. It would stop programs that run today.)
+- `nb = _`, `[8]`, `!`, `[9] @ [@9 * nb]`: the last line is now a `_` op,
+  because it has a free `_`. In 13.0 it was a voice. This follows the phase
+  rule. List it in the CHANGELOG.
+- A call word needs a space before it, and a name of one letter cannot be
+  called.
+- The 14.0 grammars are built flat from the 13.0 text, because an Ohm
+  grammar that extends another matches 10 to 25% slower. The corpus run is
+  about 8% slower than 13.0. The target of 5% was not reached.
+
+For the next builder:
+
+1. Run `npm test` first. Expect the numbers above.
+2. Check review fix 10 (`holesOfBinding` must not write onto a host
+   binding) and the test for the `[9] @ [@9 * nb]` case.
+3. Finish PR 4: read the diff of `src/fold/trace.js` and
+   `src/refactor/cost.js` first, then the PR 4 brief in the plan (*Trace,
+   fold and cost*, and *Tests*).
+4. Then 5a, 5b with a Codex review each, then 6 and 7.
+5. `tools/user-operators-proof/` holds the compare scripts of this build
+   (`runall.cjs`, `diff.cjs`, `gen.cjs`, `gdiff3.cjs`). The base bundle is
+   `git show 1e872e7:dist/crux.cjs`. They are scratch tools: keep or drop
+   them at the end.
+6. Build with `node build.js --no-install` until PR 7, so that Golden's
+   bundle is not written.

@@ -2088,8 +2088,8 @@ test('outside a mot, * and s stay mot operators', () => {
 });
 
 test('names and arithmetic in a range inside curly', () => {
-  assert.equal(evalToString('P = 3\n[{P...P}$aa]'), '[3]');
-  assert.equal(evalToString('P = 3\n[{P - 1...P - 1}$aa]'), '[2]');
+  assert.equal(evalToString('P = 3\n[{P...P}==aa]'), '[3]');
+  assert.equal(evalToString('P = 3\n[{P - 1...P - 1}==aa]'), '[2]');
 });
 
 test('dot between two names is tile-add, not member access', () => {
@@ -2302,8 +2302,8 @@ test('p keeps tags, diads and keys of the picked pip', () => {
 });
 
 test('p: curlies in I keep their flavours', () => {
-  const a = evalToString(TOON + 'toon p [{0...7}$beef]');
-  assert.equal(a, evalToString(TOON + 'toon p [{0...7}$beef]'));
+  const a = evalToString(TOON + 'toon p [{0...7}==beef]');
+  assert.equal(a, evalToString(TOON + 'toon p [{0...7}==beef]'));
   assert.match(a, /^\[-?\d\]$/);
 });
 
@@ -2362,7 +2362,8 @@ test('an assignment that uses _ is deferred and worked out per voice', () => {
 });
 
 test('a deferred name outside a global op gives a clear error', () => {
-  assert.throws(() => evalToString('n = _.count\n[1] : n'), /outside of a global operation/);
+  // 14.0: a statement that uses a deferred name has a free _, so it is a _ op.
+  assert.equal(evalToString('n = _.count\n[5, 6]\n[1] : n'), '[1, 1]');
 });
 
 // === .count and .duration (12.0) ===
@@ -2406,7 +2407,8 @@ test('_.duration is the time of the voice content in a global op', () => {
   // It makes an assignment deferred, as _.count does.
   const r2 = golden.crux_interp('[0 | 3]\n!\n[1]\nn = _.duration\n_ : n');
   assert.deepEqual(r2.sections.map(s => s.values.length), [3, 1]);
-  assert.throws(() => evalToString('n = _.duration\n[1] : n'), /_\.duration used outside of a global operation/);
+  // 14.0: [1] : n uses the deferred n, so it is a _ op.
+  assert.equal(evalToString('[0 | 3]\nn = _.duration\n[1] : n'), '[1, 1, 1]');
 });
 
 test('X.count and X.duration are property reads, with or without spaces', () => {

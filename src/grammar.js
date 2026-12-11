@@ -1,6 +1,7 @@
 import * as ohm from 'ohm-js';
 
-export const g = ohm.grammar(String.raw`
+// The 13.0 grammar text. The 14.0 grammars below are built from it.
+const BASE = String.raw`
   Crux {
 
     Prog
@@ -506,4 +507,176 @@ export const g = ohm.grammar(String.raw`
     nls = nl+
 
   }
-  `);
+  `;
+
+// The 13.0 grammar. The migrate tools that read parse failures use it.
+export const g13 = ohm.grammar(BASE);
+
+// 14.0 grammars. They are written as rules in Ohm's forms for a grammar
+// that extends another (+= tries a new alternative first, := replaces a rule,
+// = adds one), and applied to the 13.0 text, so that each 14.0 grammar is a
+// flat grammar of its own: Ohm reads a grammar that extends another, even an
+// empty one, about a fifth slower. The rule and case names stay those of
+// 13.0, so a program that parses under 13.0 gives the same tree.
+function flatten(base, rules) {
+  let text = base;
+  const added = [];
+  for (const chunk of rules.split(/\n[ \t]*\n/)) {
+    const code = chunk.split('\n').filter(l => !l.trim().startsWith('//')).join('\n').trim();
+    if (!code) continue;
+    const m = /^(\w+)\s*(\+=|:=|=)\s*([\s\S]*)$/.exec(code);
+    if (!m) throw new Error('grammar.js: cannot read the rule ' + code.slice(0, 40));
+    const [, name, op, body] = m;
+    if (op === '=') { added.push(chunk); continue; }
+    const head = new RegExp(`\\n( {2,4})${name}\\n( +)= [^\\n]*(\\n\\2\\| [^\\n]*)*`);
+    const found = head.exec(text);
+    if (!found) throw new Error(`grammar.js: no rule ${name} to change`);
+    const [all, outer, inner] = found;
+    const now = op === ':='
+      ? `\n${outer}${name}\n${inner}= ${body}`
+      : all.replace(`\n${inner}= `, `\n${inner}= ${body}\n${inner}| `);
+    text = text.slice(0, found.index) + now + text.slice(found.index + all.length);
+  }
+  const end = text.lastIndexOf('}');
+  return text.slice(0, end) + added.join('\n\n') + '\n' + text.slice(end);
+}
+
+// 14.0: the pin of a curly is "==" ({0, 1}==, {0, 1}==beef), so that "$" can
+// be the right hole of a user operator. "$" after a curly still parses, so
+// that the parse action can give an error that names "==" (or, for
+// tools/migrate-user-operators.js, read it as before).
+const PIN_RULES = String.raw`
+    // What follows a curly. Lexical, so a seed name must touch its sigil:
+    // {0, 1}== m [1] is a frozen curly, then the mirror operator.
+    //   ==      frozen: chosen once per run
+    //   ==name  frozen-seeded: chosen once, from the seed
+    //   ?name   seeded: chosen at each evaluation, a sequence set by the seed
+    //   $, $name  the pin of 13.0: an error that names ==
+    seedSuffix
+      := "==" seedChar+  -- frozenSeeded
+      | "=="             -- frozen
+      | "?" seedChar+    -- seeded
+      | "$" seedChar*    -- oldPin
+
+`;
+
+// With no calls: the grammar that gives the message of a program that does
+// not parse, so that the message does not list the call forms.
+export const gNoCalls = ohm.grammar(flatten(BASE, PIN_RULES));
+
+// 14.0: user operators. One new alternative reads a call word after a
+// complete MulExpr, and a flat tail after it: the operands, operators and
+// postfixes that follow, in source order. The parse action of the call groups
+// the tail (see resolveCall in index.js), because the grammar cannot know
+// which names take a right operand.
+const CALL_RULES = String.raw`
+
+  // X name Y, X name: a call. Tried before the 13.0 alternatives, which never
+  // match a call word, so every program that parses under 13.0 parses the
+  // same way here. A call word does not touch what stands before it: the
+  // lexified ~#nameChar is read before any space is skipped, so r_x is never
+  // the rest r and a call _x, and (A d)nb is not a call.
+  MulExpr
+      += MulExpr ~#nameChar callWord (~#(nameChar callWord) CallItem)*  -- call
+
+  // @N name ...: the replace of 13.0 (13.0 tried chain first, but chain
+  // never matched a name right after the target). Read first, so that a call
+  // in chain does not take it. @N name word ... is left to chain. The name
+  // must stand apart from the target: @1hi keeps the reading of 13.0.
+  AtIndexEntry
+      += &(AtTarget #hspaces callWord) ~(AtTarget hspaces? ident callWord) AtTarget hspaces? SingleValue &(atIndexSep | "]")  -- replaceWord
+
+  // One part of the tail of a call. The postfixes come first, with the
+  // lookaheads of their PostfixExpr forms. An operand is a PriExpr: the
+  // postfixes after it are parts of their own.
+  CallItem
+      = "/"                                   -- subdivide
+      | tieOp                                 -- tie
+      | dots ~RandNum                         -- dotsPost
+      | delayOp ~("[" | "|") PostfixArg       -- delayArg
+      | delayOp ~("[" | "|")                  -- delayBare
+      | anticOp ~"[" PostfixArg               -- anticArg
+      | anticOp ~"["                          -- anticBare
+      | ":" "|" (TimeScale | NumRef)          -- fill
+      | ":" RandNum                           -- repeatRand
+      | ":" NumRef                            -- repeatName
+      | ":" "%"                               -- fillFrame
+      | "\\" RandNum                          -- dropRand
+      | binOp PostfixExpr                     -- bin
+      | kOp KeySpec                           -- key
+      | ~callOpLetter &(ident "." memberProp) PriExpr  -- propOperand
+      | callWord                              -- word
+      | ~callOpLetter ~zipOp PriExpr          -- operand
+      | letter ~(alnum | "_") &("," | ")" | "]" | nl | end)  -- letterOperand
+
+  // The binary operators of MulExpr, longest first.
+  binOp
+      = ".*" | ".^" | dotStepsOp | ".->" | dotJamOp | dotDurOp | dotMirrorOp | dotLensOp | dotTieOp | ".,"
+      | stepsOp | "->" | jamOp | durOp | mirrorOp | lensOp | foldOp | pickOp
+      | "*" | "^" | ".~" | "." | "~" | "@" | ">" | "||"
+
+  // A name of two or more characters in the place of an operator. Single
+  // letters stay with the built-in operators. A property read (food.count)
+  // is read as an operand before a name is read as a call word.
+  callWord = (letter | "_") (alnum | "_")+
+
+  // The operator letters that cannot be an operand in a call tail. The rest
+  // r can.
+  callOpLetter = ("a" | "d" | "f" | "j" | "k" | "l" | "m" | "p" | "s" | "t" | "z") ~(alnum | "_")
+
+  // $ (14.0): the right hole. It stands where an operand can, and, in a mot,
+  // where a name can ([0...$ - 1], [$], {0, $}, $.count). Right after a
+  // curly, $ is the old pin (see seedSuffix in CruxPins).
+  PriExpr
+      += "$" ~("." memberProp)  -- dollar
+
+  MemberAccess
+      += "$" "." memberProp  -- dollar
+
+  NumRef
+      := ident | "$"
+
+  RefStep
+      := ~((ident | "$") valueEnd) RefArithExpr
+
+  // A call in a mot stands in parentheses: [(A win 2), 9]. bareCall parses
+  // only to give the error that says so. Its lookahead reads only a name or
+  // a number and a word, so it costs little on the values 13.0 reads.
+  SingleValue
+      := &((ident | number) callWord) MulExpr          -- bareCall
+      | SingleValue hspaces? "&" ~"&" hspaces? DiadValue  -- diad
+      | MotLiteral hspaces? "*" hspaces? MotLiteral   -- inlineMulMots
+      | MotLiteral "/"                                -- motSubdivide
+      | NestedMotLiteral "/"                          -- nestedSubdivide
+      | NestedMotLiteral
+      | NestedMotAbbrev
+      | MotLiteral
+      | ~(Pip valueEnd) MotNum
+      | Pip
+      | Range
+      | Curly
+      | CurlyPip
+      | (ident | "$") hspaces? "*" hspaces? MotLiteral      -- inlineMulRefMot
+      | "(" Expr ")"                                -- exprInMot
+      | (ident | "$")                                   -- refInMot
+
+  DiadValue
+      := Pip
+      | Range
+      | Curly
+      | CurlyPip
+      | (ident | "$")                           -- refInDiad
+      | "(" Expr ")"                            -- exprInDiad
+
+  CurlyEntry
+      := RefRange  -- range
+      | number "/" number  -- frac
+      | number  -- num
+      | MemberAccess  -- member
+      | (ident | "$")   -- ref
+
+  nameChar = alnum | "_"
+
+`;
+
+export const g = ohm.grammar(flatten(BASE, PIN_RULES + '\n\n' + CALL_RULES));

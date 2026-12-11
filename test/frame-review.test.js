@@ -138,7 +138,7 @@ test('review 10: migrate-length, one edit per offset', () => {
 });
 
 test('review 10: migrate-length, stdin is checked as a file is', () => {
-  const src = 'A=[0,1]; [A.length, {0...99}$s]';
+  const src = 'A=[0,1]; [A.length, {0...99}==s]';
   assert.equal(migrateAndCheck(src).changed, true);
   const cli = path.join(root, 'tools/migrate-length.js');
   const left = spawnSync(process.execPath, [cli], { input: src, encoding: 'utf8' });

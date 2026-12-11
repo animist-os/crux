@@ -123,6 +123,9 @@ function outputOf(golden, text, seed, loose = false) {
   const random = math.random;
   golden.CRUX_SEED = seed;
   math.random = seededRandom(seed);
+  // This tool writes 13.0 text: the pin of a curly is still "$" there (14.0
+  // writes "==", see tools/migrate-user-operators.js).
+  const pins = golden === G ? G._cruxInternals.setLegacyPins(true) : null;
   try {
     const r = golden.crux_interp(text);
     const key = k => (k ? [k.ctx ?? null, k.area ?? null, k.base ?? null] : null);
@@ -135,6 +138,7 @@ function outputOf(golden, text, seed, loose = false) {
   } finally {
     golden.CRUX_SEED = saved;
     math.random = random;
+    if (pins !== null) G._cruxInternals.setLegacyPins(pins);
   }
 }
 export const oldOutput = (text, seed = SEEDS[0]) => outputOf(old().golden, text, seed).out;
@@ -378,7 +382,7 @@ export default migrateRange;
 // its path and its span in the text. A small reader of its own, so that the
 // tool can put a program back into the original text and leave everything
 // else, numbers included, as it was.
-function jsonStrings(src) {
+export function jsonStrings(src) {
   let i = 0;
   const out = [];
   const ws = () => { while (/\s/.test(src[i] || '')) i++; };

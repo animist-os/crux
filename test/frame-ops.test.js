@@ -193,7 +193,7 @@ test('frame-random: the frame follows random choices', () => {
     ['[{0, 1}?s]\n% * [0]'], ['[0]\n% * [{0, 1}]'],
   ]) assert.deepEqual(run(src, options).warnings.map(w => w.kind), [], src);
   // A frozen choice counts, as for run.random.
-  assert.deepEqual(run('[{0, 1}$]\n% * [0]').warnings.map(w => w.kind), ['frame-random']);
+  assert.deepEqual(run('[{0, 1}==]\n% * [0]').warnings.map(w => w.kind), ['frame-random']);
 });
 
 test('frame op: trace maps output pips back through the op, rests have no origin', () => {

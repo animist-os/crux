@@ -1,0 +1,136 @@
+// tools/migrate-steps-fold-lens.js: s, .s, f, l and .l rewritten with the core
+// operators (Crux 12.0). See docs/plans/remove-steps-fold-lens.md.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { migrateStepsFoldLens, migrateAndCheck } from '../tools/migrate-steps-fold-lens.js';
+import { programBits } from '../src/refactor/cost.js';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+
+// [old, new]. Each keeps its notes under every seed of the tool.
+const RULES = [
+  ['A = [0, 2, 3]\nA s [3]', 'A = [0, 2, 3]\nA * [0 -> 3]'],
+  ['A = [0, 2, 3]\nA s [-2]', 'A = [0, 2, 3]\nA * [0 -> -2]'],
+  ['A = [0, 2, 3]\nA s [2 | /2]', 'A = [0, 2, 3]\nA * [0 -> 2 | /2]'],
+  ['[0, -2] s [4, -2]', '[0, -2] * [0 -> 4, 0 -> -2]'],
+  ['[0, 1] s -2', '[0, 1] * [0 -> -2]'],
+  ['[0, 1] s [-3/2]', '[0, 1] * [0 -> -3/2]'],
+  ['[0 & 4] s [1]', '[0 & 4] * [0 -> 1]'],
+  ['A = [0, 2, 3]\nA .s [1, 2]', 'A = [0, 2, 3]\nA . [[0 -> 1], [0 -> 2]]'],
+  ['A = [0 | 2, 2, 3]\nA .s [2 | /2]', 'A = [0 | 2, 2, 3]\nA . [[0 -> 2 | /2]]'],
+  ['A = [0, 2, 3]\nA f [2]', 'A = [0, 2, 3]\nA * [0, 2 | -1]'],
+  ['A = [0, 2, 3]\nA f 7', 'A = [0, 2, 3]\nA * [0, 7 | -1]'],
+  ['A = [0, 2, 3]\nA f -1', 'A = [0, 2, 3]\nA * [0, -1 | -1]'],
+  ['A = [0, 2, 3]\nA f [1 | 2]', 'A = [0, 2, 3]\nA * [0, 1 | -2]'],
+  ['A = [0, 2, 3]\nA f [1, 4]', 'A = [0, 2, 3]\nA * [0, 1 | -1, 4 | -1]'],
+  ['A = [0 -> 3] f 0 f 1\nA', 'A = [0 -> 3] * [0, 0 | -1] * [0, 1 | -1]\nA'],
+  ['A = ([0, 2, 4, 7] f 0):2\nA', 'A = ([0, 2, 4, 7] * [0, 0 | -1]):2\nA'],
+  ['[0, 1, 2, 3] @ [@1 f 2]', '[0, 1, 2, 3] @ [@1 * [0, 2 | -1]]'],
+  ['[0, 2, 3]\n!\n[5, 6]\n% f [1]', '[0, 2, 3]\n!\n[5, 6]\n% * [0, 1 | -1]'],
+  ['A = [0, 1, 2, 3, 4]\nA l [2]', 'A = [0, 1, 2, 3, 4]\nA p ([0 -> 1] * [0 -> A.count - 2])'],
+  ['A = [0, 1, 2, 3, 4]\nA l [-2]', 'A = [0, 1, 2, 3, 4]\nA p ([0 -> 1] * [A.count - 2 -> 0])'],
+  ['A = [0, 1, 2, 3, 4]\nA l [2, 3]', 'A = [0, 1, 2, 3, 4]\nA p ([0 -> 1] * [0 -> A.count - 2], [0 -> 2] * [0 -> A.count - 3])'],
+  ['A = [0, 1, 2, 3, 4]\nA l [2 | /2]', 'A = [0, 1, 2, 3, 4]\nA p ([0 -> 1] * [0 -> A.count - 2]) * [| /2]'],
+  ['A = [0, 1, 2, 3, 4]\nA .l [3]', 'A = [0, 1, 2, 3, 4]\n(A, A) p ([0 -> 2] * [0 -> A.count - 1])'],
+  ['nug = [0, 1, 3, 2]\nA = nug l 3 f 0\nA', 'nug = [0, 1, 3, 2]\nA = nug p ([0 -> 2] * [0 -> nug.count - 3]) * [0, 0 | -1]\nA'],
+  ['nug = [0, 1, 3, 2]\nD = nug * [-7 | -2] l 3\nD', 'nug = [0, 1, 3, 2]\nW1 = nug * [-7 | -2]\nD = W1 p ([0 -> 2] * [0 -> W1.count - 3])\nD'],
+  ['B = [2, 1]\n  (B * B) l [3]', 'B = [2, 1]\n  W1 = B * B\n  W1 p ([0 -> 2] * [0 -> W1.count - 3])'],
+  ['W1 = [2, 1]\n(W1 * [0, 4]) l 2', 'W1 = [2, 1]\nW2 = W1 * [0, 4]\nW2 p ([0 -> 1] * [0 -> W2.count - 2])'],
+  ['[0, 1, 2]\n!\n[3, 4, 5, 6]\n_ l 2', '[0, 1, 2]\n!\n[3, 4, 5, 6]\n_ p ([0 -> 1] * [0 -> _.count - 2])'],
+  ['[0, 2]\n!\n[1, 2]\n_ s [6]', '[0, 2]\n!\n[1, 2]\n_ * [0 -> 6]'],
+];
+
+for (const [before, after] of RULES) {
+  test(`rewrite keeps the notes: ${JSON.stringify(before)}`, () => {
+    const r = migrateAndCheck(before);
+    assert.equal(r.text, after);
+    assert.equal(r.flagged.length, 0);
+    assert.equal(r.runs, true);
+    assert.equal(r.changed, false);
+    assert.equal(migrateStepsFoldLens(r.text).edits.length, 0, 'a second run changes nothing');
+  });
+}
+
+test('names, comments and other letters stay as they are', () => {
+  for (const src of ['sx = [0]\nsx * [1]', '// A s [3] f 2 l 4\n[0]', 'lens = [0, 1]\nlens', 'fold = [1]\nfold p [0]']) {
+    assert.equal(migrateStepsFoldLens(src).text, src);
+  }
+});
+
+test('operators with no exact rewrite are left as written and listed', () => {
+  const cases = [
+    ['A = [0, 2, 3]\nB = [1]\nA s B', /not a mot of numbers/],
+    ['A = [0, 1, 2]\nA f [1 | -1]', /negative timeScale on the right of f/],
+    ['A = [0, 1, 2]\nA .s [1 | -1]', /negative timeScale on the right of \.s/],
+    ['A = [0, 1, 2]\nA s [r]', /a rest on the right of s/],
+    ['A = [0, 1, 2]\nA l [0]', /window of 0/],
+    ['A = [0, 1, 2]\nA l [{1, 2}]', /not a whole number/],
+    ['A = [0, 1, 2]\nA .l [1, 2]', /more than one window/],
+    ['A = [0, 1, 2] @ [@0..1 l 2]\nA', /at-index target/],
+  ];
+  for (const [src, reason] of cases) {
+    const r = migrateStepsFoldLens(src);
+    assert.equal(r.flagged.length, 1, src);
+    assert.match(r.flagged[0].reason, reason);
+    assert.equal(r.text, src);
+  }
+});
+
+test('the old f and l dropped diads: the rewrite keeps them, so the notes change', () => {
+  assert.equal(migrateAndCheck('A = [0 & 2, 3]\nA f [1]').changed, true);
+  assert.equal(migrateAndCheck('A = [0 & 2, 3, 4]\nA l [2]').changed, true);
+});
+
+test('a lens wider than its mot gave the mot unchanged: the p form does not', () => {
+  const r = migrateAndCheck('A = [0, 1, 2]\nA l [6]');
+  assert.equal(r.changed, true);
+});
+
+test('a program that does not parse is left alone', () => {
+  const r = migrateStepsFoldLens('[0, 1 s [2]');
+  assert.equal(r.failed, true);
+});
+
+// The 15 rows of the library on unet.run that used s, f or l (2026-12-10).
+const LIBRARY = JSON.parse(fs.readFileSync(path.join(here, 'fixtures', 'library-steps-fold-lens.json'), 'utf8')).rows;
+// Andy accepted these two: Multi Choice Fill makes the same notes for every
+// fixed choice but its random draws land differently; the lens of Super
+// Minimal Walking got 4 pips and a window of 6, so it did nothing, and is
+// dropped by hand (scripts/migrate_crux_steps_fold_lens.cjs in disrupterbox).
+const CHANGES = new Set(['Multi Choice Fill', 'Super Minimal Walking']);
+
+test('library: every row is rewritten, runs, and keeps its notes except the two accepted rows', () => {
+  assert.equal(LIBRARY.length, 15);
+  for (const row of LIBRARY) {
+    const r = migrateAndCheck(row.program);
+    assert.ok(r.edits.length > 0, row.name);
+    assert.equal(r.flagged.length, 0, row.name);
+    assert.equal(r.runs, true, row.name);
+    assert.equal(r.changed, CHANGES.has(row.name), row.name);
+    assert.doesNotMatch(r.text.split('\n').map(l => l.replace(/\/\/.*$/, '')).join('\n'),
+      /(^|[\])\w%])\s+\.?[sfl]\s+[\[\d({-]/m, row.name);
+  }
+});
+
+test('library: Multi Choice Fill keeps its notes for every fixed choice', () => {
+  const row = LIBRARY.find(r => r.name === 'Multi Choice Fill');
+  const now = migrateStepsFoldLens(row.program).text;
+  for (const a of [0, 1]) for (const c of [3, 4]) for (const ks of [[5, 5, 5, 5], [5, 8, 11, 6], [11, 7, 9, 10]]) {
+    const fix = s => s.replace('{0, 1}', a).replace('{3 -> 4}', c)
+      .replace('[{5 -> 11}] : 4', `[${ks.join(', ')}]`)
+      .replace('[0 -> {5 -> 11}] : 4', `[${ks.map(k => `0 -> ${k}`).join(', ')}]`);
+    assert.equal(migrateAndCheck(fix(row.program)).changed, false);
+    assert.equal(fix(now), migrateStepsFoldLens(fix(row.program)).text);
+  }
+});
+
+test('cost: the fold form costs what f [k] cost, and a property read is one operator', () => {
+  assert.equal(programBits('A = [0]\nA * [0, 2 | -1]').bits, 16);
+  assert.equal(programBits('A = [0]\nA * [0, -3 | -1]').bits, programBits('A = [0]\nA * [0, 3 | -1]').bits);
+  // Only the exact form is free: a timeScale of -2 is not the fold.
+  assert.ok(programBits('A = [0]\nA * [0, 2 | -2]').bits > 16);
+  assert.equal(programBits('A = [0]\nA * [A.count]').bits - programBits('A = [0]\nA * [A]').bits, 4);
+});

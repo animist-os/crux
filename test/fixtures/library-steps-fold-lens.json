@@ -1,0 +1,80 @@
+{
+ "source": "crux_programs on unet.run, /golden/crux_programs/list, 2026-12-10: the 15 rows that use s, f or l",
+ "rows": [
+  {
+   "id": "16d22c88-7da5-4c8b-a7c8-e26ea5ad98cf",
+   "name": "Fold Palindrome",
+   "program": "// #useDefaults\n\n[0, 1, 2, 3] f [1]"
+  },
+  {
+   "id": "4d543234-6d63-4687-ade0-f19765209778",
+   "name": "Staggered Entry",
+   "program": "// #useDefaults\n// #loop 2m\n\nA = [0, 1, 2, 0]\nA s [3]\n!2\n(A : 3) * [-3 | -2]\n"
+  },
+  {
+   "id": "0bd663fd-873c-4e69-8b46-92bf38bbb6b9",
+   "name": "test global walk",
+   "program": "// #preset Hammond C1\n// #octave 0\n// #volume 0.31\n// #reverb 0.1\n// #delay 0.2\n// #delay2 0\n// #filterVerb 0\nR = [|, |/2]\nA = ([0 -> 4 -> 1] * [0,0,2,4,-2,-4]):5\nA \n!3\nA\n!12\nA\n!27\nA\n!18\n(A ^ -1 * -7)\n!24\nA ^ -1 * 7\n!25\nA ^ -1 * 6\n!42\n(A \\ -32 \\ 12) l [6] * -14\n\nwindow_size = 3\nwindow_repeats = 4\nwindow_walk = 2\n\nwindow  = [0 -> window_size - 1]\nrepeats = [0 -> window_repeats - 1] ^ 0\nstarts  = [0 -> (_.count - window_size) / window_walk] ^ window_walk\n\n(_ p (window * repeats * starts)) . R\n\n// apply rhythm globally, then repeat the whole piece through a lens\n//_ . R, _ l 4 . R\n\n\n\n// #useDefaults\n// #meter 3/4\n// #quanta 8n\n// #loop 64m\n// #bpm 80\n// #pitchRegime Major\n// #tonic 0\n// #quanta 8n\n// #notationTransposition 12\n// #voice 2 Sampler RecorderAlto octave 0 volume 1.945 reverb 0 delay 0 delay2 0 filterVerb 0\n// #voice 3 Sampler ZWP_Synth5 octave 0 volume 0.558 reverb 0 delay 0 delay2 0 filterVerb 0\n// #voice 4 Sampler ZWP_Synth5 octave 1 volume 0.594 reverb 0 delay 0.2 delay2 0 filterVerb 0\n// #voice 5 Sampler ZWP_Synth5 octave 0 volume 0.7 reverb 0 delay 0.2 delay2 0 filterVerb 0\n// #voice 6 Sampler LOA_Piano octave 0 volume 0.7 reverb 0.2 delay 0.1 delay2 0 filterVerb 0\n// #voice 7 Sampler LOA_Piano octave 0 volume 0.9 reverb 0.2 delay 0.1 delay2 0 filterVerb 0\n// #voice 8 Sampler LOA_Piano octave 0 volume 0.6 reverb 0.13 delay 0 delay2 0 filterVerb 0\n// #pianoRoll 1498 217\n// #notation 1499 423\n"
+  },
+  {
+   "id": "fc9780f0-7197-4d60-b916-8252f3c382cf",
+   "name": "Woolies",
+   "program": "// #useDefaults\n// #quanta 8n\n// #loop 220m\n// #preset LOA_Piano\n// #octave 1\n// #volume 2\n// #delay 0.09\n// #voice 2 Sampler LOA_Piano octave -1 volume 2 delay 0.09\n// #voice 3 Sampler LOA_Piano octave -2 volume 1.4 delay 0.09\n// #minVel 30\n// #maxVel 45\nA = [0, 1] s [-2] s [2]\nB = [2,-1,0,r]\n(B * A) l [3] . [|, |/2]\n!\n(B * A * 7 ^ [2]) l [3] . [|, |/2] > 1\n!\n(B * A * -4) ^ [-2] l [4]. [|, |/2]\n"
+  },
+  {
+   "id": "5e08136d-3e6d-436c-bc46-7af7ecba0c62",
+   "name": "Arrow Two Target",
+   "program": "[0,-2] s [4, -2]"
+  },
+  {
+   "id": "b5b94175-11b8-422b-8d5f-cda11eb338ad",
+   "name": "Multi Choice Fill",
+   "program": "[{0, 1}, 2 -> -2, {3 -> 4}] s [{5 -> 11}] : 4"
+  },
+  {
+   "id": "284b6de8-d8b9-4eec-b8cb-beeb3d382b35",
+   "name": "Etude 2",
+   "program": "// #useDefaults\n\nA = [0,1,2,1,0 | 2, 4 | 2]\nB = A * A\nB f 7, B * [7]\n!\nB * [-7|8]\n!\nB f 0 * [7] > 64\n!\nB * [7] > 32\n!\nB * [14] > 96\n\n// #bpm 90\n// #quanta 4n\n// #pitchRegime Major\n// #loop 33m\n// #tonic 48\n// #minVel 80\n// #maxVel 93\n// #bpm 90\n// #pitchRegime Major\n// #tonic 0\n// #quanta 4n\n// #notationTransposition 0\n// #voice 1 Sampler-1 Evo Pad octave 0 volume 1.21 reverb 0 delay 0 delay2 0 filterVerb 0\n// #voice 2 Sampler-2 GridPad octave 0 volume 1.21 reverb 0 delay 0 delay2 0 filterVerb 0\n// #voice 3 Sampler-3 Hammond C1 octave 0 volume 1.21 reverb 0 delay 0 delay2 0 filterVerb 0\n// #voice 4 Sampler-4 LOA_Piano octave 0 volume 1.3 reverb 0.13 delay 0 delay2 0 filterVerb 0\n// #voice 5 Sampler-5 Seaward Piano octave 0 volume 1.3 reverb 0.13 delay 0 delay2 0 filterVerb 0\n// #pianoRoll 1498 217\n// #notation 1499 423\n"
+  },
+  {
+   "id": "8c4bf73b-b567-4a62-b2ba-8b3d3c0c21af",
+   "name": "Etude 3",
+   "program": "\nnug = [0 -> 7]\nA = nug l 3 f 0 f 0 f 0\n!\n[r,r,r,r],A * [-2 | 2]\n!\nD = nug * [-7 | -2] l 3\nD, D * [| -1]\n!\nA * [-18 | -4]\n!\nB = nug l 3 f 1 f 1 f 1\nB * [2 | /2]\n!\n[r,r,r,r], B * [4 | /2]\n\n// #bpm 200\n// #quanta 4n\n// #pitchRegime Major\n// #loop 20m\n// #tonic 48\n// #minVel 80\n// #maxVel 93\n// #preset Hammond C1\n                    \n        "
+  },
+  {
+   "id": "d7134a2a-e1ca-427f-abfc-58c7155382a6",
+   "name": "Etude 4",
+   "program": "\nnug = [0,3,[2,1]/]\nA = nug f 1 f -1 f 2 f 1 f 1 f 1\nA * [|-1]\n!\nB = A * [-7 | 2] f 1\n!\nC = A * [-10 | 4] f 1\n!\nD = A * [3 | -1] f 1\n[r,r], D\n!\nE = A * [7 | -1] f 1\n[r,r,r,r],E\n\n// #bpm 200\n// #quanta 4n\n// #pitchRegime Major\n// #loop 40m\n// #tonic 48\n// #minVel 80\n// #maxVel 93\n// #preset Hammond C1                \n                    \n        "
+  },
+  {
+   "id": "9019692b-a61f-443e-a298-00b8cd6cd032",
+   "name": "Fold Cascade",
+   "program": "[0 -> 3] f 0 f 1\n\n// #quanta 8n"
+  },
+  {
+   "id": "66cf9fc5-7e55-4abe-9082-71c859dbde9c",
+   "name": "Polyphony Broadcast",
+   "program": "[0, 2, 4]\n!\n[7, 5, 3] \n\n_ s [6]\n\n// #loop 2m"
+  },
+  {
+   "id": "ccf1a30f-5bf3-4596-b0cf-ef23d3267bee",
+   "name": "Arp Up-Down",
+   "program": "A = ([0,2,4,7] f 0):2"
+  },
+  {
+   "id": "89bd9e8c-2c24-49d8-899a-f49666adb314",
+   "name": "Scale Run",
+   "program": "A = [0 -> 7] f 0"
+  },
+  {
+   "id": "4ff5b85c-8a1c-4296-bf5b-e2964ed07d30",
+   "name": "Super Minimal Walking",
+   "program": "// #preset Hammond C1\n// #octave 0\n// #volume 0.31\n// #reverb 0.1\n// #delay 0.2\n// #delay2 0\n// #filterVerb 0\nwindow_size = 5\nwindow_repeats = 8\nwindow_walk = 2\n\nwindow  = [0 -> window_size - 1]\nrepeats = [0 -> window_repeats - 1] ^ 0\nstarts  = [0 -> (_.count - window_size) / window_walk] ^ window_walk\n\n\nR = [|, |/2]\nA = ([0 -> 4 -> 1] * [0,0,2,4,-2,-4])\nA \n!3\nA\n!12\nA\n!27\nA\n!18\n(A ^ -1 * -7)\n!24\nA ^ -1 * 7\n!25\nA ^ -1 * 6\n!42\n(A \\ -32 \\ 12) l [6] * -14\n\n\n\n(_ p (window * repeats * starts)) . R\n\n// apply rhythm globally, then repeat the whole piece through a lens\n//_ . R, _ l 4 . R\n\n\n\n// #useDefaults\n// #meter 3/4\n// #quanta 8n\n// #loop 64m\n// #bpm 80\n// #pitchRegime Major\n// #tonic 0\n// #quanta 8n\n// #notationTransposition 12\n// #voice 2 Sampler RecorderAlto octave 0 volume 1.945 reverb 0 delay 0 delay2 0 filterVerb 0\n// #voice 3 Sampler ZWP_Synth5 octave 0 volume 0.558 reverb 0 delay 0 delay2 0 filterVerb 0\n// #voice 4 Sampler ZWP_Synth5 octave 1 volume 0.594 reverb 0 delay 0.2 delay2 0 filterVerb 0\n// #voice 5 Sampler ZWP_Synth5 octave 0 volume 0.7 reverb 0 delay 0.2 delay2 0 filterVerb 0\n// #voice 6 Sampler LOA_Piano octave 0 volume 0.7 reverb 0.2 delay 0.1 delay2 0 filterVerb 0\n// #voice 7 Sampler LOA_Piano octave 0 volume 0.9 reverb 0.2 delay 0.1 delay2 0 filterVerb 0\n// #voice 8 Sampler LOA_Piano octave 0 volume 0.6 reverb 0.13 delay 0 delay2 0 filterVerb 0\n// #pianoRoll 1498 217\n// #notation 1499 423\n"
+  },
+  {
+   "id": "c1fbad13-baed-4a94-bd13-288f172316bd",
+   "name": "I Have An Opinion",
+   "program": "// #preset Hammond C1\n// #octave 0\n// #volume 0.31\n// #reverb 0.1\n// #delay 0.2\n// #delay2 0\n// #filterVerb 0\nR = [|, |/2]\nA = ([0 -> 4 -> 1] * [0,0,2,4,-2,-4]):5\nA \n!3\nA\n!12\nA\n!27\nA\n!18\n(A ^ -1 * -7)\n!24\nA ^ -1 * 7\n!25\nA ^ -1 * 6\n!42\n(A \\ -32 \\ 12) l [6] * -14\n\n\n\n// apply rhythm globally, then repeat each voice through a lens\n_ . R, _ l 4 . R\n\n\n\n// #useDefaults\n// #meter 3/4\n// #quanta 8n\n// #loop 64m\n// #bpm 80\n// #pitchRegime Major\n// #tonic 0\n// #quanta 8n\n// #notationTransposition 12\n// #voice 2 Sampler RecorderAlto octave 0 volume 1.945 reverb 0 delay 0 delay2 0 filterVerb 0\n// #voice 3 Sampler ZWP_Synth5 octave 0 volume 0.558 reverb 0 delay 0 delay2 0 filterVerb 0\n// #voice 4 Sampler ZWP_Synth5 octave 1 volume 0.594 reverb 0 delay 0.2 delay2 0 filterVerb 0\n// #voice 5 Sampler ZWP_Synth5 octave 0 volume 0.7 reverb 0 delay 0.2 delay2 0 filterVerb 0\n// #voice 6 Sampler LOA_Piano octave 0 volume 0.7 reverb 0.2 delay 0.1 delay2 0 filterVerb 0\n// #voice 7 Sampler LOA_Piano octave 0 volume 0.9 reverb 0.2 delay 0.1 delay2 0 filterVerb 0\n// #voice 8 Sampler LOA_Piano octave 0 volume 0.6 reverb 0.13 delay 0 delay2 0 filterVerb 0\n// #pianoRoll 1498 217\n// #notation 1499 423\n"
+  }
+ ]
+}

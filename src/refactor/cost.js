@@ -6,9 +6,13 @@
 //   fraction p/q         cost(p) + cost(q)
 //   decimal              cost of its exact fraction
 //   defined name         log2(names + 1)
-//   operator symbol      4 bits  (* . @ .. .j : ~ > ^ f etc.; also the deprecated ||)
+//   operator symbol      4 bits  (* . @ .. .j : ~ > ^ p etc.; also the deprecated ||,
+//                                 and a property read .count, .duration)
 //   fill ': |'           4 bits  (one operator: a fill costs what a repeat costs)
 //   inversion            ^ -1 and ^ [-1]: the -1 is free (0 bits)
+//   fold                 * [0, k | -1]: the 0, the comma, the '|' and the -1 are
+//                        free, so it costs what f [k] cost before 12.0 (6 bits
+//                        and k)
 //   '|' and rest 'r'     1 bit   (a duration follows / a rest)
 //   key numeral          5 bits  (in a key context path, X k [I | 4, V]: 3 for the
 //                                 degree, 2 for the mode, as a key lane entry's key)
@@ -73,6 +77,9 @@ export function tokenize(code) {
     // Fill (12.0): ': |' with any spaces is one operator, not ':' and a '|'.
     const fill = /^:[ \t]*\|/.exec(text.slice(i));
     if (fill) { tokens.push({ type: 'op', text: ':|' }); i += fill[0].length; continue; }
+    // A property read (12.0): A.count, _.duration. One operator symbol.
+    const prop = /^\.(count|duration|length)(?![A-Za-z0-9_])/.exec(text.slice(i));
+    if (prop) { tokens.push({ type: 'op', text: prop[0] }); i += prop[0].length; continue; }
     const multi = MULTI.find(m => text.startsWith(m, i));
     if (multi) { tokens.push({ type: 'op', text: multi }); i += multi.length; continue; }
     const id = /^[A-Za-z_]\w*/.exec(text.slice(i));
@@ -112,6 +119,18 @@ function isInversion(tokens, k) {
     && tokens[k + 1]?.type === 'struct' && tokens[k + 1].text === ']';
 }
 
+// The fold: `* [0, k | -1]`, a copy of the left side and then its reversal
+// displaced by k (the form of the removed `f [k]`, Crux 12.0). k is one number.
+// Returns the indices of the free tokens (the 0, the comma, the '|' and the
+// -1) of a fold that starts at the '*' of index k, or null.
+function foldFreeTokens(tokens, k) {
+  const t = i => tokens[k + i];
+  const is = (i, type, text) => t(i)?.type === type && (text === undefined || t(i).text === text);
+  if (!(is(0, 'op', '*') && is(1, 'struct', '[') && is(2, 'num', '0') && is(3, 'struct', ',')
+    && is(4, 'num') && is(5, 'pipe') && is(6, 'num', '-1') && is(7, 'struct', ']'))) return null;
+  return [k + 2, k + 3, k + 5, k + 6];
+}
+
 /**
  * Bits for a whole program. Returns { bits, breakdown }.
  * options.external: names defined elsewhere (a shared library); options.extraNames:
@@ -129,7 +148,10 @@ export function programBits(code, options = {}) {
   });
   const nameBits = Math.log2(Math.max(2, defined.size + (options.extraNames ?? 0) + 1));
   const breakdown = { numbers: 0, names: 0, operators: 0, structure: 0, durations: 0, rests: 0, keys: 0 };
+  const free = new Set();
+  tokens.forEach((t, k) => { for (const i of foldFreeTokens(tokens, k) ?? []) free.add(i); });
   tokens.forEach((t, k) => {
+    if (free.has(k)) return;
     if (t.type === 'num') breakdown.numbers += isInversion(tokens, k) ? 0 : numberBits(t.text);
     else if (t.type === 'id') {
       if (defined.has(t.text) || external.has(t.text)) breakdown.names += nameBits;

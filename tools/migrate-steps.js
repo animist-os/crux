@@ -19,6 +19,10 @@
 // would read as part of a name. A second run changes nothing. A program that
 // does not parse is left alone and reported.
 //
+// Crux 12.0 removed s and .s. Run tools/migrate-steps-fold-lens.js on the
+// output of this tool for the 12.0 forms, [0, 3] * [0 -> 2] and
+// [0, 3] . [[0 -> 2]].
+//
 // Module API: migrateSteps(text) -> { text, edits, failed }, where each edit is
 // { offset, line, before, after } with offset and line in the input text.
 import fs from 'node:fs';

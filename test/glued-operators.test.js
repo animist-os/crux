@@ -5,6 +5,12 @@ import { migrateGluedOps } from '../tools/migrate-glued-ops.js';
 
 const golden = globalThis.golden;
 
+// l, .l and f were removed in 12.0. The migration tools still read them.
+function withRemovedOps(fn) {
+  golden._cruxInternals.setLegacyStepsFoldLens(true);
+  try { return fn(); } finally { golden._cruxInternals.setLegacyStepsFoldLens(false); }
+}
+
 function parseError(src) {
   try { golden.parse(src); } catch (e) { return e.message; }
   return null;
@@ -24,10 +30,13 @@ test('the error names the operator and the fix', () => {
 });
 
 test('with a space, or before a bracket, the operators parse as before', () => {
-  for (const src of ['x = [0]\nx l 3', 'x = [0]\nx p [0]', 'x = [0]\nx .j[1]', 'x = [0]\nx f 1', 'x = [0]\nx t',
-    'x = [0]\nx t, x', 'x = [0]\nx .j [1]', 'x = [0]\nx .l[2]', 'x = [0]\nx .t [1]']) {
+  for (const src of ['x = [0]\nx p [0]', 'x = [0]\nx .j[1]', 'x = [0]\nx t',
+    'x = [0]\nx t, x', 'x = [0]\nx .j [1]', 'x = [0]\nx .t [1]']) {
     assert.equal(parseError(src), null, src);
   }
+  withRemovedOps(() => {
+    for (const src of ['x = [0]\nx l 3', 'x = [0]\nx f 1', 'x = [0]\nx .l[2]']) assert.equal(parseError(src), null, src);
+  });
 });
 
 test('names that start with an operator letter are names', () => {
@@ -43,13 +52,13 @@ test('migrateGluedOps puts the space where the old grammar read the operator', (
     ['x = [0, 1]\nx .j3', 'x = [0, 1]\nx .j 3'],
     ['x = [0, 1]\nx .t2 .l3', 'x = [0, 1]\nx .t 2 .l 3'],
   ];
-  for (const [before, after] of cases) {
+  for (const [before, after] of cases) withRemovedOps(() => {
     const r = migrateGluedOps(before);
     assert.equal(r.text, after, before);
     assert.equal(r.failed, false);
     assert.equal(golden.parse(after) !== null, true);
     assert.deepEqual(migrateGluedOps(after).edits, [], 'a second run changes nothing');
-  }
+  });
 });
 
 test('migrateGluedOps leaves comments, .length and correct programs alone', () => {

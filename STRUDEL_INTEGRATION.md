@@ -49,8 +49,8 @@ If you prefer to copy-paste code directly into Strudel:
 // Simple pattern
 crux("[0, 2, 4]").s("piano")
 
-// With steps operator (generates [0, 3, 1, 4, 2, 5, 3, 6, 4, 7])
-crux("[0, 3] -> [4]").s("sawtooth")
+// Steps: a fan over a range (generates [0, 3, 1, 4, 2, 5, 3, 6, 4, 7])
+crux("[0, 3] * [0 -> 4]").s("sawtooth")
 
 // With custom root note (default is MIDI 60 = C4)
 crux("[0, 2, 4]", { rootNote: 48 }).s("piano")  // C3 as root

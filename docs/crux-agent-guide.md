@@ -52,11 +52,12 @@ the host sets.
   expression statements are discarded.
 - **Names**: a single letter, or a letter or `_` followed by letters, digits or
   `_`. A bare `_` is reserved. An unknown name is an error. The letters
-  `f j k l m p s t z` are also operators (`m` only to give its removal error)
-  and `r` is the rest, so prefer upper-case or longer names. Assigning to one
-  of these letters gives a warning. So does an assignment to `count`,
-  `duration` or `length`, the property names. An operator letter must not
-  touch what follows it: `B l 3`, not `B l3`.
+  `k p t z` are also operators, `f j l m s` were operators (they still parse,
+  to give an error that names the form to write), and `r` is the rest, so
+  prefer upper-case or longer names. Assigning to one of these letters gives
+  a warning. So does an assignment to `count`, `duration` or `length`, the
+  property names. An operator letter must not touch what follows it:
+  `B p 3`, not `B p3`.
 - **Parenthesise operator expressions inside a concatenation**:
   `A, (B * [2]), C`.
 
@@ -132,8 +133,9 @@ span of time that all voices share. Full rules: "The frame" in `GRAMMAR.md`.
   A placed pip holds its time as a positive timeScale.
 - A frame op is a statement with `%` as its leftmost operand: `% * [3, 0]`.
   It runs on each placed voice after placement, in the order written. Only
-  `*`, `^`, `s`, `f`, `>`, `k`, `,` and the postfix `:`, `: |`, `: %`, `/` and `t`
-  can work on `%`, so that the voices keep one length. The right side makes
+  `*`, `^`, `>`, `k`, `,` and the postfix `:`, `: |`, `: %`, `/` and `t`
+  can work on `%`, so that the voices keep one length. Steps and fold are
+  `*` forms, so `% * [0 -> 2]` and `% * [0, 0 | -1]` work. The right side makes
   its random choices once for all voices.
 - `_` and `%` do not share a statement. Every `_` op is written above the
   frame ops. `%` is not an operand in an assignment.
@@ -176,11 +178,11 @@ then `,`, then assignment. When in doubt, add parentheses.
 | `~` rotate | `[0, 1, 2, 3] ~ [1]` | `[1, 2, 3, 0]` |
 | `\ N` drop from the end | `[0, 1, 2, 3] \ 1` | `[0, 1, 2]` |
 | `\ -N` drop from the start | `[0, 1, 2, 3] \ -1` | `[1, 2, 3]` |
-| `l` lens (sliding window) | `[0 -> 5] l [3]` | `[0, 1, 2, 1, 2, 3, 2, 3, 4, 3, 4, 5]` |
-| `f` fold (palindrome) | `[0, 1, 2] f [0]` | `[0, 1, 2, 2, 1, 0]` |
 | `p` pick by index | `[5, 6, 7, 8] p [3, 0, -2]` | `[8, 5, 7]` |
-| `s` steps (k is a distance) | `[0, 3] s [2]` | `[0, 3, 1, 4, 2, 5]` |
-| `s` is `*` with a run | `[0, 1] s [2 \| -1]` | `[1, 0, 2, 1, 3, 2]` |
+| steps: `*` with a range (k is a distance) | `[0, 3] * [0 -> 2]` | `[0, 3, 1, 4, 2, 5]` |
+| steps per pip: a nested range | `[0, 3] . [[0 -> 2]]` | `[0, 1, 2, 3, 4, 5]` |
+| fold (palindrome) | `[0, 1, 2] * [0, 0 \| -1]` | `[0, 1, 2, 2, 1, 0]` |
+| windows of 3 (N a name) | `N p ([0 -> 2] * [0 -> N.count - 3])` | with `N = [0 -> 5]`: `[0, 1, 2, 1, 2, 3, 2, 3, 4, 3, 4, 5]` |
 | `.j` jam (apply a rhythm) | `[0, 1, 2, 3] .j [\|, \| /2]` | `[0, 1 \| 1/2, 2, 3 \| 1/2]` |
 | `.j` the rhythm of another mot | `[0, 2, 4] .j [7 \| 2, 5 \| /2]` | `[0 \| 2, 2 \| 1/2, 4 \| 2]` |
 | `* [\| k]` scale durations | `[0 \| 2, 1] * [\| 3]` | `[0 \| 6, 1 \| 3]` |
@@ -191,7 +193,7 @@ then `,`, then assignment. When in doubt, add parentheses.
 | `t` tie equal neighbours | `[0, 0, 1]t` | `[0 \| 2, 1]` |
 | `/` subdivide | `[[0, 1, 2]]/` | three pips of 1/3 |
 
-Also available, see `GRAMMAR.md`: `.^`, `.,`, `.l`, `.t`, `.s`,
+Also available, see `GRAMMAR.md`: `.^`, `.,`, `.t`,
 `.~`, `z` (zip, `A z B z C`; it binds looser than the other binary operators,
 so `A * 2 z B * 3` needs no parentheses. Postfix `(A, B)z` was removed in 10.0).
 
@@ -243,6 +245,12 @@ Facts worth remembering:
   are parse errors. Before 12.0, `.j` also set steps. `||` is deprecated: it
   runs, with a warning. Do not write it. `tools/migrate-jam.js` rewrites old
   programs and keeps a rewrite only when the pips stay the same.
+- Since 12.0.0, steps (`s`, `.s`), fold (`f`) and lens (`l`, `.l`) are parse
+  errors that give the form to write: `X * [0 -> k]`, `X . [[0 -> k]]`,
+  `X * [0, k | -1]`, and `N p ([0 -> k - 1] * [0 -> N.count - k])` for the
+  windows of a name N. `f` and `l` dropped diads; the core forms keep them.
+  `tools/migrate-steps-fold-lens.js` rewrites old programs and reports any
+  change in the notes.
 
 ### 1.6 Directives
 

@@ -41,7 +41,7 @@ test('frame op: the whole frame backward, and one key path over all voices', () 
 
 test('frame op: each allowed operator keeps the voices the same length', () => {
   const voices = '%.duration = 6\n[0, 1 | 2]\n!2\n[5, 6, 7 | /2]\n';
-  for (const op of ['% * [3, 0]', '% ^ [1, -1]', '% s 2', '% f [0, 1]', '% > [1]', '% > [-1]', '% k [I | 3, V | 3]',
+  for (const op of ['% * [3, 0]', '% ^ [1, -1]', '% * [0 -> 2]', '% * [0, 0 | -1, 1 | -1]', '% > [1]', '% > [-1]', '% k [I | 3, V | 3]',
     '% , [0 | 2]', '% : 3', '% : {2, 3}', 'n = 2\n% : n', '% : | 9', '% : %', '% : | %.duration', '% /', '% t',
     '(% * [3, 0]) : 2', '%']) {
     const r = run(voices + op);
@@ -110,10 +110,10 @@ test('frame op: % is the leftmost operand, and on no right side', () => {
 test('frame op: refused operators, each with its reason', () => {
   const cases = {
     '.': 'it would give voices of different lengths', '.*': 'it would give voices of different lengths',
-    '.^': 'it would give voices of different lengths', '.s': 'it would give voices of different lengths',
-    '.j': 'it would give voices of different lengths', '.l': 'it would give voices of different lengths',
+    '.^': 'it would give voices of different lengths',
+    '.j': 'it would give voices of different lengths',
     '.t': 'it would give voices of different lengths', '.,': 'it would give voices of different lengths',
-    l: 'it would give voices of different lengths', p: 'it would give voices of different lengths',
+    p: 'it would give voices of different lengths',
     '@': 'it would give voices of different lengths',
     '~': 'it moves notes by the pad rests of each voice', '.~': 'it moves notes by the pad rests of each voice',
     z: 'it moves notes by the pad rests of each voice',
@@ -125,6 +125,10 @@ test('frame op: refused operators, each with its reason', () => {
   }
   assert.throws(() => golden.parse('[0]\n% \\ 1'), err(`"\\" cannot work on the frame: it would give voices of different lengths.${USE}`));
   assert.throws(() => golden.parse('[0]\n% * [1] ~ [1]'), /"~" cannot work on the frame/);
+  // The operators removed in 12.0 give their own error on % too.
+  for (const op of ['s', '.s', 'f', 'l', '.l']) {
+    assert.throws(() => golden.parse(`[0]\n% ${op} [1]`), /was removed in Crux 12\.0/, op);
+  }
 });
 
 test('frame op: _ and % do not mix, and _ ops come first', () => {

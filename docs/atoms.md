@@ -1,5 +1,11 @@
 # Atoms and the operators that make them into surface
 
+Note (12.0.0): this report was made before Crux 12.0, which removed steps
+(`s`, `.s`), fold (`f`) and lens (`l`, `.l`). Its expressions use them, and its
+bit counts are those of Crux 11. `tools/migrate-steps-fold-lens.js` gives the
+core form of each expression. To make the report again for 12.0, run
+`node tools/atom-report.js ../media/music_xml/bach --out docs/atoms`.
+
 409 chorales, all four voices, diatonic lens. 409 of 409 programs verified note for note against the score.
 
 The generator dictionary holds 273,092 distinct surfaces, each with its cheapest Crux expression: a 1–3 pip atom under one or two operators.

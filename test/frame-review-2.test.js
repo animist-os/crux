@@ -93,7 +93,7 @@ test('step 8.6: the subdivide check inside a mot sees ranges and curlies', () =>
 });
 
 test('step 8.7: steps keep a rest that placement added without an origin', () => {
-  for (const op of ['% s 1', '% ^ [2]', '% , [0]']) {
+  for (const op of ['% * [0 -> 1]', '% ^ [2]', '% , [0]']) {
     const t = golden.crux_trace(`%.duration = 2\n[0]\n${op}`);
     for (const p of t.sections[0].values) if (p.tag === 'r') assert.equal(p.origin, undefined, op);
   }

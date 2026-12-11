@@ -276,8 +276,14 @@ test('step 9.3: the subdivide check sees nested mots, and a range of reads resol
 test('step 9.4: no operator on the frame path sees a negative timeScale', () => {
   assert.deepEqual(strs('[0]\n!\n[1]\n(% , [0 | -1]) t'), ['[0 | 2]', '[1, 0]']);
   assert.deepEqual(strs('[0]\n!\n[1]\n(% , [0 | -1]) /'), ['[0 | /2, 0 | /2]', '[1 | /2, 0 | /2]']);
-  assert.deepEqual(strs('[0]\n!\n[1]\n% f [0 | -1] t'), ['[0, 0]', '[1, 1]']);
-  assert.deepEqual(strs('[0]\n!\n[1]\n(% f [0 | -1]) /'), ['[0 | /2, 0 | /2]', '[1 | /2, 1 | /2]']);
+  // f was removed in 12.0; the migration tool still runs it (legacy).
+  golden._cruxInternals.setLegacyStepsFoldLens(true);
+  try {
+    assert.deepEqual(strs('[0]\n!\n[1]\n% f [0 | -1] t'), ['[0, 0]', '[1, 1]']);
+    assert.deepEqual(strs('[0]\n!\n[1]\n(% f [0 | -1]) /'), ['[0 | /2, 0 | /2]', '[1 | /2, 1 | /2]']);
+  } finally {
+    golden._cruxInternals.setLegacyStepsFoldLens(false);
+  }
   // The right side keeps its sign: % * [0 | -1] still plays the frame backward.
   assert.deepEqual(strs('%.duration = 2\n[0, 1]\n% * [0 | -1]'), ['[1, 0]']);
 });

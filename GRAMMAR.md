@@ -99,7 +99,7 @@ Returns `[[0, 2, 4, 1, 3, 5], [0, 2, 4, 2, 4, 6]]` (assignments persist across s
     - `[0->2->0] -> [0, 1, 2, 1, 0]`
     - `[0->0->0] -> [0]`
     - `[0->5/2->0] -> [0, 1, 2, 2.5, 2, 1, 0]` (a fractional point is played; the fill uses whole steps)
-    - `->` is a range only inside a mot. Between mots it is an error; the steps operator is `s`: `[0,1] s -2 -> [0, 1, -1, 0, -2, -1]`. Curly braces take two points only.
+    - `->` is a range only inside a mot. Between mots it is an error; steps is a fan over a range: `[0,1] * [0 -> -2] -> [0, 1, -1, 0, -2, -1]`. Curly braces take two points only.
   - **Curly**: `{a, b, c, ...}` picks one option at evaluation time. Example: `[{0, 1, 2}] -> [0]` or `[1]` or `[2]`.
   - **Random Range**: `{a -> b}` picks a random integer between a and b (inclusive). Example: `[{-2 -> 2}] -> [-2]` to `[2]`.
   - **Flavors**: a suffix after the closing brace says how often a curly chooses. The seed name must touch the sigil.
@@ -113,7 +113,7 @@ Returns `[[0, 2, 4, 1, 3, 5], [0, 2, 4, 2, 4, 6]]` (assignments persist across s
     - Every name in the arithmetic must hold a single number. With `T = [0, 1, 2]`, `[T * 2]` and `[T - 1]` are errors. For the fan add inside a mot, put a mot on the right: `[T * [2]] -> [2, 3, 4]`. (Before 6.0, `[T * 2]` switched to the fan add when `T` was longer than one pip.)
     - `[X] * [Y]` inside a mot is the fan add, as outside: `[0, [1] * [2], 4] -> [0, 3, 4]`. (Before 6.0 it kept only `[Y]` when both sides were one pip.)
     - A lone name is a mot reference: `[a]` splices `a`.
-    - Outside a mot nothing changes: `T * 2` is fan-add and `T s 2` is steps, even when the name holds one number (`P * 2 -> [5]`).
+    - Outside a mot nothing changes: `T * 2` is fan-add, even when the name holds one number (`P * 2 -> [5]`).
 
 Notes:
 - Floats are supported for steps and time scales. Fractions normalize to decimals in string output.
@@ -273,43 +273,14 @@ n = 3
 ```
    - Jam before 12.0: `.j` set steps from the right side too (a right timeScale of 1 kept the left duration, a `|` entry kept the left step), dropped diads and took the key from the right; `j` was its fan form. 11.1 called the 12.0 jam `.d` and `d`. `tools/migrate-jam.js` rewrites old programs and keeps a rewrite only when the pips stay the same.
    - `m` and `.m` (mirror) were removed in 7.0.0. They still parse, to give an error. Write `X ^ [-1] * [2k]` for `X m [k]`, and `X ^ [-1] . [2k]` for `X .m [k]`. `tools/migrate-mirror.js` rewrites old programs.
-   - `l` lens (fan) / `.l` (cog):
-     - Sliding window emission; fan uses window size over whole mot; cog uses per-position window size.
-     - A negative size takes the windows from the end of the mot. Each window keeps its own order.
-     - Example (see `examples/lens.crux`):
-```text
-[0 -> 5] l [3]     -> [0, 1, 2, 1, 2, 3, 2, 3, 4, 3, 4, 5]
-[0 -> 5] l [-3]    -> [3, 4, 5, 2, 3, 4, 1, 2, 3, 0, 1, 2]
-```
+   - Steps (`s`, `.s`), fold (`f`) and lens (`l`, `.l`) were removed in 12.0.0. Each was a short form of the core operators; see *Steps, fold and windows* below. They still parse, to give an error that gives the form to write. `tools/migrate-steps-fold-lens.js` rewrites old programs.
    - `t` tie (postfix, unary) / `.t` (cog):
      - Postfix `t` merges adjacent equal-step pips by adding timeScales.
      - Cog `.t` uses RHS mask to allow merges forward.
-   - `s` steps (fan). Before 6.0 this was `->`:
-     - For each right value `k`, output the left mot transposed by all integers from 0 to `k` (sign supported), concatenated.
-     - `k` is a distance, not a target: `[2] s [3] -> [2, 3, 4, 5]`.
-     - Example: `[0, 3] s [4] -> [0, 3, 1, 4, 2, 5, 3, 6, 4, 7]`
-     - `A s [k | t]` is `A * [0 | t, 1 | t, ..., k | t]` (since 8.0.0). So diads move with each copy
-       (`[0 & 4] s [1] -> [0 & 4, 1 & 5]`), durations multiply by `|t|`, and a negative `t` reverses
-       `A` in each copy (`[0, 1] s [2 | -1] -> [1, 0, 2, 1, 3, 2]`).
-     - A fractional `k` is cut toward zero. A rest on the right is `k = 0`.
-   - `.s` steps (cog). Before 6.0 this was `.->`:
-     - For each position `i`, expand `left[i]` into a run up to `right[i%|right|]`.
-     - Example: `[0, 3] .s [4] -> [0, 1, 2, 3, 4, 3, 4, 5, 6, 7]`
-     - Each run is `[left[i]] s [k]`: diads are kept, durations multiply by `|t|`. A negative `t`
-       does not reverse anything, since one pip reversed is the same pip.
    - `~` rotate (fan) / `.~` (cog):
      - Fan: For each value k in the right mot, rotate the left mot left by k (negative k rotates right), appending results in order.
      - Cog: Apply rotation per-position using RHS values cyclically.
      - Examples: `[0,1,2,3] ~ [-1] -> [3,0,1,2]`, `[0,1,2,3] ~ [1,2] -> [1,2,3,0, 2,3,0,1]`.
-   - `f` fold (fan):
-     - Concatenates the mot with its reverse, transposed by each RHS value. Steps add; timeScales multiply.
-     - Creates palindrome/arch structures. Multiple RHS values produce multiple folds.
-     - Examples:
-```text
-[0,1,2] f [0]          -> [0, 1, 2, 2, 1, 0]          // simple palindrome
-[4,5,6] f [2]          -> [4, 5, 6, 8, 7, 6]          // fold with transposition
-[0,1,2] f [0,1]        -> [0, 1, 2, 2, 1, 0, 3, 2, 1] // two folds (fan)
-```
    - `p` pick (since 8.1.0): `X p I` takes, for each pip of I in order, the pip of X at that index.
      - The index is the step of the I pip, cut toward zero. A negative index counts from the end: -1 is the last pip.
      - An index outside X is skipped. No error.
@@ -318,6 +289,17 @@ n = 3
      - A rest in I gives a rest of its duration, so the picks keep time.
      - The picked pip keeps its step, tag, diad and key.
      - There is no cog form.
+   - **Steps, fold and windows** (the operators `s`, `.s`, `f`, `l` and `.l` before 12.0.0):
+     - Steps: `X * [0 -> k]` plays X transposed by 0, 1, ... k. k is a distance: `[2] * [0 -> 3] -> [2, 3, 4, 5]`. Several runs: `X * [0 -> a, 0 -> b]`.
+     - Steps per pip: `X . [[0 -> k]]` makes each pip a run: `[0, 3] . [[0 -> 4]] -> [0, 1, 2, 3, 4, 3, 4, 5, 6, 7]`.
+     - Fold: `X * [0, k | -1]` plays X, then X backwards k steps up: `[0, 1, 2] * [0, 0 | -1] -> [0, 1, 2, 2, 1, 0]`. Several folds: `X * [0, a | -1, b | -1]`. The cost model prices the fold form as the old `f [k]`.
+     - Windows: with a name N, `N p ([0 -> k - 1] * [0 -> N.count - k])` plays each window of k pips in turn; `[N.count - k -> 0]` as the starts gives the windows in reverse order. `(N, N) p ([0 -> k - 1] * [0 -> N.count - 1])` gives one window from each pip, wrapping past the end. See `examples/lens.crux`:
+```text
+run = [0 -> 5]
+run p ([0 -> 2] * [0 -> run.count - 3])    -> [0, 1, 2, 1, 2, 3, 2, 3, 4, 3, 4, 5]
+run p ([0 -> 2] * [run.count - 3 -> 0])    -> [3, 4, 5, 2, 3, 4, 1, 2, 3, 0, 1, 2]
+```
+     - Differences from the old operators: `f` and `l` dropped the diad of each pip they copied, and the core forms keep it. `X f [k | -1]` left negative timeScales on its copy. A lens with a window wider than its mot returned the mot unchanged; the `p` form gives an empty mot.
      - Examples:
 ```text
 toon = [2 -> -3 -> -1]       // [2, 1, 0, -1, -2, -3, -2, -1]
@@ -356,7 +338,7 @@ toon p [0, 9, 1]             -> [2, 1]                     // index 9 is skipped
      - **Operators**: every binary operator, the dotted ones, `z`, `k` and `@` itself. Postfix operators (`t`, `:`, `/`, `\`) may not follow the target directly; they can apply to an argument (`@5 * [4, 3]/`).
      - **Ranges**: both ends are in the range. A range is one mot, and the operator applies to it once: `@1..3 ~ 1` rotates three pips.
      - **Negative indices**: `@-1` is the last pip, `@2..-1` is pip 2 to the end. Negative ends count from the back of the original mot.
-     - **Original positions**: all indices refer to the original mot. An entry that changes the length (a fan with two values, `f`, `* []`) does not move the others.
+     - **Original positions**: all indices refer to the original mot. An entry that changes the length (a fan with two values, `* []`) does not move the others.
      - **Edges**: a range is cut at the ends of the mot. An entry wholly outside the mot is skipped. An entry whose result is empty removes its target.
      - **Errors**: `first` after `last` (after negative ends are resolved), and two entries that share a pip.
      - **Replacement** (since 11.1.0): an entry with no operator replaces its target, the one pip or the whole range, with the value: any value a mot can hold. `@6 7` is a pip of duration 1 (the whole pip is replaced; write `@6 7 | 2` for another duration). `@2 [5, 4]` puts two pips in the place of one, `@1..3 [7 | 3]` puts one pip in the place of three, `@4 []` removes the pip. `@0 r`, `@0 2 & 4`, `@0 {0, 2}` and `@0 A` (a name) work too. Before 11.1 an entry with no operator was a parse error (in 3.x it added the value). `[@3 .5]` is refused as ambiguous: write `@3 0.5`, `@3 * 0.5` or `@3 . 5`.
@@ -654,9 +636,9 @@ The offset is in the voice before the op. So in `% * [3, 0]` the second copy of 
 A frame op must keep all voices the same length. It must not depend on pip positions, because a placed voice has pad rests that other voices lack. That gives the forms of the first version:
 
 - `%` is the leftmost operand of the statement. Parentheses are fine: `(% * [3, 0]) : 2`.
-- Binary operators: `*`, `^`, `s`, `f`, `>`, `k` and `,`.
+- Binary operators: `*`, `^`, `>`, `k` and `,`. So steps (`% * [0 -> k]`) and fold (`% * [0, k | -1]`) work on `%`.
 - Postfix operators: `:`, `: |`, `: %`, `/` and `t`.
-- The cog operators (`.`, `.*`, `.^`, `.s`, `.j`, `.l`, `.t`, `.,`), `\`, `l`, `p` and `@` would give voices of different lengths. They are errors.
+- The cog operators (`.`, `.*`, `.^`, `.j`, `.t`, `.,`), `\`, `p` and `@` would give voices of different lengths. They are errors.
 - `~`, `.~` and `z` keep the length, but they move notes by the pad rests. They are errors.
 - The deprecated `||` is an error on `%`. `j`, `d` and `.d` are errors anywhere.
 - `%` on the right of an operator is an error. The short fill `X : %` is a read, not an operand.
@@ -722,7 +704,7 @@ The run gives a `frame-random` warning when three things hold. The frame is in u
 
 From highest to lowest binding:
 1. Postfix operators: drop (`\`), subdivide (`/`), tie (`t`), repeat (`:`), fill (`: |`, `: %`)
-2. Binary operators: `.*`, `.^`, `.s`, `.j`, `.l`, `.t`, `.,`, `.~`, `s`, `l`, `f`, `p`, `*`, `^`, `.`, `~`, `k`, `@`, `>`, and the deprecated `||` (all left-associative)
+2. Binary operators: `.*`, `.^`, `.j`, `.t`, `.,`, `.~`, `p`, `*`, `^`, `.`, `~`, `k`, `@`, `>`, and the deprecated `||` (all left-associative)
 3. Binary zip: `z` (a chain `A z B z C` is one zip)
 4. Concatenation: `,` (left-associative)
 5. Assignment: `=`, `?=`, `:=`, and the frame declaration `%.duration =`
@@ -735,7 +717,7 @@ From highest to lowest binding:
 - `%` is not an identifier. It is the frame: an operand in a frame op, and `%.duration` in a read or the declaration.
 - `count`, `duration` and `length` after a dot are properties, not names. An assignment to one of them gives the `reserved-name` warning (since 12.0).
 - Referencing an unknown name is an error: "undeclared identifier: Name".
-- The letters `r` (rest) and `f j k l m p s t z` (operators) can be assigned to, but a later use can be read as the rest or the operator. An assignment to one of them gives a warning (`warnings` on the result of `crux_interp`, or `golden.CruxWarnings(source)`). The program still runs.
+- The letters `r` (rest), `k p t z` (operators) and `f j l m s` (removed operators, which give an error that names the form to write) can be assigned to, but a later use can be read as the rest or the operator. An assignment to one of them gives a warning (`warnings` on the result of `crux_interp`, or `golden.CruxWarnings(source)`). The program still runs.
 - An operator letter must not touch what follows it: `B l 3`, not `B l3` (since 9.0 for `j l f t m`). `tools/migrate-glued-ops.js` adds the space to old programs.
 
 ### Errors and constraints
@@ -1252,15 +1234,17 @@ CurlyPip
   // "pluck", "pip" and "p2" stay names.
   pickOp = "p" ~(alnum | "_")
 
-  // Steps: A s k plays A transposed by 0, 1, ... k. k is a distance, not a
-  // target. Before 6.0 this was ->, which inside a mot is a range to a
-  // target; -> between mots now gives an error that names s.
+  // Steps: A s k played A transposed by 0, 1, ... k (6.0 to 11). Removed in
+  // 12.0: s and .s parse only to give an error that gives the core form,
+  // A * [0 -> k] and A . [[0 -> k]]. Before 6.0 steps was ->, which
+  // between mots now gives an error too.
   stepsOp = "s" ~(alnum | "_")
   dotStepsOp = ".s" ~(alnum | "_")
 
-  // Jam, lens, fold, tie and the removed mirror. Lexical like the letters
-  // above (9.0): "jam", "lens" and "tie" stay names, and the letter must not
-  // touch what follows it, so lens 3 is written l 3, not l3.
+  // Jam, tie, and the removed lens, fold and mirror (lens and fold parse only
+  // to give an error since 12.0). Lexical like the letters above (9.0):
+  // "jam", "lens" and "tie" stay names, and the letter must not touch what
+  // follows it.
   jamOp = "j" ~(alnum | "_")
   lensOp = "l" ~(alnum | "_")
   foldOp = "f" ~(alnum | "_")

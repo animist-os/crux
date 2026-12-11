@@ -134,3 +134,14 @@ test('cost: the fold form costs what f [k] cost, and a property read is one oper
   assert.ok(programBits('A = [0]\nA * [0, 2 | -2]').bits > 16);
   assert.equal(programBits('A = [0]\nA * [A.count]').bits - programBits('A = [0]\nA * [A]').bits, 4);
 });
+
+// Last in this file: it loads the bundle, which puts its own functions on the
+// shared golden object (as scripts in disrupterbox do). The tool keeps the
+// interpreter of this checkout, so it still runs the old text and still sees
+// a change in the notes.
+test('a bundle loaded after the tool does not change what the tool compares', async () => {
+  const { createRequire } = await import('node:module');
+  createRequire(import.meta.url)('../dist/crux.cjs');
+  assert.equal(migrateAndCheck('A = [0 & 2, 3]\nA f [1]').changed, true);
+  assert.equal(migrateAndCheck('A = [0, 2, 3]\nA f [1]').changed, false);
+});

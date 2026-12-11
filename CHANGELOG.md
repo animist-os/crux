@@ -15,6 +15,9 @@ New: the frame, one span of time that all voices share, and fill to a time.
 `%.duration = N` declares the frame, `%` stands for each voice in it, and
 `X : | T` repeats a mot until it lasts T. `.count` and `.duration` read the
 pips and the time of a mot. Jam is `.j` only, and sets only timeScales.
+Steps (`s`, `.s`), fold (`f`) and lens (`l`, `.l`) are removed: each was a
+short form of the core operators, and each is now an error that gives the
+form to write (see Steps, fold and lens).
 Two changes of the frame work can break a program in principle: a
 statement on the line of a `!`, and `A.count` or `A.duration` with a name
 `count` or `duration`. No known program has either. The jam change breaks
@@ -207,6 +210,57 @@ Jam is the cog form `.j` only, and it sets timeScales: what `.d` did in
 - The old jam is kept only for the migration tool
   (`golden._cruxInternals.setLegacyJam`).
 
+### Steps, fold and lens
+
+Removed: steps (`s`, `.s`), fold (`f`) and lens (`l`, `.l`). Each says nothing
+that the core operators cannot say. See `docs/plans/remove-steps-fold-lens.md`.
+
+| Old | Write |
+|---|---|
+| `X s [k]` | `X * [0 -> k]` |
+| `X .s [k]` | `X . [[0 -> k]]` |
+| `X f [k]` | `X * [0, k \| -1]` |
+| `N l [k]` | `N p ([0 -> k - 1] * [0 -> N.count - k])` |
+| `N .l [k]` | `(N, N) p ([0 -> k - 1] * [0 -> N.count - 1])` |
+
+- Breaking: each of the five is a parse error, with the line and column, that
+  gives the form to write. On `%` too: `% f [1]` gives the fold error, not a
+  frame error. `->` between mots (steps before 6.0) gives an error that names
+  `* [0 -> k]` and `. [[0 -> k]]`.
+- The letters `s`, `f` and `l` stay reserved: an assignment to one of them
+  gives the `reserved-name` warning, which says the operator was removed.
+- The fold form is one fan, so X is evaluated once and it works on `%`. The
+  windows form needs `.count`, which reads only a name or `_`.
+- The core forms fix two faults: `f` and `l` dropped the diad of each pip they
+  copied, and `X f [k | -1]` left negative timeScales on its copy. A lens
+  with a window wider than its mot returned the mot unchanged; the `p` form
+  gives an empty mot.
+- Cost (`src/refactor/cost.js`): `* [0, k | -1]` costs what `f [k]` cost: its
+  `0`, comma, `|` and `-1` are free. A property read (`.count`, `.duration`)
+  is one operator symbol; before, the tokenizer read `A.count` as `.c` and a
+  name. On the 23 programs that the migration changes, the bits go from
+  16753.0 to 17292.6 (+3.2%): steps cost 5 bits more each, a lens about 60.
+- The generator dictionary (`src/refactor/generators.js`) proposes the core
+  forms. A run of four is now written out; a run of five or more is still a
+  generator. `src/experiments.js` writes the core forms.
+- `examples/chorales/*.atoms.crux` (7 files, 33 operators) and
+  `examples/lens.crux` use the core forms, with the same notes.
+  `docs/atoms.md` was made before the change.
+- The old operators are kept for the migration tool only
+  (`golden._cruxInternals.setLegacyStepsFoldLens`).
+- `tools/migrate-steps-fold-lens.js` rewrites old programs. It runs the old
+  and new text under four run seeds and reports any change in the notes. It
+  leaves an operator as written, and lists it, when there is no exact
+  rewrite. When the left side of a lens is not a name it binds it to a new
+  name (`W1 = B * A`) on the line before.
+- The library on unet.run: `scripts/migrate_crux_steps_fold_lens.cjs` in
+  disrupterbox, for `crux_programs` and the Crux code of `golden_mises`. Dry
+  run on 2026-12-10: 15 programs and 2 mises, 39 operators. Two cases were
+  decided by hand: the lens of "Super Minimal Walking" and of the mise
+  "opinion" did nothing (4 pips, a window of 6) and is dropped; "Multi Choice
+  Fill" keeps its notes for every fixed choice, but its random draws land
+  differently under a run seed, and its rewrite is kept.
+
 ### Migration
 
 - `tools/migrate-length.js` rewrites `.length` to `.count`. It reads the
@@ -219,6 +273,8 @@ Jam is the cog form `.j` only, and it sets timeScales: what `.d` did in
   Four programs in the library on unet.run read it and need the same
   rewrite.
 - Run `tools/migrate-jam.js` on programs from before 12.0 (see Jam).
+- Run `tools/migrate-steps-fold-lens.js` on programs that use `s`, `.s`, `f`,
+  `l` or `.l` (see Steps, fold and lens).
 - Put each `!` and `!N` on its own line. The parse error says which
   statement to move.
 - Rename a definition named `count`, `duration` or `length`. The

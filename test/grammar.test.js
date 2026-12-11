@@ -18,6 +18,13 @@ function legacyEval(input) {
   golden._cruxInternals.setLegacyJam(true);
   try { return evalToString(input); } finally { golden._cruxInternals.setLegacyJam(false); }
 }
+// Steps, fold and lens as Crux 11 ran them (s, .s, f, l, .l; removed in 12.0),
+// through the reading that tools/migrate-steps-fold-lens.js uses to compare an
+// old program with its rewrite.
+function sflEval(input) {
+  golden._cruxInternals.setLegacyStepsFoldLens(true);
+  try { return evalToString(input); } finally { golden._cruxInternals.setLegacyStepsFoldLens(false); }
+}
 function legacyAllSections(input) {
   golden._cruxInternals.setLegacyJam(true);
   try { return evalAllSections(input); } finally { golden._cruxInternals.setLegacyJam(false); }
@@ -227,48 +234,84 @@ test('dotExpand tiles right and multiplies steps', () => {
   assert.equal(evalToString('[1, 2] .^ [2]'), '[2, 4]');
 });
 
-test('steps spread operator builds columnar runs', () => {
-  assert.equal(evalToString('[0, 3] s [4]'), '[0, 3, 1, 4, 2, 5, 3, 6, 4, 7]');
-  assert.equal(evalToString('[0,3]s[4]'), '[0, 3, 1, 4, 2, 5, 3, 6, 4, 7]');
+test('legacy (migration tool): steps spread operator builds columnar runs', () => {
+  assert.equal(sflEval('[0, 3] s [4]'), '[0, 3, 1, 4, 2, 5, 3, 6, 4, 7]');
+  assert.equal(sflEval('[0,3]s[4]'), '[0, 3, 1, 4, 2, 5, 3, 6, 4, 7]');
   // k is a distance, not a target.
-  assert.equal(evalToString('[2] s [3]'), '[2, 3, 4, 5]');
+  assert.equal(sflEval('[2] s [3]'), '[2, 3, 4, 5]');
 });
 
-test('dotSteps tile operator builds per-pip runs', () => {
-  assert.equal(evalToString('[0, 3] .s [4]'), '[0, 1, 2, 3, 4, 3, 4, 5, 6, 7]');
+test('legacy (migration tool): dotSteps tile operator builds per-pip runs', () => {
+  assert.equal(sflEval('[0, 3] .s [4]'), '[0, 1, 2, 3, 4, 3, 4, 5, 6, 7]');
 });
 
-test('s is * with a run of steps on the right (8.0.0)', () => {
+test('legacy (migration tool): s is * with a run of steps on the right (8.0.0)', () => {
   // Diads move with the copy, as with *.
-  assert.equal(evalToString('[0 & 4] s [1]'), '[0 & 4, 1 & 5]');
-  assert.equal(evalToString('[0 & 4] s [1]'), evalToString('[0 & 4] * [0, 1]'));
+  assert.equal(sflEval('[0 & 4] s [1]'), '[0 & 4, 1 & 5]');
+  assert.equal(sflEval('[0 & 4] s [1]'), evalToString('[0 & 4] * [0, 1]'));
   // A negative timeScale reverses the left mot in each copy, as with *.
-  assert.equal(evalToString('[0, 1] s [2 | -1]'), '[1, 0, 2, 1, 3, 2]');
-  assert.equal(evalToString('[0, 1] s [2 | -1]'), evalToString('[0, 1] * [0 | -1, 1 | -1, 2 | -1]'));
-  assert.equal(evalToString('[0, 1 | 2] s [1 | -2]'), evalToString('[0, 1 | 2] * [0 | -2, 1 | -2]'));
+  assert.equal(sflEval('[0, 1] s [2 | -1]'), '[1, 0, 2, 1, 3, 2]');
+  assert.equal(sflEval('[0, 1] s [2 | -1]'), evalToString('[0, 1] * [0 | -1, 1 | -1, 2 | -1]'));
+  assert.equal(sflEval('[0, 1 | 2] s [1 | -2]'), evalToString('[0, 1 | 2] * [0 | -2, 1 | -2]'));
   // Other right values: durations multiply, a fraction is cut toward zero, a rest is k = 0.
-  assert.equal(evalToString('[0, 1] s [1 | 2]'), '[0 | 2, 1 | 2, 1 | 2, 2 | 2]');
-  assert.equal(evalToString('[0, 1] s [-3/2]'), '[0, 1, -1, 0]');
-  assert.equal(evalToString('[0, 1] s [r]'), '[0, 1]');
-  assert.equal(evalToString('[0 | 2, r] s [1]'), '[0 | 2, r, 1 | 2, r]');
+  assert.equal(sflEval('[0, 1] s [1 | 2]'), '[0 | 2, 1 | 2, 1 | 2, 2 | 2]');
+  assert.equal(sflEval('[0, 1] s [-3/2]'), '[0, 1, -1, 0]');
+  assert.equal(sflEval('[0, 1] s [r]'), '[0, 1]');
+  assert.equal(sflEval('[0 | 2, r] s [1]'), '[0 | 2, r, 1 | 2, r]');
 });
 
-test('.s keeps diads; a negative timeScale only sets the duration (8.0.0)', () => {
-  assert.equal(evalToString('[0 & 2, 5] .s [1]'), '[0 & 2, 1 & 3, 5, 6]');
-  assert.equal(evalToString('[0, 3] .s [1 | -2]'), evalToString('[0, 3] .s [1 | 2]'));
-  assert.equal(evalToString('[0, 3] .s [1 | -2]'), '[0 | 2, 1 | 2, 3 | 2, 4 | 2]');
+test('legacy (migration tool): .s keeps diads; a negative timeScale only sets the duration (8.0.0)', () => {
+  assert.equal(sflEval('[0 & 2, 5] .s [1]'), '[0 & 2, 1 & 3, 5, 6]');
+  assert.equal(sflEval('[0, 3] .s [1 | -2]'), sflEval('[0, 3] .s [1 | 2]'));
+  assert.equal(sflEval('[0, 3] .s [1 | -2]'), '[0 | 2, 1 | 2, 3 | 2, 4 | 2]');
 });
 
-test('-> and .-> between mots are errors that name s and .s', () => {
-  assert.throws(() => evalToString('[0, 3] -> [4]'), /Line 1, col 8: "->" between mots is no longer the steps operator\. Write "s"/);
-  assert.throws(() => evalToString('[0, 3] .-> [4]'), /"\.->" between mots is no longer the steps operator\. Write "\.s"/);
+test('-> and .-> between mots are errors that give the core form', () => {
+  assert.throws(() => evalToString('[0, 3] -> [4]'), /Line 1, col 8: "->" between mots is no longer the steps operator\. Fan over a range instead: \[0, 3\] \* \[0 -> 2\]/);
+  assert.throws(() => evalToString('[0, 3] .-> [4]'), /"\.->" between mots is no longer the steps operator\. Fan over a range instead: \[0, 3\] \. \[\[0 -> 2\]\]/);
   assert.throws(() => evalToString('A = [0]\nA -> 2'), /Line 2, col 3: "->"/);
 });
 
 test('a name may start with s', () => {
-  assert.equal(evalToString('sx = [1]\nsx s 2'), '[1, 2, 3]');
+  assert.equal(evalToString('sx = [1]\nsx * [0 -> 2]'), '[1, 2, 3]');
   assert.equal(evalToString('s = [1, 2]\ns . [10]'), '[11, 12]');
-  assert.equal(evalToString('s = [1]\ns s s'), '[1, 2]');
+  assert.throws(() => evalToString('s = [1]\ns s s'), /"s" \(steps\) was removed/);
+});
+
+test('s, .s, f, l and .l were removed in 12.0: each is an error that gives the form to write', () => {
+  const cases = [
+    ['[0, 3] s [2]', /Line 1, col 8: "s" \(steps\) was removed in Crux 12\.0\. Write "X \* \[0 -> k\]"/],
+    ['[0, 3] .s [2]', /"\.s" \(cog steps\) was removed in Crux 12\.0\. Write "X \. \[\[0 -> k\]\]"/],
+    ['[0, 1] f 2', /"f" \(fold\) was removed in Crux 12\.0\. Write "X \* \[0, k \| -1\]"/],
+    ['A = [0, 1, 2]\nA l [2]', /Line 2, col 3: "l" \(lens\) was removed in Crux 12\.0\. .*N p \(\[0 -> k - 1\] \* \[0 -> N\.count - k\]\)/],
+    ['A = [0, 1, 2]\nA .l [2]', /"\.l" \(cog lens\) was removed in Crux 12\.0\. .*\(N, N\) p/],
+    ['[0, 1, 2] @ [@0 f [0]]', /"f" \(fold\) was removed/],
+    ['[0, 1]\n!\n[2]\n% f [1]', /Line 4, col 3: "f" \(fold\) was removed/],
+    ['[0, 1]\n!\n[2]\n% l [1]', /"l" \(lens\) was removed/],
+  ];
+  for (const [src, message] of cases) {
+    assert.throws(() => evalToString(src), message, src);
+    assert.throws(() => evalToString(src), /tools\/migrate-steps-fold-lens\.js rewrites old programs/);
+  }
+  // The core forms give what the operators gave.
+  for (const [old, now] of [
+    ['[0, 3] s [4]', '[0, 3] * [0 -> 4]'],
+    ['[0, 3] .s [1, 2]', '[0, 3] . [[0 -> 1], [0 -> 2]]'],
+    ['[0, 1, 2] f [1]', '[0, 1, 2] * [0, 1 | -1]'],
+    ['[0 | 2, 1 | 3] f [0, 2 | 2]', '[0 | 2, 1 | 3] * [0, 0 | -1, 2 | -2]'],
+    ['A = [0, 1, 2, 3]\nA l [2]', 'A = [0, 1, 2, 3]\nA p ([0 -> 1] * [0 -> A.count - 2])'],
+    ['A = [0, 1, 2, 3]\nA l [-2]', 'A = [0, 1, 2, 3]\nA p ([0 -> 1] * [A.count - 2 -> 0])'],
+    ['A = [0, 1, 2]\nA .l [2]', 'A = [0, 1, 2]\n(A, A) p ([0 -> 1] * [0 -> A.count - 1])'],
+  ]) assert.equal(evalToString(now), sflEval(old), now);
+});
+
+test('an assignment to s, f or l gives a warning that it was an operator', () => {
+  for (const name of ['s', 'f', 'l']) {
+    const w = golden.CruxWarnings(`${name} = [1]\n${name}`);
+    assert.equal(w.length, 1);
+    assert.equal(w[0].kind, 'reserved-name');
+    assert.match(w[0].message, /removed .* operator .*gives an error since 12\.0/);
+  }
 });
 
 // neighbor and anticip operators removed
@@ -281,18 +324,18 @@ test('mirror tile per-position', () => {
   assert.equal(evalToString('[0, 2, 4] ^ [-1] . [2]'), '[2, 0, -2]');
 });
 
-test('lens spread sliding window size', () => {
+test('legacy (migration tool): lens spread sliding window size', () => {
   // window size 2: [0,1] [1,2] [2,3]
-  assert.equal(evalToString('[0, 1, 2, 3] l [2]'), '[0, 1, 1, 2, 2, 3]');
+  assert.equal(sflEval('[0, 1, 2, 3] l [2]'), '[0, 1, 1, 2, 2, 3]');
 });
 
-test('lens spread negative size reverses window order', () => {
-  assert.equal(evalToString('[0, 1, 2, 3] l [-2]'), '[2, 3, 1, 2, 0, 1]');
+test('legacy (migration tool): lens spread negative size reverses window order', () => {
+  assert.equal(sflEval('[0, 1, 2, 3] l [-2]'), '[2, 3, 1, 2, 0, 1]');
 });
 
-test('lens tile rolling window per-position', () => {
+test('legacy (migration tool): lens tile rolling window per-position', () => {
   // window size 2 starting at each position (wrap)
-  assert.equal(evalToString('[0, 1, 2] .l [2]'), '[0, 1, 1, 2, 2, 0]');
+  assert.equal(sflEval('[0, 1, 2] .l [2]'), '[0, 1, 1, 2, 2, 0]');
 });
 
 test('tie postfix merges equal steps by adding timeScale', () => {
@@ -1524,32 +1567,32 @@ test('@ 4.0: first after last and overlapping entries are errors', () => {
 
 // === Fold operator ===
 
-test('fold with zero transpose creates simple palindrome', () => {
-  assert.equal(evalToString('[0, 1, 2] f [0]'), '[0, 1, 2, 2, 1, 0]');
+test('legacy (migration tool): fold with zero transpose creates simple palindrome', () => {
+  assert.equal(sflEval('[0, 1, 2] f [0]'), '[0, 1, 2, 2, 1, 0]');
 });
 
-test('fold with transpose adds to reversed portion', () => {
-  assert.equal(evalToString('[4, 5, 6] f [2]'), '[4, 5, 6, 8, 7, 6]');
+test('legacy (migration tool): fold with transpose adds to reversed portion', () => {
+  assert.equal(sflEval('[4, 5, 6] f [2]'), '[4, 5, 6, 8, 7, 6]');
 });
 
-test('fold with negative transpose subtracts from reversed portion', () => {
-  assert.equal(evalToString('[4, 5, 6] f [-2]'), '[4, 5, 6, 4, 3, 2]');
+test('legacy (migration tool): fold with negative transpose subtracts from reversed portion', () => {
+  assert.equal(sflEval('[4, 5, 6] f [-2]'), '[4, 5, 6, 4, 3, 2]');
 });
 
-test('fold fan: multiple RHS values produce multiple folds', () => {
-  assert.equal(evalToString('[0, 1, 2] f [0, 1]'), '[0, 1, 2, 2, 1, 0, 3, 2, 1]');
+test('legacy (migration tool): fold fan: multiple RHS values produce multiple folds', () => {
+  assert.equal(sflEval('[0, 1, 2] f [0, 1]'), '[0, 1, 2, 2, 1, 0, 3, 2, 1]');
 });
 
-test('fold preserves timescales', () => {
-  assert.equal(evalToString('[0 | 2, 1 | 3] f [0]'), '[0 | 2, 1 | 3, 1 | 3, 0 | 2]');
+test('legacy (migration tool): fold preserves timescales', () => {
+  assert.equal(sflEval('[0 | 2, 1 | 3] f [0]'), '[0 | 2, 1 | 3, 1 | 3, 0 | 2]');
 });
 
-test('fold with timescale on RHS multiplies timescales', () => {
-  assert.equal(evalToString('[0, 1, 2] f [0 | 2]'), '[0, 1, 2, 2 | 2, 1 | 2, 0 | 2]');
+test('legacy (migration tool): fold with timescale on RHS multiplies timescales', () => {
+  assert.equal(sflEval('[0, 1, 2] f [0 | 2]'), '[0, 1, 2, 2 | 2, 1 | 2, 0 | 2]');
 });
 
-test('fold with range expansion', () => {
-  assert.equal(evalToString('[0 -> 2] f [0]'), '[0, 1, 2, 2, 1, 0]');
+test('legacy (migration tool): fold with range expansion', () => {
+  assert.equal(sflEval('[0 -> 2] f [0]'), '[0, 1, 2, 2, 1, 0]');
 });
 
 // === Displace operator (>) ===
@@ -2027,8 +2070,9 @@ test('inside a mot, arithmetic on a name that holds a longer mot is an error', (
 test('outside a mot, * and s stay mot operators', () => {
   assert.equal(evalToString('T = [0, 1, 2]\nT * 2'), '[2, 3, 4]');
   assert.equal(evalToString('P = 3\nP * 2'), '[5]');
-  assert.equal(evalToString('T = [0, 1, 2]\nT s 2'), '[0, 1, 2, 1, 2, 3, 2, 3, 4]');
-  assert.equal(evalToString('P = 3\nP s 5'), '[3, 4, 5, 6, 7, 8]');
+  assert.equal(sflEval('T = [0, 1, 2]\nT s 2'), '[0, 1, 2, 1, 2, 3, 2, 3, 4]');
+  assert.equal(sflEval('P = 3\nP s 5'), '[3, 4, 5, 6, 7, 8]');
+  assert.equal(evalToString('P = 3\nP * [0 -> 5]'), '[3, 4, 5, 6, 7, 8]');
   assert.throws(() => evalToString('P = 3\nP -> 5'), /no longer the steps operator/);
   // Two bare numbers are one range pip, as in a mot.
   assert.equal(evalToString('3 -> 5'), '[3, 4, 5]');
@@ -2131,11 +2175,12 @@ test('chained range: multi-pip name is an error, curly chain does not parse', ()
   assert.throws(() => evalToString('[{0 -> 2 -> 0}]'));
 });
 
-test('chained range does not reach outside a mot; steps is s', () => {
-  assert.equal(evalToString('[0, 1] s -2'), '[0, 1, -1, 0, -2, -1]');
+test('chained range does not reach outside a mot; steps is a fan over a range', () => {
+  assert.equal(sflEval('[0, 1] s -2'), '[0, 1, -1, 0, -2, -1]');
+  assert.equal(evalToString('[0, 1] * [0 -> -2]'), '[0, 1, -1, 0, -2, -1]');
   // 2 -> -2 after s is a range pip: the right operand is [2, 1, 0, -1, -2].
-  assert.equal(evalToString('[0] s 2 -> -2'), '[0, 1, 2, 0, 1, 0, 0, -1, 0, -1, -2]');
-  assert.equal(evalToString('[0] s 2 s -2'), '[0, 1, 2, -1, 0, 1, -2, -1, 0]');
+  assert.equal(sflEval('[0] s 2 -> -2'), '[0, 1, 2, 0, 1, 0, 0, -1, 0, -1, -2]');
+  assert.equal(sflEval('[0] s 2 s -2'), '[0, 1, 2, -1, 0, 1, -2, -1, 0]');
   assert.throws(() => evalToString('[0] -> 2 -> -2'), /no longer the steps operator/);
 });
 

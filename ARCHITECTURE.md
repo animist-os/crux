@@ -71,6 +71,11 @@ Cog operators (per-position pairing, RHS cycles):
 - `DotTie` (`.t`), `DotZip` (`.,`)
 - `DotRotate` (`.~`)
 
+Since 12.0, `Steps`, `DotSteps`, `Lens`, `DotLens` and `FoldOp` run only for
+`tools/migrate-steps-fold-lens.js` (`golden._cruxInternals.setLegacyStepsFoldLens`).
+In a program their letters (`s`, `.s`, `l`, `.l`, `f`) are parse errors that
+give the core form to write.
+
 Other binary operators (own semantics, not fan/cog):
 
 - `DisplaceOp` (`>`) — shift in time (delay with positive RHS, anticipation with negative)

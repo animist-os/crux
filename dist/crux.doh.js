@@ -16,8 +16,8 @@
 // the result back here. See docs/crux-rebuild.md in the disrupterbox repo.
 //
 // Source:    crux/src/{grammar,index,decompose}.js, crux/src/fold/{trace,thematic,model}.js
-// Version:   12.0.0 (source 9c1705b1d2b6)
-// Generated: 2026-12-10T21:41:32.688Z
+// Version:   12.0.0 (source 03874b344d3e)
+// Generated: 2026-12-11T03:35:51.089Z
 // =============================================================================
 Doh.Module('crux', [
   'ohm',
@@ -433,15 +433,17 @@ const g = ohm.grammar(String.raw`
     // "pluck", "pip" and "p2" stay names.
     pickOp = "p" ~(alnum | "_")
 
-    // Steps: A s k plays A transposed by 0, 1, ... k. k is a distance, not a
-    // target. Before 6.0 this was ->, which inside a mot is a range to a
-    // target; -> between mots now gives an error that names s.
+    // Steps: A s k played A transposed by 0, 1, ... k (6.0 to 11). Removed in
+    // 12.0: s and .s parse only to give an error that gives the core form,
+    // A * [0 -> k] and A . [[0 -> k]]. Before 6.0 steps was ->, which
+    // between mots now gives an error too.
     stepsOp = "s" ~(alnum | "_")
     dotStepsOp = ".s" ~(alnum | "_")
 
-    // Jam, lens, fold, tie and the removed mirror. Lexical like the letters
-    // above (9.0): "jam", "lens" and "tie" stay names, and the letter must not
-    // touch what follows it, so lens 3 is written l 3, not l3.
+    // Jam, tie, and the removed lens, fold and mirror (lens and fold parse only
+    // to give an error since 12.0). Lexical like the letters above (9.0):
+    // "jam", "lens" and "tie" stay names, and the letter must not touch what
+    // follows it.
     jamOp = "j" ~(alnum | "_")
     lensOp = "l" ~(alnum | "_")
     foldOp = "f" ~(alnum | "_")
@@ -521,11 +523,11 @@ const RESERVED_OPERATOR_NAMES = {
   r: ['the rest', 'a rest'],
   k: ['the key context operator (X k K)', 'the operator'],
   p: ['the pick operator (X p I)', 'the operator'],
-  s: ['the steps operator (A s k)', 'the operator'],
+  s: ['the removed steps operator (A s k), which gives an error since 12.0', 'the operator'],
   z: ['the zip operator (A z B)', 'the operator'],
   j: ['the jam operator (A .j B)', 'the operator'],
-  l: ['the lens operator (A l B)', 'the operator'],
-  f: ['the fold operator (A f B)', 'the operator'],
+  l: ['the removed lens operator (A l B), which gives an error since 12.0', 'the operator'],
+  f: ['the removed fold operator (A f B), which gives an error since 12.0', 'the operator'],
   t: ['the tie operator (A t)', 'the operator'],
   m: ['the removed mirror operator (A m B), which still gives an error', 'the operator'],
   // Properties (12.0). A.count is always the property, never the dot operator
@@ -685,6 +687,23 @@ const JAM_ERRORS = {
 // Crux 11.1, to compare an old program with its rewrite.
 let _legacyJam = false;
 
+// 12.0 removed steps (s, .s), fold (f) and lens (l, .l): each is a short form
+// of the core operators. They still parse, to give an error that names the
+// form to write. Read only by tools/migrate-steps-fold-lens.js: parse and run
+// them as in 11.1, to compare an old program with its rewrite.
+let _legacyStepsFoldLens = false;
+const STEPS_FOLD_LENS_ERRORS = {
+  s: '"s" (steps) was removed in Crux 12.0. Write "X * [0 -> k]": [0, 3] * [0 -> 2] plays [0, 3] 0, 1 and 2 steps up.',
+  '.s': '".s" (cog steps) was removed in Crux 12.0. Write "X . [[0 -> k]]": [0, 3] . [[0 -> 2]] makes each pip a run of three.',
+  f: '"f" (fold) was removed in Crux 12.0. Write "X * [0, k | -1]": X, then X backwards k steps up.',
+  l: '"l" (lens) was removed in Crux 12.0. For the windows of k pips of a name N, write "N p ([0 -> k - 1] * [0 -> N.count - k])".',
+  '.l': '".l" (cog lens) was removed in Crux 12.0. For a window of k pips from each pip of a name N, write "(N, N) p ([0 -> k - 1] * [0 -> N.count - 1])".',
+};
+const STEPS_FOLD_LENS_RULES = { MulExpr_steps: 's', MulExpr_dotSteps: '.s', MulExpr_fold: 'f', MulExpr_lens: 'l', MulExpr_dotLens: '.l' };
+function stepsFoldLensError(node, op) {
+  return atEntryError(node, STEPS_FOLD_LENS_ERRORS[op] + ' tools/migrate-steps-fold-lens.js rewrites old programs.');
+}
+
 // 12.0: "!" or "!N" stands alone on its line. Only a comment can follow it.
 // The grammar still reads a statement next to "!", so that this check can
 // give a plain message. A line is a logical line: the parse text has each ";"
@@ -758,6 +777,8 @@ function checkFrameOpForm(expr) {
   for (;;) {
     const name = n.ctorName;
     if (name === 'PriExpr_frame') return;
+    // A removed operator (12.0) gives its own error, not a frame error.
+    if (!_legacyStepsFoldLens && STEPS_FOLD_LENS_RULES[name]) throw stepsFoldLensError(n.child(1), STEPS_FOLD_LENS_RULES[name]);
     if (name === 'PriExpr_parens') { n = n.child(1); continue; }
     if (n.numChildren === 1 && !n.child(0).isTerminal()) { n = n.child(0); continue; }
     const allowed = FRAME_OP_ALLOWED[name];
@@ -1086,20 +1107,25 @@ const s = g.createSemantics().addOperation('parse', {
     return new DotJam(x.parse(), y.parse());
   },
 
-  MulExpr_steps(x, _arrow, y) {
+  // s, .s, f, l and .l were removed in 12.0. They still parse, to give an
+  // error that names the form to write (or, for tools/migrate-steps-fold-lens.js,
+  // to run as before).
+  MulExpr_steps(x, op, y) {
+    if (!_legacyStepsFoldLens) throw stepsFoldLensError(op, 's');
     return new Steps(x.parse(), y.parse());
   },
 
-  MulExpr_dotSteps(x, _dotArrow, y) {
+  MulExpr_dotSteps(x, op, y) {
+    if (!_legacyStepsFoldLens) throw stepsFoldLensError(op, '.s');
     return new DotSteps(x.parse(), y.parse());
   },
 
   MulExpr_oldSteps(_x, arrow, _y) {
-    throw stepsArrowError(arrow, '->', 's');
+    throw stepsArrowError(arrow, '->', '[0, 3] * [0 -> 2]');
   },
 
   MulExpr_oldDotSteps(_x, arrow, _y) {
-    throw stepsArrowError(arrow, '.->', '.s');
+    throw stepsArrowError(arrow, '.->', '[0, 3] . [[0 -> 2]]');
   },
 
   
@@ -1113,11 +1139,13 @@ const s = g.createSemantics().addOperation('parse', {
     throw mirrorRemovedError(op, '.m');
   },
 
-  MulExpr_lens(x, _l, y) {
+  MulExpr_lens(x, op, y) {
+    if (!_legacyStepsFoldLens) throw stepsFoldLensError(op, 'l');
     return new Lens(x.parse(), y.parse());
   },
 
-  MulExpr_dotLens(x, _dotl, y) {
+  MulExpr_dotLens(x, op, y) {
+    if (!_legacyStepsFoldLens) throw stepsFoldLensError(op, '.l');
     return new DotLens(x.parse(), y.parse());
   },
   MulExpr_dotTie(x, _dott, y) {
@@ -1130,7 +1158,8 @@ const s = g.createSemantics().addOperation('parse', {
     return new DotZip(x.parse(), y.parse());
   },
 
-  MulExpr_fold(x, _f, y) {
+  MulExpr_fold(x, op, y) {
+    if (!_legacyStepsFoldLens) throw stepsFoldLensError(op, 'f');
     return new FoldOp(x.parse(), y.parse());
   },
 
@@ -4551,8 +4580,10 @@ const _atTargets = [];
 // Errors found while parsing an entry, with the line and column, as Ohm gives them.
 // Before 6.0, -> between mots was the steps operator. It is now s (and .s),
 // so that -> means one thing: a range to a target, inside a mot.
-function stepsArrowError(node, was, now) {
-  return atEntryError(node, `"${was}" between mots is no longer the steps operator. Write "${now}": [0, 3] ${now} [2]. Inside a mot, -> is a range: [0 -> 3]. tools/migrate-steps.js rewrites old programs.`);
+// "->" between mots was the steps operator before 6.0; steps itself was
+// removed in 12.0, so the message gives the core form.
+function stepsArrowError(node, was, example) {
+  return atEntryError(node, `"${was}" between mots is no longer the steps operator. Fan over a range instead: ${example}. Inside a mot, -> is a range: [0 -> 3].`);
 }
 
 function mirrorRemovedError(node, was) {
@@ -5698,6 +5729,7 @@ golden._cruxInternals = {
   atEntryDepth: () => _atTargets.length,
   // tools/migrate-jam.js: parse and run j, .j, d and .d as in Crux 11.1.
   setLegacyJam: on => { _legacyJam = !!on; },
+  setLegacyStepsFoldLens: on => { _legacyStepsFoldLens = !!on; },
 };
 
 // Find the pip at a specific character position in the source code.
@@ -5855,8 +5887,8 @@ golden.findAllPipsWithPositions = function(source) {
 
 // === Version (stamped by crux/build.js from crux/package.json) ===
 golden.cruxVersion = "12.0.0";
-golden.cruxBuiltAt = "2026-12-10T21:41:32.688Z";
-golden.cruxSourceHash = "9c1705b1d2b6";
+golden.cruxBuiltAt = "2026-12-11T03:35:51.089Z";
+golden.cruxSourceHash = "03874b344d3e";
 
 // === Decomposition Engine ===
 // Crux Decomposition Engine

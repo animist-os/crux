@@ -59,7 +59,12 @@ import fs from 'node:fs';
 import { g } from '../src/grammar.js';
 import '../src/index.js';
 
-const { preprocessSource, setLegacyStepsFoldLens } = golden._cruxInternals;
+// The interpreter of this checkout, kept at import: a bundle loaded later
+// (crux/dist/crux.cjs) puts its own functions on the same golden object, and
+// the legacy switch below is this checkout's.
+const G = globalThis.golden;
+const { preprocessSource, setLegacyStepsFoldLens } = G._cruxInternals;
+const interp = G.crux_interp;
 
 let legacyDepth = 0;
 function withLegacy(fn) {
@@ -273,17 +278,17 @@ export const SEEDS = ['sfl-1', 'sfl-2', 'sfl-3', 'sfl-4'];
 // The pips of every voice under a seed, as a string, or null if the program
 // does not run.
 export function outputOf(text, seed, legacy = false) {
-  const saved = golden.CRUX_SEED;
-  golden.CRUX_SEED = seed;
+  const saved = G.CRUX_SEED;
+  G.CRUX_SEED = seed;
   try {
-    const run = () => golden.crux_interp(text);
+    const run = () => interp(text);
     const r = legacy ? withLegacy(run) : run();
     return JSON.stringify([r.sections.map(s => s.values.map(p =>
       [p.step, p.timeScale, p.tag ?? null, p.diad ?? null])), r.duration]);
   } catch (e) {
     return null;
   } finally {
-    golden.CRUX_SEED = saved;
+    G.CRUX_SEED = saved;
   }
 }
 

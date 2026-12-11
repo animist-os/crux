@@ -408,15 +408,17 @@ export const g = ohm.grammar(String.raw`
     // "pluck", "pip" and "p2" stay names.
     pickOp = "p" ~(alnum | "_")
 
-    // Steps: A s k plays A transposed by 0, 1, ... k. k is a distance, not a
-    // target. Before 6.0 this was ->, which inside a mot is a range to a
-    // target; -> between mots now gives an error that names s.
+    // Steps: A s k played A transposed by 0, 1, ... k (6.0 to 11). Removed in
+    // 12.0: s and .s parse only to give an error that gives the core form,
+    // A * [0 -> k] and A . [[0 -> k]]. Before 6.0 steps was ->, which
+    // between mots now gives an error too.
     stepsOp = "s" ~(alnum | "_")
     dotStepsOp = ".s" ~(alnum | "_")
 
-    // Jam, lens, fold, tie and the removed mirror. Lexical like the letters
-    // above (9.0): "jam", "lens" and "tie" stay names, and the letter must not
-    // touch what follows it, so lens 3 is written l 3, not l3.
+    // Jam, tie, and the removed lens, fold and mirror (lens and fold parse only
+    // to give an error since 12.0). Lexical like the letters above (9.0):
+    // "jam", "lens" and "tie" stay names, and the letter must not touch what
+    // follows it.
     jamOp = "j" ~(alnum | "_")
     lensOp = "l" ~(alnum | "_")
     foldOp = "f" ~(alnum | "_")

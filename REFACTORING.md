@@ -264,9 +264,10 @@ way (`src/refactor/generators.js`).
 **The dictionary.** Bottom-up enumeration builds every expression of the form
 "atom, operator, operand", and one more operator on top. Atoms have 1 to 3 pips
 with steps −3 to 3. They come as even quarters, as uneven beats (`[a | 3, b]/`),
-or as chromatic pairs (`[0, -1/2]/`). The operators are `/`, `|| [s]`, `* B`,
-`-> [k]`, `.-> [k]`, `f [k]`, `l [n]`, `:k` and cog-add with nested
-subdivisions. Expressions that make the same surface keep only the cheapest
+or as chromatic pairs (`[0, -1/2]/`). The operators are `/`, `* [| s]`, `* B`,
+steps (`* [0 -> k]`, `. [[0 -> k]]`), fold (`* [0, k | -1]`), windows
+(`p [0, 1, 1, 2]`), `:k` and cog-add with nested subdivisions. (Before Crux
+12.0 these were `s`, `.s`, `f` and `l`; the counts below are from then.) Expressions that make the same surface keep only the cheapest
 text. The result is 273,092 distinct surfaces, built in about 6 seconds. A small
 evaluator proposes the surfaces. 20,000 random entries were checked against the
 interpreter with no mismatch, and every program is verified like any other.

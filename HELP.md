@@ -24,12 +24,12 @@
 - Rotate: `~` (fan), `.~` (cog) — rotate LHS by k positions for each k in RHS.
 - Jam: `.j` (cog only) — set each timeScale to the timeScale of the RHS pip at that position (RHS cycles). The steps of the RHS are not read, so `X .j B` gives X the rhythm of B. A rest on the right sets the timeScale only; the sign is ignored. One RHS pip sets every timeScale. (Since 12.0.)
 - Before 12.0, `.j` also set steps and `j` was its fan form; 11.1 called the new jam `.d` and `d`. `j`, `d` and `.d` are now errors. Write `@i value` to replace a pip.
-- Steps (fan): `s` — for each k in RHS, emit LHS transposed by 0..k and concatenate. k is a distance, not a target. `A s [k | t]` is `A * [0 | t, ..., k | t]`: diads are kept and a negative t reverses LHS in each copy (since 8.0). (Before 6.0 this was `->`.)
-- Steps (cog): `.s` — per-position run for each LHS value up to k (cycled). Diads are kept; only |t| is used. (Before 6.0 this was `.->`.)
+- Steps: `A * [0 -> k]` — A transposed by 0..k, concatenated. k is a distance, not a target. Per pip: `A . [[0 -> k]]` makes each pip a run.
 - Inversion: `^ [-1]` turns a mot upside down about 0. About k: `X ^ [-1] * [2k]`. (`m` and `.m`, mirror, were removed in 7.0.)
-- Lens: `l` (fan), `.l` (cog) — sliding window emission.
+- Windows: `N p ([0 -> k - 1] * [0 -> N.count - k])` plays each window of k pips of the name N in turn. `(N, N) p ([0 -> k - 1] * [0 -> N.count - 1])` takes one window from each pip, wrapping.
 - Tie: `t` (postfix unary), `.t` (cog) — `t` merges adjacent equal-step pips; `.t` uses mask.
-- Fold: `f` (fan) — the mot followed by its reverse, transposed by each RHS value.
+- Fold: `A * [0, k | -1]` — the mot followed by its reverse, k steps up.
+- Removed in 12.0: steps `s` and `.s`, fold `f`, lens `l` and `.l`. Each is an error that gives the form to write. `tools/migrate-steps-fold-lens.js` rewrites old programs.
 - Pick: `p` — `X p I` takes the pips of X at the indices in I, in I's order. Negative counts from the end, out of range is skipped, a rest in I is a rest. (Since 8.1.)
 - At-index: `@`. Apply operators at given positions only: `X @ [@2 * -7, @-1 7, @1..3 ^ -1 * 4]`. Each entry is `@index` or `@first..last` (inclusive, negative from the end), then one or more operators with their arguments, or a value with no operator, which replaces the target: `@-1 7` (duration 1), `@2 [5, 4]`, `@4 []` removes the pip. (Replacement since 11.1.)
 - Displace: `>` — shift a mot forward in time by prepending rest; negative values trim from front (anticipation).
@@ -71,19 +71,19 @@ Pips:
 | Tile zip `.,` | `[0,1,2] ., [9,8,7]` | `[0,9,1,8,2,7]` |
 | Rotate (fan) `~` | `[0,1,2,3] ~ [-1]` | `[3, 0, 1, 2]` |
 | Rotate (cog) `.~` | `[0,1,2,3] .~ [1,2]` | `[1, 3, 3, 1]` |
-| Steps (fan) `s` | `[0, 3] s [2]` | `[0, 3, 1, 4, 2, 5]` |
-| Steps (cog) `.s` | `[0, 3] .s [2]` | `[0,1,2, 3,4,5]` |
+| Steps `* [0 -> k]` | `[0, 3] * [0 -> 2]` | `[0, 3, 1, 4, 2, 5]` |
+| Steps per pip `. [[0 -> k]]` | `[0, 3] . [[0 -> 2]]` | `[0,1,2, 3,4,5]` |
 | Inversion `^ [-1]` | `[0, 2, 4] ^ [-1]` | `[0, -2, -4]` |
 | Inversion about 2 | `[0, 2, 4] ^ [-1] * [4]` | `[4, 2, 0]` |
-| Lens (fan) `l` | `[0,1,2,3] l [2]` | `[0,1, 1,2, 2,3]` |
-| Lens (cog) `.l` | `[0,1,2] .l [2]` | `[0,1, 1,2, 2,0]` |
+| Windows `p` | `A = [0,1,2,3]` then `A p ([0 -> 1] * [0 -> A.count - 2])` | `[0,1, 1,2, 2,3]` |
+| Windows that wrap | `A = [0,1,2]` then `(A, A) p ([0 -> 1] * [0 -> A.count - 1])` | `[0,1, 1,2, 2,0]` |
 | Jam (cog) `.j` | `[0,1,2,3] .j [\|, \|/2]` | `[0, 1\|/2, 2, 3\|/2]` |
 | Rhythm of another mot `.j` | `[0,2,4] .j [7\|2, 5\|/2]` | `[0\|2, 2\|/2, 4\|2]` |
 | One timeScale for all `.j` | `[0,1,2] .j [\|2]` | `[0\|2, 1\|2, 2\|2]` |
 | Scale durations `*` | `[0\|2, 1] * [\|3]` | `[0\|6, 1\|3]` |
 | Tie (postfix) `t` | `[0, 0\|/2, 0\|/2, 1] t` | `[0\|2, 1]` |
 | Tie (cog) `.t` | `[0\|/2, 0\|/2, 0\|/2, 1] .t [1]` | `[0\|1.5, 1]` |
-| Fold (fan) `f` | `[0,1,2] f [0]` | `[0, 1, 2, 2, 1, 0]` |
+| Fold `* [0, k \| -1]` | `[0,1,2] * [0, 0\|-1]` | `[0, 1, 2, 2, 1, 0]` |
 | Pick `p` | `[5, 6, 7, 8] p [3, 0, -2]` | `[8, 5, 7]` |
 | At-index `@` | `[0->5] @ [@2 * -7]` | `[0, 1, -5, 3, 4, 5]` |
 | At-index range `@` | `[0,1,2,3] @ [@1..2 ~ 1]` | `[0, 2, 1, 3]` |

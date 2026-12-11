@@ -20,7 +20,9 @@ script works on the PDF itself:
   - Pages 3, 4 and the quick reference: steps (s, .s), lens (l, .l) and fold
     (f) were removed in 12.0. Their rows and their mot examples go; Pick (and
     on page 3 everything below the table) moves up to close the gap.
-  - The quick reference moves to page 10. It gets rows for _, A : | T and
+  - Page 10 "Elaboration": postfix steps s (12.1), delay d and anticipation
+    a (12.2). The quick reference gets an Elaboration section at its foot.
+  - The quick reference moves to page 11 (page 10 before 12.1). It gets rows for _, A : | T and
     A : %, and the @ row moves up to the rows above it.
 
 The version in the header is the Crux version the manual covers, read from
@@ -181,16 +183,15 @@ def page_7(c):
            'deferred assignment. An ordinary assignment counts.')
 
     p.heading('Names and operator letters', space=2)
-    p.para('r is the rest. k p t z are operators; f j l m s were, and each gives an error that names '
+    p.para('r is the rest. a d k p s t z are operators; f j l m were, and each gives an error that names '
            'its new form. An operator letter must not touch a letter, digit, or _ after it: B p 3, not '
            'B p3. After a dot, count, duration, and length are properties. An assignment to r, to one '
            'of these letters, or to a property name runs, with a warning.')
 
     p.heading('Changed and deprecated', space=2)
-    p.para('Jam is .j only, and sets only timescales; before 12.0 it set steps too. j, d, and .d '
-           'are errors: write .j, or an @ entry with no operator to replace a pip. s, .s, l, .l and f '
-           'were removed and are errors. || and .length still run, with a warning: write A * [| k] '
-           'and .count.',
+    p.para('Jam is .j only, and sets only timescales. j, .d and A d [k] are errors: write .j, or '
+           'an @ entry with no operator. A s [k], .s, l, .l and f were removed; s and d are postfix '
+           'operators since 12.1 and 12.2 (p. 10). || and .length run with a warning.',
            after=0)
     if p.y + 16 < 55:  # the last baseline
         raise SystemExit('page 7 overflows (y=%s)' % p.y)
@@ -286,6 +287,43 @@ def page_9(c):
     c.showPage()
 
 
+def page_10(c):
+    p = Page(c, 10)
+    p.title('Elaboration')
+    p.para('Three postfix operators elaborate a line the way a Schenkerian reading does: they fill '
+           'leaps with passing steps, and they move the boundary between two notes. Each takes an '
+           'optional number after the letter: a number, a fraction, a name, a curly, or arithmetic in '
+           'parentheses. With @ and a range, each acts on one place only.', after=8)
+
+    p.heading('Steps', space=2)
+    p.para('A s k fills each leap between neighbouring pips with steps of k toward the next pip. k '
+           'is 1 if left off; its sign is ignored. Time is not divided: each new pip lasts as long as '
+           'the pip before it, so the mot gets longer. When k does not divide a gap, the steps stop '
+           'short. Rests are not filled across.', after=6)
+    p.code([('[0, 1, 4, 3] s', '[0, 1, 2, 3, 4, 3]'),
+            ('[1, 4] s 2', '[1, 3, 4]: stops short.'),
+            ('[0 | 2, 3] s', '[0 | 2, 1 | 2, 2 | 2, 3]'),
+            ('[0, 1, 4, 3] @ [@1..2 s]', 'Fill the leap from pip 1 to pip 2 only.')], after=10)
+
+    p.heading('Delay and anticipation', space=2)
+    p.para('A d n delays: each boundary between two pips moves later, and the pip after it keeps '
+           '1/2^n of its time. A a n anticipates: each boundary moves earlier, and the pip before it '
+           'keeps 1/2^n of its time. n is 1 if left off, 0 changes nothing, and the total time stays '
+           'the same. Every boundary is worked out from the durations before the operator.', after=6)
+    p.code([('[0, 1, 2, 3] @ [@0..1 d]', '[0 | 3/2, 1 | /2, 2, 3]'),
+            ('[0, 1, 2, 3] @ [@0..1 d 2]', '[0 | 7/4, 1 | /4, 2, 3]'),
+            ('[0, 1, 2, 3] @ [@0..1 a]', '[0 | /2, 1 | 3/2, 2, 3]'),
+            ('[0, 1, 2, 3] @ [@0..1 a 2]', '[0 | /4, 1 | 7/4, 2, 3]'),
+            ('[0, 1, 2, 3] d', '[0 | 3/2, 1, 2, 3 | /2]: every boundary.')], after=8)
+    p.para('An @ entry hands its operators only the target, so the target of d or a is a range of '
+           'two pips: @0..1 d delays pip 1. @1 d is an error that names the range to write. A rest is '
+           'a pip like any other: [r, 0] d is [r | 3/2, 0 | /2]. % s, % d and % a are errors.',
+           after=0)
+    if p.y + 16 < 55:  # the last baseline
+        raise SystemExit('page 10 overflows (y=%s)' % p.y)
+    c.showPage()
+
+
 def make_pdf(draw):
     buf = io.BytesIO()
     c = canvas.Canvas(buf, pagesize=letter)
@@ -300,12 +338,24 @@ QR_SHIFT = 70
 
 
 def quick_ref_overlay(c):
-    """Page number 10, and the rows for _, A : | T and A : % in the
-    quick reference."""
+    """Page number 11, the rows for _, A : | T and A : % in the quick
+    reference, and its Elaboration rows (12.1, 12.2) at the foot."""
     stamp(c)
     c.setFillColorRGB(*INK)
     c.setFont('Geo', 10)
-    c.drawRightString(RIGHT, 752, '10')
+    c.drawRightString(RIGHT, 752, '11')
+    c.setFont('GeoB', 14)
+    c.drawString(44, 120, 'Elaboration')
+    c.setStrokeColorRGB(*RULE)
+    c.setLineWidth(.5)
+    c.line(LEFT, 111, RIGHT, 111)
+    for y, code, desc in [(92, 'A s k', 'Fill each leap with steps of k (default 1). See p. 10.'),
+                          (74, 'A d n', 'Delay: each boundary later; the pip after keeps 1/2^n of its time.'),
+                          (56, 'A a n', 'Anticipate: each boundary earlier; the pip before keeps 1/2^n.')]:
+        c.setFont('CouB', 10)
+        c.drawString(44, y, code)
+        c.setFont('Geo', 10)
+        c.drawString(223, y, desc)
     c.setFont('CouB', 10)
     c.drawString(323, 232 + QR_SHIFT, '_')
     c.drawString(44, 254 + QR_SHIFT, 'A : | T')
@@ -536,11 +586,12 @@ def main():
     for i, page in enumerate(list(pdf.pages)[:6]):
         overlay(pdf, page, make_pdf(page_4_overlay) if i == 3 else stamp_pdf)
 
-    new = make_pdf(lambda c: (page_7(c), page_8(c), page_9(c)))
+    new = make_pdf(lambda c: (page_7(c), page_8(c), page_9(c), page_10(c)))
     del pdf.pages[6]
     pdf.pages.insert(6, new.pages[0])
     pdf.pages.insert(7, new.pages[1])
     pdf.pages.insert(8, new.pages[2])
+    pdf.pages.insert(9, new.pages[3])
 
     with pdf.open_metadata(set_pikepdf_as_editor=False) as meta:
         meta['dc:title'] = 'Crux Reference Manual'

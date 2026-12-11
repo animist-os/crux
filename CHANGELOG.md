@@ -9,6 +9,23 @@ Bump the version for any change a host can notice: grammar, evaluation, the
 `golden.*` API, or directives. Patch for fixes, minor for additions, major for
 changes that can break existing programs or hosts.
 
+## 12.2.0 (unreleased)
+
+New: postfix delay `d` and anticipation `a`. They move the boundaries
+between neighbouring pips and keep the total time. With f = 1 - 2^-n (n
+defaults to 1): `X d n` moves each boundary later by f of the duration of
+the pip after it; `X a n` moves it earlier by f of the duration of the pip
+before it. `[0, 1, 2, 3] @ [@0..1 d]` is `[0 | 3/2, 1 | /2, 2, 3]`;
+`[0, 1, 2, 3] @ [@0..1 a 2]` is `[0 | /4, 1 | 7/4, 2, 3]`. In `@`, `d` or
+`a` right on a single pip is an error that names the range to write.
+`% d` and `% a` are errors.
+
+Compatibility: `a` is a new operator letter. A name `a` still works, but an
+assignment to it (and to `d`) now gives the reserved-name warning.
+`X d [..]` and `X d | v` keep the 11.1 jam error; `.d` too. The argument
+rule of `s` is renamed `PostfixArg` in the grammar. See
+`docs/plans/delay-anticipation.md`.
+
 ## 12.1.0 (unreleased)
 
 New: postfix steps. `X s` fills each leap between neighbouring pips with

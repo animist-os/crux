@@ -16,8 +16,8 @@
 // the result back here. See docs/crux-rebuild.md in the disrupterbox repo.
 //
 // Source:    crux/src/{grammar,index,decompose}.js, crux/src/fold/{trace,thematic,model}.js
-// Version:   12.1.0 (source 7f0a665fef4a)
-// Generated: 2026-12-11T07:49:14.973Z
+// Version:   12.2.0 (source 03787d39c8e8)
+// Generated: 2026-12-11T08:23:04.635Z
 // =============================================================================
 Doh.Module('crux', [
   'ohm',
@@ -140,8 +140,12 @@ const g = ohm.grammar(String.raw`
       = PostfixExpr "/"                          -- subdivide
       | PostfixExpr zipOp ~PriExpr               -- zipColumns   // removed in 10.0: parses only to give an error
       | PostfixExpr tieOp                        -- tiePostfix
-      | PostfixExpr stepsOp ~"[" StepsArg        -- stepsArg     // 12.1: X s k fills each leap with steps of k
+      | PostfixExpr stepsOp ~"[" PostfixArg        -- stepsArg     // 12.1: X s k fills each leap with steps of k
       | PostfixExpr stepsOp ~"["                 -- stepsBare    // 12.1: X s, step 1
+      | PostfixExpr delayOp ~("[" | "|") PostfixArg  -- delayArg     // 12.2: X d n delays each pip by 1 - 2^-n of its time
+      | PostfixExpr delayOp ~("[" | "|")         -- delayBare    // 12.2: X d, n = 1
+      | PostfixExpr anticOp ~"[" PostfixArg      -- anticArg     // 12.2: X a n anticipates each pip by 1 - 2^-n of the time before it
+      | PostfixExpr anticOp ~"["                 -- anticBare    // 12.2: X a, n = 1
       | PostfixExpr hspaces? ":" hspaces? "|" hspaces? (TimeScale | NumRef)  -- fill
       | PostfixExpr hspaces? ":" hspaces? RandNum  -- repeatPostRand
       | PostfixExpr hspaces? ":" hspaces? NumRef   -- repeatPostName
@@ -151,9 +155,10 @@ const g = ohm.grammar(String.raw`
       | PostfixExpr hspaces? "\\" hspaces? number   -- drop
       | PriExpr
 
-  // The step size of postfix steps (12.1): X s 2, X s 1/2, X s (1/2), X s n.
+  // The argument of postfix steps (12.1), delay and anticipation (12.2):
+  // X s 2, X s 1/2, X s (1/2), X d n.
   // A name may not be an operator letter, so "A s z B" is (A s) z B.
-  StepsArg
+  PostfixArg
       = number "/" number        -- frac
       | RandNum                  -- rand
       | ~opLetter NumRef         -- name
@@ -448,7 +453,7 @@ const g = ohm.grammar(String.raw`
     // was ->, which between mots now gives an error too. Since 12.1 a postfix
     // s with no bracket after it fills the leaps of a mot (PostfixExpr).
     stepsOp = "s" ~(alnum | "_")
-    opLetter = ("d" | "f" | "j" | "k" | "l" | "m" | "p" | "r" | "s" | "t" | "z") ~(alnum | "_")
+    opLetter = ("a" | "d" | "f" | "j" | "k" | "l" | "m" | "p" | "r" | "s" | "t" | "z") ~(alnum | "_")
     dotStepsOp = ".s" ~(alnum | "_")
 
     // Jam, tie, and the removed lens, fold and mirror (lens and fold parse only
@@ -464,6 +469,10 @@ const g = ohm.grammar(String.raw`
     // d and .d were the 11.1 names of jam (.j). They parse only to give an
     // error that names .j.
     durOp = "d" ~(alnum | "_")
+    // Delay and anticipation (12.2): postfix, when no bracket or pipe follows.
+    // "X d [..]" and "X d | v" are still the binary durOp error above.
+    delayOp = "d" ~(alnum | "_")
+    anticOp = "a" ~(alnum | "_")
     dotDurOp = ".d" ~(alnum | "_")
     dotLensOp = ".l" ~(alnum | "_")
     dotTieOp = ".t" ~(alnum | "_")
@@ -535,6 +544,8 @@ const RESERVED_OPERATOR_NAMES = {
   k: ['the key context operator (X k K)', 'the operator'],
   p: ['the pick operator (X p I)', 'the operator'],
   s: ['the steps operator (A s, A s k)', 'the operator'],
+  d: ['the delay operator (A d, A d n)', 'the operator'],
+  a: ['the anticipation operator (A a, A a n)', 'the operator'],
   z: ['the zip operator (A z B)', 'the operator'],
   j: ['the jam operator (A .j B)', 'the operator'],
   l: ['the removed lens operator (A l B), which gives an error since 12.0', 'the operator'],
@@ -690,7 +701,7 @@ const DEPRECATED_OPS = {
 // of jam), are parse errors that name the new form.
 const JAM_ERRORS = {
   'j': '"j" has no fan form since Crux 12.0. To set timeScales write "A .j R"; with one pip on the right it sets them all, as in "A .j [| 2]". To replace a pip write "A @ [@i value]". tools/migrate-jam.js rewrites old programs.',
-  'd': '"d" was the Crux 11.1 name of jam. Write ".j": "A .j R" sets the timeScales of A from R. tools/migrate-jam.js rewrites old programs.',
+  'd': '"X d [..]" was the Crux 11.1 name of jam. Write ".j": "A .j R" sets the timeScales of A from R. Since 12.2, "X d" with no bracket delays the pips of X. tools/migrate-jam.js rewrites old programs.',
   '.d': '".d" was the Crux 11.1 name of jam. Write ".j": "A .j R" sets the timeScales of A from R. tools/migrate-jam.js rewrites old programs.',
 };
 
@@ -772,6 +783,8 @@ const FRAME_OP_REFUSED = {
   MulExpr_pick: ['p', FRAME_OP_LENGTHS], MulExpr_atIndex: ['@', FRAME_OP_LENGTHS],
   PostfixExpr_drop: ['\\', FRAME_OP_LENGTHS], PostfixExpr_dropRand: ['\\', FRAME_OP_LENGTHS],
   PostfixExpr_stepsBare: ['s', FRAME_OP_LENGTHS], PostfixExpr_stepsArg: ['s', FRAME_OP_LENGTHS],
+  PostfixExpr_delayBare: ['d', FRAME_OP_RESTS], PostfixExpr_delayArg: ['d', FRAME_OP_RESTS],
+  PostfixExpr_anticBare: ['a', FRAME_OP_RESTS], PostfixExpr_anticArg: ['a', FRAME_OP_RESTS],
   MulExpr_rotate: ['~', FRAME_OP_RESTS], MulExpr_dotRotate: ['.~', FRAME_OP_RESTS], ZipExpr_zip: ['z', FRAME_OP_RESTS],
   MulExpr_motTimeScale: ['||', 'it is deprecated'],
 };
@@ -1041,7 +1054,13 @@ const s = g.createSemantics().addOperation('parse', {
     return new StepsPost(expr.parse(), arg.parse());
   },
 
-  StepsArg_frac(n, _slash, d) {
+  // Delay and anticipation (12.2): move the boundaries between pips.
+  PostfixExpr_delayBare(expr, _d) { return new BoundaryShift(expr.parse(), null, 1); },
+  PostfixExpr_delayArg(expr, _d, arg) { return new BoundaryShift(expr.parse(), arg.parse(), 1); },
+  PostfixExpr_anticBare(expr, _a) { return new BoundaryShift(expr.parse(), null, -1); },
+  PostfixExpr_anticArg(expr, _a, arg) { return new BoundaryShift(expr.parse(), arg.parse(), -1); },
+
+  PostfixArg_frac(n, _slash, d) {
     return Number(n.sourceString) / Number(d.sourceString);
   },
 
@@ -1287,6 +1306,7 @@ const s = g.createSemantics().addOperation('parse', {
     const text = expr.sourceString.trim();
     // Walk the leftmost spine: count binary operators down to the target.
     let ops = 0;
+    let innermost = null; // the operator nearest the target
     let n = expr;
     for (;;) {
       if ((n.ctorName === 'ZipExpr' || n.ctorName === 'MulExpr' || n.ctorName === 'PostfixExpr' || n.ctorName === 'PriExpr') && n.numChildren === 1) {
@@ -1294,10 +1314,21 @@ const s = g.createSemantics().addOperation('parse', {
       } else if (n.ctorName.startsWith('MulExpr_') || n.ctorName === 'ZipExpr_zip' || n.ctorName.startsWith('PostfixExpr_')) {
         // 12.1: a postfix right after the target applies to it (@1..2 s, @1 t).
         ops++;
+        innermost = n.ctorName;
         n = n.child(0);
       } else {
         break;
       }
+    }
+    // 12.2: d or a directly on a single target has no boundary to move.
+    if (n.ctorName === 'PriExpr_atTarget' && innermost && /^PostfixExpr_(delay|antic)/.test(innermost)
+        && !n.sourceString.includes('..')) {
+      const target = n.sourceString.trim();
+      const op = innermost.startsWith('PostfixExpr_delay') ? 'd' : 'a';
+      const i = Number(target.slice(1));
+      const range = i === 0 ? '@0..1' : `@${i - 1}..${i}`;
+      const fix = range + text.slice(target.length);
+      throw atEntryError(this, `at-index entry "${text}": "${op}" moves the boundary between two pips, so its target must be a range. Write "${fix}" for the boundary before pip ${i === 0 ? 1 : i}.`);
     }
     if (ops === 0 || n.ctorName !== 'PriExpr_atTarget') {
       const at = n.ctorName === 'PriExpr_atTarget' ? n : expr;
@@ -1958,6 +1989,10 @@ const repeatRewriteSem = g.createSemantics().addOperation('collectRepeatSuffixRe
   PostfixExpr_tiePostfix(x, _t) { return x.collectRepeatSuffixRewrites(); },
   PostfixExpr_stepsBare(x, _s) { return x.collectRepeatSuffixRewrites(); },
   PostfixExpr_stepsArg(x, _s, _k) { return x.collectRepeatSuffixRewrites(); },
+  PostfixExpr_delayBare(x, _d) { return x.collectRepeatSuffixRewrites(); },
+  PostfixExpr_delayArg(x, _d, _n) { return x.collectRepeatSuffixRewrites(); },
+  PostfixExpr_anticBare(x, _a) { return x.collectRepeatSuffixRewrites(); },
+  PostfixExpr_anticArg(x, _a, _n) { return x.collectRepeatSuffixRewrites(); },
   PostfixExpr_drop(x, _h1, _bs, _h2, _n) { return x.collectRepeatSuffixRewrites(); },
   PostfixExpr_dropRand(x, _h1, _bs, _h2, _rn) { return x.collectRepeatSuffixRewrites(); },
   // Core targets: numeric :N, and :<RandNum> only when it's a number literal
@@ -2080,6 +2115,10 @@ const tsSemantics = g.createSemantics().addOperation('collectTs', {
   PostfixExpr_tiePostfix(x, _t) { return x.collectTs(); },
   PostfixExpr_stepsBare(x, _s) { return x.collectTs(); },
   PostfixExpr_stepsArg(x, _s, _k) { return x.collectTs(); },
+  PostfixExpr_delayBare(x, _d) { return x.collectTs(); },
+  PostfixExpr_delayArg(x, _d, _n) { return x.collectTs(); },
+  PostfixExpr_anticBare(x, _a) { return x.collectTs(); },
+  PostfixExpr_anticArg(x, _a, _n) { return x.collectTs(); },
   PostfixExpr_repeatPost(expr, _h1, _colon, _h2, _n) { return expr.collectTs(); },
   PostfixExpr_repeatPostRand(expr, _h1, _colon, _h2, rn) { return [...expr.collectTs(), ...rn.collectTs()]; },
   PostfixExpr_repeatPostName(expr, _h1, _colon, _h2, _ref) { return expr.collectTs(); },
@@ -3828,6 +3867,54 @@ class StepsPost {
         if (out.length > MAX_FILL_PIPS) throw new Error(`Steps: more than ${MAX_FILL_PIPS} pips (MAX_FILL_PIPS)`);
       }
     }
+    return new Mot(out, left.rng_seed);
+  }
+}
+
+// Delay and anticipation (12.2): X d n and X a n move every boundary between
+// two neighbouring pips, L and R, and keep the total time. With f = 1 - 2^-n
+// (n defaults to 1, so f = 1/2; n = 0 changes nothing):
+//   d  the boundary moves later by f of R's duration: R keeps 2^-n of its time
+//   a  the boundary moves earlier by f of L's duration: L keeps 2^-n of its time
+// Every boundary is worked out from the durations of X before the operator.
+// Durations are |timeScale|, and a negative timeScale keeps its sign. A
+// boundary with a nested pip on either side is left as it is. Steps, tags,
+// diads and keys are kept. [0, 1] d -> [0 | 3/2, 1 | /2].
+class BoundaryShift {
+  constructor(x, size, dir) {
+    this.x = x;
+    this.size = size; // null (n = 1), a number, or a RandNum / name node
+    this.dir = dir;   // 1 delay, -1 anticipation
+  }
+
+  eval(env) {
+    const left = requireMot(this.x.eval(env));
+    const name = this.dir > 0 ? 'Delay (d)' : 'Anticipation (a)';
+    let n = 1;
+    if (this.size !== null) {
+      n = resolveRandNumToNumber(this.size, motRng(left), env);
+      if (typeof n !== 'number' || !Number.isFinite(n)) throw new Error(`${name}: the number after the operator must be a number`);
+      if (n < 0) throw new Error(`${name}: the number after the operator cannot be negative`);
+    }
+    const f = 1 - Math.pow(2, -n);
+    const values = left.values;
+    if (f === 0 || values.length < 2) return left;
+    const nested = p => Array.isArray(p.values);
+    const dur = p => Math.abs(p.timeScale);
+    const delta = new Array(values.length).fill(0);
+    for (let i = 0; i + 1 < values.length; i++) {
+      const L = values[i], R = values[i + 1];
+      if (nested(L) || nested(R)) continue;
+      const shift = this.dir > 0 ? f * dur(R) : f * dur(L);
+      delta[i] += this.dir * shift;
+      delta[i + 1] -= this.dir * shift;
+    }
+    const out = values.map((p, i) => {
+      if (delta[i] === 0) return p;
+      const q = Object.assign(Object.create(Object.getPrototypeOf(p)), p);
+      q.timeScale = (p.timeScale < 0 ? -1 : 1) * Math.max(0, dur(p) + delta[i]);
+      return q;
+    });
     return new Mot(out, left.rng_seed);
   }
 }
@@ -5798,7 +5885,7 @@ golden._cruxInternals = {
   // Time (12.0): the time of a pip or a mot, and the tolerance for equal times.
   TIME_EPSILON, sameTime, pipTime, motTime, cutAtTime, MAX_FILL_PIPS,
   FrameDecl, FRAME_KEY, FRAME_VOICE_KEY, FramePlaceholder, FrameOpStmt, PositiveTime,
-  TieOp, DotTie, AtIndexOp, DropTransform, KeyOp, StepsPost,
+  TieOp, DotTie, AtIndexOp, DropTransform, KeyOp, StepsPost, BoundaryShift,
   // Number of at-index entries being evaluated: inside one, the trace adds no frames.
   atEntryDepth: () => _atTargets.length,
   // tools/migrate-jam.js: parse and run j, .j, d and .d as in Crux 11.1.
@@ -5961,9 +6048,9 @@ golden.findAllPipsWithPositions = function(source) {
 
 
 // === Version (stamped by crux/build.js from crux/package.json) ===
-golden.cruxVersion = "12.1.0";
-golden.cruxBuiltAt = "2026-12-11T07:49:14.973Z";
-golden.cruxSourceHash = "7f0a665fef4a";
+golden.cruxVersion = "12.2.0";
+golden.cruxBuiltAt = "2026-12-11T08:23:04.635Z";
+golden.cruxSourceHash = "03787d39c8e8";
 
 // === Decomposition Engine ===
 // Crux Decomposition Engine
@@ -7218,7 +7305,7 @@ const GENERIC = {
   DotJam: '.j', DotExpand: '.^', RotateOp: '~', DotRotate: '.~', Steps: 's', DotSteps: '.s',
   Lens: 'l', DotLens: '.l', DotZip: '.,', ZipInfix: 'z',
   FoldOp: 'f', DisplaceOp: '>>', Subdivide: '/', TieOp: 't',
-  DotTie: '.t', AtIndexOp: '@', DropTransform: '\\', StepsPost: 's',
+  DotTie: '.t', AtIndexOp: '@', DropTransform: '\\', StepsPost: 's', BoundaryShift: 'd',
 };
 
 let T = null; // trace state while a trace runs

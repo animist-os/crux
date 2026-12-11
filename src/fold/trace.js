@@ -32,7 +32,7 @@ const GENERIC = {
   DotJam: '.j', DotExpand: '.^', RotateOp: '~', DotRotate: '.~', Steps: 's', DotSteps: '.s',
   Lens: 'l', DotLens: '.l', DotZip: '.,', ZipInfix: 'z',
   FoldOp: 'f', DisplaceOp: '>>', Subdivide: '/', TieOp: 't',
-  DotTie: '.t', AtIndexOp: '@', DropTransform: '\\', StepsPost: 's',
+  DotTie: '.t', AtIndexOp: '@', DropTransform: '\\', StepsPost: 's', BoundaryShift: 'd',
 };
 
 let T = null; // trace state while a trace runs

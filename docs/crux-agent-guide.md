@@ -52,7 +52,7 @@ the host sets.
   expression statements are discarded.
 - **Names**: a single letter, or a letter or `_` followed by letters, digits or
   `_`. A bare `_` is reserved. An unknown name is an error. The letters
-  `k p s t z` are also operators, `f j l m` were operators (they still parse,
+  `a d k p s t z` are also operators, `f j l m` were operators (they still parse,
   to give an error that names the form to write), and `r` is the rest, so
   prefer upper-case or longer names. Assigning to one of these letters gives
   a warning. So does an assignment to `count`, `duration` or `length`, the
@@ -194,6 +194,8 @@ then `,`, then assignment. When in doubt, add parentheses.
 | `s` fill leaps with steps | `[0, 1, 4, 3] s` | `[0, 1, 2, 3, 4, 3]` |
 | `s k` steps of k, stop short | `[1, 4] s 2` | `[1, 3, 4]` |
 | `@` fill one leap | `[0, 1, 4, 3] @ [@1..2 s]` | `[0, 1, 2, 3, 4, 3]` |
+| `d` delay (suspension) | `[0, 1, 2, 3] @ [@0..1 d]` | `[0 \| 3/2, 1 \| /2, 2, 3]` |
+| `a` anticipation | `[0, 1, 2, 3] @ [@0..1 a 2]` | `[0 \| /4, 1 \| 7/4, 2, 3]` |
 | `/` subdivide | `[[0, 1, 2]]/` | three pips of 1/3 |
 
 Also available, see `GRAMMAR.md`: `.^`, `.,`, `.t`,
@@ -248,6 +250,13 @@ Facts worth remembering:
   divide stops short of the right pip. Rests are not filled across; new pips
   have no diad. It is the passing-tone elaboration, as `@i * [0, 1, 0]` is
   the neighbour. `% s` is an error.
+- `d` and `a` (postfix delay and anticipation, 12.2.0) move every boundary
+  between neighbouring pips and keep the total time. `X d n`: each boundary
+  moves later, and the pip after it keeps 2^-n of its time. `X a n`: each
+  boundary moves earlier, and the pip before it keeps 2^-n of its time. n
+  defaults to 1; 0 changes nothing. In `@` the target must be a range, since
+  the operator sees only its target: `@0..1 d` delays pip 1 (`@1 d` is an
+  error that says so). `X d [..]` is still the 11.1 jam error.
 - `.j` (jam) sets timeScales: each left pip takes the timeScale of the right
   pip at its position, the right side cycling. The right steps are not read,
   so `melody .j figure` gives the melody the rhythm of the figure. A rest on

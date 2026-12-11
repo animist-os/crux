@@ -115,8 +115,12 @@ export const g = ohm.grammar(String.raw`
       = PostfixExpr "/"                          -- subdivide
       | PostfixExpr zipOp ~PriExpr               -- zipColumns   // removed in 10.0: parses only to give an error
       | PostfixExpr tieOp                        -- tiePostfix
-      | PostfixExpr stepsOp ~"[" StepsArg        -- stepsArg     // 12.1: X s k fills each leap with steps of k
+      | PostfixExpr stepsOp ~"[" PostfixArg        -- stepsArg     // 12.1: X s k fills each leap with steps of k
       | PostfixExpr stepsOp ~"["                 -- stepsBare    // 12.1: X s, step 1
+      | PostfixExpr delayOp ~("[" | "|") PostfixArg  -- delayArg     // 12.2: X d n delays each pip by 1 - 2^-n of its time
+      | PostfixExpr delayOp ~("[" | "|")         -- delayBare    // 12.2: X d, n = 1
+      | PostfixExpr anticOp ~"[" PostfixArg      -- anticArg     // 12.2: X a n anticipates each pip by 1 - 2^-n of the time before it
+      | PostfixExpr anticOp ~"["                 -- anticBare    // 12.2: X a, n = 1
       | PostfixExpr hspaces? ":" hspaces? "|" hspaces? (TimeScale | NumRef)  -- fill
       | PostfixExpr hspaces? ":" hspaces? RandNum  -- repeatPostRand
       | PostfixExpr hspaces? ":" hspaces? NumRef   -- repeatPostName
@@ -126,9 +130,10 @@ export const g = ohm.grammar(String.raw`
       | PostfixExpr hspaces? "\\" hspaces? number   -- drop
       | PriExpr
 
-  // The step size of postfix steps (12.1): X s 2, X s 1/2, X s (1/2), X s n.
+  // The argument of postfix steps (12.1), delay and anticipation (12.2):
+  // X s 2, X s 1/2, X s (1/2), X d n.
   // A name may not be an operator letter, so "A s z B" is (A s) z B.
-  StepsArg
+  PostfixArg
       = number "/" number        -- frac
       | RandNum                  -- rand
       | ~opLetter NumRef         -- name
@@ -423,7 +428,7 @@ export const g = ohm.grammar(String.raw`
     // was ->, which between mots now gives an error too. Since 12.1 a postfix
     // s with no bracket after it fills the leaps of a mot (PostfixExpr).
     stepsOp = "s" ~(alnum | "_")
-    opLetter = ("d" | "f" | "j" | "k" | "l" | "m" | "p" | "r" | "s" | "t" | "z") ~(alnum | "_")
+    opLetter = ("a" | "d" | "f" | "j" | "k" | "l" | "m" | "p" | "r" | "s" | "t" | "z") ~(alnum | "_")
     dotStepsOp = ".s" ~(alnum | "_")
 
     // Jam, tie, and the removed lens, fold and mirror (lens and fold parse only
@@ -439,6 +444,10 @@ export const g = ohm.grammar(String.raw`
     // d and .d were the 11.1 names of jam (.j). They parse only to give an
     // error that names .j.
     durOp = "d" ~(alnum | "_")
+    // Delay and anticipation (12.2): postfix, when no bracket or pipe follows.
+    // "X d [..]" and "X d | v" are still the binary durOp error above.
+    delayOp = "d" ~(alnum | "_")
+    anticOp = "a" ~(alnum | "_")
     dotDurOp = ".d" ~(alnum | "_")
     dotLensOp = ".l" ~(alnum | "_")
     dotTieOp = ".t" ~(alnum | "_")

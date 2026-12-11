@@ -37,12 +37,12 @@ test('j, d and .d are parse errors that name .j', () => {
   assert.throws(() => run('[0, 1] j [| 2]'), /"j" has no fan form since Crux 12\.0\. To set timeScales write "A \.j R"/);
   assert.throws(() => run('[0, 1] @ [@1 j 5]'), /"j" has no fan form/);
   assert.throws(() => run('[0, 1] .d [| 2]'), /"\.d" was the Crux 11\.1 name of jam\. Write "\.j"/);
-  assert.throws(() => run('[0, 1] d [| 2]'), /"d" was the Crux 11\.1 name of jam/);
+  assert.throws(() => run('[0, 1] d [| 2]'), /"X d \[\.\.\]" was the Crux 11\.1 name of jam/);
 });
 
-test('d is a name again; jam and other names that start with j or d stay names', () => {
+test('d is a name (an operator letter again since 12.2); jam and other names that start with j or d stay names', () => {
   assert.equal(pips('d = [7]\n[0], d'), '[0, 7]');
-  assert.deepEqual(kinds('d = [7]\n[0], d'), []);
+  assert.deepEqual(kinds('d = [7]\n[0], d'), ['reserved-name']);
   assert.equal(pips('jam = [| 2]\n[0, 1] .j jam'), '[0 | 2, 1 | 2]');
   assert.equal(pips('dd = [1]\n[0, 1] . dd'), '[1, 2]');
 });

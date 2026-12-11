@@ -10,6 +10,7 @@
 //                                 and a property read .count, .duration)
 //   fill ': |'           4 bits  (one operator: a fill costs what a repeat costs)
 //   steps 's'            4 bits  (12.1 postfix: X s, X s k; k costs as a number)
+//   delay 'd', antic 'a' 4 bits  (12.2 postfix: X d n, X a n; n costs as a number)
 //   inversion            ^ -1 and ^ [-1]: the -1 is free (0 bits)
 //   fold                 * [0, k | -1]: the 0, the comma, the '|' and the -1 are
 //                        free, so it costs what f [k] cost before 12.0 (6 bits
@@ -33,7 +34,7 @@ const MULTI = ['.s', '..', '.*', '.^', '.d', '.j', '.l', '.t', '.c', '.,', '.g',
 const SEED = /^[$?][A-Za-z0-9_]+/;
 const SINGLE_OPS = new Set(['*', '^', '.', '~', '@', '>', ':', '/', '\\', '{', '}', '$', '+', '-']);
 const STRUCTURE = new Set(['[', ']', '(', ')', ',', '=', '&']);
-const LETTER_OPS = new Set(['j', 'l', 'c', 'g', 'r', 'p', 'f', 's', 't', 'z', 'k']);
+const LETTER_OPS = new Set(['a', 'd', 'j', 'l', 'c', 'g', 'r', 'p', 'f', 's', 't', 'z', 'k']);
 // A Roman numeral key inside a key context path: k [I | 4, bVI, ii~].
 const KEY_NUMERAL = /^[b#]?(?:vii|iii|ii|iv|vi|v|i|VII|III|II|IV|VI|V|I)[+~-]?(?![A-Za-z0-9_])/;
 

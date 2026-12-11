@@ -50,8 +50,11 @@ golden.generateRandomCruxString = function() {
 
   // Heuristic: Select diverse binary operators for musical variety
   // Never use the same operator twice
-  const fanOps = ['*', '^', 's', 'l'];
-  const cogOps = ['.', '.^', '.s', '.l', '.j'];
+  // Steps and fold are written in their core forms (s, .s, f and l were
+  // removed in Crux 12.0): 'steps' is * [0 -> k], 'cogSteps' is . [[0 -> k]],
+  // 'fold' is * [0, k | -1].
+  const fanOps = ['*', '^', 'steps', 'fold'];
+  const cogOps = ['.', '.^', 'cogSteps', '.j'];
   const allOps = [...fanOps, ...cogOps];
 
   // Shuffle and select 1-3 operators
@@ -82,15 +85,17 @@ golden.generateRandomCruxString = function() {
         // Multiply: use smaller values, sometimes negative for inversion
         return `[${Math.random() < 0.3 ? -1 : rand(2, 3)}]`;
 
-      case 's':
-      case '.s':
-        // Fill/steps: single value
-        return `[${rand(1, 3)}]`;
+      case 'steps':
+        // Steps: the mot transposed by 0 through k
+        return `* [0 -> ${rand(1, 3)}]`;
 
-      case 'l':
-      case '.l':
-        // Lens: window size
-        return `[${Math.random() < 0.5 ? 2 : -2}]`;
+      case 'cogSteps':
+        // Steps per pip: each pip becomes a run of k + 1
+        return `. [[0 -> ${rand(1, 3)}]]`;
+
+      case 'fold':
+        // Fold: the mot, then its reversal displaced by k
+        return `* [0, ${rand(-2, 2)} | -1]`;
 
       case '.j':
         // Jam: a rhythm
@@ -106,7 +111,8 @@ golden.generateRandomCruxString = function() {
 
   // Apply selected operators with unique RHS for each
   for (const op of selectedOps) {
-    expr += ` ${op} ${generateRhsForOp(op)}`;
+    const rhs = generateRhsForOp(op);
+    expr += ['steps', 'cogSteps', 'fold'].includes(op) ? ` ${rhs}` : ` ${op} ${rhs}`;
   }
 
   // Heuristic: Sometimes add a repeat (40% chance)

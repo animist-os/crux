@@ -21,9 +21,12 @@ test('the cheapest expression wins and its bit count is exact', () => {
   const g = dict.entries.get(surfaceKey(run([[0, 1 / 2], [-1, 1 / 2]])));
   assert.equal(genText(g, 5), '[5, 4]/');
   assert.equal(genBits(g, 5), programBits('[5, 4]/').bits);
-  const scale = dict.entries.get(surfaceKey(run([[0], [1], [2], [3]])));
-  assert.deepEqual(interp(genText(scale, 2)), [[2, 1], [3, 1], [4, 1], [5, 1]]);
-  assert.ok(genBits(scale, 0) < programBits('[0, 1, 2, 3]').bits);
+  // A run of five: [0] * [0 -> 4] costs less than the five numbers. (A run of
+  // four no longer does: the steps operator s was removed in Crux 12.0.)
+  const scale = dict.entries.get(surfaceKey(run([[0], [1], [2], [3], [4]])));
+  assert.deepEqual(interp(genText(scale, 2 - scale.pips[0].s)), [[2, 1], [3, 1], [4, 1], [5, 1], [6, 1]]);
+  assert.equal(genText(scale, -scale.pips[0].s), '[0] * [0 -> 4]');
+  assert.ok(genBits(scale, -scale.pips[0].s) < programBits('[0, 1, 2, 3, 4]').bits);
   // Uneven beat: dotted eighth and sixteenth.
   const dotted = dict.entries.get(surfaceKey(run([[0, 3 / 4], [-1, 1 / 4]])));
   assert.equal(genText(dotted, 0), '[0 | 3, -1]/');
@@ -41,10 +44,11 @@ test('fan and cog factorizations generate long stretches from a 2-pip atom', () 
   const v = run([[5, .5], [4, .5], [4, .5], [3, .5], [3, .5], [2, .5], [2, .5], [1, .5]]);
   const cands = generatorCandidates(v, 0, dict)[0];
   const cog = cands.find(c => c.spec.type === 'cog' && c.length === 8);
-  // The skeleton 5 4 3 2 is itself generated: a run from one pip.
-  assert.equal(specText(cog.spec), '([5] s [-3]) . [[0, -1]/]');
+  // The skeleton 5 4 3 2 is written out: since Crux 12.0 a run from one pip
+  // is [5] * [0 -> -3], which costs more than the four numbers.
+  assert.equal(specText(cog.spec), '[5, 4, 3, 2] . [[0, -1]/]');
   const fan = cands.find(c => c.spec.type === 'fan' && c.length === 8);
-  assert.equal(specText(fan.spec), '[0, -1]/ * ([5] s [-3])');
+  assert.equal(specText(fan.spec), '[0, -1]/ * [5, 4, 3, 2]');
   for (const c of cands) {
     const want = v.slice(0, c.length).map(p => [p.step, p.timeScale]);
     assert.deepEqual(interp(specText(c.spec)), want, specText(c.spec));

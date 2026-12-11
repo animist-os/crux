@@ -275,12 +275,13 @@ test('-> and .-> between mots are errors that give the core form', () => {
 test('a name may start with s', () => {
   assert.equal(evalToString('sx = [1]\nsx * [0 -> 2]'), '[1, 2, 3]');
   assert.equal(evalToString('s = [1, 2]\ns . [10]'), '[11, 12]');
-  assert.throws(() => evalToString('s = [1]\ns s s'), /"s" \(steps\) was removed/);
+  // 12.1: "s s" is the name s, then postfix steps.
+  assert.equal(evalToString('s = [1, 4]\ns s'), '[1, 2, 3, 4]');
 });
 
 test('s, .s, f, l and .l were removed in 12.0: each is an error that gives the form to write', () => {
   const cases = [
-    ['[0, 3] s [2]', /Line 1, col 8: "s" \(steps\) was removed in Crux 12\.0\. Write "X \* \[0 -> k\]"/],
+    ['[0, 3] s [2]', /Line 1, col 8: "X s \[k\]" \(steps with a mot on the right\) was removed in Crux 12\.0\. Write "X \* \[0 -> k\]"/],
     ['[0, 3] .s [2]', /"\.s" \(cog steps\) was removed in Crux 12\.0\. Write "X \. \[\[0 -> k\]\]"/],
     ['[0, 1] f 2', /"f" \(fold\) was removed in Crux 12\.0\. Write "X \* \[0, k \| -1\]"/],
     ['A = [0, 1, 2]\nA l [2]', /Line 2, col 3: "l" \(lens\) was removed in Crux 12\.0\. .*N p \(\[0 -> k - 1\] \* \[0 -> N\.count - k\]\)/],
@@ -305,8 +306,11 @@ test('s, .s, f, l and .l were removed in 12.0: each is an error that gives the f
   ]) assert.equal(evalToString(now), sflEval(old), now);
 });
 
-test('an assignment to s, f or l gives a warning that it was an operator', () => {
-  for (const name of ['s', 'f', 'l']) {
+test('an assignment to s, f or l gives a warning that it is or was an operator', () => {
+  const ws = golden.CruxWarnings('s = [1]\ns');
+  assert.equal(ws.length, 1);
+  assert.match(ws[0].message, /steps operator \(A s, A s k\)/);
+  for (const name of ['f', 'l']) {
     const w = golden.CruxWarnings(`${name} = [1]\n${name}`);
     assert.equal(w.length, 1);
     assert.equal(w[0].kind, 'reserved-name');
@@ -1544,7 +1548,6 @@ test('@ 11.1: an entry with no operator replaces its target', () => {
 
 test('@ 4.0: an entry needs an operator; the target only starts an entry', () => {
   atErr('[0, 1, 2] @ [@1]', /Line 1, col 14: at-index entry "@1" needs an operator or a value after @1, as in "@1 \* -3" or "@1 7"/);
-  atErr('[0, 1, 2] @ [@1 t * 2]', /needs an operator/);
   atErr('@1 * 2', /Line 1, col 1: "@1" can only start an at-index entry/);
   atErr('[0, 1, 2] @ [@1 * (@2 * 1)]', /"@2" can only start an at-index entry/);
 });
@@ -2070,8 +2073,8 @@ test('inside a mot, arithmetic on a name that holds a longer mot is an error', (
 test('outside a mot, * and s stay mot operators', () => {
   assert.equal(evalToString('T = [0, 1, 2]\nT * 2'), '[2, 3, 4]');
   assert.equal(evalToString('P = 3\nP * 2'), '[5]');
-  assert.equal(sflEval('T = [0, 1, 2]\nT s 2'), '[0, 1, 2, 1, 2, 3, 2, 3, 4]');
-  assert.equal(sflEval('P = 3\nP s 5'), '[3, 4, 5, 6, 7, 8]');
+  assert.equal(sflEval('T = [0, 1, 2]\nT s [2]'), '[0, 1, 2, 1, 2, 3, 2, 3, 4]');
+  assert.equal(sflEval('P = 3\nP s [5]'), '[3, 4, 5, 6, 7, 8]');
   assert.equal(evalToString('P = 3\nP * [0 -> 5]'), '[3, 4, 5, 6, 7, 8]');
   assert.throws(() => evalToString('P = 3\nP -> 5'), /no longer the steps operator/);
   // Two bare numbers are one range pip, as in a mot.
@@ -2176,11 +2179,11 @@ test('chained range: multi-pip name is an error, curly chain does not parse', ()
 });
 
 test('chained range does not reach outside a mot; steps is a fan over a range', () => {
-  assert.equal(sflEval('[0, 1] s -2'), '[0, 1, -1, 0, -2, -1]');
+  assert.equal(sflEval('[0, 1] s [-2]'), '[0, 1, -1, 0, -2, -1]');
   assert.equal(evalToString('[0, 1] * [0 -> -2]'), '[0, 1, -1, 0, -2, -1]');
   // 2 -> -2 after s is a range pip: the right operand is [2, 1, 0, -1, -2].
-  assert.equal(sflEval('[0] s 2 -> -2'), '[0, 1, 2, 0, 1, 0, 0, -1, 0, -1, -2]');
-  assert.equal(sflEval('[0] s 2 s -2'), '[0, 1, 2, -1, 0, 1, -2, -1, 0]');
+  assert.equal(sflEval('[0] s [2 -> -2]'), '[0, 1, 2, 0, 1, 0, 0, -1, 0, -1, -2]');
+  assert.equal(sflEval('[0] s [2] s [-2]'), '[0, 1, 2, -1, 0, 1, -2, -1, 0]');
   assert.throws(() => evalToString('[0] -> 2 -> -2'), /no longer the steps operator/);
 });
 

@@ -9,6 +9,26 @@ Bump the version for any change a host can notice: grammar, evaluation, the
 `golden.*` API, or directives. Patch for fixes, minor for additions, major for
 changes that can break existing programs or hosts.
 
+## 12.1.0 (unreleased)
+
+New: postfix steps. `X s` fills each leap between neighbouring pips with
+steps toward the right pip, and `X s k` steps by k (a number, `1/2`, a
+curly or a name; the sign is ignored, 0 is an error). Time is not divided:
+each new pip copies the timeScale and key of the pip on its left, so the
+mot gets longer. A gap that k does not divide stops short of the right pip.
+Rests are not filled across, and new pips have no diad. `[0, 1, 4, 3] s` is
+`[0, 1, 2, 3, 4, 3]`; `[1, 4] s 2` is `[1, 3, 4]`. `% s` is an error.
+
+`@` entries: a postfix operator may now follow the target directly and
+applies to it (`@1..2 s` fills one leap, `@1 t * 2`, `@0 : | 2`). Before,
+this was an error.
+
+Compatibility: `X s [k]` (the form removed in 12.0) is still an error, with a
+message that names `X * [0 -> k]` and the new postfix. An old unbracketed
+`X s 2` now runs as postfix steps. `.s` is still an error.
+`tools/migrate-steps-fold-lens.js` reads only the bracketed `s` form now.
+See `docs/plans/steps-postfix.md`.
+
 ## 12.0.0 (unreleased)
 
 New: the frame, one span of time that all voices share, and fill to a time.

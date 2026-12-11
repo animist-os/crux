@@ -9,6 +9,7 @@
 //   operator symbol      4 bits  (* . @ .. .j : ~ > ^ p etc.; also the deprecated ||,
 //                                 and a property read .count, .duration)
 //   fill ': |'           4 bits  (one operator: a fill costs what a repeat costs)
+//   steps 's'            4 bits  (12.1 postfix: X s, X s k; k costs as a number)
 //   inversion            ^ -1 and ^ [-1]: the -1 is free (0 bits)
 //   fold                 * [0, k | -1]: the 0, the comma, the '|' and the -1 are
 //                        free, so it costs what f [k] cost before 12.0 (6 bits

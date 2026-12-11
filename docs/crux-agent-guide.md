@@ -52,7 +52,7 @@ the host sets.
   expression statements are discarded.
 - **Names**: a single letter, or a letter or `_` followed by letters, digits or
   `_`. A bare `_` is reserved. An unknown name is an error. The letters
-  `k p t z` are also operators, `f j l m s` were operators (they still parse,
+  `k p s t z` are also operators, `f j l m` were operators (they still parse,
   to give an error that names the form to write), and `r` is the rest, so
   prefer upper-case or longer names. Assigning to one of these letters gives
   a warning. So does an assignment to `count`, `duration` or `length`, the
@@ -191,6 +191,9 @@ then `,`, then assignment. When in doubt, add parentheses.
 | `@` set one duration | `[0 -> 3] @ [@-1 .j \| 4]` | `[0, 1, 2, 3 \| 4]` |
 | `@` a range of pips | `[0, 1, 2, 3] @ [@1..2 ^ -1]` | `[0, -1, -2, 3]` |
 | `t` tie equal neighbours | `[0, 0, 1]t` | `[0 \| 2, 1]` |
+| `s` fill leaps with steps | `[0, 1, 4, 3] s` | `[0, 1, 2, 3, 4, 3]` |
+| `s k` steps of k, stop short | `[1, 4] s 2` | `[1, 3, 4]` |
+| `@` fill one leap | `[0, 1, 4, 3] @ [@1..2 s]` | `[0, 1, 2, 3, 4, 3]` |
 | `/` subdivide | `[[0, 1, 2]]/` | three pips of 1/3 |
 
 Also available, see `GRAMMAR.md`: `.^`, `.,`, `.t`,
@@ -236,6 +239,15 @@ Facts worth remembering:
   11.1.0): `@3 7` is a pip of duration 1 (the whole pip is replaced), `@3 7 | 2`
   keeps a duration of 2, `@2 [5, 4]` puts two pips in the place of one,
   `@1..3 [7 | 3]` one pip in the place of three, `@4 []` removes the pip.
+  Since 12.1.0 a postfix may follow the target directly and applies to it:
+  `@1..2 s` fills the leap between pips 1 and 2, `@1 t * 2`.
+- `s` (postfix steps, 12.1.0) fills each leap between neighbouring pips with
+  steps toward the right pip: `X s` by 1, `X s k` by |k| (a number, `1/2`, a
+  curly or a name). Time is not divided: each new pip copies the duration and
+  key of the pip on its left, so the mot gets longer. A gap that k does not
+  divide stops short of the right pip. Rests are not filled across; new pips
+  have no diad. It is the passing-tone elaboration, as `@i * [0, 1, 0]` is
+  the neighbour. `% s` is an error.
 - `.j` (jam) sets timeScales: each left pip takes the timeScale of the right
   pip at its position, the right side cycling. The right steps are not read,
   so `melody .j figure` gives the melody the rhythm of the figure. A rest on
@@ -245,8 +257,8 @@ Facts worth remembering:
   are parse errors. Before 12.0, `.j` also set steps. `||` is deprecated: it
   runs, with a warning. Do not write it. `tools/migrate-jam.js` rewrites old
   programs and keeps a rewrite only when the pips stay the same.
-- Since 12.0.0, steps (`s`, `.s`), fold (`f`) and lens (`l`, `.l`) are parse
-  errors that give the form to write: `X * [0 -> k]`, `X . [[0 -> k]]`,
+- Since 12.0.0, the old steps (`X s [k]`, `.s`), fold (`f`) and lens (`l`,
+  `.l`) are parse errors that give the form to write: `X * [0 -> k]`, `X . [[0 -> k]]`,
   `X * [0, k | -1]`, and `N p ([0 -> k - 1] * [0 -> N.count - k])` for the
   windows of a name N. `f` and `l` dropped diads; the core forms keep them.
   `tools/migrate-steps-fold-lens.js` rewrites old programs and reports any

@@ -115,6 +115,8 @@ export const g = ohm.grammar(String.raw`
       = PostfixExpr "/"                          -- subdivide
       | PostfixExpr zipOp ~PriExpr               -- zipColumns   // removed in 10.0: parses only to give an error
       | PostfixExpr tieOp                        -- tiePostfix
+      | PostfixExpr stepsOp ~"[" StepsArg        -- stepsArg     // 12.1: X s k fills each leap with steps of k
+      | PostfixExpr stepsOp ~"["                 -- stepsBare    // 12.1: X s, step 1
       | PostfixExpr hspaces? ":" hspaces? "|" hspaces? (TimeScale | NumRef)  -- fill
       | PostfixExpr hspaces? ":" hspaces? RandNum  -- repeatPostRand
       | PostfixExpr hspaces? ":" hspaces? NumRef   -- repeatPostName
@@ -123,6 +125,13 @@ export const g = ohm.grammar(String.raw`
       | PostfixExpr hspaces? "\\" hspaces? RandNum  -- dropRand
       | PostfixExpr hspaces? "\\" hspaces? number   -- drop
       | PriExpr
+
+  // The step size of postfix steps (12.1): X s 2, X s 1/2, X s (1/2), X s n.
+  // A name may not be an operator letter, so "A s z B" is (A s) z B.
+  StepsArg
+      = number "/" number        -- frac
+      | RandNum                  -- rand
+      | ~opLetter NumRef         -- name
 
   PriExpr
       = globalPlaceholder ~("." memberProp)  -- globalPlaceholder
@@ -409,10 +418,12 @@ export const g = ohm.grammar(String.raw`
     pickOp = "p" ~(alnum | "_")
 
     // Steps: A s k played A transposed by 0, 1, ... k (6.0 to 11). Removed in
-    // 12.0: s and .s parse only to give an error that gives the core form,
-    // A * [0 -> k] and A . [[0 -> k]]. Before 6.0 steps was ->, which
-    // between mots now gives an error too.
+    // 12.0: .s and the bracketed A s [k] parse only to give an error that
+    // gives the core form, A * [0 -> k] and A . [[0 -> k]]. Before 6.0 steps
+    // was ->, which between mots now gives an error too. Since 12.1 a postfix
+    // s with no bracket after it fills the leaps of a mot (PostfixExpr).
     stepsOp = "s" ~(alnum | "_")
+    opLetter = ("d" | "f" | "j" | "k" | "l" | "m" | "p" | "r" | "s" | "t" | "z") ~(alnum | "_")
     dotStepsOp = ".s" ~(alnum | "_")
 
     // Jam, tie, and the removed lens, fold and mirror (lens and fold parse only

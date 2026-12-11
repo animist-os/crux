@@ -1,7 +1,7 @@
 // Crux - Musical Motif DSL
 // Bundled Distribution
-// Version:   12.0.0 (source 218f41299516)
-// Generated: 2026-12-11T04:26:20.292Z
+// Version:   12.1.0 (source 7f0a665fef4a)
+// Generated: 2026-12-11T07:49:14.973Z
 //
 // NOTE: This bundle requires ohm-js as a peer dependency
 
@@ -127,6 +127,8 @@ const g = ohm.grammar(String.raw`
       = PostfixExpr "/"                          -- subdivide
       | PostfixExpr zipOp ~PriExpr               -- zipColumns   // removed in 10.0: parses only to give an error
       | PostfixExpr tieOp                        -- tiePostfix
+      | PostfixExpr stepsOp ~"[" StepsArg        -- stepsArg     // 12.1: X s k fills each leap with steps of k
+      | PostfixExpr stepsOp ~"["                 -- stepsBare    // 12.1: X s, step 1
       | PostfixExpr hspaces? ":" hspaces? "|" hspaces? (TimeScale | NumRef)  -- fill
       | PostfixExpr hspaces? ":" hspaces? RandNum  -- repeatPostRand
       | PostfixExpr hspaces? ":" hspaces? NumRef   -- repeatPostName
@@ -135,6 +137,13 @@ const g = ohm.grammar(String.raw`
       | PostfixExpr hspaces? "\\" hspaces? RandNum  -- dropRand
       | PostfixExpr hspaces? "\\" hspaces? number   -- drop
       | PriExpr
+
+  // The step size of postfix steps (12.1): X s 2, X s 1/2, X s (1/2), X s n.
+  // A name may not be an operator letter, so "A s z B" is (A s) z B.
+  StepsArg
+      = number "/" number        -- frac
+      | RandNum                  -- rand
+      | ~opLetter NumRef         -- name
 
   PriExpr
       = globalPlaceholder ~("." memberProp)  -- globalPlaceholder
@@ -421,10 +430,12 @@ const g = ohm.grammar(String.raw`
     pickOp = "p" ~(alnum | "_")
 
     // Steps: A s k played A transposed by 0, 1, ... k (6.0 to 11). Removed in
-    // 12.0: s and .s parse only to give an error that gives the core form,
-    // A * [0 -> k] and A . [[0 -> k]]. Before 6.0 steps was ->, which
-    // between mots now gives an error too.
+    // 12.0: .s and the bracketed A s [k] parse only to give an error that
+    // gives the core form, A * [0 -> k] and A . [[0 -> k]]. Before 6.0 steps
+    // was ->, which between mots now gives an error too. Since 12.1 a postfix
+    // s with no bracket after it fills the leaps of a mot (PostfixExpr).
     stepsOp = "s" ~(alnum | "_")
+    opLetter = ("d" | "f" | "j" | "k" | "l" | "m" | "p" | "r" | "s" | "t" | "z") ~(alnum | "_")
     dotStepsOp = ".s" ~(alnum | "_")
 
     // Jam, tie, and the removed lens, fold and mirror (lens and fold parse only
@@ -513,7 +524,7 @@ const RESERVED_OPERATOR_NAMES = {
   r: ['the rest', 'a rest'],
   k: ['the key context operator (X k K)', 'the operator'],
   p: ['the pick operator (X p I)', 'the operator'],
-  s: ['the removed steps operator (A s k), which gives an error since 12.0', 'the operator'],
+  s: ['the steps operator (A s, A s k)', 'the operator'],
   z: ['the zip operator (A z B)', 'the operator'],
   j: ['the jam operator (A .j B)', 'the operator'],
   l: ['the removed lens operator (A l B), which gives an error since 12.0', 'the operator'],
@@ -683,7 +694,7 @@ let _legacyJam = false;
 // them as in 11.1, to compare an old program with its rewrite.
 let _legacyStepsFoldLens = false;
 const STEPS_FOLD_LENS_ERRORS = {
-  s: '"s" (steps) was removed in Crux 12.0. Write "X * [0 -> k]": [0, 3] * [0 -> 2] plays [0, 3] 0, 1 and 2 steps up.',
+  s: '"X s [k]" (steps with a mot on the right) was removed in Crux 12.0. Write "X * [0 -> k]": [0, 3] * [0 -> 2] plays [0, 3] 0, 1 and 2 steps up. Since 12.1, "X s" with no bracket fills the leaps of X with steps: [0, 3] s plays [0, 1, 2, 3].',
   '.s': '".s" (cog steps) was removed in Crux 12.0. Write "X . [[0 -> k]]": [0, 3] . [[0 -> 2]] makes each pip a run of three.',
   f: '"f" (fold) was removed in Crux 12.0. Write "X * [0, k | -1]": X, then X backwards k steps up.',
   l: '"l" (lens) was removed in Crux 12.0. For the windows of k pips of a name N with at least k pips, write "N p ([0 -> k - 1] * [0 -> N.count - k])".',
@@ -750,6 +761,7 @@ const FRAME_OP_REFUSED = {
   MulExpr_dotTie: ['.t', FRAME_OP_LENGTHS], MulExpr_dotZip: ['.,', FRAME_OP_LENGTHS], MulExpr_lens: ['l', FRAME_OP_LENGTHS],
   MulExpr_pick: ['p', FRAME_OP_LENGTHS], MulExpr_atIndex: ['@', FRAME_OP_LENGTHS],
   PostfixExpr_drop: ['\\', FRAME_OP_LENGTHS], PostfixExpr_dropRand: ['\\', FRAME_OP_LENGTHS],
+  PostfixExpr_stepsBare: ['s', FRAME_OP_LENGTHS], PostfixExpr_stepsArg: ['s', FRAME_OP_LENGTHS],
   MulExpr_rotate: ['~', FRAME_OP_RESTS], MulExpr_dotRotate: ['.~', FRAME_OP_RESTS], ZipExpr_zip: ['z', FRAME_OP_RESTS],
   MulExpr_motTimeScale: ['||', 'it is deprecated'],
 };
@@ -1010,6 +1022,19 @@ const s = g.createSemantics().addOperation('parse', {
     return new TieOp(x);
   },
 
+  // Postfix steps (12.1): X s and X s k fill each leap of X with steps.
+  PostfixExpr_stepsBare(expr, _s) {
+    return new StepsPost(expr.parse(), null);
+  },
+
+  PostfixExpr_stepsArg(expr, _s, arg) {
+    return new StepsPost(expr.parse(), arg.parse());
+  },
+
+  StepsArg_frac(n, _slash, d) {
+    return Number(n.sourceString) / Number(d.sourceString);
+  },
+
   PostfixExpr_zipColumns(_expr, z) {
     throw atEntryError(z, 'postfix z was removed in Crux 10.0. Write (A, B, C)z as A z B z C. Binary z binds looser than the other binary operators, so (A * 2, B)z is A * 2 z B. tools/migrate-postfix-zip.js rewrites old programs.');
   },
@@ -1256,7 +1281,8 @@ const s = g.createSemantics().addOperation('parse', {
     for (;;) {
       if ((n.ctorName === 'ZipExpr' || n.ctorName === 'MulExpr' || n.ctorName === 'PostfixExpr' || n.ctorName === 'PriExpr') && n.numChildren === 1) {
         n = n.child(0);
-      } else if (n.ctorName.startsWith('MulExpr_') || n.ctorName === 'ZipExpr_zip') {
+      } else if (n.ctorName.startsWith('MulExpr_') || n.ctorName === 'ZipExpr_zip' || n.ctorName.startsWith('PostfixExpr_')) {
+        // 12.1: a postfix right after the target applies to it (@1..2 s, @1 t).
         ops++;
         n = n.child(0);
       } else {
@@ -1920,6 +1946,8 @@ const repeatRewriteSem = g.createSemantics().addOperation('collectRepeatSuffixRe
   PostfixExpr_subdivide(x, _slash) { return x.collectRepeatSuffixRewrites(); },
   PostfixExpr_zipColumns(x, _z) { return x.collectRepeatSuffixRewrites(); },
   PostfixExpr_tiePostfix(x, _t) { return x.collectRepeatSuffixRewrites(); },
+  PostfixExpr_stepsBare(x, _s) { return x.collectRepeatSuffixRewrites(); },
+  PostfixExpr_stepsArg(x, _s, _k) { return x.collectRepeatSuffixRewrites(); },
   PostfixExpr_drop(x, _h1, _bs, _h2, _n) { return x.collectRepeatSuffixRewrites(); },
   PostfixExpr_dropRand(x, _h1, _bs, _h2, _rn) { return x.collectRepeatSuffixRewrites(); },
   // Core targets: numeric :N, and :<RandNum> only when it's a number literal
@@ -2040,6 +2068,8 @@ const tsSemantics = g.createSemantics().addOperation('collectTs', {
   PostfixExpr_subdivide(x, _slash) { return x.collectTs(); },
   PostfixExpr_zipColumns(x, _z) { return x.collectTs(); },
   PostfixExpr_tiePostfix(x, _t) { return x.collectTs(); },
+  PostfixExpr_stepsBare(x, _s) { return x.collectTs(); },
+  PostfixExpr_stepsArg(x, _s, _k) { return x.collectTs(); },
   PostfixExpr_repeatPost(expr, _h1, _colon, _h2, _n) { return expr.collectTs(); },
   PostfixExpr_repeatPostRand(expr, _h1, _colon, _h2, rn) { return [...expr.collectTs(), ...rn.collectTs()]; },
   PostfixExpr_repeatPostName(expr, _h1, _colon, _h2, _ref) { return expr.collectTs(); },
@@ -3743,6 +3773,52 @@ class TieOp {
     }
     out.push(acc);
     return new Mot(out);
+  }
+}
+
+// Postfix steps (12.1): X s k fills each leap between two neighbouring pips
+// with steps of size |k| (k defaults to 1), toward the right pip. The pips of
+// X keep their places and nothing is subdivided: each new pip copies the
+// timeScale and key of the pip on its left, so the mot gets longer. When |k|
+// does not divide a gap, the steps stop short of the right pip. A gap of |k|
+// or less is left as it is. Rests and nested pips are not filled; diads are
+// not copied. [0, 4] s -> [0, 1, 2, 3, 4]; [1, 4] s 2 -> [1, 3, 4].
+const STEPS_EPSILON = 1e-9;
+class StepsPost {
+  constructor(x, size) {
+    this.x = x;
+    this.size = size; // null (step 1), a number, or a RandNum / name node
+  }
+
+  eval(env) {
+    const left = requireMot(this.x.eval(env));
+    let k = 1;
+    if (this.size !== null) {
+      k = resolveRandNumToNumber(this.size, motRng(left), env);
+      if (typeof k !== 'number' || !Number.isFinite(k)) throw new Error('Steps: the step size after s must be a number');
+      k = Math.abs(k);
+      if (k < STEPS_EPSILON) throw new Error('Steps: the step size after s cannot be 0');
+    }
+    const values = left.values;
+    const plain = p => p && !Array.isArray(p.values) && p.tag !== 'r' && typeof p.step === 'number' && Number.isFinite(p.step);
+    const out = [];
+    for (let i = 0; i < values.length; i++) {
+      const a = values[i];
+      out.push(a);
+      const b = values[i + 1];
+      if (!plain(a) || !plain(b)) continue;
+      const gap = b.step - a.step;
+      if (Math.abs(gap) <= k + STEPS_EPSILON) continue;
+      const dir = Math.sign(gap);
+      const n = Math.floor(Math.abs(gap) / k + STEPS_EPSILON);
+      for (let j = 1; j <= n; j++) {
+        const step = a.step + dir * j * k;
+        if (dir * (b.step - step) <= STEPS_EPSILON) break; // at or past b
+        out.push(carryKey(new Pip(step, a.timeScale, null, a.sourcePos), a));
+        if (out.length > MAX_FILL_PIPS) throw new Error(`Steps: more than ${MAX_FILL_PIPS} pips (MAX_FILL_PIPS)`);
+      }
+    }
+    return new Mot(out, left.rng_seed);
   }
 }
 
@@ -5712,7 +5788,7 @@ golden._cruxInternals = {
   // Time (12.0): the time of a pip or a mot, and the tolerance for equal times.
   TIME_EPSILON, sameTime, pipTime, motTime, cutAtTime, MAX_FILL_PIPS,
   FrameDecl, FRAME_KEY, FRAME_VOICE_KEY, FramePlaceholder, FrameOpStmt, PositiveTime,
-  TieOp, DotTie, AtIndexOp, DropTransform, KeyOp,
+  TieOp, DotTie, AtIndexOp, DropTransform, KeyOp, StepsPost,
   // Number of at-index entries being evaluated: inside one, the trace adds no frames.
   atEntryDepth: () => _atTargets.length,
   // tools/migrate-jam.js: parse and run j, .j, d and .d as in Crux 11.1.
@@ -5875,9 +5951,9 @@ golden.findAllPipsWithPositions = function(source) {
 
 
 // === Version (stamped by crux/build.js from crux/package.json) ===
-golden.cruxVersion = "12.0.0";
-golden.cruxBuiltAt = "2026-12-11T04:26:20.292Z";
-golden.cruxSourceHash = "218f41299516";
+golden.cruxVersion = "12.1.0";
+golden.cruxBuiltAt = "2026-12-11T07:49:14.973Z";
+golden.cruxSourceHash = "7f0a665fef4a";
 
 // === Decomposition Engine ===
 // Crux Decomposition Engine
@@ -7132,7 +7208,7 @@ const GENERIC = {
   DotJam: '.j', DotExpand: '.^', RotateOp: '~', DotRotate: '.~', Steps: 's', DotSteps: '.s',
   Lens: 'l', DotLens: '.l', DotZip: '.,', ZipInfix: 'z',
   FoldOp: 'f', DisplaceOp: '>>', Subdivide: '/', TieOp: 't',
-  DotTie: '.t', AtIndexOp: '@', DropTransform: '\\',
+  DotTie: '.t', AtIndexOp: '@', DropTransform: '\\', StepsPost: 's',
 };
 
 let T = null; // trace state while a trace runs

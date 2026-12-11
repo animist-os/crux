@@ -16,7 +16,6 @@ const RULES = [
   ['A = [0, 2, 3]\nA s [-2]', 'A = [0, 2, 3]\nA * [0 -> -2]'],
   ['A = [0, 2, 3]\nA s [2 | /2]', 'A = [0, 2, 3]\nA * [0 -> 2 | /2]'],
   ['[0, -2] s [4, -2]', '[0, -2] * [0 -> 4, 0 -> -2]'],
-  ['[0, 1] s -2', '[0, 1] * [0 -> -2]'],
   ['[0, 1] s [-3/2]', '[0, 1] * [0 -> -3/2]'],
   ['[0 & 4] s [1]', '[0 & 4] * [0 -> 1]'],
   ['A = [0, 2, 3]\nA .s [1, 2]', 'A = [0, 2, 3]\nA . [[0 -> 1], [0 -> 2]]'],
@@ -63,7 +62,6 @@ test('names, comments and other letters stay as they are', () => {
 
 test('operators with no exact rewrite are left as written and listed', () => {
   const cases = [
-    ['A = [0, 2, 3]\nB = [1]\nA s B', /not a mot of numbers/],
     ['A = [0, 1, 2]\nA f [1 | -1]', /negative timeScale on the right of f/],
     ['A = [0, 1, 2]\nA .s [1 | -1]', /negative timeScale on the right of \.s/],
     ['A = [0, 1, 2]\nA s [r]', /a rest on the right of s/],

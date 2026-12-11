@@ -195,6 +195,21 @@ b1 z b1 * -2          -> [0, -2, 1, -1, 2, 0]
 [0, 0, 1]t -> [0 | 2, 1]
 ```
 
+**Postfix steps** `s` (12.1.0): fills each leap between two neighbouring pips with steps toward the right pip. `X s` steps by 1; `X s k` steps by k, where k is a number, a fraction (`1/2`), a parenthesised arithmetic expression, a curly, or a name bound to one number. The sign of k is ignored, and k = 0 is an error.
+```text
+[0, 1, 4, 3] s      -> [0, 1, 2, 3, 4, 3]
+[1, 4] s 2          -> [1, 3, 4]              // stops short of the gap
+[0 | 2, 4] s        -> [0 | 2, 1 | 2, 2 | 2, 3 | 2, 4]
+[0, 2] s 1/2        -> [0, 1/2, 1, 3/2, 2]
+[0, 1, 4, 3] @ [@1..2 s]   -> [0, 1, 2, 3, 4, 3]   // one leap only
+```
+   - Time is not divided. Each new pip copies the timeScale and key context of the pip on its left, so the mot gets longer.
+   - When k does not divide a gap, the steps stop at the last one before the right pip. The right pip is always kept. A gap of k or less is left as it is.
+   - A rest or a nested pip on either side of a pair: that leap is not filled. The step of a diad is its first step; new pips have no diad.
+   - A bracket after `s` is the form removed in 12.0 (`X s [k]`, now `X * [0 -> k]`), and gives an error. A name after `s` cannot be an operator letter (`d f j k l m p r s t z`): `A s z B` is `(A s) z B`.
+   - In an `@` entry, `@0 s` is the operator. To replace a pip with a name `s`, write `@0 [s]`.
+   - `s` cannot work on the frame (`% s`): it would give voices of different lengths.
+
 **Repeat**: `Expr : N` repeats a mot `N` times. N is a non-negative number, a RandNum, or a name bound to a single number (`n = 4` then `X : n`). A fractional count is cut toward zero.
 ```text
 [1] : 3 -> [1, 1, 1]
@@ -217,7 +232,7 @@ b1 z b1 * -2          -> [0, -2, 1, -1, 2, 0]
 - T is in the units of X. A later operator scales the result, T included: `([0] : | 8) * [| 2]` lasts 16.
 - Postfix binds tighter than binary operators. `A * B : | 8` fills B only. Write `(A * B) : | 8`.
 - `X : | 3/2` is the fraction. `X : | 3 /` is a fill to 3 and then a subdivide.
-- Fill cannot follow an `@` target directly, as no postfix operator can. There is no fill inside a mot (`[0 : | 4]` is a parse error).
+- Since 12.1 fill can follow an `@` target directly, as any postfix can (`@0 : | 2`). There is no fill inside a mot (`[0 : | 4]` is a parse error).
 - `X : %` is the short form of `X : | %.duration`, a fill to the frame duration. It is the one place where `%` stands on the right, and there it is a read of the frame duration. See *The frame*.
 - `X : A.duration` with no pipe is a count: X repeated A.duration times. That is seldom wanted. A `:` whose count is a direct `.duration` read gives a `count-from-duration` warning. The warning names `: |`, or `: %` for `X : %.duration`.
 ```text
@@ -273,7 +288,7 @@ n = 3
 ```
    - Jam before 12.0: `.j` set steps from the right side too (a right timeScale of 1 kept the left duration, a `|` entry kept the left step), dropped diads and took the key from the right; `j` was its fan form. 11.1 called the 12.0 jam `.d` and `d`. `tools/migrate-jam.js` rewrites old programs and keeps a rewrite only when the pips stay the same.
    - `m` and `.m` (mirror) were removed in 7.0.0. They still parse, to give an error. Write `X ^ [-1] * [2k]` for `X m [k]`, and `X ^ [-1] . [2k]` for `X .m [k]`. `tools/migrate-mirror.js` rewrites old programs.
-   - Steps (`s`, `.s`), fold (`f`) and lens (`l`, `.l`) were removed in 12.0.0. Each was a short form of the core operators; see *Steps, fold and windows* below. They still parse, to give an error that gives the form to write. `tools/migrate-steps-fold-lens.js` rewrites old programs.
+   - Steps (`X s [k]`, `.s`), fold (`f`) and lens (`l`, `.l`) were removed in 12.0.0. (In 12.1.0 `s` came back as a postfix that fills leaps: see *Postfix steps*.) Each was a short form of the core operators; see *Steps, fold and windows* below. They still parse, to give an error that gives the form to write. `tools/migrate-steps-fold-lens.js` rewrites old programs.
    - `t` tie (postfix, unary) / `.t` (cog):
      - Postfix `t` merges adjacent equal-step pips by adding timeScales.
      - Cog `.t` uses RHS mask to allow merges forward.
@@ -335,7 +350,7 @@ toon p [0, 9, 1]             -> [2, 1]                     // index 9 is skipped
    - `@` at-index (apply operators at specific positions, without cycling):
      - The RHS is a list of entries: `X @ [@2 * -7, @4..6 ^ -1 * 4]`. Since 4.0.0 each entry names an operator.
      - **Entry**: `@index` or `@first..last`, then one or more operators with their arguments, or a value with no operator (a replacement, below). The target (one pip, or the pips of the range) is a mot, and the operators apply to it as they do anywhere else, left to right: `@1 * 3 ^ -1` is `(pip * 3) ^ -1`. An argument with more than one value needs brackets, as outside `@`: `@1 * [3] * [| 2]`.
-     - **Operators**: every binary operator, the dotted ones, `z`, `k` and `@` itself. Postfix operators (`t`, `:`, `/`, `\`) may not follow the target directly; they can apply to an argument (`@5 * [4, 3]/`).
+     - **Operators**: every binary operator, the dotted ones, `z`, `k` and `@` itself. Since 12.1, a postfix operator (`s`, `t`, `:`, `: |`, `/`, `\`) may follow the target directly and applies to it: `@1..2 s`, `@1 t * 2`. One after a value applies to the value: `@5 [4, 3]/` replaces with the subdivided mot, `@5 * [4, 3]/` adds it.
      - **Ranges**: both ends are in the range. A range is one mot, and the operator applies to it once: `@1..3 ~ 1` rotates three pips.
      - **Negative indices**: `@-1` is the last pip, `@2..-1` is pip 2 to the end. Negative ends count from the back of the original mot.
      - **Original positions**: all indices refer to the original mot. An entry that changes the length (a fan with two values, `* []`) does not move the others.
@@ -638,7 +653,7 @@ A frame op must keep all voices the same length. It must not depend on pip posit
 - `%` is the leftmost operand of the statement. Parentheses are fine: `(% * [3, 0]) : 2`.
 - Binary operators: `*`, `^`, `>`, `k` and `,`. So steps (`% * [0 -> k]`) and fold (`% * [0, k | -1]`) work on `%`.
 - Postfix operators: `:`, `: |`, `: %`, `/` and `t`.
-- The cog operators (`.`, `.*`, `.^`, `.j`, `.t`, `.,`), `\`, `p` and `@` would give voices of different lengths. They are errors.
+- The cog operators (`.`, `.*`, `.^`, `.j`, `.t`, `.,`), `\`, `s`, `p` and `@` would give voices of different lengths. They are errors.
 - `~`, `.~` and `z` keep the length, but they move notes by the pad rests. They are errors.
 - The deprecated `||` is an error on `%`. `j`, `d` and `.d` are errors anywhere.
 - `%` on the right of an operator is an error. The short fill `X : %` is a read, not an operand.
@@ -703,7 +718,7 @@ The run gives a `frame-random` warning when three things hold. The frame is in u
 ### Precedence summary
 
 From highest to lowest binding:
-1. Postfix operators: drop (`\`), subdivide (`/`), tie (`t`), repeat (`:`), fill (`: |`, `: %`)
+1. Postfix operators: drop (`\`), subdivide (`/`), tie (`t`), steps (`s`), repeat (`:`), fill (`: |`, `: %`)
 2. Binary operators: `.*`, `.^`, `.j`, `.t`, `.,`, `.~`, `p`, `*`, `^`, `.`, `~`, `k`, `@`, `>`, and the deprecated `||` (all left-associative)
 3. Binary zip: `z` (a chain `A z B z C` is one zip)
 4. Concatenation: `,` (left-associative)
@@ -717,7 +732,7 @@ From highest to lowest binding:
 - `%` is not an identifier. It is the frame: an operand in a frame op, and `%.duration` in a read or the declaration.
 - `count`, `duration` and `length` after a dot are properties, not names. An assignment to one of them gives the `reserved-name` warning (since 12.0).
 - Referencing an unknown name is an error: "undeclared identifier: Name".
-- The letters `r` (rest), `k p t z` (operators) and `f j l m s` (removed operators, which give an error that names the form to write) can be assigned to, but a later use can be read as the rest or the operator. An assignment to one of them gives a warning (`warnings` on the result of `crux_interp`, or `golden.CruxWarnings(source)`). The program still runs.
+- The letters `r` (rest), `k p s t z` (operators) and `f j l m` (removed operators, which give an error that names the form to write) can be assigned to, but a later use can be read as the rest or the operator. An assignment to one of them gives a warning (`warnings` on the result of `crux_interp`, or `golden.CruxWarnings(source)`). The program still runs.
 - An operator letter must not touch what follows it: `B l 3`, not `B l3` (since 9.0 for `j l f t m`). `tools/migrate-glued-ops.js` adds the space to old programs.
 
 ### Errors and constraints
@@ -941,6 +956,8 @@ PostfixExpr
     = PostfixExpr "/"                          -- subdivide
     | PostfixExpr zipOp ~PriExpr               -- zipColumns   // removed in 10.0: parses only to give an error
     | PostfixExpr tieOp                        -- tiePostfix
+    | PostfixExpr stepsOp ~"[" StepsArg        -- stepsArg     // 12.1: X s k fills each leap with steps of k
+    | PostfixExpr stepsOp ~"["                 -- stepsBare    // 12.1: X s, step 1
     | PostfixExpr hspaces? ":" hspaces? "|" hspaces? (TimeScale | NumRef)  -- fill
     | PostfixExpr hspaces? ":" hspaces? RandNum  -- repeatPostRand
     | PostfixExpr hspaces? ":" hspaces? NumRef   -- repeatPostName
@@ -948,7 +965,14 @@ PostfixExpr
     | PostfixExpr hspaces? ":" hspaces? "%"      -- fillFrame   // 12.0: X : | %.duration
     | PostfixExpr hspaces? "\\" hspaces? RandNum  -- dropRand
     | PostfixExpr hspaces? "\\" hspaces? number   -- drop
-    | PriExpr
+    | // The step size of postfix steps (12.1): X s 2, X s 1/2, X s (1/2), X s n.
+// A name may not be an operator letter, so "A s z B" is (A s) z B.
+StepsArg
+    = number "/" number        -- frac
+    | RandNum                  -- rand
+    | ~opLetter NumRef         -- name
+
+PriExpr
 
 PriExpr
     = globalPlaceholder ~("." memberProp)  -- globalPlaceholder
@@ -1235,10 +1259,12 @@ CurlyPip
   pickOp = "p" ~(alnum | "_")
 
   // Steps: A s k played A transposed by 0, 1, ... k (6.0 to 11). Removed in
-  // 12.0: s and .s parse only to give an error that gives the core form,
-  // A * [0 -> k] and A . [[0 -> k]]. Before 6.0 steps was ->, which
-  // between mots now gives an error too.
+  // 12.0: .s and the bracketed A s [k] parse only to give an error that
+  // gives the core form, A * [0 -> k] and A . [[0 -> k]]. Before 6.0 steps
+  // was ->, which between mots now gives an error too. Since 12.1 a postfix
+  // s with no bracket after it fills the leaps of a mot (PostfixExpr).
   stepsOp = "s" ~(alnum | "_")
+  opLetter = ("d" | "f" | "j" | "k" | "l" | "m" | "p" | "r" | "s" | "t" | "z") ~(alnum | "_")
   dotStepsOp = ".s" ~(alnum | "_")
 
   // Jam, tie, and the removed lens, fold and mirror (lens and fold parse only

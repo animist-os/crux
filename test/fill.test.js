@@ -149,8 +149,8 @@ test('fill: postfix, as :', () => {
   assert.equal(str('[0, 1] * [0] : | 3'), '[0, 1, 0, 1, 0, 1]');
 });
 
-test('fill: not after an @ target, and not inside a mot', () => {
-  assert.throws(() => golden.parse('[0, 1] @ [@0 : | 2]'), /at-index entry "@0 : \| 2" needs an operator/);
+test('fill: after an @ target (12.1), not inside a mot', () => {
+  assert.equal(String(golden.crux_interp('[0, 1] @ [@0 : | 2]').sections[0]), '[0, 0, 1]');
   assert.throws(() => golden.parse('[0 : | 4]'), /Line 1, col 6/);
 });
 

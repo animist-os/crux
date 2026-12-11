@@ -18,9 +18,8 @@ script works on the PDF itself:
     fill forms :|T and :%, and ! stands alone on its line (12.0).
   - Page 6: Voices says that ! and !N stand alone on their line (12.0).
   - Pages 3, 4 and the quick reference: steps (s, .s), lens (l, .l) and fold
-    (f) were removed in 12.0. Their rows keep their place, with blank fan and
-    cog cells and the core forms in code type; Lens becomes Windows. The mot
-    examples use the core forms, and page 3 gets a note under the table.
+    (f) were removed in 12.0. Their rows and their mot examples go; Pick (and
+    on page 3 everything below the table) moves up to close the gap.
   - The quick reference moves to page 10. It gets rows for _, A : | T and
     A : %, and the @ row moves up to the rows above it.
 
@@ -190,7 +189,8 @@ def page_7(c):
     p.heading('Changed and deprecated', space=2)
     p.para('Jam is .j only, and sets only timescales; before 12.0 it set steps too. j, d, and .d '
            'are errors: write .j, or an @ entry with no operator to replace a pip. s, .s, l, .l and f '
-           'are errors: see p. 3. || and .length still run, with a warning: write A * [| k] and .count.',
+           'were removed and are errors. || and .length still run, with a warning: write A * [| k] '
+           'and .count.',
            after=0)
     if p.y + 16 < 55:  # the last baseline
         raise SystemExit('page 7 overflows (y=%s)' % p.y)
@@ -294,6 +294,11 @@ def make_pdf(draw):
     return pikepdf.open(io.BytesIO(buf.getvalue()))
 
 
+# How far Arrangers and Stochasticism move up on the quick reference, after
+# steps, lens and fold left the operator table (12.0).
+QR_SHIFT = 70
+
+
 def quick_ref_overlay(c):
     """Page number 10, and the rows for _, A : | T and A : % in the
     quick reference."""
@@ -302,13 +307,13 @@ def quick_ref_overlay(c):
     c.setFont('Geo', 10)
     c.drawRightString(RIGHT, 752, '10')
     c.setFont('CouB', 10)
-    c.drawString(323, 232, '_')
-    c.drawString(44, 254, 'A : | T')
-    c.drawString(44, 232, 'A : %')
+    c.drawString(323, 232 + QR_SHIFT, '_')
+    c.drawString(44, 254 + QR_SHIFT, 'A : | T')
+    c.drawString(44, 232 + QR_SHIFT, 'A : %')
     c.setFont('Geo', 10)
-    c.drawString(399, 232, "Each voice's content. See p. 7.")
-    c.drawString(120, 254, 'Repeat to fill the time T.')
-    c.drawString(120, 232, 'Fill to %.duration. See p. 8.')
+    c.drawString(399, 232 + QR_SHIFT, "Each voice's content. See p. 7.")
+    c.drawString(120, 254 + QR_SHIFT, 'Repeat to fill the time T.')
+    c.drawString(120, 232 + QR_SHIFT, 'Fill to %.duration. See p. 8.')
     c.showPage()
 
 
@@ -320,9 +325,6 @@ MOT_EXAMPLES = [
     ('A ~ [1]', '[2, 3, 0]', [(2, 1), (3, 1), (0, 1)]),
     ('A .~ [0, 1]', '[0, 3, 3]', [(0, 1), (3, 1), (3, 1)]),
     ('A .j [| 2, |]', '[0 | 2, 2, 3 | 2]', [(0, 2), (2, 1), (3, 2)]),
-    ('A * [0 -> 1]', '[0, 2, 3, 1, 3, 4]', [(0, 1), (2, 1), (3, 1), (1, 1), (3, 1), (4, 1)]),
-    ('A p [0, 1, 1, 2]', '[0, 2, 2, 3]', [(0, 1), (2, 1), (2, 1), (3, 1)]),
-    ('A * [0, 0 | -1]', '[0, 2, 3, 3, 2, 0]', [(0, 1), (2, 1), (3, 1), (3, 1), (2, 1), (0, 1)]),
     ('A p [-1, 0]', '[3, 0]', [(3, 1), (0, 1)]),
 ]
 
@@ -334,6 +336,9 @@ MOT_EXAMPLES = [
 TEXT_EDITS = {
     0: [  # The pip: a diad's duration is written after its last step (11.1)
         (b'(0 | /2 & 2 & 4)', b'(0 & 2 & 4 | /2)'),
+        # Steps was removed (12.0): the pointer to it goes.
+        (b'TD (A timescale applies to every pip in the range. For successive transpositions, see Steps \\(p. 3\\).)Tj',
+         b'TD (A timescale applies to every pip in the range.)Tj'),
     ],
     3: [  # Operators for pips: .length is .count (12.0)
         (b'A.length counts', b'A.count counts'),
@@ -348,21 +353,13 @@ TEXT_EDITS = {
         # An operator with no fan or no cog form has a blank cell, not a dash.
         # Jam has no fan form (12.0).
         (b'BT/F5+0 11 Tf 44 315 TD (j)Tj ET', b''),
-        (b'BT/F5+0 11 Tf 44 240 TD (f)Tj ET BT/F4+0 11 Tf 96 240 TD <06>Tj ET',
-         b'BT/F5+0 11 Tf 44 240 TD (f)Tj ET'),
+        # Pick moves up to the row of Steps (12.0: steps, lens and fold go),
+        # and what follows the table moves up by the same 76 pt.
+        (b'TD (p)Tj ET BT/F4+0 11 Tf 163 419 TD (Pick)Tj ET BT/F4+0 10.5 Tf 268 419 TD',
+         b'TD (p)Tj ET BT/F4+0 11 Tf 163 495 TD (Pick)Tj ET BT/F4+0 10.5 Tf 268 495 TD'),
+        (b'BT/F5+0 10.5 Tf 44 419 TD (p)', b'BT/F5+0 10.5 Tf 44 495 TD (p)'),
+        (b'BT/F3+0 14 Tf 44 364 TD (Mot operator examples)', b'q 1 0 0 1 0 76 cm BT/F3+0 14 Tf 44 364 TD (Mot operator examples)'),
         (b'TD (Replace the step, duration, or both.)Tj', b'TD (Set each timescale to the timescale of k. No fan form.)Tj'),
-        # Steps, lens and fold were removed (12.0): blank fan and cog cells, the
-        # core forms in code type (F5, Courier New Bold), Lens becomes Windows.
-        (b'BT/F5+0 11 Tf 44 290 TD (s)Tj ET BT/F5+0 11 Tf 96 290 TD (.s)Tj ET ', b''),
-        (b'BT/F4+0 10.5 Tf 268 290 TD (Transpose the mot \\(Fan\\) or each pip \\(Cog\\) by 0 through k steps.)Tj ET',
-         b'BT/F5+0 10.5 Tf 268 290 TD (A * [0 -> k]     A . [[0 -> k]])Tj ET'),
-        (b'BT/F5+0 11 Tf 44 265 TD (l)Tj ET BT/F5+0 11 Tf 96 265 TD (.l)Tj ET ', b''),
-        (b'TD (Lens)Tj', b'TD (Windows)Tj'),
-        (b'BT/F4+0 10.5 Tf 268 265 TD (Emit windows of k pips. Cog wraps at the end.)Tj ET',
-         b'BT/F5+0 10.5 Tf 268 265 TD (N p \\([0 -> k - 1] * [0 -> N.count - k]\\))Tj ET'),
-        (b'BT/F5+0 11 Tf 44 240 TD (f)Tj ET ', b''),
-        (b'BT/F4+0 10.5 Tf 268 240 TD (Append a reversed copy displaced by k.)Tj ET',
-         b'BT/F5+0 10.5 Tf 268 240 TD (A * [0, k | -1])Tj ET'),
     ],
     4: [  # Indexed application
         (b'TD (@ applies an operator to a pip or an inclusive span. Indices are zero-based and)Tj ET',
@@ -384,17 +381,6 @@ TEXT_EDITS = {
         (b'(Replace displacement, timescale, or both.) Tj', b'(Set timescales from the timescales of k. Steps stay.) Tj'),
         (b'(Apply [@i op k] at index i. @i..j selects a span.) Tj', b'(Apply [@i op k], or replace with [@i v]. @i..j is a span.) Tj'),
         (b'(A || [k]) Tj', b'(A * [| k]) Tj'),
-        # Steps, lens and fold were removed (12.0), as on page 3.
-        (b'BT\n/F5+0 10.4 Tf\n44 521 TD\n(s) Tj\nET\nBT\n/F5+0 10.4 Tf\n92 521 TD\n(.s) Tj\nET\n', b''),
-        (b'BT\n/F4+0 10.4 Tf\n264 521 TD\n(Transpose the mot \\(Fan\\) or each pip \\(Cog\\) by 0 through k steps.) Tj',
-         b'BT\n/F5+0 10.4 Tf\n264 521 TD\n(A * [0 -> k]     A . [[0 -> k]]) Tj'),
-        (b'BT\n/F5+0 10.4 Tf\n44 502 TD\n(l) Tj\nET\nBT\n/F5+0 10.4 Tf\n92 502 TD\n(.l) Tj\nET\n', b''),
-        (b'(Lens) Tj', b'(Windows) Tj'),
-        (b'BT\n/F4+0 10.4 Tf\n264 502 TD\n(Emit sliding windows. Cog wraps at the end.) Tj',
-         b'BT\n/F5+0 10.4 Tf\n264 502 TD\n(N p \\([0 -> k - 1] * [0 -> N.count - k]\\)) Tj'),
-        (b'BT\n/F5+0 10.4 Tf\n44 483 TD\n(f) Tj\nET\n', b''),
-        (b'BT\n/F4+0 10.4 Tf\n264 483 TD\n(Append a displaced retrograde.) Tj',
-         b'BT\n/F5+0 10.4 Tf\n264 483 TD\n(A * [0, k | -1]) Tj'),
     ],
 }
 
@@ -463,16 +449,6 @@ def mot_examples_stream():
     return ' '.join(out).encode('latin1')
 
 
-def page_3_overlay(c):
-    """The version stamp, and a note under the operator table: steps, windows
-    and fold are forms of * and p since 12.0."""
-    stamp(c)
-    c.setFillColorRGB(*INK)
-    c.setFont('Geo', 10)
-    c.drawString(LEFT, 440, 'Steps, windows and fold are forms of * and p (before 12.0: s, .s, l, .l and f). N is a name.')
-    c.showPage()
-
-
 def page_4_overlay(c):
     """The version stamp, and the postfix forms of the precedence table with
     the fill forms : | T and : % (12.0), where the old forms were."""
@@ -517,11 +493,26 @@ def main():
     qr.Contents = pdf.make_stream(data)
     overlay(pdf, qr, make_pdf(quick_ref_overlay))
 
-    # Quick reference: the @ row moves up to the rows above it.
+    # Quick reference: steps, lens and fold go (12.0), and Pick and @ move up
+    # to their rows.
     data = qr.Contents.read_bytes()
-    data, n = re.subn(rb'\n(44|178|264) 432 TD', rb'\n\1 445 TD', data)
+    data, n = re.subn(rb'BT\n/F\d\+0 [\d.]+ Tf\n\d+ (521|502|483) TD\n\(.*?\) Tj\nET\n', b'', data)
+    if n != 11:
+        raise SystemExit('steps, lens and fold rows of the quick reference: %d found' % n)
+    data, n = re.subn(rb'\n(44|178|264) 464 TD', rb'\n\1 521 TD', data)
+    if n != 3:
+        raise SystemExit('pick row of the quick reference not found')
+    data, n = re.subn(rb'\n(44|178|264) 432 TD', rb'\n\1 502 TD', data)
     if n != 3:
         raise SystemExit('@ row of the quick reference not found')
+    # Arrangers and Stochasticism move up by the same 70 pt (QR_SHIFT); the
+    # rows that quick_ref_overlay draws there move with them.
+    head = b'BT\n/F3+0 14 Tf\n44 387 TD\n(Arrangers) Tj'
+    last = data.rfind(b'\nQ')
+    if data.count(head) != 1 or last < data.find(head):
+        raise SystemExit('Arrangers of the quick reference not found')
+    data = data[:last] + b'\nQ' + data[last:]
+    data = data.replace(head, b'q 1 0 0 1 0 %d cm\n' % QR_SHIFT + head)
     qr.Contents = pdf.make_stream(data)
 
     # Page 3: drop the old example rows (they run to the end of the page's
@@ -532,11 +523,18 @@ def main():
     end = data.find(b' Q Q', start)
     if start < 0 or end < 0:
         raise SystemExit('example rows of page 3 not found')
-    p3.Contents = pdf.make_stream(data[:start] + mot_examples_stream() + data[end:])
+    # Steps, lens and fold go from the operator table (12.0): their three rows
+    # run to the end of the table's block.
+    rows = data.find(b'BT/F5+0 11 Tf 44 290 TD (s)Tj ET')
+    rows_end = data.find(b' Q', rows)
+    if rows < 0 or rows_end < 0 or rows_end > start:
+        raise SystemExit('steps, lens and fold rows of page 3 not found')
+    # The q of the 76 pt shift (TEXT_EDITS) closes after the examples.
+    p3.Contents = pdf.make_stream(data[:rows] + data[rows_end:start] + mot_examples_stream() + b' Q' + data[end:])
 
     stamp_pdf = make_pdf(stamp_overlay)
     for i, page in enumerate(list(pdf.pages)[:6]):
-        overlay(pdf, page, make_pdf(page_4_overlay) if i == 3 else make_pdf(page_3_overlay) if i == 2 else stamp_pdf)
+        overlay(pdf, page, make_pdf(page_4_overlay) if i == 3 else stamp_pdf)
 
     new = make_pdf(lambda c: (page_7(c), page_8(c), page_9(c)))
     del pdf.pages[6]

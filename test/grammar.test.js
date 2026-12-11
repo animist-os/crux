@@ -109,13 +109,16 @@ test('range expands inclusively', () => {
   assert.equal(evalToString('[3->1]'), '[3, 2, 1]');
 });
 
-test('range followed by pipe timescale applies to each element', () => {
-  assert.equal(evalToString('[1 -> 4 | 2]'), '[1 | 2, 2 | 2, 3 | 2, 4 | 2]');
-  assert.equal(evalToString('[0 -> 2 | 1/2]'), '[0 | /2, 1 | /2, 2 | /2]');
+// 13.0: "|" on a range is an error, also with the old spelling ->.
+test('range followed by pipe timescale is an error since 13.0', () => {
+  assert.throws(() => evalToString('[1 -> 4 | 2]'), /A range cannot take "\|"/);
+  assert.throws(() => evalToString('[0 -> 2 | 1/2]'), /A range cannot take "\|"/);
+  assert.equal(evalToString('[1 -> 4] * [0 | 2]'), '[1 | 2, 2 | 2, 3 | 2, 4 | 2]');
 });
 
-test('range followed by pipe divide with rand or number', () => {
-  assert.equal(evalToString('[1 -> 5 | /2]'), '[1 | /2, 2 | /2, 3 | /2, 4 | /2, 5 | /2]');
+test('range followed by pipe divide is an error since 13.0', () => {
+  assert.throws(() => evalToString('[1 -> 5 | /2]'), /A range cannot take "\|"/);
+  assert.equal(evalToString('[1 -> 5] * [0 | /2]'), '[1 | /2, 2 | /2, 3 | /2, 4 | /2, 5 | /2]');
 });
 
 test(':N multiplies by a zero-mot of length N', () => {
@@ -267,24 +270,25 @@ test('legacy (migration tool): .s keeps diads; a negative timeScale only sets th
 });
 
 test('-> and .-> between mots are errors that give the core form', () => {
-  assert.throws(() => evalToString('[0, 3] -> [4]'), /Line 1, col 8: "->" between mots is no longer the steps operator\. Fan over a range instead: \[0, 3\] \* \[0 -> 2\]/);
-  assert.throws(() => evalToString('[0, 3] .-> [4]'), /"\.->" between mots is no longer the steps operator\. Fan over a range instead: \[0, 3\] \. \[\[0 -> 2\]\]/);
+  assert.throws(() => evalToString('[0, 3] -> [4]'), /Line 1, col 8: "->" between mots is no longer the steps operator\. Fan over a range instead: \[0, 3\] \* \[0\.\.\.2\]\. To fill the leaps of a mot, write postfix "\.\.\."/);
+  assert.throws(() => evalToString('[0, 3] .-> [4]'), /"\.->" between mots is no longer the steps operator\. Fan over a range instead: \[0, 3\] \. \[\[0\.\.\.2\]\]/);
   assert.throws(() => evalToString('A = [0]\nA -> 2'), /Line 2, col 3: "->"/);
 });
 
 test('a name may start with s', () => {
   assert.equal(evalToString('sx = [1]\nsx * [0 -> 2]'), '[1, 2, 3]');
   assert.equal(evalToString('s = [1, 2]\ns . [10]'), '[11, 12]');
-  // 12.1: "s s" is the name s, then postfix steps.
-  assert.equal(evalToString('s = [1, 4]\ns s'), '[1, 2, 3, 4]');
+  // 13.0: "s ..." is the name s, then postfix dots; "s s" is the error for postfix s.
+  assert.equal(evalToString('s = [1, 4]\ns ...'), '[1, 2, 3, 4]');
+  assert.throws(() => evalToString('s = [1, 4]\ns s'), /Postfix "s" was replaced by postfix "\.\.\."/);
 });
 
 test('s, .s, f, l and .l were removed in 12.0: each is an error that gives the form to write', () => {
   const cases = [
-    ['[0, 3] s [2]', /Line 1, col 8: "X s \[k\]" \(steps with a mot on the right\) was removed in Crux 12\.0\. Write "X \* \[0 -> k\]"/],
-    ['[0, 3] .s [2]', /"\.s" \(cog steps\) was removed in Crux 12\.0\. Write "X \. \[\[0 -> k\]\]"/],
+    ['[0, 3] s [2]', /Line 1, col 8: "X s \[k\]" \(steps with a mot on the right\) was removed in Crux 12\.0\. Write "X \* \[0\.\.\.k\]"/],
+    ['[0, 3] .s [2]', /"\.s" \(cog steps\) was removed in Crux 12\.0\. Write "X \. \[\[0\.\.\.k\]\]"/],
     ['[0, 1] f 2', /"f" \(fold\) was removed in Crux 12\.0\. Write "X \* \[0, k \| -1\]"/],
-    ['A = [0, 1, 2]\nA l [2]', /Line 2, col 3: "l" \(lens\) was removed in Crux 12\.0\. .*N p \(\[0 -> k - 1\] \* \[0 -> N\.count - k\]\)/],
+    ['A = [0, 1, 2]\nA l [2]', /Line 2, col 3: "l" \(lens\) was removed in Crux 12\.0\. .*N p \(\[0\.\.\.k - 1\] \* \[0\.\.\.N\.count - k\]\)/],
     ['A = [0, 1, 2]\nA .l [2]', /"\.l" \(cog lens\) was removed in Crux 12\.0\. .*\(N, N\) p/],
     ['[0, 1, 2] @ [@0 f [0]]', /"f" \(fold\) was removed/],
     ['[0, 1]\n!\n[2]\n% f [1]', /Line 4, col 3: "f" \(fold\) was removed/],
@@ -309,7 +313,7 @@ test('s, .s, f, l and .l were removed in 12.0: each is an error that gives the f
 test('an assignment to s, f or l gives a warning that it is or was an operator', () => {
   const ws = golden.CruxWarnings('s = [1]\ns');
   assert.equal(ws.length, 1);
-  assert.match(ws[0].message, /steps operator \(A s, A s k\)/);
+  assert.match(ws[0].message, /removed postfix steps operator \(A s\), which gives an error since 13\.0/);
   for (const name of ['f', 'l']) {
     const w = golden.CruxWarnings(`${name} = [1]\n${name}`);
     assert.equal(w.length, 1);
@@ -1059,13 +1063,13 @@ A = [1->3, {2,4,6}]
 B = A . [{0,1},{2,3},[{5,7} | 3/2, 2|/2]/]
 A, B, A, B
 !
-[-10->-8|2]:8
+([-10->-8] * [0|2]):8
 !
-[-17->-15|4]:4
+([-17->-15] * [0|4]):4
 !
-[-6->-4|2]:8
+([-6->-4] * [0|2]):8
 !
-[13->15|2]:9`;
+([13->15] * [0|2]):9`;
   // Test depth 0 - should find numeric values at the top level (ranges and random choices)
   const indicesDepth0 = golden.findNumericValueIndicesAtDepth(source, 0);
   assert.ok(Array.isArray(indicesDepth0));
@@ -1471,36 +1475,36 @@ test('@ 4.0: the examples of the plan', () => {
   assert.equal(evalToString(`${X} @ [@0 3 | 2]`), '[3 | 2, 1, 2 | /2, 3, 4, 5, 6]');
   assert.equal(evalToString(`${X} @ [@1 * | 2]`), '[0 | 2, 1 | 2, 2 | /2, 3, 4, 5, 6]');
   assert.equal(evalToString(`${X} @ [@5 * [4, 3]/]`), '[0 | 2, 1, 2 | /2, 3, 4, 9 | /2, 8 | /2, 6]');
-  assert.equal(evalToString(`${X} @ [@1..3 ^ -1 * 4]`), '[0 | 2, 3, 2 | /2, 1, 4, 5, 6]');
-  assert.equal(evalToString(`${X} @ [@1..3 * | -1]`), '[0 | 2, 3, 2 | /2, 1, 4, 5, 6]');
+  assert.equal(evalToString(`${X} @ [@1...3 ^ -1 * 4]`), '[0 | 2, 3, 2 | /2, 1, 4, 5, 6]');
+  assert.equal(evalToString(`${X} @ [@1...3 * | -1]`), '[0 | 2, 3, 2 | /2, 1, 4, 5, 6]');
   // An argument with more than one value needs brackets, as outside @: [3] || 2.
   assert.equal(evalToString(`${X} @ [@1 * [3] * [| 2], @-1 r]`), '[0 | 2, 4 | 2, 2 | /2, 3, 4, 5, r]');
 });
 
 test('@ 4.0: a range is one mot; the operator applies to it once', () => {
-  assert.equal(evalToString('[0, 1, 2, 3, 4] @ [@1..3 ~ 1]'), '[0, 2, 3, 1, 4]');
-  assert.equal(evalToString('[0, 1, 2, 3, 4] @ [@1..3 * [0, 7]]'), '[0, 1, 2, 3, 8, 9, 10, 4]');
-  assert.equal(evalToString('[0, 1, 2, 3, 4] @ [@1..2 || 2]'), '[0, 1 | 2, 2 | 2, 3, 4]');
+  assert.equal(evalToString('[0, 1, 2, 3, 4] @ [@1...3 ~ 1]'), '[0, 2, 3, 1, 4]');
+  assert.equal(evalToString('[0, 1, 2, 3, 4] @ [@1...3 * [0, 7]]'), '[0, 1, 2, 3, 8, 9, 10, 4]');
+  assert.equal(evalToString('[0, 1, 2, 3, 4] @ [@1...2 || 2]'), '[0, 1 | 2, 2 | 2, 3, 4]');
 });
 
 test('@ 4.0: ranges with negative ends, cut at the end, out of range', () => {
-  assert.equal(evalToString('[0, 1, 2, 3, 4] @ [@2..-1 * 10]'), '[0, 1, 12, 13, 14]');
-  assert.equal(evalToString('[0, 1, 2, 3, 4] @ [@-2..-1 * 10]'), '[0, 1, 2, 13, 14]');
-  assert.equal(evalToString('[0, 1, 2, 3, 4] @ [@3..9 * 10]'), '[0, 1, 2, 13, 14]');
-  assert.equal(evalToString('[0, 1, 2, 3, 4] @ [@7 * 10, @-9 * 10, @6..8 * 10]'), '[0, 1, 2, 3, 4]');
-  assert.equal(evalToString('[0, 1, 2] @ [@1..1 * 10]'), '[0, 11, 2]');
+  assert.equal(evalToString('[0, 1, 2, 3, 4] @ [@2...-1 * 10]'), '[0, 1, 12, 13, 14]');
+  assert.equal(evalToString('[0, 1, 2, 3, 4] @ [@-2...-1 * 10]'), '[0, 1, 2, 13, 14]');
+  assert.equal(evalToString('[0, 1, 2, 3, 4] @ [@3...9 * 10]'), '[0, 1, 2, 13, 14]');
+  assert.equal(evalToString('[0, 1, 2, 3, 4] @ [@7 * 10, @-9 * 10, @6...8 * 10]'), '[0, 1, 2, 3, 4]');
+  assert.equal(evalToString('[0, 1, 2] @ [@1...1 * 10]'), '[0, 11, 2]');
 });
 
 test('@ 4.0: indices are original positions when an entry changes the length', () => {
   assert.equal(evalToString('[0, 1, 2, 3, 4] @ [@0 * [0, 0 | -1], @2 * [0, 1], @4 * 10]'), '[0, 0, 1, 2, 3, 3, 14]');
-  assert.equal(evalToString('[0, 1, 2, 3, 4] @ [@4 * 10, @0..1 * []]'), '[2, 3, 14]');
+  assert.equal(evalToString('[0, 1, 2, 3, 4] @ [@4 * 10, @0...1 * []]'), '[2, 3, 14]');
   assert.equal(evalToString('[0, 1, 2, 3, 4] @ [@1 * [], @2 * 10]'), '[0, 12, 3, 4]');
 });
 
 test('@ 4.0: chains run left to right; dotted operators work', () => {
   assert.equal(evalToString('[0, 1, 2] @ [@1 * 3 ^ -1]'), '[0, -4, 2]');
   assert.equal(evalToString('[0, 1, 2] @ [@1 ^ -1 * 3]'), '[0, 2, 2]');
-  assert.equal(evalToString('[0, 1, 2, 3] @ [@0..3 .j [|, | 2]]'), '[0, 1 | 2, 2, 3 | 2]');
+  assert.equal(evalToString('[0, 1, 2, 3] @ [@0...3 .j [|, | 2]]'), '[0, 1 | 2, 2, 3 | 2]');
   assert.equal(evalToString('[0, 1, 2] @ [@1 z [7]]'), '[0, 1, 7, 2]');
 });
 
@@ -1511,8 +1515,8 @@ test('@ 12.0: a replacement sets the whole pip; .j sets only the duration', () =
 });
 
 test('@ 4.0: @ and k inside an entry', () => {
-  assert.equal(evalToString('[0, 1, 2, 3] @ [@1..2 @ [@0 * 5]]'), '[0, 6, 2, 3]');
-  const v = golden.crux_interp('[0, 1, 2] @ [@1..2 k [2]]').sections[0].values;
+  assert.equal(evalToString('[0, 1, 2, 3] @ [@1...2 @ [@0 * 5]]'), '[0, 6, 2, 3]');
+  const v = golden.crux_interp('[0, 1, 2] @ [@1...2 k [2]]').sections[0].values;
   assert.equal(v[0].key, undefined);
   assert.ok(v[1].key && v[2].key && v[1].key.area.key === 2);
 });
@@ -1536,7 +1540,7 @@ test('@ 11.1: an entry with no operator replaces its target', () => {
   assert.equal(evalToString('[0, 1, 2] @ [@1 [5, 4]]'), '[0, 5, 4, 2]');
   assert.equal(evalToString('[0, 1, 2] @ [@1 [5, 4]/]'), '[0, 5 | /2, 4 | /2, 2]');
   assert.equal(evalToString('[0, 1, 2] @ [@1 []]'), '[0, 2]');
-  assert.equal(evalToString('[0 -> 5] @ [@1..3 [7 | 3]]'), '[0, 7 | 3, 4, 5]');
+  assert.equal(evalToString('[0 -> 5] @ [@1...3 [7 | 3]]'), '[0, 7 | 3, 4, 5]');
   assert.equal(evalToString('[0 -> 5] @ [@-1 9, @0 2 & 4]'), '[2 & 4, 1, 2, 3, 4, 9]');
   assert.equal(evalToString('A = [9, 8]\n[0, 1, 2] @ [@2 A, @0 * 3]'), '[3, 1, 9, 8]');
   assert.equal(evalToString('[0, 1, 2] @ [@1 {4}]'), '[0, 4, 2]');
@@ -1555,17 +1559,18 @@ test('@ 4.0: an entry needs an operator; the target only starts an entry', () =>
 test('@: a value that reads as the dot operator is refused', () => {
   atErr('[0, 1, 2] @ [@1 .5]', /ambiguous\. To put the number in place of the pip write "@1 0\.5"; to add it write "@1 \* 0\.5"/);
   assert.equal(evalToString('[0, 1, 2] @ [@1 0.5]'), '[0, 0.5, 2]');
-  assert.equal(evalToString('[0, 1, 2] @ [@1 * .5]'), '[0, 1.5, 2]');
+  assert.equal(evalToString('[0, 1, 2] @ [@1 * 0.5]'), '[0, 1.5, 2]');
+  assert.throws(() => evalToString('[0, 1, 2] @ [@1 * .5]'), /"\.5" is not a number: a decimal needs a digit before the point\. Write "0\.5"/);
   assert.equal(evalToString('[0, 1, 2] @ [@1 . 5]'), '[0, 6, 2]');
 });
 
 test('@ 4.0: first after last and overlapping entries are errors', () => {
-  atErr('[0, 1, 2, 3] @ [@3..1 * 1]', /"@3\.\.1 \* 1": the first index comes after the last/);
-  atErr('[0, 1, 2, 3] @ [@-1..1 * 1]', /the first index comes after the last/);
-  atErr('[0, 1, 2, 3] @ [@1..2 * 1, @2 * 3]', /"@1\.\.2 \* 1" and "@2 \* 3" both change pip 2/);
+  atErr('[0, 1, 2, 3] @ [@3...1 * 1]', /"@3\.\.\.1 \* 1": the first index comes after the last/);
+  atErr('[0, 1, 2, 3] @ [@-1...1 * 1]', /the first index comes after the last/);
+  atErr('[0, 1, 2, 3] @ [@1...2 * 1, @2 * 3]', /"@1\.\.\.2 \* 1" and "@2 \* 3" both change pip 2/);
   atErr('[0, 1, 2, 3] @ [@1 * 1, @-3 * 3]', /both change pip 1/);
   // A negative end that resolves before the first is fine on a short mot.
-  assert.equal(evalToString('[0, 1] @ [@-1..1 * 5]'), '[0, 6]');
+  assert.equal(evalToString('[0, 1] @ [@-1...1 * 5]'), '[0, 6]');
 });
 
 // === Fold operator ===
@@ -2041,7 +2046,8 @@ test('arithmetic with names inside a mot needs no parentheses', () => {
   assert.equal(evalToString('P = 3\n[P - 1 | 2, P * 2]'), '[2 | 2, 6]');
   assert.equal(evalToString('P = 3\n[P -> P -1]'), '[3, 2]');
   assert.equal(evalToString('P = 3\n[P - 1 -> 5]'), '[2, 3, 4, 5]');
-  assert.equal(evalToString('P = 3\n[0 -> P * 2 | /2]'), '[0 | /2, 1 | /2, 2 | /2, 3 | /2, 4 | /2, 5 | /2, 6 | /2]');
+  assert.equal(evalToString('P = 3\n[0 -> P * 2] * [0 | /2]'), '[0 | /2, 1 | /2, 2 | /2, 3 | /2, 4 | /2, 5 | /2, 6 | /2]');
+  assert.throws(() => evalToString('P = 3\n[0 -> P * 2 | /2]'), /A range cannot take "\|"/);
   assert.equal(evalToString('P = 3\n[2 * (P - 1), (P - 1) * 2, P / 2, P | 2]'), '[4, 4, 1.5, 3 | 2]');
   assert.equal(evalToString('P = 3\n[P-1, P*2, 0->P-1]'), '[2, 6, 0, 1, 2]');
 });
@@ -2162,15 +2168,17 @@ test('chained range does not repeat a point', () => {
   assert.equal(evalToString('[0 -> 2 -> 2 -> 0]'), '[0, 1, 2, 1, 0]');
 });
 
-test('chained range takes names, arithmetic and a time scale', () => {
+// 13.0: "|" on a range is an error; the walk restarts at each joint.
+test('chained range takes names and arithmetic; a time scale is an error', () => {
   assert.equal(evalToString('P = 3\n[0 -> P -> 0]'), '[0, 1, 2, 3, 2, 1, 0]');
   assert.equal(evalToString('P = 3\n[P -> P * 2 -> 0]'), '[3, 4, 5, 6, 5, 4, 3, 2, 1, 0]');
-  assert.equal(evalToString('[0 -> 2 -> 0 | 2]'), '[0 | 2, 1 | 2, 2 | 2, 1 | 2, 0 | 2]');
-  assert.equal(evalToString('[0 -> 2 -> 0 | /2]'), '[0 | /2, 1 | /2, 2 | /2, 1 | /2, 0 | /2]');
+  assert.throws(() => evalToString('[0 -> 2 -> 0 | 2]'), /A range cannot take "\|"/);
+  assert.throws(() => evalToString('[0 -> 2 -> 0 | /2]'), /A range cannot take "\|"/);
+  assert.equal(evalToString('[0 -> 2 -> 0] * [0 | 2]'), '[0 | 2, 1 | 2, 2 | 2, 1 | 2, 0 | 2]');
 });
 
-test('chained range plays a fractional point and steps on whole numbers', () => {
-  assert.equal(evalToString('[0 -> 5/2 -> 0]'), '[0, 1, 2, 2.5, 2, 1, 0]');
+test('chained range plays a fractional point; the walk restarts at each joint', () => {
+  assert.equal(evalToString('[0 -> 5/2 -> 0]'), '[0, 1, 2, 2.5, 1.5, 0.5, 0]');
 });
 
 test('chained range: multi-pip name is an error, curly chain does not parse', () => {
@@ -2277,7 +2285,7 @@ test('p: fractional indices are cut toward zero', () => {
 });
 
 test('p: the I timeScale stretches the picked pip; its sign is ignored', () => {
-  assert.equal(evalToString(TOON + 'toon p [4 -> 7 | 2]'), '[-2 | 2, -3 | 2, -2 | 2, -1 | 2]');
+  assert.equal(evalToString(TOON + 'toon p ([4 -> 7] * [0 | 2])'), '[-2 | 2, -3 | 2, -2 | 2, -1 | 2]');
   assert.equal(evalToString('[0 | 2, 1] p [0 | 3, 1 | -1]'), '[0 | 6, 1]');
 });
 
@@ -2300,7 +2308,7 @@ test('p: curlies in I keep their flavours', () => {
 });
 
 test('p works inside an @ entry', () => {
-  assert.equal(evalToString('[0 -> 5] @ [@2..5 p [-1 -> -4]]'), '[0, 1, 5, 4, 3, 2]');
+  assert.equal(evalToString('[0 -> 5] @ [@2...5 p [-1 -> -4]]'), '[0, 1, 5, 4, 3, 2]');
 });
 
 test('p is lexical: names that start with p, and a name p, still parse', () => {

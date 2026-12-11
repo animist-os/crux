@@ -10,6 +10,9 @@ const { motTime, sameTime } = golden._cruxInternals;
 const run = (src, options) => golden.crux_interp(src, undefined, options);
 const strs = (src, options) => run(src, options).sections.map(String);
 
+// A range with "|" on it, an error since 13.0.
+const RANGE_PIPE = /->[^,\]]*\|/;
+
 // Programs with a curly or a number in each timeScale and count position that
 // 12.0 touched, each followed by another curly so that a shifted draw shows.
 // The outputs were made with the 11.1.0 bundle (git show 814d741:dist/crux.cjs)
@@ -52,6 +55,12 @@ test('step 8.1: no property read and no %: the draws of 11.1.0', () => {
       } finally {
         golden.CRUX_SEED = undefined;
       }
+      // 13.0: "|" on a range is an error, so a row whose range takes "|"
+      // gives that error, unless it failed to parse in 11.1.0 too.
+      if (RANGE_PIPE.test(src) && !/^ERR Line \d+, col \d+:$/.test(want[i])) {
+        assert.match(got, /^ERR Line \d+, col \d+: .*A range cannot take "\|"/, `${JSON.stringify(src)} under ${seed}`);
+        return;
+      }
       assert.equal(got, want[i], `${JSON.stringify(src)} under ${seed}`);
     });
   }
@@ -65,7 +74,7 @@ test('step 8.2: ending on F never makes negative time', () => {
 });
 
 test('step 8.3: a cut voice ends on F too', () => {
-  const r = run('%.duration = 1\n[0 | .9999999992, 1 | 6]\n!\n[2]\n% : 3');
+  const r = run('%.duration = 1\n[0 | 0.9999999992, 1 | 6]\n!\n[2]\n% : 3');
   assert.deepEqual(r.sections.map(motTime), [3, 3]);
   assert.deepEqual(r.warnings.map(w => w.kind), ['voice-cut']);
 });
@@ -84,7 +93,9 @@ test('step 8.5: the pipe-only forms take a property read', () => {
 
 test('step 8.6: the subdivide check inside a mot sees ranges and curlies', () => {
   const msg = /A subdivide inside a mot needs timeScales that are numbers/;
-  for (const src of ['[[0 -> 1 | %.duration]/]', '[[{0, 1} | %.duration]/]', '[[{0 | 2, 1} | %.duration]/]',
+  // 13.0: "|" on a range is an error before the subdivide check.
+  assert.throws(() => golden.parse('[[0 -> 1 | %.duration]/]'), /A range cannot take "\|"/);
+  for (const src of ['[[{0, 1} | %.duration]/]', '[[{0 | 2, 1} | %.duration]/]',
     '[[0 | / %.duration]/]', '[[0 & 4 | %.duration]/]', '[[0 | %.duration : 2]/]']) {
     assert.throws(() => golden.parse(src), msg, src);
   }

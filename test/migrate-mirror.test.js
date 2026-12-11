@@ -26,7 +26,7 @@ test('migrate m: the rows of the conversion table', () => {
 });
 
 test('migrate m: inside @ entries, nested, and with no spaces', () => {
-  assert.equal(rw('[0 -> 5] @ [@1..2 m 0, @4 m [1/2]]'), '[0 -> 5] @ [@1..2 ^ -1, @4 ^ [-1] * [1]]');
+  assert.equal(rw('[0 -> 5] @ [@1...2 m 0, @4 m [1/2]]'), '[0 -> 5] @ [@1...2 ^ -1, @4 ^ [-1] * [1]]');
   assert.equal(rw('(A m [0]) * [3] m [1]'), '(A ^ [-1]) * [3] ^ [-1] * [2]');
   assert.equal(rw('A m ([0] m [1])'), 'A ^ [-1] * (([0] ^ [-1] * [2]) ^ [2])');
   assert.equal(rw('[0, 1]m[2]'), '[0, 1] ^ [-1] * [4]');
@@ -54,7 +54,7 @@ test('migrate m: the new text gives the mirrored pips', () => {
   assert.deepEqual(steps(M1 + rw('M1 m [3/2], [0]')), [[4, 3, 2, 3, 4, 0]]);
   assert.deepEqual(steps(M1 + rw('M1 m [0, 1]')), [[1, 0, -1, 0, 1, 3, 2, 1, 2, 3]]);
   assert.deepEqual(steps(M1 + rw('M1 .m [1, 2]')), [[3, 4, 1, 4, 3]]);
-  assert.deepEqual(steps(rw('[0 -> 5] @ [@1..2 m 0]')), [[0, -1, -2, 3, 4, 5]]);
+  assert.deepEqual(steps(rw('[0 -> 5] @ [@1...2 m 0]')), [[0, -1, -2, 3, 4, 5]]);
 });
 
 test('migrate m: the edit report names the line', () => {

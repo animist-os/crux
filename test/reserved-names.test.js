@@ -3,9 +3,11 @@ import assert from 'node:assert/strict';
 import '../src/index.js';
 
 const golden = globalThis.golden;
+// 13.0: -> warns that it is deprecated. These tests are about other warnings.
+const notArrow = w => w.kind !== 'deprecated-operator';
 
 test('assigning to r gives a warning, and the program still runs', () => {
-  const ws = golden.CruxWarnings('r = [0 -> -2]\n[1, 2]');
+  const ws = golden.CruxWarnings('r = [0 -> -2]\n[1, 2]').filter(notArrow);
   assert.equal(ws.length, 1);
   assert.equal(ws[0].kind, 'reserved-name');
   assert.equal(ws[0].name, 'r');
@@ -14,8 +16,9 @@ test('assigning to r gives a warning, and the program still runs', () => {
   assert.match(ws[0].message, /rest/);
 
   const result = golden.crux_interp('r = [0 -> -2]\n[1, 2]');
-  assert.equal(result.warnings.length, 1);
-  assert.equal(result.warnings[0].name, 'r');
+  const rw = result.warnings.filter(notArrow);
+  assert.equal(rw.length, 1);
+  assert.equal(rw[0].name, 'r');
 });
 
 test('each operator letter and each assignment form warns', () => {
@@ -54,7 +57,7 @@ test('positions are in the original source, across semicolons and lines', () => 
 test('ordinary names, and names that start with an operator letter, do not warn', () => {
   for (const src of ['x = [0 -> -2]\nx', 'rr = [0]\nrr', 'rest = [0]\nrest', 'key = [0]\nkey',
     'pip = [0]\npip', 'steps = [0]\nsteps', 'zeta = [0]\nzeta', 'jam = [0]\njam', 'lens = [0]\nlens', 'fold = [0]\nfold', 'tie = [0]\ntie', 'mm = [0]\nmm', 'c = [0]\nc', '[r, 1, 2]']) {
-    assert.deepEqual(golden.CruxWarnings(src), [], src);
+    assert.deepEqual(golden.CruxWarnings(src).filter(notArrow), [], src);
   }
   assert.deepEqual(golden.crux_interp('[0, 1]').warnings, []);
 });

@@ -115,8 +115,9 @@ export const g = ohm.grammar(String.raw`
       = PostfixExpr "/"                          -- subdivide
       | PostfixExpr zipOp ~PriExpr               -- zipColumns   // removed in 10.0: parses only to give an error
       | PostfixExpr tieOp                        -- tiePostfix
-      | PostfixExpr stepsOp ~"[" PostfixArg        -- stepsArg     // 12.1: X s k fills each leap with steps of k
-      | PostfixExpr stepsOp ~"["                 -- stepsBare    // 12.1: X s, step 1
+      | PostfixExpr dots ~RandNum                -- dotsPost     // 13.0: X ... fills each leap; X .. keeps only the notes between
+      | PostfixExpr stepsOp ~"[" PostfixArg        -- stepsArg     // removed in 13.0 (was 12.1 X s k): parses only to give an error
+      | PostfixExpr stepsOp ~"["                 -- stepsBare    // removed in 13.0 (was 12.1 X s): parses only to give an error
       | PostfixExpr delayOp ~("[" | "|") PostfixArg  -- delayArg     // 12.2: X d n delays each pip by 1 - 2^-n of its time
       | PostfixExpr delayOp ~("[" | "|")         -- delayBare    // 12.2: X d, n = 1
       | PostfixExpr anticOp ~"[" PostfixArg      -- anticArg     // 12.2: X a n anticipates each pip by 1 - 2^-n of the time before it
@@ -130,8 +131,8 @@ export const g = ohm.grammar(String.raw`
       | PostfixExpr hspaces? "\\" hspaces? number   -- drop
       | PriExpr
 
-  // The argument of postfix steps (12.1), delay and anticipation (12.2):
-  // X s 2, X s 1/2, X s (1/2), X d n.
+  // The argument of delay and anticipation (12.2), and of the removed
+  // postfix steps (X s k, an error since 13.0): X d 2, X d 1/2, X d (1/2), X d n.
   // A name may not be an operator letter, so "A s z B" is (A s) z B.
   PostfixArg
       = number "/" number        -- frac
@@ -156,20 +157,21 @@ export const g = ohm.grammar(String.raw`
   
   atIndexSep = hspaces? "," hspaces?
 
-  // One entry of X @ [...]: @index or @first..last, then one or more
-  // operators with their arguments, read as an ordinary binary expression
-  // whose leftmost operand is the target: @1 * -3, @1..3 m 2, @1 * [3] || 2.
+  // One entry of X @ [...]: @index, @first...last or @first..last, then one
+  // or more operators with their arguments, read as an ordinary binary
+  // expression whose leftmost operand is the target: @1 * -3, @1...3 * [3] t.
   // The target may appear only there (checked in the parse action).
   // An entry with no operator replaces its target with the value (11.1):
-  // @6 7, @0 2 | 2, @2 [5, 4], @1..3 [7 | 3], @4 [].
+  // @6 7, @0 2 | 2, @2 [5, 4], @1...3 [7 | 3], @4 [].
   AtIndexEntry
       = &"@" ZipExpr &(atIndexSep | "]")          -- chain
       | AtTarget hspaces? SingleValue &(atIndexSep | "]")  -- replace
 
-  // The pips an entry works on: one index, or an inclusive range. A negative
-  // index counts from the end of the mot.
+  // The pips an entry works on: one index, an inclusive range (@1...3), or
+  // the pips strictly between two indices (@0..-1, 13.0). A negative index
+  // counts from the end of the mot.
   AtTarget
-      = "@" index ".." index  -- range
+      = "@" index dots index  -- range
       | "@" index             -- single
 
   NestedBody
@@ -224,15 +226,17 @@ export const g = ohm.grammar(String.raw`
       | ident                                   -- refInDiad
       | "(" Expr ")"                            -- exprInDiad
 
+    // A range with RandNum ends: in a diad, a curly position, and a bare
+    // range outside brackets (0...3). See rangeOp.
     Range
-      = RandNum "->" RandNum      -- inclusive
+      = RandNum rangeOp RandNum
 
     // ---- Arithmetic with names, inside a mot only ----
     // Inside [ ... ] a value may be arithmetic on numbers and on names bound
     // to a single number, with no parentheses needed:
-    //   [P - 1 | 2, P * 2]   [P -> P - 1]   [2 * (P + 1)]
-    // Outside a mot, * and -> stay mot operators (T * 2 is fan-add, T -> 2
-    // is steps), so none of these rules are reachable from PriExpr.
+    //   [P - 1 | 2, P * 2]   [P...P - 1]   [2 * (P + 1)]
+    // Outside a mot, * stays a mot operator (T * 2 is fan-add), so none of
+    // these rules are reachable from PriExpr.
     //
     // P * 2 can also be read as a mot expression. stepOrExpr keeps both
     // readings: arithmetic when every name is a single number, the mot
@@ -251,14 +255,16 @@ export const g = ohm.grammar(String.raw`
     RefStep
       = ~(ident valueEnd) RefArithExpr
 
+    // The range in curlies: two points only.
     RefRange
-      = RefRangeEnd "->" RefRangeEnd
+      = RefRangeEnd rangeOp RefRangeEnd
 
-    // A range inside a mot may chain through more points: [0 -> 2 -> 0]
-    // is [0, 1, 2, 1, 0]. Each point is a target, not a distance. Curly
-    // braces keep the two-point RefRange, and outside a mot -> is steps.
+    // A range inside a mot may chain through more points, and the two forms
+    // may mix: [0...2...0] is [0, 1, 2, 1, 0], [0...2..0] is [0, 1, 2, 1].
+    // Each point is a target, not a distance. Curly braces keep the
+    // two-point RefRange.
     MotRange
-      = RefRangeEnd ("->" RefRangeEnd)+
+      = RefRangeEnd (rangeOp RefRangeEnd)+
 
     RefRangeEnd
       = RefArithExpr
@@ -362,8 +368,8 @@ export const g = ohm.grammar(String.raw`
 
     // Only known properties, so x . y stays a tile-add of two mots.
     // count is pips and duration is time (12.0). length is the old name of
-    // count, deprecated in 12.0.
-    memberProp = ("count" | "duration" | "length") ~(letter | digit | "_")
+    // count, deprecated in 12.0. indexes is the mot 0 to count - 1 (13.0).
+    memberProp = ("count" | "duration" | "length" | "indexes") ~(letter | digit | "_")
 
     // What follows a curly. Lexical, so a seed name must touch its sigil:
     // {0, 1}$ m [1] is a frozen curly, then the mirror operator.
@@ -422,11 +428,13 @@ export const g = ohm.grammar(String.raw`
     // "pluck", "pip" and "p2" stay names.
     pickOp = "p" ~(alnum | "_")
 
-    // Steps: A s k played A transposed by 0, 1, ... k (6.0 to 11). Removed in
+    // Steps: A s k played A transposed by 0, 1, to k (6.0 to 11). Removed in
     // 12.0: .s and the bracketed A s [k] parse only to give an error that
-    // gives the core form, A * [0 -> k] and A . [[0 -> k]]. Before 6.0 steps
-    // was ->, which between mots now gives an error too. Since 12.1 a postfix
-    // s with no bracket after it fills the leaps of a mot (PostfixExpr).
+    // gives the core form, A * [0...k] and A . [[0...k]]. Before 6.0 steps
+    // was ->, which between mots now gives an error too. In 12.1 and 12.2 a
+    // postfix s filled the leaps of a mot; since 13.0 that is X ..., and
+    // X s and X s k parse only to give an error. s stays in opLetter, so
+    // that A d s does not read s as the argument of d.
     stepsOp = "s" ~(alnum | "_")
     opLetter = ("a" | "d" | "f" | "j" | "k" | "l" | "m" | "p" | "r" | "s" | "t" | "z") ~(alnum | "_")
     dotStepsOp = ".s" ~(alnum | "_")
@@ -457,17 +465,27 @@ export const g = ohm.grammar(String.raw`
           | letter                             -- single
 
 
+    // A decimal has a digit on both sides of the point (13.0), so 0...5 is
+    // 0 ... 5. A leading-dot decimal (.5) parses only to give an error.
     number
-      = sign? digit+ ("." digit+)?
-      | sign? digit* "." digit+
+      = sign? digit+ ("." digit+)?  -- decimal
+      | sign? "." digit+            -- leadingDot
 
     // Prevent bare number from capturing the start of a range
     PlainNumber
-      = number ~ (hspaces? "->")
+      = number ~ (hspaces? rangeOp)
+
+    // The range operators (13.0). a...b is a, the notes between, b; a..b is
+    // only the notes between. Lexical, longest first, so that A...5 is never
+    // (A ..) . 5. -> is the old spelling of ...: it still reads as ..., with
+    // a warning, in a mot, a curly, a RandNum and a diad. Postfix dots
+    // (X ..., X ..) take only dots.
+    dots = "..." | ".."
+    rangeOp = dots | "->"
 
     sign = "+" | "-"
 
-    // Index for [@index op value] and [@first..last op value] (lexical rule - no space skipping)
+    // Index for [@index op value] and [@first...last op value] (lexical rule - no space skipping)
     index = sign? digit+
 
     // What may follow a value inside a mot

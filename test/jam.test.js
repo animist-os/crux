@@ -14,7 +14,8 @@ test('.j sets timeScales from the right side, and keeps the steps', () => {
   // The steps on the right are not read: the rhythm of any mot can be used.
   assert.equal(pips('[0, 2, 4, 5, 7] .j [3 | 2, 1 | /2, 0 | /2]'), '[0 | 2, 2 | /2, 4 | /2, 5 | 2, 7 | /2]');
   assert.equal(pips('F = [5 | 2, 9 | /2]\n[0, 1, 2] .j F'), '[0 | 2, 1 | /2, 2 | 2]');
-  assert.deepEqual(kinds('[0 -> 3] .j [|, | /2]'), []);
+  assert.deepEqual(kinds('[0 -> 3] .j [|, | /2]'), ['deprecated-operator']); // 13.0: -> is deprecated
+  assert.deepEqual(kinds('[0...3] .j [|, | /2]'), []);
 });
 
 test('.j: a rest on the right sets the timeScale only; the sign is ignored', () => {

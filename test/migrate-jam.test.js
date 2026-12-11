@@ -22,7 +22,7 @@ test('migrate-jam: an @ entry with j becomes a replacement, with the old duratio
   assert.equal(text('[0 -> 5] @ [@3 * -1, @4 j 7]'), '[0 -> 5] @ [@3 * -1, @4 7]');
   assert.equal(text('[0 | 2, 1] @ [@0 j 7]'), '[0 | 2, 1] @ [@0 7 | 2]');
   assert.equal(text('[0 | /2, 1] @ [@0 j 7]'), '[0 | /2, 1] @ [@0 7 | /2]');
-  assert.equal(text('[0 -> 5] @ [@1..2 j -3]'), '[0 -> 5] @ [@1..2 [-3, -3]]');
+  assert.equal(text('[0 -> 5] @ [@1...2 j -3]'), '[0 -> 5] @ [@1...2 [-3, -3]]');
   assert.equal(text('[0 -> 5] @ [@-1 j | 4]'), '[0 -> 5] @ [@-1 .j | 4]');
   assert.equal(text('[0 -> 5] @ [@1 j [4 | 3/2]]'), '[0 -> 5] @ [@1 [4 | 3/2]]');
 });
@@ -48,7 +48,7 @@ test('migrate-jam: an old .j or j whose notes would change is left and reported'
 });
 
 test('migrate-jam: the notes do not change (old text as 11.1, new text as 12.0)', () => {
-  const src = 'R = [|, | /2]\nA = ([0 -> 3] .j R) || 2\nA @ [@0 j 9], A @ [@1..2 j 4], A @ [@-1 j | 3]';
+  const src = 'R = [|, | /2]\nA = ([0 -> 3] .j R) || 2\nA @ [@0 j 9], A @ [@1...2 j 4], A @ [@-1 j | 3]';
   const once = migrateJam(src);
   assert.equal(once.changed, false);
   assert.equal(outputOf(once.text), outputOf(src, true));

@@ -9,6 +9,9 @@ const { motTime } = golden._cruxInternals;
 const run = (src, options) => golden.crux_interp(src, undefined, options);
 const strs = (src, options) => run(src, options).sections.map(String);
 
+// A range with "|" on it, an error since 13.0.
+const RANGE_PIPE = /->[^,\]]*\|/;
+
 // A name, a curly of names and arithmetic on names in each timeScale and
 // count position, with =, ?=, := and in play, each followed by another curly.
 // The outputs were made with the 11.1.0 bundle (git show 814d741:dist/crux.cjs)
@@ -257,6 +260,12 @@ test('step 9.1 and 9.2: names in a timeScale or a count: the draws, errors and N
       } finally {
         golden.CRUX_SEED = undefined;
       }
+      // 13.0: "|" on a range is an error, so a row whose range takes "|"
+      // gives that error, unless it failed to parse in 11.1.0 too.
+      if (RANGE_PIPE.test(src) && !/^ERR Line \d+, col \d+:$/.test(want[i])) {
+        assert.match(got, /^ERR Line \d+, col \d+: .*A range cannot take "\|"/, `${JSON.stringify(src)} under ${seed}`);
+        return;
+      }
       assert.equal(got, want[i], `${JSON.stringify(src)} under ${seed}`);
     });
   }
@@ -268,9 +277,11 @@ test('step 9.1: a fill time still takes a name and a curly of names', () => {
 
 test('step 9.3: the subdivide check sees nested mots, and a range of reads resolves', () => {
   assert.throws(() => golden.parse('[[[0 | %.duration]]/]'), /A subdivide inside a mot needs timeScales that are numbers/);
-  assert.throws(() => golden.parse('[[1, [0 -> 1 | %.duration]]/]'), /A subdivide inside a mot needs timeScales that are numbers/);
-  assert.deepEqual(strs('[0 -> 1 | {%.duration -> %.duration}]', { frameDuration: 4 }), ['[0 | 4, 1 | 4]']);
-  assert.throws(() => run('[0 -> 1 | {%.duration -> %.duration}]'), /The frame duration is not known here/);
+  assert.throws(() => golden.parse('[[1, [0 | 2, 1 | %.duration]]/]'), /A subdivide inside a mot needs timeScales that are numbers/);
+  // 13.0: "|" on a range is an error; a curly range of reads still resolves.
+  assert.throws(() => golden.parse('[[1, [0 -> 1 | %.duration]]/]'), /A range cannot take "\|"/);
+  assert.deepEqual(strs('[0 | {%.duration -> %.duration}, 1 | {%.duration -> %.duration}]', { frameDuration: 4 }), ['[0 | 4, 1 | 4]']);
+  assert.throws(() => run('[0 | {%.duration -> %.duration}]'), /The frame duration is not known here/);
 });
 
 test('step 9.4: no operator on the frame path sees a negative timeScale', () => {

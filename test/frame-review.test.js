@@ -91,11 +91,11 @@ test('review 6: the metrics replay keeps the declared frame duration', () => {
 test('review 7: a property read as a timeScale, in every position', () => {
   const host = { frameDuration: 4 };
   const cases = [
-    ['[0 -> 1 | %.duration]', '[0 | 4, 1 | 4]'],
+    ['[0 | %.duration, 1 | %.duration]', '[0 | 4, 1 | 4]'],
     ['[0 | {%.duration, %.duration}]', '[0 | 4]'],
     ['[{0 | 2, 1 | 2} | %.duration]', '[0 | 8]', '[1 | 8]'],
     ['[0 | / %.duration]', '[0 | /4]'],
-    ['[0 -> 1 | / %.duration]', '[0 | /4, 1 | /4]'],
+    ['[0 | / %.duration, 1 | / %.duration]', '[0 | /4, 1 | /4]'],
     ['[r | / %.duration]', '[r | /4]'],
     ['[0] : | {%.duration, %.duration}/2', '[0, 0]'],
     ['[0, 1, 2, 3] \\ %.duration', '[]'],
@@ -105,7 +105,7 @@ test('review 7: a property read as a timeScale, in every position', () => {
     assert.throws(() => run(src), NOT_KNOWN, src);
   }
   // The same with .count and .duration on a name.
-  assert.deepEqual(strs('B = [0 | 2, 1 | 2]\n[0 -> 1 | B.duration, 2 | {B.count, B.count}, 3 | / B.count]'),
+  assert.deepEqual(strs('B = [0 | 2, 1 | 2]\n[0 | B.duration, 1 | B.duration, 2 | {B.count, B.count}, 3 | / B.count]'),
     ['[0 | 4, 1 | 4, 2 | 2, 3 | /2]']);
   assert.deepEqual(strs('A = 2\n[0] : | {A, A}'), ['[0, 0]']);
   // A subdivide inside a mot runs at parse time: a plain error, never NaN.

@@ -220,7 +220,8 @@ test('placement: only when the frame is in use', () => {
   // A host duration or a read does not place the voices.
   assert.deepEqual(strs('[0, 1]\n!4\n[2]', { frameDuration: 3 }), ['[0, 1]', '[r | 4, 2]']);
   assert.deepEqual(strs('[0, 1] : | %.duration\n!\n[2]', { frameDuration: 3 }), ['[0, 1, 0]', '[2]']);
-  assert.deepEqual(run('[0 -> 7]', { frameDuration: 2 }).warnings, []);
+  // 13.0: -> warns that it is deprecated; nothing else.
+  assert.deepEqual(run('[0 -> 7]', { frameDuration: 2 }).warnings.map(w => w.kind), ['deprecated-operator']);
   // The declaration wins over the host.
   assert.deepEqual(strs('%.duration = 3\n[0]', { frameDuration: 100 }), ['[0, r | 2]']);
 });

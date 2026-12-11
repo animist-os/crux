@@ -14,12 +14,9 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const RULES = [
   ['A = [0, 2, 3]\nA s [3]', 'A = [0, 2, 3]\nA * [0 -> 3]'],
   ['A = [0, 2, 3]\nA s [-2]', 'A = [0, 2, 3]\nA * [0 -> -2]'],
-  ['A = [0, 2, 3]\nA s [2 | /2]', 'A = [0, 2, 3]\nA * [0 -> 2 | /2]'],
   ['[0, -2] s [4, -2]', '[0, -2] * [0 -> 4, 0 -> -2]'],
-  ['[0, 1] s [-3/2]', '[0, 1] * [0 -> -3/2]'],
   ['[0 & 4] s [1]', '[0 & 4] * [0 -> 1]'],
   ['A = [0, 2, 3]\nA .s [1, 2]', 'A = [0, 2, 3]\nA . [[0 -> 1], [0 -> 2]]'],
-  ['A = [0 | 2, 2, 3]\nA .s [2 | /2]', 'A = [0 | 2, 2, 3]\nA . [[0 -> 2 | /2]]'],
   ['A = [0, 2, 3]\nA f [2]', 'A = [0, 2, 3]\nA * [0, 2 | -1]'],
   ['A = [0, 2, 3]\nA f 7', 'A = [0, 2, 3]\nA * [0, 7 | -1]'],
   ['A = [0, 2, 3]\nA f -1', 'A = [0, 2, 3]\nA * [0, -1 | -1]'],
@@ -42,6 +39,23 @@ const RULES = [
   ['[0, 1, 2]\n!\n[3, 4, 5, 6]\n_ l 2', '[0, 1, 2]\n!\n[3, 4, 5, 6]\n_ p ([0 -> 1] * [0 -> _.count - 2])'],
   ['[0, 2]\n!\n[1, 2]\n_ s [6]', '[0, 2]\n!\n[1, 2]\n_ * [0 -> 6]'],
 ];
+
+// The tool writes 12.0 text. Under 13.0 these rewrites no longer keep the
+// notes: "|" on a range is an error, and a fractional end of -> is kept.
+// The range migration of 13.0 (PR 2) reports such programs.
+const RULES_BEFORE_13 = [
+  ['A = [0, 2, 3]\nA s [2 | /2]', 'A = [0, 2, 3]\nA * [0 -> 2 | /2]'],
+  ['[0, 1] s [-3/2]', '[0, 1] * [0 -> -3/2]'],
+  ['A = [0 | 2, 2, 3]\nA .s [2 | /2]', 'A = [0 | 2, 2, 3]\nA . [[0 -> 2 | /2]]'],
+];
+
+test('rewrites whose text no longer keeps the notes under 13.0', () => {
+  for (const [before, after] of RULES_BEFORE_13) {
+    const r = migrateAndCheck(before);
+    assert.equal(r.text, after);
+    assert.ok(!r.runs || r.changed, before);
+  }
+});
 
 for (const [before, after] of RULES) {
   test(`rewrite keeps the notes: ${JSON.stringify(before)}`, () => {
@@ -68,7 +82,7 @@ test('operators with no exact rewrite are left as written and listed', () => {
     ['A = [0, 1, 2]\nA l [0]', /window of 0/],
     ['A = [0, 1, 2]\nA l [{1, 2}]', /not a whole number/],
     ['A = [0, 1, 2]\nA .l [1, 2]', /more than one window/],
-    ['A = [0, 1, 2] @ [@0..1 l 2]\nA', /at-index target/],
+    ['A = [0, 1, 2] @ [@0...1 l 2]\nA', /at-index target/],
     ['[0, 1, 2]\n!\n[3, 4, 5, 6]\n(_ * [0, 1]) l 3', /expression with _/],
     ['A = [0, 1]; (A * A) l 2', /does not start its line/],
     ['[0, 1]\n!\n[2]\n(% * [0, 1]) l 2', /lens on the frame/],

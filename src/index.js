@@ -31,7 +31,7 @@ const RESERVED_OPERATOR_NAMES = {
   r: ['the rest', 'a rest'],
   k: ['the key context operator (X k K)', 'the operator'],
   p: ['the pick operator (X p I)', 'the operator'],
-  s: ['the steps operator (A s, A s k)', 'the operator'],
+  s: ['the removed postfix steps operator (A s), which gives an error since 13.0', 'the operator'],
   d: ['the delay operator (A d, A d n)', 'the operator'],
   a: ['the anticipation operator (A a, A a n)', 'the operator'],
   z: ['the zip operator (A z B)', 'the operator'],
@@ -45,6 +45,7 @@ const RESERVED_OPERATOR_NAMES = {
   count: ['the pip count property (A.count)', 'the property'],
   duration: ['the time property (A.duration)', 'the property'],
   length: ['the old name of the pip count property (A.length, now A.count)', 'the property'],
+  indexes: ['the index property (A.indexes)', 'the property'],
 };
 
 // Warnings found by the parse in progress. parseInternal resets it.
@@ -182,6 +183,8 @@ function noteReservedName(nameNode) {
 // || still runs as before (11.1), with a warning that gives the new form.
 // tools/migrate-jam.js rewrites old programs.
 const DEPRECATED_OPS = {
+  // 13.0: -> as a range still reads as ..., with its new meaning.
+  '->': '"->" is deprecated as a range. Write "...": [0...3] is [0, 1, 2, 3], and {0...7} picks one whole number from 0 to 7. "->" now reads as "...", so a fractional end is kept and a curly end must be a whole number.',
   '||': '"||" is deprecated. Write "A * [| k]" for "A || k" when k is above 0: * with one pip of step 0 multiplies every duration by its timeScale. tools/migrate-jam.js rewrites old programs.',
 };
 
@@ -203,11 +206,11 @@ let _legacyJam = false;
 // them as in 11.1, to compare an old program with its rewrite.
 let _legacyStepsFoldLens = false;
 const STEPS_FOLD_LENS_ERRORS = {
-  s: '"X s [k]" (steps with a mot on the right) was removed in Crux 12.0. Write "X * [0 -> k]": [0, 3] * [0 -> 2] plays [0, 3] 0, 1 and 2 steps up. Since 12.1, "X s" with no bracket fills the leaps of X with steps: [0, 3] s plays [0, 1, 2, 3].',
-  '.s': '".s" (cog steps) was removed in Crux 12.0. Write "X . [[0 -> k]]": [0, 3] . [[0 -> 2]] makes each pip a run of three.',
+  s: '"X s [k]" (steps with a mot on the right) was removed in Crux 12.0. Write "X * [0...k]": [0, 3] * [0...2] plays [0, 3] 0, 1 and 2 steps up. Since 13.0, postfix "X ..." fills the leaps of X with steps: [0, 3] ... plays [0, 1, 2, 3].',
+  '.s': '".s" (cog steps) was removed in Crux 12.0. Write "X . [[0...k]]": [0, 3] . [[0...2]] makes each pip a run of three.',
   f: '"f" (fold) was removed in Crux 12.0. Write "X * [0, k | -1]": X, then X backwards k steps up.',
-  l: '"l" (lens) was removed in Crux 12.0. For the windows of k pips of a name N with at least k pips, write "N p ([0 -> k - 1] * [0 -> N.count - k])".',
-  '.l': '".l" (cog lens) was removed in Crux 12.0. For a window of k pips from each pip of a name N, write "(N, N) p ([0 -> k - 1] * [0 -> N.count - 1])".',
+  l: '"l" (lens) was removed in Crux 12.0. For the windows of k pips of a name N with at least k pips, write "N p ([0...k - 1] * [0...N.count - k])".',
+  '.l': '".l" (cog lens) was removed in Crux 12.0. For a window of k pips from each pip of a name N, write "(N, N) p ([0...k - 1] * N.indexes)".',
 };
 const STEPS_FOLD_LENS_RULES = { MulExpr_steps: 's', MulExpr_dotSteps: '.s', MulExpr_fold: 'f', MulExpr_lens: 'l', MulExpr_dotLens: '.l' };
 function stepsFoldLensError(node, op) {
@@ -271,6 +274,7 @@ const FRAME_OP_REFUSED = {
   MulExpr_pick: ['p', FRAME_OP_LENGTHS], MulExpr_atIndex: ['@', FRAME_OP_LENGTHS],
   PostfixExpr_drop: ['\\', FRAME_OP_LENGTHS], PostfixExpr_dropRand: ['\\', FRAME_OP_LENGTHS],
   PostfixExpr_stepsBare: ['s', FRAME_OP_LENGTHS], PostfixExpr_stepsArg: ['s', FRAME_OP_LENGTHS],
+  PostfixExpr_dotsPost: [null, FRAME_OP_LENGTHS],
   PostfixExpr_delayBare: ['d', FRAME_OP_RESTS], PostfixExpr_delayArg: ['d', FRAME_OP_RESTS],
   PostfixExpr_anticBare: ['a', FRAME_OP_RESTS], PostfixExpr_anticArg: ['a', FRAME_OP_RESTS],
   MulExpr_rotate: ['~', FRAME_OP_RESTS], MulExpr_dotRotate: ['.~', FRAME_OP_RESTS], ZipExpr_zip: ['z', FRAME_OP_RESTS],
@@ -296,7 +300,8 @@ function checkFrameOpForm(expr) {
     if (n.numChildren === 1 && !n.child(0).isTerminal()) { n = n.child(0); continue; }
     const allowed = FRAME_OP_ALLOWED[name];
     const refused = FRAME_OP_REFUSED[name];
-    const op = allowed || (refused && refused[0]);
+    // Postfix dots name the spelling that was written: ... or ..
+    const op = allowed || (refused && (refused[0] || n.child(1).sourceString));
     if (!op) {
       throw atEntryError(n, '"%" must be the leftmost operand of a frame op, as in "% * [3, 0]". Use _, which has no such limit.');
     }
@@ -375,6 +380,9 @@ function notePipeThenDrop(exprNode, bsNode, countNode) {
 }
 
 function noteDeprecatedOp(opNode, op) {
+  // A node can be parsed twice (MotNum_stepOrExpr), so one warning per position.
+  const position = opNode.source.startIdx;
+  if (_parseWarnings.some(w => w.kind === 'deprecated-operator' && w.position === position)) return;
   _parseWarnings.push({
     kind: 'deprecated-operator',
     name: op,
@@ -533,13 +541,19 @@ const s = g.createSemantics().addOperation('parse', {
     return new TieOp(x);
   },
 
-  // Postfix steps (12.1): X s and X s k fill each leap of X with steps.
-  PostfixExpr_stepsBare(expr, _s) {
-    return new StepsPost(expr.parse(), null);
+  // Postfix dots (13.0): X ... fills each leap of X; X .. keeps only the
+  // notes between its pips.
+  PostfixExpr_dotsPost(expr, dots) {
+    return new DotsPost(expr.parse(), dots.sourceString === '..');
   },
 
-  PostfixExpr_stepsArg(expr, _s, arg) {
-    return new StepsPost(expr.parse(), arg.parse());
+  // Postfix steps (12.1, 12.2) was replaced by postfix dots in 13.0.
+  PostfixExpr_stepsBare(expr, s) {
+    throw stepsPostRemovedError(s, expr.sourceString.trim(), null);
+  },
+
+  PostfixExpr_stepsArg(expr, s, arg) {
+    throw stepsPostRemovedError(s, expr.sourceString.trim(), arg.sourceString.trim());
   },
 
   // Delay and anticipation (12.2): move the boundaries between pips.
@@ -653,11 +667,11 @@ const s = g.createSemantics().addOperation('parse', {
   },
 
   MulExpr_oldSteps(_x, arrow, _y) {
-    throw stepsArrowError(arrow, '->', '[0, 3] * [0 -> 2]');
+    throw stepsArrowError(arrow, '->', '[0, 3] * [0...2]');
   },
 
   MulExpr_oldDotSteps(_x, arrow, _y) {
-    throw stepsArrowError(arrow, '.->', '[0, 3] . [[0 -> 2]]');
+    throw stepsArrowError(arrow, '.->', '[0, 3] . [[0...2]]');
   },
 
   
@@ -814,12 +828,17 @@ const s = g.createSemantics().addOperation('parse', {
       const target = n.sourceString.trim();
       const op = innermost.startsWith('PostfixExpr_delay') ? 'd' : 'a';
       const i = Number(target.slice(1));
-      const range = i === 0 ? '@0..1' : `@${i - 1}..${i}`;
+      const range = i === 0 ? '@0...1' : `@${i - 1}...${i}`;
       const fix = range + text.slice(target.length);
       throw atEntryError(this, `at-index entry "${text}": "${op}" moves the boundary between two pips, so its target must be a range. Write "${fix}" for the boundary before pip ${i === 0 ? 1 : i}.`);
     }
     if (ops === 0 || n.ctorName !== 'PriExpr_atTarget') {
       const at = n.ctorName === 'PriExpr_atTarget' ? n : expr;
+      if (at === n && n.sourceString.includes('..') && /\s/.test(n.sourceString.trim())) {
+        // @2 ... 3 is the index range @2...3, written with spaces (13.0).
+        const target = n.sourceString.trim().replace(/\s+/g, '');
+        throw atEntryError(this, `at-index entry "${text}" is the index range ${target} with no operator and no value. Write an operator or a value after it, as in "${target} * -3", "${target} 7" or "${target} ...".`);
+      }
       const target = at.sourceString.trim().split(/\s/)[0];
       throw atEntryError(this, `at-index entry "${text}" needs an operator or a value after ${target}, as in "${target} * -3" or "${target} 7".`);
     }
@@ -836,7 +855,7 @@ const s = g.createSemantics().addOperation('parse', {
     let ast;
     try { ast = expr.parse(); } finally { _atEntryTargetStart = saved; }
     const t = n.child(0).parse(); // the AtTarget, for its indices
-    return { first: t.first, last: t.last, expr: ast, text };
+    return { first: t.first, last: t.last, between: t.between, target: t.text, expr: ast, text, pos: n.source.startIdx };
   },
 
   // An entry with no operator (11.1): the value replaces the target, the one
@@ -845,7 +864,7 @@ const s = g.createSemantics().addOperation('parse', {
   AtIndexEntry_replace(targetNode, _h, valueNode, _end) {
     const t = targetNode.parse();
     const value = motLiteralFromValues([valueNode.parse()]);
-    return { first: t.first, last: t.last, expr: value, text: this.sourceString.trim() };
+    return { first: t.first, last: t.last, between: t.between, target: t.text, expr: value, text: this.sourceString.trim(), pos: targetNode.source.startIdx };
   },
 
   PriExpr_atTarget(t) {
@@ -856,8 +875,9 @@ const s = g.createSemantics().addOperation('parse', {
     return t.parse();
   },
 
-  AtTarget_range(_at, a, _dots, b) {
-    return new AtTarget(a.parse(), b.parse(), this.sourceString.trim());
+  // @a...b is inclusive; @a..b selects the pips strictly between (13.0).
+  AtTarget_range(_at, a, dots, b) {
+    return new AtTarget(a.parse(), b.parse(), this.sourceString.trim(), dots.sourceString === '..');
   },
 
   AtTarget_single(_at, a) {
@@ -946,7 +966,14 @@ const s = g.createSemantics().addOperation('parse', {
     return x.parse();
   },
   SingleValue_diad(left, _h1, _amp, _h2, right) {
-    return new DiadOp(left.parse(), right.parse());
+    const l = left.parse();
+    // A range on the right of & may take "|": [0 & 2...4 | 2] is the
+    // duration of the diad. Anywhere else "|" on a range is an error (13.0).
+    const saved = _diadRangeStart;
+    _diadRangeStart = right.source.startIdx;
+    let r;
+    try { r = right.parse(); } finally { _diadRangeStart = saved; }
+    return new DiadOp(l, r);
   },
   SingleValue_motSubdivide(node, _slash) {
     // node is a MotLiteral followed by /
@@ -1034,11 +1061,18 @@ const s = g.createSemantics().addOperation('parse', {
     throw new Error('Curly list must be all numbers or all identifiers');
   },
 
+  // {a...b} picks one whole number from a to b; {a..b} one of the whole
+  // numbers strictly between (13.0). Ends that hold no name are checked here.
   CurlyEntry_range(range) {
-    // Parse the range (e.g., -2 -> 2) and convert to RandomRange
-    const r = range.parse(); // returns a Range object
-    // Convert Range to RandomRange for random selection
-    return new RandomRange(r.start, r.end, r.startPos, r.endPos);
+    const r = range.parse(); // a Range of two points
+    const between = r.ops[0] === 'between';
+    const a = constantEnd(r.start);
+    const b = constantEnd(r.end);
+    if (a !== null && b !== null) {
+      const problem = curlyRangeProblem(a, b, between, range.sourceString.trim());
+      if (problem) throw atEntryError(range, problem);
+    }
+    return new RandomRange(r.start, r.end, r.startPos, r.endPos, between);
   },
 
   CurlyEntry_num(n) {
@@ -1064,29 +1098,38 @@ const s = g.createSemantics().addOperation('parse', {
   },
 
   // ---- Arithmetic with names, inside a mot only ----
-  RefRange(start, _arrow, end) {
-    return new Range(start.parse(), end.parse(), start.source.startIdx, end.source.startIdx);
+  RefRange(start, op, end) {
+    return new Range(start.parse(), end.parse(), start.source.startIdx, end.source.startIdx, [], [], [op.parse()]);
   },
-  // [a -> b] or a chain [a -> b -> c ...]. Points between the first and the
-  // last go to Range.via, so a two-point range is built exactly as before.
-  MotRange(first, _arrows, rest) {
+  // [a...b] or a chain [a...b..c]. Points between the first and the last go
+  // to Range.via, and the operator before each point to Range.ops.
+  MotRange(first, ops, rest) {
     // Parse in source order: first, via..., last
     const start = first.parse();
+    const kinds = ops.children.map(o => o.parse());
     const parsed = rest.children.map(e => ({ value: e.parse(), pos: e.source.startIdx }));
     const last = parsed.pop();
     return new Range(
       start, last.value, first.source.startIdx, last.pos,
-      parsed.map(e => e.value), parsed.map(e => e.pos),
+      parsed.map(e => e.value), parsed.map(e => e.pos), kinds,
     );
+  },
+  // ... is inclusive, .. is the notes between. -> reads as ..., with a
+  // warning (13.0).
+  rangeOp(_op) {
+    const text = this.sourceString;
+    if (text === '->') noteDeprecatedOp(this, '->');
+    return text === '..' ? 'between' : 'inclusive';
   },
   RefStep(expr) {
     return expr.parse();
   },
-  MotNum_rangeWithTimeMulPipeImplicit(range, _h1, _pipe, _h2, ts) {
-    return new RangePipe(range.parse(), { kind: 'mul', factor: ts.parse() });
+  // "|" on a range is an error (13.0).
+  MotNum_rangeWithTimeMulPipeImplicit(_range, _h1, _pipe, _h2, _ts) {
+    throw rangePipeError(this);
   },
-  MotNum_rangeWithTimeDivPipe(range, _h1, _pipe, _h2, _slash, _h3, d) {
-    return new RangePipe(range.parse(), { kind: 'div', rhs: d.parse() });
+  MotNum_rangeWithTimeDivPipe(_range, _h1, _pipe, _h2, _slash, _h3, _d) {
+    throw rangePipeError(this);
   },
   MotNum_rangeNoTimeScale(range, _end) {
     return range.parse();
@@ -1186,13 +1229,14 @@ const s = g.createSemantics().addOperation('parse', {
     return expr.parse();
   },
 
-  Range_inclusive(start, _dots, end) {
+  Range(start, op, end) {
     // Record source positions for the range endpoints so tools can locate them in source
     const a = start.parse();
+    const kind = op.parse();
     const b = end.parse();
     const aPos = start.source.startIdx;
     const bPos = end.source.startIdx;
-    return new Range(a, b, aPos, bPos);
+    return new Range(a, b, aPos, bPos, [], [], [kind]);
   },
 
   PriExpr_parens(_openParen, e, _closeParen) {
@@ -1209,8 +1253,14 @@ const s = g.createSemantics().addOperation('parse', {
     return parseInt(this.sourceString, 10);
   },
 
-  number(_sign, _wholeDigits, _point, _fracDigits) {
+  number_decimal(_sign, _wholeDigits, _point, _fracDigits) {
     return parseFloat(this.sourceString);
+  },
+
+  // .5 is not a number since 13.0, so that 0...5 and A..5 read one way.
+  number_leadingDot(_sign, _point, _digits) {
+    const text = this.sourceString;
+    throw atEntryError(this, `"${text}" is not a number: a decimal needs a digit before the point. Write "${text.replace('.', '0.')}".`);
   },
 
   Pip_noTimeScale(n) {
@@ -1305,14 +1355,17 @@ const s = g.createSemantics().addOperation('parse', {
     return p;
   },
 
-  // Range pip with pipe scaling (maps to cog-wise over expansion)
+  // Range pip with pipe scaling (maps to cog-wise over expansion). Only on
+  // the right of a diad, where it is the duration of the diad (13.0).
   Pip_rangeWithTimeMulPipeImplicit(range, _h1, _pipe, _h2, ts) {
+    if (this.source.startIdx !== _diadRangeStart) throw rangePipeError(this);
     const r = range.parse();
     const tsVal = ts.parse();
     return new RangePipe(r, { kind: 'mul', factor: tsVal });
   },
 
   Pip_rangeWithTimeDivPipe(range, _h1, _pipe, _h2, _slash, _h3, d) {
+    if (this.source.startIdx !== _diadRangeStart) throw rangePipeError(this);
     const r = range.parse();
     const rhs = d.parse(); // number or RandNum
     return new RangePipe(r, { kind: 'div', rhs });
@@ -1475,6 +1528,7 @@ const repeatRewriteSem = g.createSemantics().addOperation('collectRepeatSuffixRe
   PostfixExpr_subdivide(x, _slash) { return x.collectRepeatSuffixRewrites(); },
   PostfixExpr_zipColumns(x, _z) { return x.collectRepeatSuffixRewrites(); },
   PostfixExpr_tiePostfix(x, _t) { return x.collectRepeatSuffixRewrites(); },
+  PostfixExpr_dotsPost(x, _d) { return x.collectRepeatSuffixRewrites(); },
   PostfixExpr_stepsBare(x, _s) { return x.collectRepeatSuffixRewrites(); },
   PostfixExpr_stepsArg(x, _s, _k) { return x.collectRepeatSuffixRewrites(); },
   PostfixExpr_delayBare(x, _d) { return x.collectRepeatSuffixRewrites(); },
@@ -1601,6 +1655,7 @@ const tsSemantics = g.createSemantics().addOperation('collectTs', {
   PostfixExpr_subdivide(x, _slash) { return x.collectTs(); },
   PostfixExpr_zipColumns(x, _z) { return x.collectTs(); },
   PostfixExpr_tiePostfix(x, _t) { return x.collectTs(); },
+  PostfixExpr_dotsPost(x, _d) { return x.collectTs(); },
   PostfixExpr_stepsBare(x, _s) { return x.collectTs(); },
   PostfixExpr_stepsArg(x, _s, _k) { return x.collectTs(); },
   PostfixExpr_delayBare(x, _d) { return x.collectTs(); },
@@ -1656,10 +1711,10 @@ const tsSemantics = g.createSemantics().addOperation('collectTs', {
   DiadValue_refInDiad(_ref) { return []; },
   DiadValue_exprInDiad(_op, expr, _cp) { return expr.collectTs(); },
 
-  Range_inclusive(_a, _dots, _b) { return []; },
+  Range(_a, _op, _b) { return []; },
   Pip_noTimeScale(_n) { return []; },
-  RefRange(_a, _arrow, _b) { return []; },
-  MotRange(_a, _arrows, _rest) { return []; },
+  RefRange(_a, _op, _b) { return []; },
+  MotRange(_a, _ops, _rest) { return []; },
   MotNum_rangeWithTimeMulPipeImplicit(_range, _h1, _pipe, _h2, ts) { return ts.collectTs(); },
   MotNum_rangeWithTimeDivPipe(_range, _h1, _pipe, _h2, _slash, _h3, d) {
     const xs = d.collectTs();
@@ -1777,7 +1832,8 @@ const tsSemantics = g.createSemantics().addOperation('collectTs', {
   },
   Entry_plain(value) { return value.collectTs(); },
 
-  number(_sign, _wholeDigits, _point, _fracDigits) { return []; },
+  number_decimal(_sign, _wholeDigits, _point, _fracDigits) { return []; },
+  number_leadingDot(_sign, _point, _digits) { return []; },
   ident_withChars(_first, _rest) { return []; },
   ident_single(_letter) { return []; },
 });
@@ -3313,50 +3369,67 @@ class TieOp {
   }
 }
 
-// Postfix steps (12.1): X s k fills each leap between two neighbouring pips
-// with steps of size |k| (k defaults to 1), toward the right pip. The pips of
-// X keep their places and nothing is subdivided: each new pip copies the
-// timeScale and key of the pip on its left, so the mot gets longer. When |k|
-// does not divide a gap, the steps stop short of the right pip. A gap of |k|
-// or less is left as it is. Rests and nested pips are not filled; diads are
-// not copied. [0, 4] s -> [0, 1, 2, 3, 4]; [1, 4] s 2 -> [1, 3, 4].
-const STEPS_EPSILON = 1e-9;
-class StepsPost {
-  constructor(x, size) {
+// The notes between a and b (13.0), the shared rule of ranges, curlies and
+// postfix dots: start at a, step by 1 toward b, and give each value strictly
+// before b. a is not given, and a value within 1e-9 of b counts as b. The walk
+// keeps the fraction of a: between(1/2, 3) is 1.5, 2.5. A step of 1 that does
+// not change the value (past 2^53) is an error, so the walk cannot hang.
+// limit caps the number of values.
+const RANGE_EPSILON = 1e-9;
+function between(a, b, limit = Infinity) {
+  if (typeof a !== 'number' || typeof b !== 'number' || !Number.isFinite(a) || !Number.isFinite(b)) {
+    throw new Error(`A range needs a number at each end, got ${a} and ${b}.`);
+  }
+  const out = [];
+  const dir = b > a ? 1 : -1;
+  for (let j = 1; ; j++) {
+    const v = a + dir * j;
+    if (dir * (b - v) <= RANGE_EPSILON) break;
+    if (v === a + dir * (j - 1)) {
+      throw new Error(`The range from ${a} to ${b} cannot be walked in steps of 1: at ${v} a step of 1 does not change the number.`);
+    }
+    out.push(v);
+    if (out.length > limit) throw new Error(`A range or postfix dots give more than ${MAX_FILL_PIPS} pips (MAX_FILL_PIPS).`);
+  }
+  return out;
+}
+
+// Postfix dots (13.0): X ... puts between(left, right) between each pair of
+// neighbouring pips of X (what X s was in 12.1). X .. gives only those notes,
+// and not the pips of X. Nothing is subdivided: each new pip copies the
+// timeScale and key of the pip on its left. Rests and nested pips are not
+// filled across; the step of a diad is its first step, and a new pip is not a
+// diad. [0, 4, 1] ... -> [0, 1, 2, 3, 4, 3, 2, 1]; [0, 4, 1] .. -> [1, 2, 3, 3, 2].
+class DotsPost {
+  constructor(x, betweenOnly) {
     this.x = x;
-    this.size = size; // null (step 1), a number, or a RandNum / name node
+    this.betweenOnly = betweenOnly; // true for X ..
   }
 
   eval(env) {
     const left = requireMot(this.x.eval(env));
-    let k = 1;
-    if (this.size !== null) {
-      k = resolveRandNumToNumber(this.size, motRng(left), env);
-      if (typeof k !== 'number' || !Number.isFinite(k)) throw new Error('Steps: the step size after s must be a number');
-      k = Math.abs(k);
-      if (k < STEPS_EPSILON) throw new Error('Steps: the step size after s cannot be 0');
-    }
     const values = left.values;
     const plain = p => p && !Array.isArray(p.values) && p.tag !== 'r' && typeof p.step === 'number' && Number.isFinite(p.step);
     const out = [];
     for (let i = 0; i < values.length; i++) {
       const a = values[i];
-      out.push(a);
+      if (!this.betweenOnly) out.push(a);
       const b = values[i + 1];
       if (!plain(a) || !plain(b)) continue;
-      const gap = b.step - a.step;
-      if (Math.abs(gap) <= k + STEPS_EPSILON) continue;
-      const dir = Math.sign(gap);
-      const n = Math.floor(Math.abs(gap) / k + STEPS_EPSILON);
-      for (let j = 1; j <= n; j++) {
-        const step = a.step + dir * j * k;
-        if (dir * (b.step - step) <= STEPS_EPSILON) break; // at or past b
+      for (const step of between(a.step, b.step, MAX_FILL_PIPS - out.length)) {
         out.push(carryKey(new Pip(step, a.timeScale, null, a.sourcePos), a));
-        if (out.length > MAX_FILL_PIPS) throw new Error(`Steps: more than ${MAX_FILL_PIPS} pips (MAX_FILL_PIPS)`);
       }
     }
     return new Mot(out, left.rng_seed);
   }
+}
+
+// X s and X s k (12.1, 12.2) were replaced by postfix dots in 13.0.
+function stepsPostRemovedError(node, x, k) {
+  const fix = k === null
+    ? `Write "${x} ...": [0, 3] ... is [0, 1, 2, 3].`
+    : `Write "(${x} ^ 1/${k}) ... ^ ${k}" for steps of ${k}: ([1, 4] ^ 1/2) ... ^ 2 is [1, 3, 4]. "${x} ..." gives steps of 1.`;
+  return atEntryError(node, `Postfix "s" was replaced by postfix "..." in Crux 13.0. ${fix}`);
 }
 
 // Delay and anticipation (12.2): X d n and X a n move every boundary between
@@ -3680,8 +3753,10 @@ function frameDurationRead() {
   return read;
 }
 
-// A property read: A.count (pips), A.duration (time), and the deprecated
-// A.length (pips). On _ it reads the voice a global op is working on.
+// A property read: A.count (pips), A.duration (time), the deprecated
+// A.length (pips), and A.indexes (13.0), the mot 0 to A.count - 1. On _ it
+// reads the voice a global op is working on. A mot splices A.indexes (see
+// Mot.eval); where one number is needed it is an error unless A has one pip.
 class MemberAccess {
   constructor(objName, propName, displayName = null) {
     this.objName = objName;
@@ -3709,16 +3784,30 @@ class MemberAccess {
       obj = obj.evalIn(env);
     }
 
-    if (this.propName === 'count' || this.propName === 'length' || this.propName === 'duration') {
+    if (this.propName === 'count' || this.propName === 'length' || this.propName === 'duration' || this.propName === 'indexes') {
       // A mot: one evaluation, then its pips or its time.
       if (obj instanceof Mot) {
         const evaluated = obj.eval(env);
-        return this.propName === 'duration' ? motTime(evaluated) : evaluated.values.length;
+        if (this.propName === 'duration') return motTime(evaluated);
+        const n = evaluated.values.length;
+        if (this.propName === 'indexes') {
+          if (n === 1) return 0;
+          const err = new Error(`'${this.displayName}.indexes' must be a single number to be used here, but ${this.displayName} has ${n} pips.`);
+          err.notSingleNumber = true;
+          throw err;
+        }
+        return n;
       }
       throw new Error(`Property '${this.propName}' not supported on ${this.displayName}`);
     }
 
     throw new Error(`Unknown property: ${this.propName}`);
+  }
+
+  // The number of indexes of A.indexes: the pip count of A.
+  indexCount(env) {
+    const count = new MemberAccess(this.objName, 'count', this.displayName);
+    return count.eval(env);
   }
 }
 
@@ -3775,15 +3864,18 @@ class ArithNumber {
 }
 
 class Range {
-  constructor(start, end, startPos = null, endPos = null, via = [], viaPos = []) {
+  constructor(start, end, startPos = null, endPos = null, via = [], viaPos = [], ops = null) {
     this.start = start;
     this.end = end;
     // Source indices of numeric endpoints when available
     this.startPos = startPos;
     this.endPos = endPos;
-    // Points between start and end in a chained range [a -> b -> c]
+    // Points between start and end in a chained range [a...b..c]
     this.via = via;
     this.viaPos = viaPos;
+    // The operator before each point after the first (13.0): 'inclusive'
+    // for ... (and the old ->), 'between' for ..
+    this.ops = ops || new Array(via.length + 1).fill('inclusive');
   }
 
   // Source indices of every written point, in order: start, via..., end
@@ -3791,63 +3883,58 @@ class Range {
     return [this.startPos, ...this.viaPos, this.endPos].filter(p => typeof p === 'number');
   }
 
-  // expands to a sequence of integer steps inclusive
   expandToPips(rng = Math.random, env = null) {
-    if (this.via.length > 0) return this.expandChainToPips(rng, env);
-    const result = [];
-    const start = resolveRandNumToNumber(this.start, rng, env);
-    const end = resolveRandNumToNumber(this.end, rng, env);
-    const step = start <= end ? 1 : -1;
-    // Use startPos for all pips in the range (they're generated from this source location)
-    const pos = this.startPos;
-    for (let n = start; step > 0 ? n <= end : n >= end; n += step) {
-      result.push(new Pip(n, 1, null, pos));
-    }
-    return result;
+    return this.chainPips(rng, env).pips;
   }
 
-  // A chain plays every written point and fills the whole steps strictly
-  // between neighbours. A note equal to the one before it is not repeated,
-  // so [0 -> 0 -> 0] is [0] and [0 -> 2 -> 2 -> 0] is [0, 1, 2, 1, 0].
-  // A written point keeps its own source position; fill notes take the
-  // position of the point they leave.
   expandChainToPips(rng = Math.random, env = null) {
     return this.chainPips(rng, env).pips;
   }
 
+  // The values between each pair of neighbouring points are always given
+  // (see between). A point is given once if a ... touches it, and not given
+  // if only .. touches it. Two neighbouring points that are equal and both
+  // given are one pip: [0...0...0] is [0]. Each written point is evaluated
+  // once, so a curly joint is one draw. A given point keeps its own source
+  // position; a value between takes the position of the point it leaves.
+  // All pips have timeScale 1.
   // Also returns, for each written point, the index of the pip that sounds
-  // it. A point merged into the note before it maps to that note.
+  // it, or null for a point that is not given. A point merged into the one
+  // before it maps to that pip.
   chainPips(rng = Math.random, env = null) {
     const values = [this.start, ...this.via, this.end].map(v => resolveRandNumToNumber(v, rng, env));
     const positions = [this.startPos, ...this.viaPos, this.endPos];
+    const given = values.map((_, i) => this.ops[i - 1] === 'inclusive' || this.ops[i] === 'inclusive');
     const result = [];
     const points = [];
-    const emit = (n, pos) => {
-      if (result.length > 0 && result[result.length - 1].step === n) return;
-      result.push(new Pip(n, 1, null, pos));
-    };
-    for (let i = 0; i < values.length - 1; i++) {
-      const a = values[i];
-      const b = values[i + 1];
-      const pos = positions[i];
-      emit(a, pos);
-      points.push(result.length - 1);
-      if (b > a) {
-        for (let n = Math.floor(a) + 1; n < b; n++) emit(n, pos);
-      } else if (b < a) {
-        for (let n = Math.ceil(a) - 1; n > b; n--) emit(n, pos);
+    let lastIsPoint = false; // the last pip is the point before this one
+    for (let i = 0; i < values.length; i++) {
+      if (!given[i]) {
+        points.push(null);
+        lastIsPoint = false;
+      } else if (lastIsPoint && Math.abs(result[result.length - 1].step - values[i]) <= RANGE_EPSILON) {
+        points.push(result.length - 1);
+      } else {
+        result.push(new Pip(values[i], 1, null, positions[i]));
+        points.push(result.length - 1);
+        lastIsPoint = true;
+      }
+      if (i + 1 < values.length) {
+        const fill = between(values[i], values[i + 1]);
+        for (const n of fill) result.push(new Pip(n, 1, null, positions[i]));
+        if (fill.length > 0) lastIsPoint = false;
       }
     }
-    emit(values[values.length - 1], positions[positions.length - 1]);
-    points.push(result.length - 1);
     return { pips: result, points };
   }
 }
 
 class RandomRange {
-  constructor(start, end, startPos = null, endPos = null) {
+  constructor(start, end, startPos = null, endPos = null, between = false) {
     this.start = start;
     this.end = end;
+    // {a..b} picks from the numbers strictly between a and b (13.0)
+    this.between = between;
     this.seed = null;
     // Source indices of endpoints inside {a -> b} when numeric
     this.startPos = startPos;
@@ -4013,9 +4100,12 @@ function resolveRandNumToNumber(value, rng, env = null) {
     const gen = curlyRng(value, true);
     const start = resolveRandNumToNumber(value.start, gen || rng, env);
     const end = resolveRandNumToNumber(value.end, gen || rng, env);
+    const problem = curlyRangeProblem(start, end, value.between);
+    if (problem) throw new Error(problem);
     const lo = Math.min(start, end);
     const hi = Math.max(start, end);
-    return chooseIndex(value, gen, rng, Math.floor(hi - lo + 1)) + lo;
+    if (value.between) return chooseIndex(value, gen, rng, hi - lo - 1) + lo + 1;
+    return chooseIndex(value, gen, rng, hi - lo + 1) + lo;
   }
   if (value instanceof RandomChoice) {
     if (value.options.length === 0) throw new Error('empty random choice');
@@ -4225,6 +4315,10 @@ class Pip {
 // AtTarget is refused at parse time.
 let _atEntryTargetStart = -1;
 
+// Start offset of the right side of the diad being parsed: a range there may
+// take "|" (13.0). Anywhere else "|" on a range is an error.
+let _diadRangeStart = -1;
+
 // Targets of the entries being evaluated, innermost last.
 const _atTargets = [];
 
@@ -4232,7 +4326,37 @@ const _atTargets = [];
 // "->" between mots was the steps operator before 6.0; steps itself was
 // removed in 12.0, so the message gives the core form.
 function stepsArrowError(node, was, example) {
-  return atEntryError(node, `"${was}" between mots is no longer the steps operator. Fan over a range instead: ${example}. Inside a mot, -> is a range: [0 -> 3].`);
+  return atEntryError(node, `"${was}" between mots is no longer the steps operator. Fan over a range instead: ${example}. To fill the leaps of a mot, write postfix "...": [0, 3] ... is [0, 1, 2, 3]. A range is written [0...3].`);
+}
+
+// "|" may not touch a range (13.0), on either end, in either form.
+const RANGE_PIPE_MESSAGE = 'A range cannot take "|". Write the durations one of these ways: "[0...3] * [0|2]" for every pip, "[0 | 2, 0..3, 3 | 2]" for the two ends only, "[0...3] @ [@3 3|2]" for only the last pip.';
+function rangePipeError(node) {
+  return atEntryError(node, `"${node.sourceString.trim()}": ${RANGE_PIPE_MESSAGE}`);
+}
+
+// The value of a range end that holds no name, no property and no curly, or
+// null.
+function constantEnd(v) {
+  if (typeof v === 'number') return v;
+  if ((v instanceof ArithAdd || v instanceof ArithSub || v instanceof ArithMul || v instanceof ArithDiv)
+      && !arithUsesName(v) && !usesMemberAccess(v)) {
+    return v.eval(new Map());
+  }
+  return null;
+}
+
+// What is wrong with the ends of a range in curlies (13.0), or null. text is
+// the range as written, when known.
+function curlyRangeProblem(a, b, isBetween, text = null) {
+  const shown = text ? `{${text}}` : `{${a}${isBetween ? '..' : '...'}${b}}`;
+  if (!Number.isInteger(a) || !Number.isInteger(b)) {
+    return `A range in curlies picks a whole number, so its ends must be whole numbers: "${shown}" has the ends ${a} and ${b}.`;
+  }
+  if (isBetween && Math.abs(b - a) < 2) {
+    return `"${shown}" has no whole number between its ends, so there is nothing to choose from. Write "{${a}...${b}}" to include the ends.`;
+  }
+  return null;
 }
 
 function mirrorRemovedError(node, was) {
@@ -4262,10 +4386,11 @@ function freshAtPip(p) {
 
 // The leftmost operand of an entry: evaluates to the target mot.
 class AtTarget {
-  constructor(first, last, text) {
+  constructor(first, last, text, between = false) {
     this.first = first;
     this.last = last;
     this.text = text;
+    this.between = between; // @a..b: the pips strictly between (13.0)
   }
 
   eval(env) {
@@ -4293,9 +4418,23 @@ class AtIndexMot {
 //   at the ends of the mot; an entry wholly outside it is skipped.
 // - first after last (after negative ends are resolved) is an error, and so
 //   are two entries that share a pip.
+// - @a..b (13.0) drops the two ends after negative ends are resolved and the
+//   order is checked. A .. entry that selects no pip is skipped with a warning.
 // - Entries are evaluated from the highest index down, so that a change of
 //   length does not move the others, and random draws come in the 3.x order.
 // - An entry whose result is empty removes its target.
+// @a..b with no pip strictly between a and b, in a mot of n pips (13.0).
+function noteEmptyBetween(e, n) {
+  const target = e.target.replace(/\s+/g, '');
+  const inclusive = target.replace('..', '...');
+  noteRunWarning({
+    kind: 'empty-between-selection',
+    name: target,
+    position: e.pos,
+    message: `at-index entry "${e.text}" selects no pip, so it is skipped: "${target}" is only the pips strictly between the two indices (mot of ${n} pips). For the pips from the first index to the last, write "${inclusive}".`,
+  });
+}
+
 class AtIndexOp {
   constructor(x, y) {
     this.x = x; // LHS mot
@@ -4313,9 +4452,13 @@ class AtIndexOp {
       let a = e.first < 0 ? n + e.first : e.first;
       let b = e.last < 0 ? n + e.last : e.last;
       if (a > b) throw new Error(`at-index entry "${e.text}": the first index comes after the last (mot of ${n} pips).`);
+      if (e.between) { a += 1; b -= 1; }
       a = Math.max(a, 0);
       b = Math.min(b, n - 1);
-      if (a > b) continue;
+      if (a > b) {
+        if (e.between) noteEmptyBetween(e, n);
+        continue;
+      }
       spans.push({ a, b, e });
     }
     spans.sort((p, q) => p.a - q.a);
@@ -4385,6 +4528,12 @@ class Mot {
             const den = denIsRandNum ? resolveRandNumToNumber(ts.den, rng, env) : ts.den;
             ts = num / den;
           }
+        }
+        // A.indexes as a step splices the indices of A (13.0).
+        if (value.step instanceof MemberAccess && value.step.propName === 'indexes') {
+          const count = value.step.indexCount(env);
+          for (let i = 0; i < count; i++) resolved.push(new Pip(i, ts, null, value.sourcePos));
+          continue;
         }
         // Resolve a computed step, e.g. [(P - 1)] or [p.length]
         let step = value.step;
@@ -5173,6 +5322,8 @@ function preprocessSource(input) {
 const GLUED_OP_REASON = 'Expected not (an alpha-numeric character or "_")';
 function parseFailureMessage(matchResult, source) {
   const msg = matchResult.message;
+  const dotsHint = rangeFailureHint(source, matchResult.getRightmostFailurePosition());
+  if (dotsHint) return msg.slice(0, msg.lastIndexOf('\n') + 1) + dotsHint;
   if (!msg.endsWith(GLUED_OP_REASON)) return msg;
   const pos = matchResult.getRightmostFailurePosition();
   const m = /(\.?[a-z])$/.exec(source.slice(Math.max(0, pos - 2), pos));
@@ -5182,6 +5333,34 @@ function parseFailureMessage(matchResult, source) {
   const glued = op + word[0];
   const hint = `"${op}" is an operator and must not touch what follows it. Write "${op} ${word[0]}", not "${glued}", or use another name if "${glued}" is a name.`;
   return msg.slice(0, msg.length - GLUED_OP_REASON.length) + hint;
+}
+
+// Plainer messages for parse failures at a range or at postfix dots (13.0),
+// from the text on the line before and after the failure.
+function rangeFailureHint(source, pos) {
+  const lineStart = source.lastIndexOf('\n', pos - 1) + 1;
+  const lineEnd = source.indexOf('\n', pos);
+  const before = source.slice(lineStart, pos);
+  const after = source.slice(pos, lineEnd < 0 ? source.length : lineEnd);
+  // "|" on the left end of a range: [0|2...3]
+  if (/\|[^,[\]&|{}]*?(\.\.|->)[^,[\]&|{}]*$/.test(before) || (/\|[^,[\]&|{}]*$/.test(before) && /^\s*(\.\.|->)/.test(after))) {
+    return RANGE_PIPE_MESSAGE;
+  }
+  // A chain in curlies: {0...3...1}
+  if (/\{[^{}]*(\.\.|->)[^{}]*$/.test(before) && /^[^{}]*?(\.\.|->)/.test(before.slice(before.lastIndexOf('{')).replace(/^\{[^.>-]*(\.\.\.?|->)/, '') + after)) {
+    return 'A range in curlies has two points, as in {0...3}. To choose among more, write the numbers: {0, 1, 2, 3}.';
+  }
+  const dots = /(\.\.\.?)\s*$/.exec(before);
+  if (!dots) return null;
+  // Dots with nothing after them inside a mot: [P..., 3]
+  if (/^\s*[,\]]/.test(after)) {
+    return `A range needs an end after "${dots[1]}", as in [P${dots[1]}3]. Inside a mot, dots after a value are always a range. For postfix dots on a name in a mot, write it in parentheses: [(P ${dots[1]}), 3].`;
+  }
+  // A value after postfix dots: A ... 5, @2...3 ... 7
+  if (/^\s*[-+\d{(]/.test(after)) {
+    return `Postfix "${dots[1]}" takes no value after it. A range outside a mot has a number, a curly or a parenthesised arithmetic expression at each end, as in 0...5. For a range from a name, write it in a mot: [A${dots[1]}5].`;
+  }
+  return null;
 }
 
 function parseInternal(input, preprocess = true) {
@@ -5373,7 +5552,7 @@ golden._cruxInternals = {
   // Time (12.0): the time of a pip or a mot, and the tolerance for equal times.
   TIME_EPSILON, sameTime, pipTime, motTime, cutAtTime, MAX_FILL_PIPS,
   FrameDecl, FRAME_KEY, FRAME_VOICE_KEY, FramePlaceholder, FrameOpStmt, PositiveTime,
-  TieOp, DotTie, AtIndexOp, DropTransform, KeyOp, StepsPost, BoundaryShift,
+  TieOp, DotTie, AtIndexOp, DropTransform, KeyOp, DotsPost, BoundaryShift,
   // Number of at-index entries being evaluated: inside one, the trace adds no frames.
   atEntryDepth: () => _atTargets.length,
   // tools/migrate-jam.js: parse and run j, .j, d and .d as in Crux 11.1.
@@ -5419,10 +5598,11 @@ golden.findAllPipsWithPositions = function(source) {
       if (v instanceof Pip && typeof v.sourcePos === 'number') {
         const origPos = positionMap ? positionMap[v.sourcePos] : v.sourcePos;
         result.push({ pip: v, mot, motPath: pipPath, position: origPos, depth });
-      } else if (v instanceof Range && v.viaPos.length > 0) {
-        // Chained range [a -> b -> c]: expand once so every point reports
-        // the same realisation (random endpoints) and a huge chain is built
-        // only once. A merged point maps to the note that sounds it.
+      } else if (v instanceof Range) {
+        // A range [a...b..c]: expand once so every point reports the same
+        // realisation (random endpoints) and a huge range is built only once.
+        // A merged point maps to the note that sounds it; a point that is not
+        // given (only .. touches it) has no pip.
         const { pips, points } = v.chainPips();
         const all = [
           { pos: v.startPos, tag: 'start', extra: { rangeStart: true } },
@@ -5432,24 +5612,9 @@ golden.findAllPipsWithPositions = function(source) {
         all.forEach((pt, i) => {
           if (typeof pt.pos !== 'number') return;
           const origPos = positionMap ? positionMap[pt.pos] : pt.pos;
-          result.push({ pip: pips[points[i]], mot, motPath: `${pipPath}[${pt.tag}]`, position: origPos, depth, ...pt.extra });
+          const pip = points[i] === null ? null : pips[points[i]];
+          result.push({ pip, mot, motPath: `${pipPath}[${pt.tag}]`, position: origPos, depth, ...pt.extra });
         });
-      } else if (v instanceof Range) {
-        // For ranges, include both start and end positions
-        if (typeof v.startPos === 'number') {
-          const origPos = positionMap ? positionMap[v.startPos] : v.startPos;
-          const expanded = v.expandToPips();
-          if (expanded.length > 0) {
-            result.push({ pip: expanded[0], mot, motPath: `${pipPath}[start]`, position: origPos, depth, rangeStart: true });
-          }
-        }
-        if (typeof v.endPos === 'number') {
-          const origPos = positionMap ? positionMap[v.endPos] : v.endPos;
-          const expanded = v.expandToPips();
-          if (expanded.length > 0) {
-            result.push({ pip: expanded[expanded.length - 1], mot, motPath: `${pipPath}[end]`, position: origPos, depth, rangeEnd: true });
-          }
-        }
       } else if (v instanceof RandomChoice && Array.isArray(v.positions)) {
         for (let j = 0; j < v.positions.length; j++) {
           if (typeof v.positions[j] === 'number') {

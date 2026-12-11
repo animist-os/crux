@@ -1445,7 +1445,7 @@ test('@ 4.0: ranges with negative ends, cut at the end, out of range', () => {
 });
 
 test('@ 4.0: indices are original positions when an entry changes the length', () => {
-  assert.equal(evalToString('[0, 1, 2, 3, 4] @ [@0 f [0], @2 * [0, 1], @4 * 10]'), '[0, 0, 1, 2, 3, 3, 14]');
+  assert.equal(evalToString('[0, 1, 2, 3, 4] @ [@0 * [0, 0 | -1], @2 * [0, 1], @4 * 10]'), '[0, 0, 1, 2, 3, 3, 14]');
   assert.equal(evalToString('[0, 1, 2, 3, 4] @ [@4 * 10, @0..1 * []]'), '[2, 3, 14]');
   assert.equal(evalToString('[0, 1, 2, 3, 4] @ [@1 * [], @2 * 10]'), '[0, 12, 3, 4]');
 });
@@ -2162,8 +2162,8 @@ test('chained range: points report one realisation of random endpoints', () => {
 
 // A name used in its own definition means its earlier value (6.0.1).
 test('a definition that uses its own name reads the earlier value', () => {
-  const a = evalToString('A = [0, 1] s [-3]\nA = A * [1, 0]\nA * A');
-  assert.equal(a, evalToString('B = [0, 1] s [-3]\nA = B * [1, 0]\nA * A'));
+  const a = evalToString('A = [0, 1] * [0 -> -3]\nA = A * [1, 0]\nA * A');
+  assert.equal(a, evalToString('B = [0, 1] * [0 -> -3]\nA = B * [1, 0]\nA * A'));
   assert.equal(evalToString('A = [0, 1]\nA = A * [1, 0]\nA'), '[1, 2, 0, 1]');
   assert.equal(evalToString('A = [0, 1]\nA := A * [1, 0]\nA'), '[1, 2, 0, 1]');
   assert.equal(evalToString('A = [0]\nA = A, [1]\nA = A, [2]\nA = A * [10]\nA'), '[10, 11, 12]');

@@ -32,7 +32,7 @@ mot's content. They are independent of `!N` and operate within one voice.
 
 | File | Topic |
 |------|-------|
-| `lens.crux` | `l` (lens): a scale as overlapping three-note groups, up and back down |
+| `lens.crux` | Windows with `p` and `.count` (the lens of Crux 11): a scale as overlapping three-note groups, up and back down |
 
 ## Running
 

@@ -1,7 +1,7 @@
 // Crux - Musical Motif DSL
 // Bundled Distribution
-// Version:   12.0.0 (source 5ee0d44cc364)
-// Generated: 2026-12-11T03:49:28.844Z
+// Version:   12.0.0 (source 218f41299516)
+// Generated: 2026-12-11T04:26:20.292Z
 //
 // NOTE: This bundle requires ohm-js as a peer dependency
 
@@ -686,7 +686,7 @@ const STEPS_FOLD_LENS_ERRORS = {
   s: '"s" (steps) was removed in Crux 12.0. Write "X * [0 -> k]": [0, 3] * [0 -> 2] plays [0, 3] 0, 1 and 2 steps up.',
   '.s': '".s" (cog steps) was removed in Crux 12.0. Write "X . [[0 -> k]]": [0, 3] . [[0 -> 2]] makes each pip a run of three.',
   f: '"f" (fold) was removed in Crux 12.0. Write "X * [0, k | -1]": X, then X backwards k steps up.',
-  l: '"l" (lens) was removed in Crux 12.0. For the windows of k pips of a name N, write "N p ([0 -> k - 1] * [0 -> N.count - k])".',
+  l: '"l" (lens) was removed in Crux 12.0. For the windows of k pips of a name N with at least k pips, write "N p ([0 -> k - 1] * [0 -> N.count - k])".',
   '.l': '".l" (cog lens) was removed in Crux 12.0. For a window of k pips from each pip of a name N, write "(N, N) p ([0 -> k - 1] * [0 -> N.count - 1])".',
 };
 const STEPS_FOLD_LENS_RULES = { MulExpr_steps: 's', MulExpr_dotSteps: '.s', MulExpr_fold: 'f', MulExpr_lens: 'l', MulExpr_dotLens: '.l' };
@@ -4568,8 +4568,6 @@ let _atEntryTargetStart = -1;
 const _atTargets = [];
 
 // Errors found while parsing an entry, with the line and column, as Ohm gives them.
-// Before 6.0, -> between mots was the steps operator. It is now s (and .s),
-// so that -> means one thing: a range to a target, inside a mot.
 // "->" between mots was the steps operator before 6.0; steps itself was
 // removed in 12.0, so the message gives the core form.
 function stepsArrowError(node, was, example) {
@@ -5878,8 +5876,8 @@ golden.findAllPipsWithPositions = function(source) {
 
 // === Version (stamped by crux/build.js from crux/package.json) ===
 golden.cruxVersion = "12.0.0";
-golden.cruxBuiltAt = "2026-12-11T03:49:28.844Z";
-golden.cruxSourceHash = "5ee0d44cc364";
+golden.cruxBuiltAt = "2026-12-11T04:26:20.292Z";
+golden.cruxSourceHash = "218f41299516";
 
 // === Decomposition Engine ===
 // Crux Decomposition Engine

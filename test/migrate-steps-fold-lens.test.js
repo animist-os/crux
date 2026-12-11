@@ -138,6 +138,29 @@ test('review fixes: --write and --json keep what changes notes, and keep __proto
   assert.equal(stdout, 'A = [0 & 2, 3]\nA f [1]');
 });
 
+test('third review: many rewrites in one program, a path with spaces, --json on stdin, no write when nothing changes', async () => {
+  // The number of passes is bounded by the input, not by a fixed cap.
+  const many = Array.from({ length: 150 }, () => '[0] s [1]').join('\n');
+  assert.equal(migrateStepsFoldLens(many).edits.length, 150);
+  const { execFileSync } = await import('node:child_process');
+  const os = await import('node:os');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sfl space '));
+  const tool = path.join(here, '..', 'tools', 'migrate-steps-fold-lens.js');
+  // The CLI also runs when its path has a space: a symlink to the repo.
+  const link = path.join(dir, 'crux repo');
+  fs.symlinkSync(path.join(here, '..'), link);
+  const out = execFileSync(process.execPath, [path.join(link, 'tools', 'migrate-steps-fold-lens.js')], { input: '[0] s [1]' }).toString();
+  assert.equal(out, '[0] * [0 -> 1]');
+  assert.throws(() => execFileSync(process.execPath, [tool, '--json'], { input: '{"code": "[0] s [1]"}', stdio: 'pipe' }), /--json needs file names/);
+  const json = path.join(dir, 'only-flagged.json');
+  const text = '{ "code": "[0] l [0]" }';
+  fs.writeFileSync(json, text);
+  const before = fs.statSync(json).mtimeMs;
+  try { execFileSync(process.execPath, [tool, '--json', '--write', json], { stdio: 'pipe' }); } catch (e) { /* exit 1: one operator left */ }
+  assert.equal(fs.readFileSync(json, 'utf8'), text);
+  assert.equal(fs.statSync(json).mtimeMs, before);
+});
+
 test('the old f and l dropped diads: the rewrite keeps them, so the notes change', () => {
   assert.equal(migrateAndCheck('A = [0 & 2, 3]\nA f [1]').changed, true);
   assert.equal(migrateAndCheck('A = [0 & 2, 3, 4]\nA l [2]').changed, true);

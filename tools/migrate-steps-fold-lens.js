@@ -57,6 +57,8 @@
 // where each edit is { line, before, after } and each flagged entry is
 // { line, text, reason }, lines in the input text.
 import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { g } from '../src/grammar.js';
 import '../src/index.js';
 
@@ -287,7 +289,10 @@ export function migrateStepsFoldLens(input) {
   const inputLine = line => line - state.bindings.filter(b => b < line).length;
   let cur = text;
   const edits = [];
-  for (let n = 0; n < 1000; n++) {
+  // Each pass rewrites one operator or skips one, so the passes are bounded by
+  // the operators of the input (a rewrite adds none of the five).
+  const limit = 2 * ((text.match(/[sfl]/g) || []).length + 1);
+  for (let n = 0; n <= limit; n++) {
     const r = passOnce(cur, state);
     if (r.failed) return { text, edits: [], flagged: [], failed: true };
     if (r.again) continue;
@@ -364,7 +369,10 @@ function rewriteJson(value, report, keys = null, path = '', key = null) {
   return value;
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+// Run as a script: compare real paths, so that spaces (URL-encoded in
+// import.meta.url) and symlinks do not hide the CLI.
+const realArg = () => { try { return fs.realpathSync(path.resolve(process.argv[1])); } catch (e) { return null; } };
+if (process.argv[1] && fileURLToPath(import.meta.url) === realArg()) {
   const args = process.argv.slice(2);
   const write = args.includes('--write');
   const json = args.includes('--json');
@@ -372,7 +380,10 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const keysAt = args.indexOf('--keys');
   const keys = keysAt >= 0 ? new Set(String(args[keysAt + 1] || '').split(',').filter(Boolean)) : null;
   const files = args.filter((a, i) => !a.startsWith('--') && !(keysAt >= 0 && i === keysAt + 1));
-  if (files.length === 0) {
+  if (files.length === 0 && json) {
+    console.error('migrate-steps-fold-lens: --json needs file names');
+    process.exitCode = 2;
+  } else if (files.length === 0) {
     // stdin: the rewrite only when it keeps the notes and runs; otherwise the
     // input as it is, a message, and a nonzero exit.
     const input = fs.readFileSync(0, 'utf8');
@@ -411,7 +422,8 @@ if (import.meta.url === `file://${process.argv[1]}`) {
       // A file is written only when every rewrite in it keeps the notes and
       // runs (in --json mode such strings were kept as they were).
       if (write && !json && results.some(r => r.changed || !r.runs)) console.log(`${file}: NOT WRITTEN`);
-      else if (write) fs.writeFileSync(file, text);
+      // Only when a rewrite was kept: --json writes the whole document again.
+      else if (write && (json ? results.some(r => r.edits.length && !r.changed && r.runs) : text !== before)) fs.writeFileSync(file, text);
     }
     console.log(`${changedFiles} file(s) ${write ? 'rewritten' : 'would change'}, ${operators} operator(s)` +
       `, ${differ} program(s) with changed notes, ${broken} that do not run, ${unparsed} not parsed, ${left} operator(s) left as written.`);

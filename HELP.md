@@ -24,14 +24,15 @@
 - Rotate: `~` (fan), `.~` (cog) — rotate LHS by k positions for each k in RHS.
 - Jam: `.j` (cog only) — set each timeScale to the timeScale of the RHS pip at that position (RHS cycles). The steps of the RHS are not read, so `X .j B` gives X the rhythm of B. A rest on the right sets the timeScale only; the sign is ignored. One RHS pip sets every timeScale. (Since 12.0.)
 - Before 12.0, `.j` also set steps and `j` was its fan form; 11.1 called the new jam `.d` and `d`. `j`, `d` and `.d` are now errors. Write `@i value` to replace a pip.
-- Steps: `A * [0 -> k]` — A transposed by 0..k, concatenated. k is a distance, not a target. Per pip: `A . [[0 -> k]]` makes each pip a run.
+- Steps: `A * [0...k]` — A transposed by 0 to k, concatenated. k is a distance, not a target. Per pip: `A . [[0...k]]` makes each pip a run.
 - Inversion: `^ [-1]` turns a mot upside down about 0. About k: `X ^ [-1] * [2k]`. (`m` and `.m`, mirror, were removed in 7.0.)
-- Windows: `N p ([0 -> k - 1] * [0 -> N.count - k])` plays each window of k pips of the name N in turn. `(N, N) p ([0 -> k - 1] * [0 -> N.count - 1])` takes one window from each pip, wrapping.
+- Windows: `N p ([0...k - 1] * [0...N.count - k])` plays each window of k pips of the name N in turn. `(N, N) p ([0...k - 1] * N.indexes)` takes one window from each pip, wrapping.
 - Tie: `t` (postfix unary), `.t` (cog) — `t` merges adjacent equal-step pips; `.t` uses mask.
 - Fold: `A * [0, k | -1]` — the mot followed by its reverse, k steps up.
+- Passing steps: postfix `...` fills each leap between neighbouring pips with steps of 1, and `..` gives only those steps: `[0, 4, 1] ...` is `[0, 1, 2, 3, 4, 3, 2, 1]`, `[0, 4, 1] ..` is `[1, 2, 3, 3, 2]`. Each new pip copies the duration of the pip on its left. (Since 13.0; postfix `s` of 12.1 is now an error.)
 - Removed in 12.0: steps `s` and `.s`, fold `f`, lens `l` and `.l`. Each is an error that gives the form to write. `tools/migrate-steps-fold-lens.js` rewrites old programs.
 - Pick: `p` — `X p I` takes the pips of X at the indices in I, in I's order. Negative counts from the end, out of range is skipped, a rest in I is a rest. (Since 8.1.)
-- At-index: `@`. Apply operators at given positions only: `X @ [@2 * -7, @-1 7, @1..3 ^ -1 * 4]`. Each entry is `@index` or `@first..last` (inclusive, negative from the end), then one or more operators with their arguments, or a value with no operator, which replaces the target: `@-1 7` (duration 1), `@2 [5, 4]`, `@4 []` removes the pip. (Replacement since 11.1.)
+- At-index: `@`. Apply operators at given positions only: `X @ [@2 * -7, @-1 7, @1...3 ^ -1 * 4]`. Each entry is `@index`, `@first...last` (inclusive, negative from the end) or `@first..last` (the pips strictly between), then one or more operators with their arguments, or a value with no operator, which replaces the target: `@-1 7` (duration 1), `@2 [5, 4]`, `@4 []` removes the pip. (Replacement since 11.1.)
 - Displace: `>` — shift a mot forward in time by prepending rest; negative values trim from front (anticipation).
 - Scale durations: `X * [| k]` multiplies every duration by k. (`||` did this before 11.1; it runs with a warning.)
 
@@ -39,12 +40,14 @@
 
 Pips:
 
-* Range: `[0->3] === [0, 1, 2, 3]`
-* Chained range: `[0->2->0] === [0, 1, 2, 1, 0]`
-* Arithmetic and names (inside a mot only): with `P = 3`, `[P - 1 | 2, P * 2] === [2 | 2, 6]` and `[P -> P - 1] === [3, 2]`. Every name in the arithmetic must hold a single number: with `T = [0, 1, 2]`, `[T * 2]` is an error. For the fan add inside a mot, put a mot on the right: `[T * [2]]`.
+* Range: `[0...3] === [0, 1, 2, 3]`
+* The notes between: `[0..3] === [1, 2]`
+* Chained range: `[0...2...0] === [0, 1, 2, 1, 0]`, `[0...2..0] === [0, 1, 2, 1]`
+* A range takes no `|`: `[0...3] * [0 | 2]` gives every pip duration 2. (`->` is the deprecated spelling of `...`.)
+* Arithmetic and names (inside a mot only): with `P = 3`, `[P - 1 | 2, P * 2] === [2 | 2, 6]` and `[P...P - 1] === [3, 2]`. Every name in the arithmetic must hold a single number: with `T = [0, 1, 2]`, `[T * 2]` is an error. For the fan add inside a mot, put a mot on the right: `[T * [2]]`.
 * Random Choice: `[{0, 1, 2}] === one of [0] [1] [2]`
-* Random Range: `[{-2 -> 2}] === random integer from -2 to 2`
-* Fractional steps: `[1/2, -3/4]` emits `[0.5, -0.75]`
+* Random Range: `[{-2...2}] === random integer from -2 to 2`
+* Fractional steps: `[1/2, -3/4]` emits `[0.5, -0.75]`. A decimal needs a digit before the point: `0.5`, not `.5`.
 * Tags (character pips): `r` (rest)
 
 ### Binary Mot Operators
@@ -71,12 +74,13 @@ Pips:
 | Tile zip `.,` | `[0,1,2] ., [9,8,7]` | `[0,9,1,8,2,7]` |
 | Rotate (fan) `~` | `[0,1,2,3] ~ [-1]` | `[3, 0, 1, 2]` |
 | Rotate (cog) `.~` | `[0,1,2,3] .~ [1,2]` | `[1, 3, 3, 1]` |
-| Steps `* [0 -> k]` | `[0, 3] * [0 -> 2]` | `[0, 3, 1, 4, 2, 5]` |
-| Steps per pip `. [[0 -> k]]` | `[0, 3] . [[0 -> 2]]` | `[0,1,2, 3,4,5]` |
+| Steps `* [0...k]` | `[0, 3] * [0...2]` | `[0, 3, 1, 4, 2, 5]` |
+| Steps per pip `. [[0...k]]` | `[0, 3] . [[0...2]]` | `[0,1,2, 3,4,5]` |
+| Passing steps `...` (postfix) | `[0, 1, 4, 3] ...` | `[0, 1, 2, 3, 4, 3]` |
 | Inversion `^ [-1]` | `[0, 2, 4] ^ [-1]` | `[0, -2, -4]` |
 | Inversion about 2 | `[0, 2, 4] ^ [-1] * [4]` | `[4, 2, 0]` |
-| Windows `p` | `A = [0,1,2,3]` then `A p ([0 -> 1] * [0 -> A.count - 2])` | `[0,1, 1,2, 2,3]` |
-| Windows that wrap | `A = [0,1,2]` then `(A, A) p ([0 -> 1] * [0 -> A.count - 1])` | `[0,1, 1,2, 2,0]` |
+| Windows `p` | `A = [0,1,2,3]` then `A p ([0...1] * [0...A.count - 2])` | `[0,1, 1,2, 2,3]` |
+| Windows that wrap | `A = [0,1,2]` then `(A, A) p ([0...1] * A.indexes)` | `[0,1, 1,2, 2,0]` |
 | Jam (cog) `.j` | `[0,1,2,3] .j [\|, \|/2]` | `[0, 1\|/2, 2, 3\|/2]` |
 | Rhythm of another mot `.j` | `[0,2,4] .j [7\|2, 5\|/2]` | `[0\|2, 2\|/2, 4\|2]` |
 | One timeScale for all `.j` | `[0,1,2] .j [\|2]` | `[0\|2, 1\|2, 2\|2]` |
@@ -85,8 +89,9 @@ Pips:
 | Tie (cog) `.t` | `[0\|/2, 0\|/2, 0\|/2, 1] .t [1]` | `[0\|1.5, 1]` |
 | Fold `* [0, k \| -1]` | `[0,1,2] * [0, 0\|-1]` | `[0, 1, 2, 2, 1, 0]` |
 | Pick `p` | `[5, 6, 7, 8] p [3, 0, -2]` | `[8, 5, 7]` |
-| At-index `@` | `[0->5] @ [@2 * -7]` | `[0, 1, -5, 3, 4, 5]` |
-| At-index range `@` | `[0,1,2,3] @ [@1..2 ~ 1]` | `[0, 2, 1, 3]` |
+| At-index `@` | `[0...5] @ [@2 * -7]` | `[0, 1, -5, 3, 4, 5]` |
+| At-index range `@` | `[0,1,2,3] @ [@1...2 ~ 1]` | `[0, 2, 1, 3]` |
+| At-index, the pips between | `[0,1,2,3] @ [@0..-1 * 7]` | `[0, 8, 9, 3]` |
 | At-index replace `@` | `[0\|2, 1] @ [@0 7]` | `[7, 1]` |
 | At-index replace with two pips | `[0,1,2] @ [@1 [5, 4]]` | `[0, 5, 4, 2]` |
 | Displace `>` | `[0,1,2] > [1]` | `[r, 0, 1, 2]` |
@@ -99,29 +104,29 @@ Pips:
 
 ### All RNG-bearing syntax, with examples
 
-- **Curly random range `{a -> b}`**: inclusive integer
+- **Curly random range `{a...b}`**: inclusive integer; `{a..b}` leaves out the ends
 ```text
-[{1 -> 6}]           // d6
-[{-2 -> 2}]
+[{1...6}]            // d6
+[{-2...2}]
 ```
 
-- **Curly random choice `{a, b, c, ...}`**
+- **Curly random choice `{a, b, c}`**
 ```text
 [{0, 2, 5}]
 ```
 
 - **Curly flavors** (see `docs/crux-agent-guide.md` section 1.7)
 ```text
-[{1 -> 6}$c0de]      // frozen-seeded: the same choice every time
+[{1...6}$c0de]       // frozen-seeded: the same choice every time
 [{0,2,5}?beef]:4     // seeded: chosen at each use, the same sequence every run
 [{0,2,5}$]:4         // frozen: chosen once per run
 ```
 
 - **Random endpoints in ranges**:
 ```text
-[{0 -> 2} -> 4]
-[1 -> {2, 4}]
-[{0 -> 1} -> {3, 5}]
+[{0...2}...4]
+[1...{2, 4}]
+[{0...1}...{3, 5}]
 ```
 
 - **Random timeScale for numeric pip via pipe**
@@ -134,7 +139,7 @@ Pips:
 ```text
 [{1,2} | 2]                 // fixed ts
 [{1,2} | * {2,4}]           // random ts
-[{1 -> 4}$cafe | / {2,4}$babe]  // both seeded
+[{1...4}$cafe | / {2,4}$babe]  // both seeded
 ```
 
 - **Random timeScale for special/tagged pips (e.g., rest `r`)**
@@ -143,20 +148,20 @@ Pips:
 [r | / {2,4}]
 ```
 
-- **Range with random per-element divide timeScale**
+- **Range with a random divide timeScale** (a range takes no `|`; one choice for the range)
 ```text
-[1 -> 5 | / {2,4}]
+[1...5] * [0 | / {2,4}]
 ```
 
 - **Range with fixed multiply timeScale (non-random, shown for context)**
 ```text
-[1 -> 4 | 2]
+[1...4] * [0 | 2]
 ```
 
 - **Bare curly as a value (random-step pip)**
 ```text
 [{0,1,2}]          // picks a single step; timeScale 1
-[{1 -> 6}]         // same; random in 1..6
+[{1...6}]          // same; random in 1 to 6
 ```
 
 - Note: You can combine these forms inside larger expressions (concat, fan/cog ops, etc.). RNG is used wherever a `Curly` appears, and wherever a `RandNum` is accepted after a pipe.
@@ -165,4 +170,4 @@ Pips:
 - `A = expr` makes the same choices at every use of `A` in a run. `A ?= expr` chooses again at each use.
 - A name used in its own definition means its earlier value: `A = [0, 1]` then `A = A * [1, 0]` gives `[1, 2, 0, 1]`.
 
-- Use curly syntax `{...}` for random choices. A single `|` is the timeScale pipe. `||` is the deprecated mot timeScale operator.
+- Use curly syntax (`{0, 1}`) for random choices. A single `|` is the timeScale pipe. `||` is the deprecated mot timeScale operator.

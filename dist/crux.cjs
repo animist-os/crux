@@ -1,7 +1,7 @@
 // Crux - Musical Motif DSL
 // Bundled Distribution
-// Version:   12.2.0 (source c80214926fed)
-// Generated: 2026-12-11T17:20:56.160Z
+// Version:   13.0.0 (source c80214926fed)
+// Generated: 2026-12-11T17:30:43.486Z
 //
 // NOTE: This bundle requires ohm-js as a peer dependency
 
@@ -6230,8 +6230,8 @@ golden.findAllPipsWithPositions = function(source) {
 
 
 // === Version (stamped by crux/build.js from crux/package.json) ===
-golden.cruxVersion = "12.2.0";
-golden.cruxBuiltAt = "2026-12-11T17:20:56.160Z";
+golden.cruxVersion = "13.0.0";
+golden.cruxBuiltAt = "2026-12-11T17:30:43.486Z";
 golden.cruxSourceHash = "c80214926fed";
 
 // === Decomposition Engine ===

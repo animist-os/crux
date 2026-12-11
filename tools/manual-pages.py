@@ -24,6 +24,10 @@ script works on the PDF itself:
     a (12.2). The quick reference gets an Elaboration section at its foot.
   - The quick reference moves to page 11 (page 10 before 12.1). It gets rows for _, A : | T and
     A : %, and the @ row moves up to the rows above it.
+  - Ranges are a...b and a..b (13.0): the examples on pages 1, 2, 5, 7 and the
+    quick reference drop ->, @a..b becomes @a...b, and postfix ... and ..
+    take the place of s on page 10. The rows of page 2 are glyph strings,
+    edited by GLYPH_EDITS.
 
 The version in the header is the Crux version the manual covers, read from
 package.json. Bump package.json first, then run this script.
@@ -172,10 +176,10 @@ def page_7(c):
            'its time. They can be used wherever a number can, also inside a mot. An assignment '
            'that uses _, or a name defined that way, is deferred: it adds nothing to its voice, '
            'and Crux works it out again for each voice.')
-    p.code([('[0 -> 3]', 'Voice 1.'),
+    p.code([('[0...3]', 'Voice 1.'),
             ('!', ''),
-            ('[0 -> 5]', 'Voice 2.'),
-            ('back = [_.count - 1 -> 0]', 'Deferred.'),
+            ('[0...5]', 'Voice 2.'),
+            ('back = [_.count - 1...0]', 'Deferred.'),
             ('_ p back', 'Each voice in reverse order.')], after=10)
 
     p.heading('The output of a voice', space=2)
@@ -183,15 +187,16 @@ def page_7(c):
            'deferred assignment. An ordinary assignment counts.')
 
     p.heading('Names and operator letters', space=2)
-    p.para('r is the rest. a d k p s t z are operators; f j l m were, and each gives an error that names '
+    p.para('r is the rest. a d k p t z are operators; f j l m s were, and each gives an error that names '
            'its new form. An operator letter must not touch a letter, digit, or _ after it: B p 3, not '
-           'B p3. After a dot, count, duration, and length are properties. An assignment to r, to one '
-           'of these letters, or to a property name runs, with a warning.')
+           'B p3. After a dot, count, duration, indexes, and length are properties. An assignment to r, '
+           'to one of these letters, or to a property name runs, with a warning.')
 
     p.heading('Changed and deprecated', space=2)
     p.para('Jam is .j only, and sets only timescales. j, .d and A d [k] are errors: write .j, or '
-           'an @ entry with no operator. A s [k], .s, l, .l and f were removed; s and d are postfix '
-           'operators since 12.1 and 12.2 (p. 10). || and .length run with a warning.',
+           'an @ entry with no operator. A s [k], .s, l, .l and f were removed; d is a postfix '
+           'operator since 12.2 (p. 10). A decimal needs a digit before the point: 0.5, not .5. '
+           '|| and .length run with a warning.',
            after=0)
     if p.y + 16 < 55:  # the last baseline
         raise SystemExit('page 7 overflows (y=%s)' % p.y)
@@ -290,34 +295,34 @@ def page_9(c):
 def page_10(c):
     p = Page(c, 10)
     p.title('Elaboration')
-    p.para('Three postfix operators elaborate a line the way a Schenkerian reading does: they fill '
-           'leaps with passing steps, and they move the boundary between two notes. Each takes an '
-           'optional number after the letter: a number, a fraction, a name, a curly, or arithmetic in '
-           'parentheses. With @ and a range, each acts on one place only.', after=8)
+    p.para('Four postfix operators elaborate a line the way a Schenkerian reading does: the dots '
+           'fill leaps with passing steps, and d and a move the boundary between two notes. With @ '
+           'and a range, each acts on one place only.', after=8)
 
-    p.heading('Steps', space=2)
-    p.para('A s k fills each leap between neighbouring pips with steps of k toward the next pip. k '
-           'is 1 if left off; its sign is ignored. Time is not divided: each new pip lasts as long as '
-           'the pip before it, so the mot gets longer. When k does not divide a gap, the steps stop '
-           'short. Rests are not filled across.', after=6)
-    p.code([('[0, 1, 4, 3] s', '[0, 1, 2, 3, 4, 3]'),
-            ('[1, 4] s 2', '[1, 3, 4]: stops short.'),
-            ('[0 | 2, 3] s', '[0 | 2, 1 | 2, 2 | 2, 3]'),
-            ('[0, 1, 4, 3] @ [@1..2 s]', 'Fill the leap from pip 1 to pip 2 only.')], after=10)
+    p.heading('Passing steps', space=2)
+    p.para('A ... fills each leap between neighbouring pips with steps of 1 toward the next pip. '
+           'A .. gives only those steps, without the pips of A. Time is not divided: each new pip '
+           'lasts as long as the pip before it, so the mot gets longer. Rests are not filled across. '
+           'These are the range forms a...b and a..b, on a mot that exists.', after=6)
+    p.code([('[0, 1, 4, 3] ...', '[0, 1, 2, 3, 4, 3]'),
+            ('[0, 4, 1] ..', '[1, 2, 3, 3, 2]'),
+            ('[0 | 2, 3] ...', '[0 | 2, 1 | 2, 2 | 2, 3]'),
+            ('[0, 1, 4, 3] @ [@1...2 ...]', 'Fill the leap from pip 1 to pip 2 only.')], after=10)
 
     p.heading('Delay and anticipation', space=2)
     p.para('A d n delays: each boundary between two pips moves later, and the pip after it keeps '
            '1/2^n of its time. A a n anticipates: each boundary moves earlier, and the pip before it '
            'keeps 1/2^n of its time. n is 1 if left off, 0 changes nothing, and the total time stays '
-           'the same. Every boundary is worked out from the durations before the operator.', after=6)
-    p.code([('[0, 1, 2, 3] @ [@0..1 d]', '[0 | 3/2, 1 | /2, 2, 3]'),
-            ('[0, 1, 2, 3] @ [@0..1 d 2]', '[0 | 7/4, 1 | /4, 2, 3]'),
-            ('[0, 1, 2, 3] @ [@0..1 a]', '[0 | /2, 1 | 3/2, 2, 3]'),
-            ('[0, 1, 2, 3] @ [@0..1 a 2]', '[0 | /4, 1 | 7/4, 2, 3]'),
+           'the same. n is a number, a fraction, a name, a curly, or arithmetic in parentheses. Every '
+           'boundary is worked out from the durations before the operator.', after=6)
+    p.code([('[0, 1, 2, 3] @ [@0...1 d]', '[0 | 3/2, 1 | /2, 2, 3]'),
+            ('[0, 1, 2, 3] @ [@0...1 d 2]', '[0 | 7/4, 1 | /4, 2, 3]'),
+            ('[0, 1, 2, 3] @ [@0...1 a]', '[0 | /2, 1 | 3/2, 2, 3]'),
+            ('[0, 1, 2, 3] @ [@0...1 a 2]', '[0 | /4, 1 | 7/4, 2, 3]'),
             ('[0, 1, 2, 3] d', '[0 | 3/2, 1, 2, 3 | /2]: every boundary.')], after=8)
     p.para('An @ entry hands its operators only the target, so the target of d or a is a range of '
-           'two pips: @0..1 d delays pip 1. @1 d is an error that names the range to write. A rest is '
-           'a pip like any other: [r, 0] d is [r | 3/2, 0 | /2]. % s, % d and % a are errors.',
+           'two pips: @0...1 d delays pip 1. @1 d is an error that names the range to write. A rest '
+           'is a pip like any other: [r, 0] d is [r | 3/2, 0 | /2]. % ..., % d and % a are errors.',
            after=0)
     if p.y + 16 < 55:  # the last baseline
         raise SystemExit('page 10 overflows (y=%s)' % p.y)
@@ -349,7 +354,7 @@ def quick_ref_overlay(c):
     c.setStrokeColorRGB(*RULE)
     c.setLineWidth(.5)
     c.line(LEFT, 111, RIGHT, 111)
-    for y, code, desc in [(92, 'A s k', 'Fill each leap with steps of k (default 1). See p. 10.'),
+    for y, code, desc in [(92, 'A ...   A ..', 'Fill each leap with steps of 1; .. drops the pips of A.'),
                           (74, 'A d n', 'Delay: each boundary later; the pip after keeps 1/2^n of its time.'),
                           (56, 'A a n', 'Anticipate: each boundary earlier; the pip before keeps 1/2^n.')]:
         c.setFont('CouB', 10)
@@ -386,9 +391,16 @@ MOT_EXAMPLES = [
 TEXT_EDITS = {
     0: [  # The pip: a diad's duration is written after its last step (11.1)
         (b'(0 | /2 & 2 & 4)', b'(0 & 2 & 4 | /2)'),
-        # Steps was removed (12.0): the pointer to it goes.
+        # Steps was removed (12.0): the pointer to it goes. A range takes no | (13.0).
         (b'TD (A timescale applies to every pip in the range. For successive transpositions, see Steps \\(p. 3\\).)Tj',
-         b'TD (A timescale applies to every pip in the range.)Tj'),
+         b'TD (Every pip of a range has timescale 1.)Tj'),
+        # Ranges are a...b and a..b (13.0). [0...3 | /2] is an error: the third
+        # row gets the form that gives the same pips.
+        (b'TD (Within a mot, -> counts by ones, including both endpoints. A shared endpoint occurs once.)Tj',
+         b'TD (Within a mot, a...b counts by ones, both ends included. a..b leaves the ends out.)Tj'),
+        (b'TD ([0 -> 3])Tj', b'TD ([0...3])Tj'),
+        (b'TD ([0 -> 3 -> -2])Tj', b'TD ([0...3...-2])Tj'),
+        (b'TD ([0 -> 3 | /2])Tj', b'TD ([0...3] * [0 | /2])Tj'),
     ],
     3: [  # Operators for pips: .length is .count (12.0)
         (b'A.length counts', b'A.count counts'),
@@ -413,10 +425,16 @@ TEXT_EDITS = {
     ],
     4: [  # Indexed application
         (b'TD (@ applies an operator to a pip or an inclusive span. Indices are zero-based and)Tj ET',
-         b'TD (@ applies an operator to a pip or an inclusive span. With no operator, a value replaces it.)Tj ET'),
+         b'TD (@ applies an operator to a pip or a span. With no operator, a value replaces it.)Tj ET'),
         (b'TD (refer to the original mot. Negative indices count from the end. Selections must be disjoint.)Tj ET',
-         b'TD (Indices are zero-based, count from the end if negative, and refer to the original mot.)Tj ET'),
+         b'TD (Indices count from 0, from the end if negative, in the original mot. @i..j omits i and j.)Tj ET'),
         (b'TD ([0, 2 | 2, 4] @ [@1 j 7])Tj', b'TD ([0, 2 | 2, 4] @ [@1 7 | 2])Tj'),
+        # Stochasticism and @ (13.0): {a...b}, and @a...b is the inclusive span.
+        (b'({a, b, c} chooses a list element. {a -> b} chooses an integer in the inclusive range.)Tj',
+         b'({a, b, c} chooses a list element. {a...b} chooses an integer from a through b.)Tj'),
+        (b'TD (A = [{0 -> 4}] : 3)Tj', b'TD (A = [{0...4}] : 3)Tj'),
+        (b'TD (A ?= [{0 -> 4}] : 3)Tj', b'TD (A ?= [{0...4}] : 3)Tj'),
+        (b'TD ([0, 1, 2, 3] @ [@1..2 * 2])Tj', b'TD ([0, 1, 2, 3] @ [@1...2 * 2])Tj'),
     ],
     5: [  # Repetition, shift, and truncation
         (b'TD (A || [2])Tj', b'TD (A * [| 2])Tj'),
@@ -429,9 +447,22 @@ TEXT_EDITS = {
     7: [  # Quick reference
         (b'(j) Tj', b'() Tj'),  # jam has no fan form
         (b'(Replace displacement, timescale, or both.) Tj', b'(Set timescales from the timescales of k. Steps stay.) Tj'),
-        (b'(Apply [@i op k] at index i. @i..j selects a span.) Tj', b'(Apply [@i op k], or replace with [@i v]. @i..j is a span.) Tj'),
+        (b'(Apply [@i op k] at index i. @i..j selects a span.) Tj', b'(Apply [@i op k], or replace with [@i v]. @i...j is a span.) Tj'),
         (b'(A || [k]) Tj', b'(A * [| k]) Tj'),
+        # Curlies (13.0): {a...b}, and no "..." for a curly's contents.
+        (b'({a -> b}) Tj', b'({a...b}) Tj'),
+        (b'({...}?seed) Tj', b'({a, b}?seed) Tj'),
+        (b'({...}$) Tj', b'({a, b}$) Tj'),
+        (b'({...}$seed) Tj', b'({a, b}$seed) Tj'),
     ],
+}
+
+# Edits in the glyph strings (hex, Identity-H) of the base pages: (font, old,
+# new, count), in characters. The code rows of page 2 were drawn with the
+# glyph ids of Courier New: space 3, - 16, . 17, > 33.
+GLYPH_IDS = {' ': '0003', '-': '0010', '.': '0011', '>': '0021'}
+GLYPH_EDITS = {
+    1: [('xCouB', ' -> ', '...', 5)],  # Fan and cog rows: [0 -> 2] is [0...2] (13.0)
 }
 
 
@@ -479,6 +510,25 @@ def apply_text_edits(pdf):
                 raise SystemExit('page %d: %r found %d times' % (index + 1, old, data.count(old)))
             check_glyphs(page, data, data.find(old), new)
             data = data.replace(old, new)
+        page.Contents = pdf.make_stream(data)
+    for index, edits in GLYPH_EDITS.items():
+        page = pdf.pages[index]
+        data = page_data(page)
+        for font, old, new, count in edits:
+            ids = lambda t: ''.join(GLYPH_IDS[ch] for ch in t).encode()
+            found = 0
+
+            def edit(m):
+                nonlocal found
+                groups = [m.group(2)[i:i + 4] for i in range(0, len(m.group(2)), 4)]
+                text = b' '.join(groups)
+                o = b' '.join(ids(old)[i:i + 4] for i in range(0, len(ids(old)), 4))
+                n = b' '.join(ids(new)[i:i + 4] for i in range(0, len(ids(new)), 4))
+                found += text.count(o)
+                return m.group(1) + text.replace(o, n).replace(b' ', b'') + b'>'
+            data = re.sub(rb'(/%s [\d.]+ Tf[^\[]*\[<)([0-9a-f]+)>' % font.encode(), edit, data)
+            if found != count:
+                raise SystemExit('page %d: %r in %s found %d times, not %d' % (index + 1, old, font, found, count))
         page.Contents = pdf.make_stream(data)
 
 

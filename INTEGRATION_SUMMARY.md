@@ -53,7 +53,7 @@ register({
 ```javascript
 // After loading the integration
 crux("[0, 2, 4]").s("piano")
-crux("[0, 3] -> [4]").s("sawtooth")
+crux("[0, 3] * [0...4]").s("sawtooth")
 crux("[0, r, 2]", { rootNote: 48 }).s("piano")
 ```
 

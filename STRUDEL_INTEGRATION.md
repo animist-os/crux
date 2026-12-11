@@ -27,7 +27,7 @@ This directory contains integration code to use Crux grammar within Strudel's li
 
 3. **Use it**:
    ```javascript
-   crux("[0, 3] -> [4]").s("piano")
+   crux("[0, 3] * [0...4]").s("piano")
    crux("[0, 2, 4] * [0, 1]").s("sawtooth")
    ```
 
@@ -50,7 +50,7 @@ If you prefer to copy-paste code directly into Strudel:
 crux("[0, 2, 4]").s("piano")
 
 // Steps: a fan over a range (generates [0, 3, 1, 4, 2, 5, 3, 6, 4, 7])
-crux("[0, 3] * [0 -> 4]").s("sawtooth")
+crux("[0, 3] * [0...4]").s("sawtooth")
 
 // With custom root note (default is MIDI 60 = C4)
 crux("[0, 2, 4]", { rootNote: 48 }).s("piano")  // C3 as root

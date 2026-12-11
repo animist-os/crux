@@ -237,7 +237,7 @@ M1 = [1 | 3/2, 0 | 1/2, 0 | 2, -1] k [0]
 - A rest in a path (`k [I | 2, r | 2, V]`) leaves that stretch to the
   enclosing context.
 - A mot of degrees can be a name: `k K` with `K = [0 | 4, 3 | 4]`. Inside
-  `k [...]` the numeral words are keys, not names. A path holds numerals and
+  the brackets of `k [I, V]` the numeral words are keys, not names. A path holds numerals and
   rests only. One with a number in it is read as a mot.
 
 ### Which key a note is in
@@ -258,7 +258,7 @@ The context belongs to the figure. It moves with it through every operator:
 repeats, `,`, definitions and references, `||`, `>`, ties and the rest.
 
 When the figure is transposed, the key goes with it. Under `X * [t]` (and `.`,
-`->`, `@` and the other operators that add to steps) the key's degree moves by
+`@`, postfix `...` and the other operators that add to steps) the key's degree moves by
 `t`.
 
 - A degree from a mot takes the mode rule where it lands. This is tonal

@@ -12,7 +12,8 @@ self-contained: copy it into any project that uses Crux.
 Full grammar: `GRAMMAR.md` in the Crux repo (github.com/animist-os/crux).
 Every example below was run through the interpreter on 2026-11-16. The
 examples for Crux 12.0 (fill, the frame, `.count` and `.duration`) were run on
-2026-12-10.
+2026-12-10, and the examples for Crux 13.0 (ranges with `...` and `..`,
+postfix dots, `.indexes`) on 2026-12-11.
 
 ## 1. The language
 
@@ -52,14 +53,15 @@ the host sets.
   expression statements are discarded.
 - **Names**: a single letter, or a letter or `_` followed by letters, digits or
   `_`. A bare `_` is reserved. An unknown name is an error. The letters
-  `a d k p s t z` are also operators, `f j l m` were operators (they still parse,
+  `a d k p t z` are also operators, `f j l m s` were operators (they still parse,
   to give an error that names the form to write), and `r` is the rest, so
   prefer upper-case or longer names. Assigning to one of these letters gives
-  a warning. So does an assignment to `count`, `duration` or `length`, the
-  property names. An operator letter must not touch what follows it:
+  a warning. So does an assignment to `count`, `duration`, `length` or
+  `indexes`, the property names. An operator letter must not touch what follows it:
   `B p 3`, not `B p3`.
 - **Parenthesise operator expressions inside a concatenation**:
   `A, (B * [2]), C`.
+- **A decimal needs a digit before the point** (13.0): `0.5`, not `.5`.
 
 ### 1.3 Pips and mots
 
@@ -68,12 +70,14 @@ the host sets.
 [0 | 2, 1 | 1/2]       timeScales 2 and 0.5
 [0 | /4]               timeScale 1/4
 [r]   [r | 2]          a rest; a rest of length 2
-[0 -> 3]               range: [0, 1, 2, 3]
+[0...3]                range: [0, 1, 2, 3]
+[0..3]                 the notes between 0 and 3: [1, 2]
+[0...2...0]            chained range: [0, 1, 2, 1, 0]
 [0: 3, 1]              repeat a value inside a mot: [0, 0, 0, 1]
 [0 & 4, 2]             diad: steps 0 and 4 sound together, then 2
 [0 & 4 | 2]            a diad of duration 2 (the same as [0 | 2 & 4])
 [7/2]                  fractional step 3.5 (see half steps, 2.3)
-[{0, 2, 5}]            random choice;  [{1 -> 6}] random integer
+[{0, 2, 5}]            random choice;  [{1...6}] random integer
 [{0, 2, 5}?beef]       seeded: chosen at each use, the same sequence every run
 [{0, 2, 5}$]           frozen: chosen once per run
 [{0, 2, 5}$beef]       frozen-seeded: the same choice every time (see 1.7)
@@ -105,7 +109,7 @@ A                      voice 2  -> [r | 2, 0, 2]
 - A `_` op runs once per voice, with `_` bound to that voice. `_.count`
   is that voice's pip count and `_.duration` its time. An assignment that uses
   `_` (or a name defined with `_`) is deferred: it adds no voice and is worked
-  out per voice when a `_` op uses it: `starts = [0 -> _.count - 3]`, then
+  out per voice when a `_` op uses it: `starts = [0..._.count - 3]`, then
   `_ p starts`.
 - A voice is the value of its last line, and an assignment counts. Put
   definitions above a voice's expression, not after it (warning
@@ -135,7 +139,7 @@ span of time that all voices share. Full rules: "The frame" in `GRAMMAR.md`.
   It runs on each placed voice after placement, in the order written. Only
   `*`, `^`, `>`, `k`, `,` and the postfix `:`, `: |`, `: %`, `/` and `t`
   can work on `%`, so that the voices keep one length. Steps and fold are
-  `*` forms, so `% * [0 -> 2]` and `% * [0, 0 | -1]` work. The right side makes
+  `*` forms, so `% * [0...2]` and `% * [0, 0 | -1]` work. The right side makes
   its random choices once for all voices.
 - `_` and `%` do not share a statement. Every `_` op is written above the
   frame ops. `%` is not an operand in an assignment.
@@ -179,23 +183,25 @@ then `,`, then assignment. When in doubt, add parentheses.
 | `\ N` drop from the end | `[0, 1, 2, 3] \ 1` | `[0, 1, 2]` |
 | `\ -N` drop from the start | `[0, 1, 2, 3] \ -1` | `[1, 2, 3]` |
 | `p` pick by index | `[5, 6, 7, 8] p [3, 0, -2]` | `[8, 5, 7]` |
-| steps: `*` with a range (k is a distance) | `[0, 3] * [0 -> 2]` | `[0, 3, 1, 4, 2, 5]` |
-| steps per pip: a nested range | `[0, 3] . [[0 -> 2]]` | `[0, 1, 2, 3, 4, 5]` |
+| steps: `*` with a range (k is a distance) | `[0, 3] * [0...2]` | `[0, 3, 1, 4, 2, 5]` |
+| steps per pip: a nested range | `[0, 3] . [[0...2]]` | `[0, 1, 2, 3, 4, 5]` |
 | fold (palindrome) | `[0, 1, 2] * [0, 0 \| -1]` | `[0, 1, 2, 2, 1, 0]` |
-| windows of 3 (N a name) | `N p ([0 -> 2] * [0 -> N.count - 3])` | with `N = [0 -> 5]`: `[0, 1, 2, 1, 2, 3, 2, 3, 4, 3, 4, 5]` |
+| windows of 3 (N a name) | `N p ([0...2] * [0...N.count - 3])` | with `N = [0...5]`: `[0, 1, 2, 1, 2, 3, 2, 3, 4, 3, 4, 5]` |
 | `.j` jam (apply a rhythm) | `[0, 1, 2, 3] .j [\|, \| /2]` | `[0, 1 \| 1/2, 2, 3 \| 1/2]` |
 | `.j` the rhythm of another mot | `[0, 2, 4] .j [7 \| 2, 5 \| /2]` | `[0 \| 2, 2 \| 1/2, 4 \| 2]` |
 | `* [\| k]` scale durations | `[0 \| 2, 1] * [\| 3]` | `[0 \| 6, 1 \| 3]` |
-| `@` edit at an index | `[0 -> 5] @ [@2 * -7]` | `[0, 1, -5, 3, 4, 5]` |
+| `@` edit at an index | `[0...5] @ [@2 * -7]` | `[0, 1, -5, 3, 4, 5]` |
 | `@` replace one pip | `[0 \| 2, 1] @ [@0 7 \| 2]` | `[7 \| 2, 1]` |
-| `@` set one duration | `[0 -> 3] @ [@-1 .j \| 4]` | `[0, 1, 2, 3 \| 4]` |
-| `@` a range of pips | `[0, 1, 2, 3] @ [@1..2 ^ -1]` | `[0, -1, -2, 3]` |
+| `@` set one duration | `[0...3] @ [@-1 .j \| 4]` | `[0, 1, 2, 3 \| 4]` |
+| `@` a range of pips | `[0, 1, 2, 3] @ [@1...2 ^ -1]` | `[0, -1, -2, 3]` |
+| `@` the pips between two indices | `[0, 1, 2, 3] @ [@0..-1 * 7]` | `[0, 8, 9, 3]` |
 | `t` tie equal neighbours | `[0, 0, 1]t` | `[0 \| 2, 1]` |
-| `s` fill leaps with steps | `[0, 1, 4, 3] s` | `[0, 1, 2, 3, 4, 3]` |
-| `s k` steps of k, stop short | `[1, 4] s 2` | `[1, 3, 4]` |
-| `@` fill one leap | `[0, 1, 4, 3] @ [@1..2 s]` | `[0, 1, 2, 3, 4, 3]` |
-| `d` delay (suspension) | `[0, 1, 2, 3] @ [@0..1 d]` | `[0 \| 3/2, 1 \| /2, 2, 3]` |
-| `a` anticipation | `[0, 1, 2, 3] @ [@0..1 a 2]` | `[0 \| /4, 1 \| 7/4, 2, 3]` |
+| `...` fill leaps with steps | `[0, 1, 4, 3] ...` | `[0, 1, 2, 3, 4, 3]` |
+| `..` only the notes between | `[0, 4, 1] ..` | `[1, 2, 3, 3, 2]` |
+| steps of k, stop short | `([1, 4] ^ 1/2) ... ^ 2` | `[1, 3, 4]` |
+| `@` fill one leap | `[0, 1, 4, 3] @ [@1...2 ...]` | `[0, 1, 2, 3, 4, 3]` |
+| `d` delay (suspension) | `[0, 1, 2, 3] @ [@0...1 d]` | `[0 \| 3/2, 1 \| /2, 2, 3]` |
+| `a` anticipation | `[0, 1, 2, 3] @ [@0...1 a 2]` | `[0 \| /4, 1 \| 7/4, 2, 3]` |
 | `/` subdivide | `[[0, 1, 2]]/` | three pips of 1/3 |
 
 Also available, see `GRAMMAR.md`: `.^`, `.,`, `.t`,
@@ -216,6 +222,10 @@ Facts worth remembering:
   stand wherever a number can. `X.count` and `X.duration` are always property
   reads. `.length` is the old name of `.count`: it still runs, with a
   `deprecated-property` warning. `tools/migrate-length.js` rewrites it.
+- `A.indexes` (13.0) is the mot of the indices of A, from 0 to
+  `A.count - 1`, and `[]` for an empty mot: `A p A.indexes` is A. Where one
+  number is needed it must have one pip. Write it in place of
+  `[0...A.count - 1]`, which gives `[0, -1]` for an empty mot.
 
 - With `*` and `.`, steps add and timeScales multiply. `A * [3]` is "A a
   fourth higher" in a seven-note scale. `A * [0, -1, -2]` is a falling sequence.
@@ -224,38 +234,53 @@ Facts worth remembering:
   error, and `tools/migrate-mirror.js` rewrites old programs.
 - A slice is two drops: `(A \ -a) \ b` keeps A without its first a and last
   b pips. `toon \ -4` is toon without its first four pips. Pick does the same
-  by index: `toon p [4 -> 7]`. It also takes every other pip (`[0, 2, 4]`),
-  reverses (`A p [-1 -> -8]` for 8 pips) and reorders. An index outside A is
+  by index: `toon p [4...7]`. It also takes every other pip (`[0, 2, 4]`),
+  reverses (`A p [-1...-8]` for 8 pips) and reorders. An index outside A is
   skipped, a rest in the index mot is a rest. To remove pips in the middle,
-  use `@` (`A @ [@2..3 * []]`), or define the fragment by itself.
+  use `@` (`A @ [@2...3 * []]`), or define the fragment by itself.
 - A rhythm can be kept apart from pitches: `R = T ^ [0]` gives T's durations
   on step 0, and `[5, 6, 7] . R` puts new pitches on that rhythm.
-- `@` edits pips in place. Each entry is `@index` or `@first..last`, then one
-  or more operators with their arguments: `X @ [@1 * -3, @4..6 ^ -1 * 4, @-1 .j | 2]`.
+- `@` edits pips in place. Each entry is `@index`, `@first...last` (both
+  ends included) or `@first..last` (only the pips strictly between), then one
+  or more operators with their arguments: `X @ [@1 * -3, @4...6 ^ -1 * 4, @-1 .j | 2]`.
   The target (one pip, or the pips of the range) is a mot, and the operators
   apply to it as anywhere else, left to right. An argument with more than one
   value needs brackets: `@1 * [3] * [| 2]`. Indices are positions in the original
   mot, negative from the end; a range is cut at the ends of the mot, and an
   entry outside the mot is skipped. Two entries that share a pip are an error.
+  A `..` entry that selects no pip is skipped with an
+  `empty-between-selection` warning. Before 13.0 `@1..2` was the inclusive
+  range: an old `@1..2` now selects nothing, and an old `@1..3` only pip 2.
   An entry with no operator replaces its target with the value (since
   11.1.0): `@3 7` is a pip of duration 1 (the whole pip is replaced), `@3 7 | 2`
   keeps a duration of 2, `@2 [5, 4]` puts two pips in the place of one,
-  `@1..3 [7 | 3]` one pip in the place of three, `@4 []` removes the pip.
+  `@1...3 [7 | 3]` one pip in the place of three, `@4 []` removes the pip.
   Since 12.1.0 a postfix may follow the target directly and applies to it:
-  `@1..2 s` fills the leap between pips 1 and 2, `@1 t * 2`.
-- `s` (postfix steps, 12.1.0) fills each leap between neighbouring pips with
-  steps toward the right pip: `X s` by 1, `X s k` by |k| (a number, `1/2`, a
-  curly or a name). Time is not divided: each new pip copies the duration and
-  key of the pip on its left, so the mot gets longer. A gap that k does not
-  divide stops short of the right pip. Rests are not filled across; new pips
-  have no diad. It is the passing-tone elaboration, as `@i * [0, 1, 0]` is
-  the neighbour. `% s` is an error.
+  `@1...2 ...` fills the leap between pips 1 and 2, `@1 t * 2`.
+- Ranges (13.0): `a...b` is a, the notes between, and b. `a..b` is only the
+  notes between. The notes between start at a and step by 1 toward b; a
+  `...` range gives b only when the count lands on it (`[0...11/3]` is
+  `[0, 1, 2, 3]`). Chains mix the two forms: `[0...2..0]` is `[0, 1, 2, 1]`.
+  An end is a number, arithmetic on numbers and on names bound to one number
+  (`[P...P + 2]`), a property or a curly. `|` may not touch a range: write
+  `[0...3] * [0 | 2]` for every pip, or `[0 | 2, 0..3, 3 | 2]` for the ends.
+  In a curly the ends are whole numbers: `{0...7}` picks from 0 to 7, and
+  `{0..7}` from 1 to 6. Outside a mot a range needs number or curly ends:
+  `0...3` is a mot, `A...5` is an error (write `[A...5]`).
+- Postfix dots (13.0) are the same forms on a mot that exists. `X ...` fills
+  each leap between neighbouring pips with steps of 1 toward the right pip.
+  `X ..` gives only those steps, without the pips of X. Time is not divided:
+  each new pip copies the duration and key of the pip on its left, so the
+  mot gets longer. Rests are not filled across; new pips have no diad. It is
+  the passing-tone elaboration, as `@i * [0, 1, 0]` is the neighbour. A step
+  size is not an argument: `([1, 4] ^ 1/2) ... ^ 2` gives steps of 2. Inside
+  a mot postfix dots need parentheses (`[(A ...), 3]`). `% ...` is an error.
 - `d` and `a` (postfix delay and anticipation, 12.2.0) move every boundary
   between neighbouring pips and keep the total time. `X d n`: each boundary
   moves later, and the pip after it keeps 2^-n of its time. `X a n`: each
   boundary moves earlier, and the pip before it keeps 2^-n of its time. n
   defaults to 1; 0 changes nothing. In `@` the target must be a range, since
-  the operator sees only its target: `@0..1 d` delays pip 1 (`@1 d` is an
+  the operator sees only its target: `@0...1 d` delays pip 1 (`@1 d` is an
   error that says so). `X d [..]` is still the 11.1 jam error.
 - `.j` (jam) sets timeScales: each left pip takes the timeScale of the right
   pip at its position, the right side cycling. The right steps are not read,
@@ -267,11 +292,17 @@ Facts worth remembering:
   runs, with a warning. Do not write it. `tools/migrate-jam.js` rewrites old
   programs and keeps a rewrite only when the pips stay the same.
 - Since 12.0.0, the old steps (`X s [k]`, `.s`), fold (`f`) and lens (`l`,
-  `.l`) are parse errors that give the form to write: `X * [0 -> k]`, `X . [[0 -> k]]`,
-  `X * [0, k | -1]`, and `N p ([0 -> k - 1] * [0 -> N.count - k])` for the
+  `.l`) are parse errors that give the form to write: `X * [0...k]`, `X . [[0...k]]`,
+  `X * [0, k | -1]`, and `N p ([0...k - 1] * [0...N.count - k])` for the
   windows of a name N. `f` and `l` dropped diads; the core forms keep them.
   `tools/migrate-steps-fold-lens.js` rewrites old programs and reports any
   change in the notes.
+- Since 13.0.0, `->` is deprecated: in a mot, a curly and a diad it reads as
+  `...`, with a `deprecated-operator` warning. Between mots it is an error.
+  Postfix `X s` and `X s k` (12.1, 12.2) are errors that name `X ...` and
+  `(X ^ 1/k) ... ^ k`. `.5` is an error that names `0.5`.
+  `tools/migrate-range.js` rewrites 12.2 programs and keeps a rewrite only
+  when the pips stay the same.
 
 ### 1.6 Directives
 
@@ -360,17 +391,18 @@ A warning never stops a run. The kinds:
 
 | Kind | When |
 |---|---|
-| `reserved-name` | an assignment to an operator letter, `r`, `count`, `duration` or `length` |
+| `reserved-name` | an assignment to an operator letter, `r`, `count`, `duration`, `length` or `indexes` |
 | `assignment-after-output` | a definition after a voice's expression replaces it |
-| `deprecated-operator` | `j`, `.j` or `\|\|` (11.1) |
+| `deprecated-operator` | `->` (13.0). Write `...`. Also `\|\|` (11.1) |
 | `deprecated-property` | `.length` (12.0). Write `.count` |
 | `count-from-duration` | `X : A.duration`, a count read from a time (12.0). Write `X : \| A.duration` or `X : %` |
 | `voice-cut` | placement cut a voice at the frame duration, or a voice entered at or after it (12.0). It also has `voice` and `lost` |
 | `frame-random` | the frame duration came from a voice after random choices (12.0). Set `%.duration` |
 | `drop-all` | a drop removes every pip of a mot, such as `[0, 1] \ 2` (12.0). The result is an empty mot |
 | `pipe-then-drop` | `X \| \N`, a drop on one pip (12.0). Write `X \| /N` to divide the time |
+| `empty-between-selection` | an `@a..b` entry selects no pip and is skipped (13.0). For the inclusive range write `@a...b` |
 
-A run is one call of `crux_interp`. A curly `{...}` can be evaluated many
+A run is one call of `crux_interp`. A curly such as `{0, 2}` can be evaluated many
 times in a run: inside a repeat, or through a name used more than once. The
 suffix of a curly gives its flavor. `$` pins, `?` flows, and a name after the
 sigil is a seed. The name must touch the sigil.
@@ -445,7 +477,7 @@ a new pip from nothing the trace can follow.
 - `exact: true` for `*`, `^`, `.`, `||` (deprecated), `,`, `p` and `:` with a random count.
   A `p` frame has the picked index and `arg: { step: 0, ts }`; a rest made
   from the index mot has `exact: false` and `index: -1`.
-  `: N` with a number is `* [0, ...]` and writes a `*` frame. The fold can undo
+  `X : 3` is `X * [0, 0, 0]` and writes a `*` frame. The fold can undo
   these.
 - Every other operator writes one frame with `exact: false`. If the pip went
   through unchanged, the frame has `kept: true`. If not, it has `out`, the
@@ -457,8 +489,8 @@ a new pip from nothing the trace can follow.
   origin and index of the operand pip it replaced, its place in the run (from
   0) and the length of the run. `index` stays -1 and `next` does not change.
   `X @ [@5 * [4, 3]/]` gives two pips with `from.index` 5. Two splits side by
-  side (`@1 ..., @2 ...`) are one run over two operand pips: no `from`.
-  The operators inside an `@` entry (`@1..3 ^ -1`) add no frames of their own:
+  side (`@1 * [4, 3]/, @2 * [5, 4]/`) are one run over two operand pips: no `from`.
+  The operators inside an `@` entry (`@1...3 ^ -1`) add no frames of their own:
   each pip of the entry has the one `@` frame, as if the `@` had made it.
 - A `_` op adds an `op: '_'` frame, with the frames of its operators outside
   it. A frame op adds an `op: '%'` frame in the same way (12.0).

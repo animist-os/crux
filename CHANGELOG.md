@@ -9,6 +9,60 @@ Bump the version for any change a host can notice: grammar, evaluation, the
 `golden.*` API, or directives. Patch for fixes, minor for additions, major for
 changes that can break existing programs or hosts.
 
+## 13.0.0 (unreleased)
+
+New: ranges with `...` and `..`. `a...b` is inclusive: a, the notes
+between, b. `a..b` is only the notes between, with neither end. `[0...3]`
+is `[0, 1, 2, 3]` and `[0..5]` is `[1, 2, 3, 4]`. A `...` range gives its
+right point only when the count by 1 lands on it: `[0...11/3]` is
+`[0, 1, 2, 3]`, as with `->`. Chains mix the two forms: `[0...2..0]` is
+`[0, 1, 2, 1]`. In a curly, `{0...7}` picks from 0 to 7 and `{0..7}` from 1
+to 6; the ends must be whole numbers. Outside a mot, `0...3` is a mot.
+
+New: postfix dots. `X ...` fills each leap between neighbouring pips with
+steps of 1 (the old `X s`). `X ..` gives only those steps:
+`[0, 4, 1] ..` is `[1, 2, 3, 3, 2]`. In `@`, `@2...3 ...` fills one leap.
+A step size is a compound form: `(X ^ 1/k) ... ^ k`.
+
+New: `@a...b` is the inclusive index range (the old `@a..b`). `@a..b`
+selects the pips strictly between a and b: `[0, 1, 4, 3] @ [@0..-1 * 7]` is
+`[0, 8, 11, 3]`. A `..` entry that selects no pip is skipped with an
+`empty-between-selection` warning.
+
+New: `N.indexes`, the mot of the indices of N, from 0 to `N.count - 1`, and
+`[]` for an empty mot. `indexes` is a reserved property name.
+
+Breaks:
+
+- `@1..2` changes meaning. An old `@1..2` now selects nothing (with the
+  warning), and an old `@1..3` selects only pip 2, with no warning.
+- Postfix `X s` and `X s k` are errors that name `X ...` and the compound
+  form.
+- `|` on a range is an error, on any end and in both forms (`[0...3 | 2]`,
+  `[0 | 2...3]`). The message gives the forms to write: `[0...3] * [0 | 2]`,
+  `[0 | 2, 0..3, 3 | 2]`, `[0...3] @ [@3 3 | 2]`. The duration of a diad
+  still works: `[0 & 2...4 | 2]`.
+- A decimal needs a digit before the point: `.5` is an error that names
+  `0.5`. `A..5` was the dot operator with `.5`; it is now that error.
+- In a curly a fractional end is an error (`{0 -> 5/2}` picked from 0 to 2),
+  and so are `{0..1}` and a chain. A chain with a fractional joint
+  (`[0 -> 5/2 -> 0]`) no longer snaps to whole steps after the joint.
+
+Compatibility: `->` still reads as `...` in a mot, a curly, a RandNum and a
+diad, with a `deprecated-operator` warning that names `...`. A later version
+makes it an error. `->` between mots stays an error. `s` stays a reserved
+operator letter. The emitters (refactor generators, decompose, the random
+program generator) write `...`.
+
+Migration: `tools/migrate-range.js` reads a program as 12.2.0 and rewrites
+`->`, `@a..b`, postfix `s`, `s k` and leading-dot decimals. It runs the
+12.2.0 bundle (from git history) beside 13.0 and keeps a rewrite only when
+the pips stay the same under four seeds. It reports `|` on a range, a curly
+or unlocked step size for `s k`, a curly range end it cannot prove whole,
+and the count of `@a..b` entries. `examples/`, the corpus, the test
+fixtures, the current tests and the docs are rewritten. See
+`docs/plans/dotdot-range.md`.
+
 ## 12.2.0 (unreleased)
 
 New: postfix delay `d` and anticipation `a`. They move the boundaries

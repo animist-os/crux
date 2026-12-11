@@ -24,7 +24,7 @@ The decomposer takes a flat evaluated Mot (a sequence of Pips with step and time
 | Node | Output | Use |
 |------|--------|-----|
 | `DLiteral` | `[0, 1, 2]` | Raw pip sequence |
-| `DRange` | `[0->4]` | Ascending/descending scalar runs |
+| `DRange` | `[0...4]` | Ascending/descending scalar runs |
 | `DBinOp` | `expr * [N]` | Binary operators (`.j`, `*`, `^`) |
 | `DConcat` | `a, b, c` | Sequencing multiple expressions |
 | `DRepeat` | `expr : N` | Repeat N times |
@@ -89,7 +89,7 @@ After hoisting, the engine tries to express later variables in terms of earlier 
 
 This is the highest-value structural insight. Example from Frere Jacques:
 ```
-aa = [0->2]       // do-re-mi
+aa = [0...2]       // do-re-mi
 ab = aa * [2]      // mi-fa-sol (same motif, transposed up 2 steps)
 ```
 
@@ -140,10 +140,10 @@ For melodies with rhythm factoring, the generated program looks like:
 // Frere Jacques — flattened: [0, 1, 2, 0, 0, 1, 2, 0, ...] .j rhythm
 // #pitchRegime Major
 // #tonic 0
-aa = [0->2]
+aa = [0...2]
 ab = aa * [2]
-ac = [5->2]
-rhythm = [|, |, |, |, |, |, |, |, |, |, |2, ...]
+ac = [5...2]
+rhythm = [|, |, |, |, |, |, |, |, |, |, |2]   // shortened here
 (aa, [0], aa, [0], ab, ab, [4], ac, [0, 4], ac, [0, 0, -3, 0, 0, -3, 0]) .j rhythm
 ```
 

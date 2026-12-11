@@ -14,7 +14,9 @@ script works on the PDF itself:
     (Crux 11.1), by text edits in the pages' own streams (TEXT_EDITS).
   - Page 1: the diad example has its duration after the last step, the form
     a diad prints as (11.1).
-  - Page 4: A.length becomes A.count (12.0).
+  - Page 4: A.length becomes A.count (12.0). The precedence table gets the
+    fill forms :|T and :%, and ! stands alone on its line (12.0).
+  - Page 6: Voices says that ! and !N stand alone on their line (12.0).
   - The quick reference moves to page 10. It gets rows for _, A : | T and
     A : %, and the @ row moves up to the rows above it.
 
@@ -176,10 +178,10 @@ def page_7(c):
            'deferred assignment. An ordinary assignment counts.')
 
     p.heading('Names and operator letters', space=2)
-    p.para('r is the rest. The letters f j k l p s t z are operators. An operator letter must not '
-           'touch a letter, digit, or _ after it: write B l 3, not B l3. After a dot, count, '
-           'duration, and length are properties. An assignment to r, to an operator letter, or '
-           'to a property name runs, but it gives a warning.')
+    p.para('r is the rest. The letters f j k l p s t z are operators, and m was mirror, removed in '
+           '7.0. An operator letter must not touch a letter, digit, or _ after it: write B l 3, not '
+           'B l3. After a dot, count, duration, and length are properties. An assignment to r, to '
+           'one of these letters, or to a property name runs, but it gives a warning.')
 
     p.heading('Changed and deprecated', space=2)
     p.para('Jam is .j only, and sets only timescales; before 12.0 it set steps too. j, d, and .d '
@@ -206,8 +208,9 @@ def page_8(c):
 
     p.heading('The frame', space=2)
     p.para('The frame is one span of time that all voices share. %.duration = N declares its '
-           'length, above the first expression. Without it, a host can pass a length, or else the '
-           'longest voice sets it. %.duration reads it, and A : % fills A to it.')
+           'length, above the first expression. Without it, a host can pass a length (Golden passes a '
+           'fixed loop), or else the longest voice sets it. %.duration reads it, and A : % fills A '
+           'to it.')
     p.para('When the program declares the frame or has a frame op, Crux places every voice in it. '
            'The offset becomes a leading rest, a short voice gets a rest at its end, and a long '
            'voice is cut, with a warning.')
@@ -242,7 +245,7 @@ def page_9(c):
     p.table([
         ('#bpm 140', 'Tempo in beats per minute.'),
         ('#quanta 8n', 'Duration of one time unit (here, an eighth note).'),
-        ('#loop 8m', 'Loop length in measures, or auto.'),
+        ('#loop 8m', 'Loop length in measures, or auto. A fixed loop is the frame (p. 8).'),
         ('#meter 3/4', 'Meter for the key lane, the bars and the notation.'),
         ('#metricPattern 4 2 2', 'Metric accents. Use 0 0 0 for none.'),
         ('#swing 0.3', 'Global swing.'),
@@ -301,7 +304,7 @@ def quick_ref_overlay(c):
     c.setFont('Geo', 10)
     c.drawString(399, 232, "Each voice's content. See p. 7.")
     c.drawString(120, 254, 'Repeat to fill the time T.')
-    c.drawString(120, 232, 'Fill the frame. See p. 8.')
+    c.drawString(120, 232, 'Fill to %.duration. See p. 8.')
     c.showPage()
 
 
@@ -331,10 +334,17 @@ TEXT_EDITS = {
     3: [  # Operators for pips: .length is .count (12.0)
         (b'A.length counts', b'A.count counts'),
         (b'([A.length]) Tj', b'([A.count]) Tj'),
+        # Precedence: fill is a postfix (12.0); ! stands alone on its line (12.0)
+        # The subset has no % or T: the new forms are drawn by page_4_overlay.
+        (b'(/   :N   \\\\N   t) Tj', b'() Tj'),
+        (b'(Between voices) Tj', b'(Alone on its line) Tj'),
     ],
     2: [  # Operators for mots
-        # Jam has no fan form (12.0): a dash in the FAN column, as for the cog of fold.
-        (b'BT/F5+0 11 Tf 44 315 TD (j)Tj ET', b'BT/F4+0 11 Tf 44 315 TD <06>Tj ET'),
+        # An operator with no fan or no cog form has a blank cell, not a dash.
+        # Jam has no fan form (12.0).
+        (b'BT/F5+0 11 Tf 44 315 TD (j)Tj ET', b''),
+        (b'BT/F5+0 11 Tf 44 240 TD (f)Tj ET BT/F4+0 11 Tf 96 240 TD <06>Tj ET',
+         b'BT/F5+0 11 Tf 44 240 TD (f)Tj ET'),
         (b'TD (Replace the step, duration, or both.)Tj', b'TD (Set each timescale to the timescale of k. No fan form.)Tj'),
     ],
     4: [  # Indexed application
@@ -346,6 +356,11 @@ TEXT_EDITS = {
     ],
     5: [  # Repetition, shift, and truncation
         (b'TD (A || [2])Tj', b'TD (A * [| 2])Tj'),
+        # Voices: ! and !N stand alone on their line (12.0)
+        (b'TD (A line containing ! begins a simultaneous voice. !N specifies its onset in host units)Tj',
+         b'TD (! or !N begins a simultaneous voice. !N gives its onset in host units from the start.)Tj'),
+        (b'TD (from the start of the piece. Definitions are shared across voices.)Tj',
+         b'TD (Each stands alone on its line. Definitions are shared across voices.)Tj'),
     ],
     7: [  # Quick reference
         (b'(j) Tj', b'() Tj'),  # jam has no fan form
@@ -420,6 +435,17 @@ def mot_examples_stream():
     return ' '.join(out).encode('latin1')
 
 
+def page_4_overlay(c):
+    """The version stamp, and the postfix forms of the precedence table with
+    the fill forms : | T and : % (12.0), where the old forms were."""
+    stamp(c)
+    c.setFillColorRGB(*INK)
+    c.setFont('CouB', 10.5)
+    # The table is drawn under "1 0 0 1 0 173 cm": its row at 220 is at 393.
+    c.drawString(272, 220 + 173, '/   :N   :|T   :%   \\N   t')
+    c.showPage()
+
+
 def stamp_overlay(c):
     stamp(c)
     c.showPage()
@@ -471,8 +497,8 @@ def main():
     p3.Contents = pdf.make_stream(data[:start] + mot_examples_stream() + data[end:])
 
     stamp_pdf = make_pdf(stamp_overlay)
-    for page in list(pdf.pages)[:6]:
-        overlay(pdf, page, stamp_pdf)
+    for i, page in enumerate(list(pdf.pages)[:6]):
+        overlay(pdf, page, make_pdf(page_4_overlay) if i == 3 else stamp_pdf)
 
     new = make_pdf(lambda c: (page_7(c), page_8(c), page_9(c)))
     del pdf.pages[6]

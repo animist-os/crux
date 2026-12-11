@@ -1,6 +1,6 @@
 # Ranges with `...` and `..`: replace `->`
 
-Status: plan, draft 4, 2026-12-11. PR 1 and PR 3 are built on branch `crux-13`. Draft 3 (with postfix `s`) is in
+Status: PRs 1 to 4 built 2026-12-11 on branch `crux-13` (Crux 13.0.0). PR 5 (disrupterbox) and the Reference Manual PDF are not done. Draft 3 (with postfix `s`) is in
 `docs/backups/dotdot-range.2026-12-11.draft3.md`. Draft 1 is in
 `docs/backups/dotdot-range.2026-12-11.draft1.md`.
 

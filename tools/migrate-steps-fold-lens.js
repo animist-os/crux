@@ -39,11 +39,12 @@
 // rewrite: an argument that is not a mot of numbers or curlies, a negative
 // timeScale on the right (old f, l and .s ignored or kept the sign), a rest on
 // the right of s or l, a lens of window 0 or with a curly window, .l with more
-// than one window, a lens on an at-index target, or a lens whose statement
-// does not start its line.
+// than one window, a lens on an at-index target, a lens on an expression
+// with _, or a lens whose statement does not start its line.
 //
 // Each rewritten program is run before and after, under four run seeds, and a
-// change in its notes is reported. Old f and l dropped the diads they copied
+// change in its notes is reported. --write leaves a file (or, with --json, a
+// string) alone when a rewrite in it changes the notes or does not run. Old f and l dropped the diads they copied
 // and * and p keep them, so a program with diads there changes, to the correct
 // notes. A lens whose window is wider than its mot returned the mot unchanged;
 // the p form does not, so such a program changes too.
@@ -66,11 +67,11 @@ const G = globalThis.golden;
 const { preprocessSource, setLegacyStepsFoldLens } = G._cruxInternals;
 const interp = G.crux_interp;
 
-let legacyDepth = 0;
+// Run fn with the old operators on, and put the switch back as it was.
 function withLegacy(fn) {
   if (!setLegacyStepsFoldLens) return fn();
-  if (legacyDepth++ === 0) setLegacyStepsFoldLens(true);
-  try { return fn(); } finally { if (--legacyDepth === 0) setLegacyStepsFoldLens(false); }
+  const was = setLegacyStepsFoldLens(true);
+  try { return fn(); } finally { setLegacyStepsFoldLens(was); }
 }
 
 const KIND = { MulExpr_steps: 's', MulExpr_dotSteps: '.s', MulExpr_fold: 'f', MulExpr_lens: 'l', MulExpr_dotLens: '.l' };
@@ -126,18 +127,23 @@ function readArgument(text) {
     const parts = splitTop(raw, '|');
     if (parts.length > 2) return null;
     const step = parts[0].trim();
-    if (!step || /->|&|@|\[|:/.test(step.replace(/\{[^{}]*\}/g, '{}'))) return null;
-    items.push({ step, ts: parts.length === 2 ? parts[1].trim() : null });
+    const ts = parts.length === 2 ? parts[1].trim() : null;
+    // A step is a number, a name, a curly or arithmetic: nothing that is a
+    // list or a range once it is inside [0 -> step].
+    if (!step || /->|&|@|\[|:|,|;/.test(step.replace(/\{[^{}]*\}/g, '{}'))) return null;
+    if (ts !== null && /->|&|@|\[|:|,|;/.test(ts.replace(/\{[^{}]*\}/g, '{}'))) return null;
+    items.push({ step, ts });
   }
   return { items, suffix };
 }
 
 const isRest = s => s === 'r';
 const negativeTs = ts => ts !== null && /^-/.test(ts);
-// -t for a timeScale: 2 -> -2, /2 -> -/2, 1/2 -> -1/2.
+// -t for a timeScale: 2 -> -2, /2 -> -1/2, 1/2 -> -1/2.
 function negate(ts) {
   if (ts === null) return '-1';
-  if (/^\/?\d+(\.\d+)?(\/\d+)?$/.test(ts)) return '-' + ts;
+  if (/^\/\d+$/.test(ts)) return '-1' + ts;
+  if (/^\d+(\.\d+)?(\/\d+)?$/.test(ts)) return '-' + ts;
   return null;
 }
 // (B * A) -> B * A, when the parentheses enclose the whole text.
@@ -167,6 +173,9 @@ function rewriteOne(text, f, at, after, newName) {
   switch (f.kind) {
     case 's': case '.s': {
       if (items.some(i => isRest(i.step))) return { reason: 'a rest on the right of ' + f.kind };
+      // On .s a repeat would repeat the nested runs, which the cog reads
+      // differently (s keeps it: the runs of a fan simply repeat).
+      if (f.kind === '.s' && suffix) return { reason: 'a repeat on the argument of .s' };
       if (f.kind === '.s' && items.some(i => negativeTs(i.ts))) return { reason: 'a negative timeScale on the right of .s (old .s ignored its sign)' };
       const ranges = items.map(i => `0 -> ${i.step}` + (i.ts !== null ? ` | ${i.ts}` : ''));
       const now = f.kind === 's'
@@ -198,11 +207,20 @@ function rewriteOne(text, f, at, after, newName) {
         if (i.ts !== ts) return { reason: 'windows with different timeScales' };
       }
       let name = xText.trim(), binding = null;
+      // An unlocked name (?=) makes its choices again at each read, and the
+      // p form reads it two or three times.
+      if (isName(name) && new RegExp(`(^|[\\n;])\\s*${name}\\s*\\?=`).test(text)) return { reason: `a lens on an unlocked name (${name} ?=)` };
       if (!isName(name) && name !== '_') {
         if (f.stmtStart === undefined) return { reason: 'a lens outside a statement' };
+        // A binding of an expression with _ is deferred, and the statement that
+        // reads it no longer holds _, so it would not be a _ op.
+        if (/(^|[^A-Za-z0-9_.])_(?![A-Za-z0-9_])/.test(xText)) return { reason: 'a lens on an expression with _ (bind it by hand)' };
+        if (xText.includes('%')) return { reason: 'a lens on the frame (%)' };
         const sStart = at(f.stmtStart);
         const lineStart = text.lastIndexOf('\n', sStart - 1) + 1;
         if (text.slice(lineStart, sStart).trim()) return { reason: 'a lens whose statement does not start its line' };
+        // A locked binding in an unlocked statement would freeze its choices.
+        if (/^[A-Za-z_]\w*\s*\?=/.test(text.slice(sStart))) return { reason: 'a lens on an expression in an unlocked statement (?=)' };
         name = newName();
         binding = { at: lineStart, text: `${text.slice(lineStart, sStart)}${name} = ${unwrap(xText.trim())}\n` };
       }
@@ -233,39 +251,56 @@ function passOnce(text, state) {
   const found = sem(match).sfl();
   const used = new Set((text.match(/[A-Za-z_]\w*/g) || []));
   const newName = () => { let n = state.next; while (used.has('W' + n)) n++; state.next = n + 1; return 'W' + n; };
-  const tries = found.map(f => ({ f, r: rewriteOne(text, f, at, after, () => 'W?') }));
+  const key = f => f.kind + '\u0000' + text.slice(at(f.x.source.startIdx), after(f.y.source.endIdx));
+  const tries = found.map(f => ({ f, r: state.skip.has(key(f)) ? { reason: 'the rewrite does not parse' } : rewriteOne(text, f, at, after, () => 'W?') }));
   const flagged = tries.filter(t => t.r.reason);
   const inside = (a, b) => a.f.node.source.startIdx <= b.f.node.source.startIdx && b.f.node.source.endIdx <= a.f.node.source.endIdx && a !== b;
   const next = tries.find(t => !t.r.reason && !tries.some(o => !o.r.reason && inside(t, o)));
   if (!next) return { done: true, flagged };
+  const saved = state.next;
   const r = rewriteOne(text, next.f, at, after, newName);
   const before = text.slice(r.start, r.end);
   let out = text.slice(0, r.start) + r.now + text.slice(r.end);
   if (r.binding) out = out.slice(0, r.binding.at) + r.binding.text + out.slice(r.binding.at);
-  return { text: out, edit: { offset: r.start, before: before.trim(), after: (r.binding ? r.binding.text.trim() + ' ; ' : '') + r.now.trim() } };
+  // A rewrite that does not parse (an argument the reader let through) is
+  // not made: the operator is listed, and the other operators go on.
+  if (g.match(preprocessSource(out).source).failed()) {
+    state.skip.add(key(next.f));
+    state.next = saved;
+    return { text, again: true };
+  }
+  const line = lineOf(text, r.start);
+  if (r.binding) {
+    const at = lineOf(text, r.binding.at);
+    state.bindings = state.bindings.map(b => (b >= at ? b + 1 : b));
+    state.bindings.push(at);
+  }
+  return { text: out, edit: { line, before: before.trim(), after: (r.binding ? r.binding.text.trim() + ' ; ' : '') + r.now.trim() } };
 }
 
 export function migrateStepsFoldLens(input) {
   const text = String(input);
   if (!/(^|[^A-Za-z0-9_])\.?[sfl]([^A-Za-z0-9_]|$)/.test(text)) return { text, edits: [], flagged: [], failed: false };
-  const state = { next: 1 };
+  // bindings: the lines (in the text being rewritten) of the name bindings
+  // added so far, so that every report gives a line of the input.
+  const state = { next: 1, skip: new Set(), bindings: [] };
+  const inputLine = line => line - state.bindings.filter(b => b < line).length;
   let cur = text;
   const edits = [];
   for (let n = 0; n < 1000; n++) {
     const r = passOnce(cur, state);
-    if (r.failed) {
-      if (n === 0) return { text, edits: [], flagged: [], failed: true };
-      throw new Error('migrate-steps-fold-lens: a rewrite does not parse');
-    }
+    if (r.failed) return { text, edits: [], flagged: [], failed: true };
+    if (r.again) continue;
     if (r.done) {
+      const map = preprocessSource(cur).positionMap;
       const flagged = r.flagged.map(t => ({
-        line: lineOf(cur, preprocessSource(cur).positionMap[t.f.op.source.startIdx]),
-        text: cur.slice(preprocessSource(cur).positionMap[t.f.x.source.startIdx], preprocessSource(cur).positionMap[t.f.y.source.endIdx - 1] + 1).trim(),
+        line: inputLine(lineOf(cur, map[t.f.op.source.startIdx])),
+        text: cur.slice(map[t.f.x.source.startIdx], map[t.f.y.source.endIdx - 1] + 1).trim(),
         reason: t.r.reason,
       }));
       return { text: cur, edits, flagged, failed: false };
     }
-    edits.push({ line: lineOf(text, Math.min(r.edit.offset, text.length)), before: r.edit.before, after: r.edit.after });
+    edits.push({ line: inputLine(r.edit.line), before: r.edit.before, after: r.edit.after });
     cur = r.text;
   }
   throw new Error('migrate-steps-fold-lens: too many rewrites');
@@ -318,13 +353,13 @@ function rewriteJson(value, report, keys = null, path = '', key = null) {
     const r = migrateAndCheck(value);
     if (!r.edits.length && !r.flagged.length) return value;
     report.push({ ...r, path: path || '$' });
-    return r.text;
+    // A rewrite that changes the notes or does not run is reported, not kept.
+    return r.changed || !r.runs ? value : r.text;
   }
   if (Array.isArray(value)) return value.map((v, i) => rewriteJson(v, report, keys, `${path}[${i}]`, key));
   if (value && typeof value === 'object') {
-    const out = {};
-    for (const [k, v] of Object.entries(value)) out[k] = rewriteJson(v, report, keys, `${path}.${k}`, k);
-    return out;
+    // fromEntries defines each key, so an own key __proto__ is kept as data.
+    return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, rewriteJson(v, report, keys, `${path}.${k}`, k)]));
   }
   return value;
 }
@@ -338,7 +373,15 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const keys = keysAt >= 0 ? new Set(String(args[keysAt + 1] || '').split(',').filter(Boolean)) : null;
   const files = args.filter((a, i) => !a.startsWith('--') && !(keysAt >= 0 && i === keysAt + 1));
   if (files.length === 0) {
-    process.stdout.write(migrateStepsFoldLens(fs.readFileSync(0, 'utf8')).text);
+    // stdin: the rewrite only when it keeps the notes and runs; otherwise the
+    // input as it is, a message, and a nonzero exit.
+    const input = fs.readFileSync(0, 'utf8');
+    const r = migrateAndCheck(input);
+    const bad = r.failed ? 'does not parse' : r.changed ? 'the notes change' : !r.runs ? 'the new text does not run' : null;
+    process.stdout.write(bad ? input : r.text);
+    if (bad) console.error('migrate-steps-fold-lens: not rewritten: ' + bad);
+    if (bad || r.flagged.length) process.exitCode = 1;
+    for (const f of r.flagged) console.error(`line ${f.line}: LEFT AS WRITTEN: ${f.text}  (${f.reason})`);
   } else {
     let changedFiles = 0, operators = 0, differ = 0, broken = 0, unparsed = 0, notCompared = 0, left = 0;
     for (const file of files) {
@@ -365,7 +408,10 @@ if (import.meta.url === `file://${process.argv[1]}`) {
         if (r.changed === null) notCompared++;
         if (!r.runs) { broken++; console.log(`${where}: the new text does not run`); }
       }
-      if (write) fs.writeFileSync(file, text);
+      // A file is written only when every rewrite in it keeps the notes and
+      // runs (in --json mode such strings were kept as they were).
+      if (write && !json && results.some(r => r.changed || !r.runs)) console.log(`${file}: NOT WRITTEN`);
+      else if (write) fs.writeFileSync(file, text);
     }
     console.log(`${changedFiles} file(s) ${write ? 'rewritten' : 'would change'}, ${operators} operator(s)` +
       `, ${differ} program(s) with changed notes, ${broken} that do not run, ${unparsed} not parsed, ${left} operator(s) left as written.`);

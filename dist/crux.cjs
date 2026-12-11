@@ -1,7 +1,7 @@
 // Crux - Musical Motif DSL
 // Bundled Distribution
-// Version:   12.0.0 (source 03874b344d3e)
-// Generated: 2026-12-11T03:35:51.089Z
+// Version:   12.0.0 (source 5ee0d44cc364)
+// Generated: 2026-12-11T03:49:28.844Z
 //
 // NOTE: This bundle requires ohm-js as a peer dependency
 
@@ -5719,7 +5719,8 @@ golden._cruxInternals = {
   atEntryDepth: () => _atTargets.length,
   // tools/migrate-jam.js: parse and run j, .j, d and .d as in Crux 11.1.
   setLegacyJam: on => { _legacyJam = !!on; },
-  setLegacyStepsFoldLens: on => { _legacyStepsFoldLens = !!on; },
+  // Returns the previous setting, so that a caller can put it back.
+  setLegacyStepsFoldLens: on => { const was = _legacyStepsFoldLens; _legacyStepsFoldLens = !!on; return was; },
 };
 
 // Find the pip at a specific character position in the source code.
@@ -5877,8 +5878,8 @@ golden.findAllPipsWithPositions = function(source) {
 
 // === Version (stamped by crux/build.js from crux/package.json) ===
 golden.cruxVersion = "12.0.0";
-golden.cruxBuiltAt = "2026-12-11T03:35:51.089Z";
-golden.cruxSourceHash = "03874b344d3e";
+golden.cruxBuiltAt = "2026-12-11T03:49:28.844Z";
+golden.cruxSourceHash = "5ee0d44cc364";
 
 // === Decomposition Engine ===
 // Crux Decomposition Engine

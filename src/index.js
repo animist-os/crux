@@ -5237,7 +5237,8 @@ golden._cruxInternals = {
   atEntryDepth: () => _atTargets.length,
   // tools/migrate-jam.js: parse and run j, .j, d and .d as in Crux 11.1.
   setLegacyJam: on => { _legacyJam = !!on; },
-  setLegacyStepsFoldLens: on => { _legacyStepsFoldLens = !!on; },
+  // Returns the previous setting, so that a caller can put it back.
+  setLegacyStepsFoldLens: on => { const was = _legacyStepsFoldLens; _legacyStepsFoldLens = !!on; return was; },
 };
 
 // Find the pip at a specific character position in the source code.

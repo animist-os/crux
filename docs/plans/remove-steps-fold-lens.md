@@ -1,6 +1,10 @@
 # Remove `s`, `.s`, `f`, `l` and `.l`
 
-Status: plan, 2026-12-10, decisions recorded. Nothing built. Goes into 12.0.0, which is not
+Status: PRs 1 to 5 built 2026-12-10, with a Codex review and a fresh-context
+review (findings answered in "PR 1-5: review fixes"). PR 6, the run on
+unet.run, is Andy's. As built, the old classes stay in the bundle for the tool
+(the legacy switch), and the trace, the fold metrics, the cost tokenizer and
+the Golden game tokenizer still know the old letters; nothing writes them. Goes into 12.0.0, which is not
 released yet.
 
 ## Goal

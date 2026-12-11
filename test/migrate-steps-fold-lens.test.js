@@ -26,6 +26,7 @@ const RULES = [
   ['A = [0, 2, 3]\nA f -1', 'A = [0, 2, 3]\nA * [0, -1 | -1]'],
   ['A = [0, 2, 3]\nA f [1 | 2]', 'A = [0, 2, 3]\nA * [0, 1 | -2]'],
   ['A = [0, 2, 3]\nA f [1, 4]', 'A = [0, 2, 3]\nA * [0, 1 | -1, 4 | -1]'],
+  ['A = [0, 2, 3]\nA f [1 | /2]', 'A = [0, 2, 3]\nA * [0, 1 | -1/2]'],
   ['A = [0 -> 3] f 0 f 1\nA', 'A = [0 -> 3] * [0, 0 | -1] * [0, 1 | -1]\nA'],
   ['A = ([0, 2, 4, 7] f 0):2\nA', 'A = ([0, 2, 4, 7] * [0, 0 | -1]):2\nA'],
   ['[0, 1, 2, 3] @ [@1 f 2]', '[0, 1, 2, 3] @ [@1 * [0, 2 | -1]]'],
@@ -70,6 +71,9 @@ test('operators with no exact rewrite are left as written and listed', () => {
     ['A = [0, 1, 2]\nA l [{1, 2}]', /not a whole number/],
     ['A = [0, 1, 2]\nA .l [1, 2]', /more than one window/],
     ['A = [0, 1, 2] @ [@0..1 l 2]\nA', /at-index target/],
+    ['[0, 1, 2]\n!\n[3, 4, 5, 6]\n(_ * [0, 1]) l 3', /expression with _/],
+    ['A = [0, 1]; (A * A) l 2', /does not start its line/],
+    ['[0, 1]\n!\n[2]\n(% * [0, 1]) l 2', /lens on the frame/],
   ];
   for (const [src, reason] of cases) {
     const r = migrateStepsFoldLens(src);
@@ -77,6 +81,61 @@ test('operators with no exact rewrite are left as written and listed', () => {
     assert.match(r.flagged[0].reason, reason);
     assert.equal(r.text, src);
   }
+});
+
+test('review fixes: arguments the reader cannot use, repeats on .s, unlocked names', () => {
+  // A list in parentheses is not a step: listed, and the other operators go on.
+  let r = migrateStepsFoldLens('A = [0, 1]\nA f [(1, 2)], A s [1]');
+  assert.equal(r.text, 'A = [0, 1]\nA f [(1, 2)], A * [0 -> 1]');
+  assert.equal(r.flagged.length, 1);
+  assert.match(r.flagged[0].reason, /not a mot of numbers/);
+  r = migrateStepsFoldLens('A = [0, 1]\nA .s [1, 2]:2');
+  assert.match(r.flagged[0].reason, /repeat on the argument of \.s/);
+  r = migrateStepsFoldLens('A ?= [{0, 1}, 2, 3]\nA .l 2');
+  assert.match(r.flagged[0].reason, /unlocked name \(A \?=\)/);
+  r = migrateStepsFoldLens('B = [0, 1]\nA ?= (B * [0, 2]) l 2\nA');
+  assert.match(r.flagged[0].reason, /unlocked statement/);
+});
+
+test('review fixes: lines in the report are lines of the input after a binding', () => {
+  const r = migrateStepsFoldLens('B = [0, 1]\n(B * [0, 2]) l 2\nB f 1\nB s [r]');
+  assert.deepEqual(r.edits.map(e => e.line), [2, 3]);
+  assert.deepEqual(r.flagged.map(f => f.line), [4]);
+});
+
+test('review fixes: the legacy switch is put back as it was', () => {
+  const { setLegacyStepsFoldLens } = golden._cruxInternals;
+  setLegacyStepsFoldLens(true);
+  try {
+    migrateAndCheck('A = [0, 1]\nA f 1');
+    assert.equal(setLegacyStepsFoldLens(true), true);
+  } finally {
+    setLegacyStepsFoldLens(false);
+  }
+  assert.equal(setLegacyStepsFoldLens(false), false);
+});
+
+test('review fixes: --write and --json keep what changes notes, and keep __proto__ data', async () => {
+  const { execFileSync } = await import('node:child_process');
+  const os = await import('node:os');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sfl-cli-'));
+  const tool = path.join(here, '..', 'tools', 'migrate-steps-fold-lens.js');
+  const bad = path.join(dir, 'bad.crux');
+  fs.writeFileSync(bad, 'A = [0 & 2, 3]\nA f [1]');
+  assert.throws(() => execFileSync(process.execPath, [tool, '--write', bad], { stdio: 'pipe' }));
+  assert.equal(fs.readFileSync(bad, 'utf8'), 'A = [0 & 2, 3]\nA f [1]');
+  const json = path.join(dir, 'p.json');
+  fs.writeFileSync(json, '{"__proto__": {"x": 1}, "a": {"code": "A = [0, 1]\\nA f 1"}, "b": {"code": "A = [0 & 2, 3]\\nA f [1]"}}');
+  try { execFileSync(process.execPath, [tool, '--json', '--write', json], { stdio: 'pipe' }); } catch (e) { /* exit 1: one string changes notes */ }
+  const out = JSON.parse(fs.readFileSync(json, 'utf8'));
+  assert.ok(Object.prototype.hasOwnProperty.call(out, '__proto__'));
+  assert.equal(out.a.code, 'A = [0, 1]\nA * [0, 1 | -1]');
+  assert.equal(out.b.code, 'A = [0 & 2, 3]\nA f [1]');
+  // stdin: the input back, and a nonzero exit, when the notes change.
+  let status = 0, stdout = '';
+  try { stdout = execFileSync(process.execPath, [tool], { input: 'A = [0 & 2, 3]\nA f [1]', stdio: 'pipe' }).toString(); } catch (e) { status = e.status; stdout = e.stdout.toString(); }
+  assert.equal(status, 1);
+  assert.equal(stdout, 'A = [0 & 2, 3]\nA f [1]');
 });
 
 test('the old f and l dropped diads: the rewrite keeps them, so the notes change', () => {

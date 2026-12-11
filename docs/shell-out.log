@@ -14,3 +14,5 @@
 2026-12-10T19:49:16Z	codex	re-review of the fix diff 878a69b..b132d21 (gpt-6.2-astra; one turn, medium; 15 of 16 fixed, 6 new findings, all answered in 6d15a32)
 2026-12-10T20:02:23Z	codex	third pass on the follow-up fixes b132d21..6d15a32 with a generated draw-order comparison against the 11.1.0 bundle (gpt-6.2-astra; one turn, medium; 5 findings, all answered in a4eef16)
 2026-12-10T21:49:07Z	sonnet-sub	review Crux 12.0 jam change (codex not tried: the session disk is full)
+2026-12-11T03:51:54Z	codex	Review of the s/f/l removal (PRs 1-5, crux and disrupterbox diffs): 10 findings; 9 fixed, 1 rejected (window clamp: the note check reports it)
+2026-12-11T03:51:54Z	sonnet-sub	Fresh-context review of the s/f/l removal against the plan: no high findings; fixed the /t fold negation, the % lens case and the pinning of the two hand-decided rows

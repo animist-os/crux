@@ -17,3 +17,6 @@
 2026-12-11T03:51:54Z	codex	Review of the s/f/l removal (PRs 1-5, crux and disrupterbox diffs): 10 findings; 9 fixed, 1 rejected (window clamp: the note check reports it)
 2026-12-11T03:51:54Z	sonnet-sub	Fresh-context review of the s/f/l removal against the plan: no high findings; fixed the /t fold negation, the % lens case and the pinning of the two hand-decided rows
 2026-12-11T04:26:20Z	codex	gpt-6.2-astra, medium, two turns (the tool; the library script and the parser diff): 19 findings; 12 fixed, 7 rejected with reasons in the commit
+2026-12-11T15:23:48Z	codex	gpt-6.2-astra, medium, two turns on docs/plans/dotdot-range.md (draft 1, then draft 2 with ... and .., s without an argument, .indexes): round 2 gave 8 findings; all 8 folded into the plan
+2026-12-11T15:36:35Z	codex	gpt-6.2-astra, medium, round 3 on docs/plans/dotdot-range.md (draft 3: @a..b between, bare range, pipe routes): 6 findings; all folded into the plan
+2026-12-11T15:43:33Z	codex	gpt-6.2-astra, medium, round 4 on docs/plans/dotdot-range.md (draft 4: postfix .. and ... replace s): 5 findings and 5 parts sound; all folded into the plan

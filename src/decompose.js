@@ -43,7 +43,7 @@ class DRange {
     this.to = to;
   }
   toString() {
-    return `[${this.from}->${this.to}]`;
+    return `[${this.from}...${this.to}]`;
   }
   get isPrimary() { return true; }
 }

@@ -51,19 +51,19 @@ test('decompose handles single pip', () => {
 
 test('decompose: ascending range', () => {
   const result = decompose('[0, 1, 2, 3, 4]');
-  assert.ok(hasCandidate(result, '[0->4]'), `Expected [0->4], got: ${result.candidates.map(c => c.code)}`);
+  assert.ok(hasCandidate(result, '[0...4]'), `Expected [0...4], got: ${result.candidates.map(c => c.code)}`);
   allCandidatesVerify(result, '[0, 1, 2, 3, 4]');
 });
 
 test('decompose: descending range', () => {
   const result = decompose('[5, 4, 3, 2, 1, 0]');
-  assert.ok(hasCandidate(result, '[5->0]'), `Expected [5->0], got: ${result.candidates.map(c => c.code)}`);
+  assert.ok(hasCandidate(result, '[5...0]'), `Expected [5...0], got: ${result.candidates.map(c => c.code)}`);
   allCandidatesVerify(result, '[5, 4, 3, 2, 1, 0]');
 });
 
 test('decompose: range with negative values', () => {
   const result = decompose('[-3, -2, -1, 0, 1, 2]');
-  assert.ok(hasCandidate(result, '[-3->2]'), `Expected [-3->2], got: ${result.candidates.map(c => c.code)}`);
+  assert.ok(hasCandidate(result, '[-3...2]'), `Expected [-3...2], got: ${result.candidates.map(c => c.code)}`);
   allCandidatesVerify(result, '[-3, -2, -1, 0, 1, 2]');
 });
 
@@ -133,13 +133,13 @@ test('decompose: from pip array', () => {
     { step: 2, timeScale: 1 },
   ];
   const result = decompose(pips);
-  assert.ok(hasCandidate(result, '[0->2]'));
+  assert.ok(hasCandidate(result, '[0...2]'));
 });
 
 test('decompose: from pip array without timeScale', () => {
   const pips = [{ step: 0 }, { step: 1 }, { step: 2 }];
   const result = decompose(pips);
-  assert.ok(hasCandidate(result, '[0->2]'));
+  assert.ok(hasCandidate(result, '[0...2]'));
 });
 
 // --- All candidates verify ---
@@ -162,7 +162,7 @@ test('decompose: all candidates for repeat verify', () => {
 // --- Rhythm factoring ---
 
 test('decompose: uniform timeScale factored out', () => {
-  // [0|/2, 1|/2, 2|/2, 3|/2, 4|/2] → [0->4] .j [|/2]
+  // [0|/2, 1|/2, 2|/2, 3|/2, 4|/2] → [0...4] .j [|/2]
   const result = decompose('[0 | /2, 1 | /2, 2 | /2, 3 | /2, 4 | /2]');
   const found = result.candidates.some(c => c.kind.includes('range') && c.kind.includes('rhythm'));
   assert.ok(found, `Expected range+rhythm candidate, got: ${result.candidates.map(c => `${c.kind}:${c.code}`)}`);
@@ -226,7 +226,7 @@ test('decompose: all candidates with mixed timeScales verify', () => {
 test('decompose: ts=1 pips still work without rhythm factoring', () => {
   // Ensure rhythm factoring path doesn't break regular ts=1 decomposition
   const result = decompose('[0, 1, 2, 3, 4, 5]');
-  assert.ok(hasCandidate(result, '[0->5]'));
+  assert.ok(hasCandidate(result, '[0...5]'));
   // Should NOT have any rhythm-tagged candidates
   const rhythmCands = result.candidates.filter(c => c.kind.includes('rhythm'));
   assert.equal(rhythmCands.length, 0, 'ts=1 sequences should not produce rhythm candidates');
@@ -235,7 +235,7 @@ test('decompose: ts=1 pips still work without rhythm factoring', () => {
 // --- Variable hoisting ---
 
 test('decompose: hoists repeated sub-expressions into variables', () => {
-  // Mary had a little lamb has ([0->2] ^ [-2]) * [4] appearing 3x
+  // Mary had a little lamb has ([0...2] ^ [-2]) * [4] appearing 3x
   const result = decompose('[4, 2, 0, 2, 4, 4, 4 | 2, 2, 2, 2 | 2, 4, 7, 7 | 2, 4, 2, 0, 2, 4, 4, 4, 4, 2, 2, 4, 2, 0 | 2]');
   // Look for hoist-based candidates (not kernel-based ones)
   const hoisted = result.candidates.find(c => c.code.includes('\n') && !c.kind.startsWith('kernel'));
@@ -380,7 +380,7 @@ test('decompose: no kernel for unstructured sequence', () => {
 
 test('decompose: kernel does not break existing range detection', () => {
   const result = decompose('[0, 1, 2, 3, 4, 5, 6, 7]');
-  assert.ok(hasCandidate(result, '[0->7]'), 'Range detection still works');
+  assert.ok(hasCandidate(result, '[0...7]'), 'Range detection still works');
   allCandidatesVerify(result, '[0, 1, 2, 3, 4, 5, 6, 7]');
 });
 
@@ -409,4 +409,17 @@ test('decompose: kernel with rhythm factoring', () => {
     assert.ok(kernelCand.code.includes('.j'), 'Should use .j operator');
   }
   allCandidatesVerify(result, crux);
+});
+
+test('decompose: candidates are 13.0 Crux, with no deprecation warning', () => {
+  for (const input of ['[0, 1, 2, 3, 4]', '[5, 4, 3, 2, 1, 0]', '[-3, -2, -1, 0, 1, 2]',
+    '[0 | /2, 1 | /2, 2 | /2, 3 | /2, 4 | /2]', '[0, 3, 6, 9]', '[0, 2, 4, 6, 8, 10]']) {
+    const result = decompose(input);
+    assert.ok(result.candidates.some(c => c.code.includes('...')), input);
+    for (const c of result.candidates) {
+      assert.ok(!c.code.includes('->'), c.code);
+      const r = golden.crux_interp(c.code);
+      assert.deepEqual(r.warnings.filter(w => w.kind === 'deprecated-operator'), [], c.code);
+    }
+  }
 });

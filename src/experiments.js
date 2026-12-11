@@ -51,7 +51,7 @@ golden.generateRandomCruxString = function() {
   // Heuristic: Select diverse binary operators for musical variety
   // Never use the same operator twice
   // Steps and fold are written in their core forms (s, .s, f and l were
-  // removed in Crux 12.0): 'steps' is * [0 -> k], 'cogSteps' is . [[0 -> k]],
+  // removed in Crux 12.0): 'steps' is * [0...k], 'cogSteps' is . [[0...k]],
   // 'fold' is * [0, k | -1].
   const fanOps = ['*', '^', 'steps', 'fold'];
   const cogOps = ['.', '.^', 'cogSteps', '.j'];
@@ -87,11 +87,11 @@ golden.generateRandomCruxString = function() {
 
       case 'steps':
         // Steps: the mot transposed by 0 through k
-        return `* [0 -> ${rand(1, 3)}]`;
+        return `* [0...${rand(1, 3)}]`;
 
       case 'cogSteps':
         // Steps per pip: each pip becomes a run of k + 1
-        return `. [[0 -> ${rand(1, 3)}]]`;
+        return `. [[0...${rand(1, 3)}]]`;
 
       case 'fold':
         // Fold: the mot, then its reversal displaced by k

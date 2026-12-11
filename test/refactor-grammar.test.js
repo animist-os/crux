@@ -27,6 +27,22 @@ test('cost model: the inversion ^ [-1] is cheap; its -1 is free', () => {
   assert.equal(programBits('[0] ^ [-1 | 2]').bits - programBits('[0]').bits, 4 + 1 + 2 + 1 + 4 + 1);
 });
 
+test('cost model: 13.0 ranges and postfix dots cost what -> and postfix s did', () => {
+  // A range: ... and .. are one operator symbol each, as -> was.
+  assert.equal(programBits('[0...3]').bits, programBits('[0 -> 3]').bits);
+  assert.equal(programBits('[0..3]').bits, programBits('[0 -> 3]').bits);
+  assert.equal(programBits('[3...-2]').bits, programBits('[3 -> -2]').bits);
+  assert.equal(programBits('[0...2..0]').bits, programBits('[0 -> 2 -> 0]').bits);
+  assert.equal(programBits('[1, 4] @ [@0...1 * 2]').bits - programBits('[1, 4] @ [@0 * 2]').bits, 4 + 2);
+  // Postfix: 4 bits, as the postfix s of 12.1 was (a letter operator).
+  const base = programBits('A = [0, 4]\nA').bits;
+  assert.equal(programBits('A = [0, 4]\nA ...').bits - base, 4);
+  assert.equal(programBits('A = [0, 4]\nA ..').bits - base, 4);
+  assert.equal(programBits('A = [0, 4]\nA ... ^ 2').bits - base, 4 + 4 + integerBits(2));
+  assert.deepEqual(tokenize('[0...3]').map(t => t.text), ['[', '0', '...', '3', ']']);
+  assert.deepEqual(tokenize('N = [0]\nN.indexes').filter(t => t.type === 'op').map(t => t.text), ['.indexes']);
+});
+
 test('cost model: integers, fractions, names, operators', () => {
   assert.equal(integerBits(0), 1);
   assert.equal(integerBits(1), 2);

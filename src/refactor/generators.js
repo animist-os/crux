@@ -8,7 +8,7 @@
 //
 // Every operator used is equivariant in its left operand (shifting the atom
 // shifts the surface), so a surface starting on step o is written by adding o to
-// the atom's steps: `[5] * [0 -> 3]` is the run 5 6 7 8.
+// the atom's steps: `[5] * [0...3]` is the run 5 6 7 8.
 //
 // The local evaluator only proposes. Dictionary entries are spot-checked against
 // the real interpreter (validateGenerators), and every program that uses a
@@ -53,7 +53,7 @@ const atomText = (steps, weights = null) => weights
   : '[' + steps.map(num).join(', ') + ']';
 // Uneven subdivisions of one beat: `[a | 3, b]/` is a dotted eighth and a sixteenth.
 const WEIGHTS = { 2: [[3, 1], [1, 3], [2, 1], [1, 2]], 3: [[2, 1, 1], [1, 1, 2], [1, 2, 1]] };
-const WEIGHTED_FAMILIES = new Set(['A * [| s]', 'A * B', 'A * [0 -> k]', 'A:k']);
+const WEIGHTED_FAMILIES = new Set(['A * [| s]', 'A * B', 'A * [0...k]', 'A:k']);
 
 /** Canonical key of a surface: steps relative to the first, and every duration. */
 export function surfaceKey(pips) {
@@ -88,9 +88,9 @@ function levelOneSuffixes() {
   }
   // Steps, fold and lens in the core forms (their operators s, .s, f and l
   // were removed in Crux 12.0).
-  for (const k of [...range(-5, -1), ...range(1, 5)]) out.push({ family: 'A * [0 -> k]', text: ` * [0 -> ${k}]`, apply: A => OPS.steps(A, k) });
-  for (const k of [...range(-3, -1), ...range(1, 3)]) out.push({ family: 'A . [[0 -> k]]', text: ` . [[0 -> ${k}]]`, apply: A => OPS.dotSteps(A, [k]) });
-  for (const ks of tuples([...range(-3, -1), ...range(1, 3)], 2)) out.push({ family: 'A . [[0 -> j], [0 -> k]]', text: ` . [${ks.map(k => `[0 -> ${k}]`).join(', ')}]`, apply: A => OPS.dotSteps(A, ks) });
+  for (const k of [...range(-5, -1), ...range(1, 5)]) out.push({ family: 'A * [0...k]', text: ` * [0...${k}]`, apply: A => OPS.steps(A, k) });
+  for (const k of [...range(-3, -1), ...range(1, 3)]) out.push({ family: 'A . [[0...k]]', text: ` . [[0...${k}]]`, apply: A => OPS.dotSteps(A, [k]) });
+  for (const ks of tuples([...range(-3, -1), ...range(1, 3)], 2)) out.push({ family: 'A . [[0...j], [0...k]]', text: ` . [${ks.map(k => `[0...${k}]`).join(', ')}]`, apply: A => OPS.dotSteps(A, ks) });
   for (const k of range(-3, 3)) out.push({ family: 'A * [0, k | -1]', text: ` * [0, ${k} | -1]`, apply: A => OPS.fold(A, k) });
   // Windows of n on an atom of a known length L: `A p [0, 1, 1, 2]`.
   for (const n of [2, 3]) for (const L of [n + 1, n + 2]) {
@@ -118,7 +118,7 @@ function levelTwoSuffixes() {
     const B = steps.map(s => P(s));
     out.push({ family: '* B', text: ` * ${pipsText(B)}`, apply: A => OPS.fan(A, B) });
   }
-  for (const k of [...range(-3, -1), ...range(1, 3)]) out.push({ family: '* [0 -> k]', text: ` * [0 -> ${k}]`, apply: A => OPS.steps(A, k) });
+  for (const k of [...range(-3, -1), ...range(1, 3)]) out.push({ family: '* [0...k]', text: ` * [0...${k}]`, apply: A => OPS.steps(A, k) });
   out.push({ family: ':2', text: ':2', apply: A => OPS.repeat(A, 2), postfix: true });
   return out;
 }
@@ -278,14 +278,14 @@ export function specText(spec, shift = 0) {
     const wrap = x => x.bare ? x.text : `(${x.text})`;
     const options = [`${wrap(a)} * [${spec.offsets.map(o => num(o - shift)).join(', ')}]`,
       `${wrap(b)} * [${rel.map(num).join(', ')}]`];
-    // The path may itself be a generator: `[0, -1]/ * ([5] * [0 -> -3])`.
+    // The path may itself be a generator: `[0, -1]/ * ([5] * [0...-3])`.
     if (spec.pathGen) options.push(`${wrap(a)} * (${genText(spec.pathGen, spec.offsets[0] - shift - spec.pathGen.pips[0].s)})`);
     return cheapest(options);
   }
   if (spec.type === 'cog') {
     const skel = '[' + spec.skel.map(p => near(p.t, 1) ? num(p.s - shift) : `${num(p.s - shift)} | ${num(p.t)}`).join(', ') + ']';
     const options = [`${skel} . ${maskText(spec.mask)}`];
-    // The skeleton may itself be a generator: `([5] * [0 -> -3]) . [[0, -1]/]`.
+    // The skeleton may itself be a generator: `([5] * [0...-3]) . [[0, -1]/]`.
     if (spec.pathGen) options.push(`(${genText(spec.pathGen, spec.skel[0].s - shift - spec.pathGen.pips[0].s)}) . ${maskText(spec.mask)}`);
     return cheapest(options);
   }

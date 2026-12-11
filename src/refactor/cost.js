@@ -6,10 +6,12 @@
 //   fraction p/q         cost(p) + cost(q)
 //   decimal              cost of its exact fraction
 //   defined name         log2(names + 1)
-//   operator symbol      4 bits  (* . @ .. .j : ~ > ^ p etc.; also the deprecated ||,
-//                                 and a property read .count, .duration)
+//   operator symbol      4 bits  (* . @ ... .. .j : ~ > ^ p etc.; also the deprecated
+//                                 || and ->, and a property read .count, .duration,
+//                                 .indexes)
+//   range '...', '..'    4 bits  (13.0; an operator symbol, as -> was)
 //   fill ': |'           4 bits  (one operator: a fill costs what a repeat costs)
-//   steps 's'            4 bits  (12.1 postfix: X s, X s k; k costs as a number)
+//   postfix '...', '..'  4 bits  (13.0: X ..., X ..; as postfix s of 12.1 was)
 //   delay 'd', antic 'a' 4 bits  (12.2 postfix: X d n, X a n; n costs as a number)
 //   inversion            ^ -1 and ^ [-1]: the -1 is free (0 bits)
 //   fold                 * [0, k | -1]: the 0, the comma, the '|' and the -1 are
@@ -28,8 +30,9 @@
 const gamma = k => 2 * Math.floor(Math.log2(k)) + 1;
 export const integerBits = n => (n === 0 ? 1 : 1 + gamma(Math.abs(n)));
 
-// `..` is the range of an at-index entry, [@1..3 m 2]: one operator symbol.
-const MULTI = ['.s', '..', '.*', '.^', '.d', '.j', '.l', '.t', '.c', '.,', '.g', '.r', '.~', '->', '||', ':='];
+// `...` and `..` (13.0) are one operator symbol each: a range ([0...3],
+// [@1...3 * 2]) or the postfix form (X ..., X ..). `...` is matched first.
+const MULTI = ['.s', '...', '..', '.*', '.^', '.d', '.j', '.l', '.t', '.c', '.,', '.g', '.r', '.~', '->', '||', ':='];
 // A seed after a curly: $name or ?name, the name touching the sigil.
 const SEED = /^[$?][A-Za-z0-9_]+/;
 const SINGLE_OPS = new Set(['*', '^', '.', '~', '@', '>', ':', '/', '\\', '{', '}', '$', '+', '-']);
@@ -79,8 +82,8 @@ export function tokenize(code) {
     // Fill (12.0): ': |' with any spaces is one operator, not ':' and a '|'.
     const fill = /^:[ \t]*\|/.exec(text.slice(i));
     if (fill) { tokens.push({ type: 'op', text: ':|' }); i += fill[0].length; continue; }
-    // A property read (12.0): A.count, _.duration. One operator symbol.
-    const prop = /^\.(count|duration|length)(?![A-Za-z0-9_])/.exec(text.slice(i));
+    // A property read (12.0): A.count, _.duration, N.indexes (13.0). One operator symbol.
+    const prop = /^\.(count|duration|length|indexes)(?![A-Za-z0-9_])/.exec(text.slice(i));
     if (prop) { tokens.push({ type: 'op', text: prop[0] }); i += prop[0].length; continue; }
     const multi = MULTI.find(m => text.startsWith(m, i));
     if (multi) { tokens.push({ type: 'op', text: multi }); i += multi.length; continue; }

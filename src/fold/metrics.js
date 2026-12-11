@@ -26,7 +26,7 @@
 //   Attempting to smuggle a melody onto a pedal mot via pitched `.` or heavy
 //   `@` edits lands in literal.
 // - Structural ops (full tier): `^` (excluding `^ 0`), retrograde (`reverse`),
-//   `~`, `\`, `z`/`zip`/`.,`, `>>`, `/`, `f`, `s`, `l`, pitched `.` (1-to-1
+//   `~`, `\`, `z`/`zip`/`.,`, `>>`, `/`, `f`, `s`, postfix `...`, `l`, pitched `.` (1-to-1
 //   non-zero step delta or pitched split), and faithful `@` bends.
 // - Smaller tier: `*` (transposition / sequence fan), `|` / `||` (uniform
 //   scaling), rhythm-only `.`, and honest pedal/ostinato placement.
@@ -53,8 +53,9 @@ function frameOption(options) {
 }
 
 const DEF_LINE = /^([A-Za-z_][A-Za-z0-9_]*)\s*:?=\s*(.*?)\s*(\/\/\s*(.*))?$/;
-const STRUCT_OPS = new Set(['^', '~', '\\', 'z', '.,', '>>', 'f', 's', 'l', '/']);
-const INLINE_SHAPE_OPS = new Set(['^', '~', '\\', 'z', '.,', '>>', 'f', 's', 'l', '/', '.', '@']);
+// '...' is the trace name of postfix ... and .. (13.0), which replaced postfix s.
+const STRUCT_OPS = new Set(['^', '~', '\\', 'z', '.,', '>>', 'f', 's', '...', 'l', '/']);
+const INLINE_SHAPE_OPS = new Set(['^', '~', '\\', 'z', '.,', '>>', 'f', 's', '...', 'l', '/', '.', '@']);
 
 function roundTo(x, places) {
   const f = Math.pow(10, places);

@@ -56,6 +56,15 @@ test('transposition sits in the smaller tier below structural ops', () => {
   assert.equal(m.coreRaw, 4);
 });
 
+test('postfix ... is a structural op, as postfix s was in 12.1', () => {
+  const m = hostMetrics('A = [0, 4, 1, 5]\nB = A ...\nA, B');
+  assert.equal(m.notes, 16);
+  assert.equal(m.struct, 4);
+  assert.equal(m.rep, 4);
+  assert.equal(m.lit, 8);
+  assert.equal(m.shapes, 1);
+});
+
 test('trivial 1-note core A = [0] earns zero structural or core credit', () => {
   const whole = [
     '// #core A',

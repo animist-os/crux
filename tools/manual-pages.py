@@ -17,6 +17,10 @@ script works on the PDF itself:
   - Page 4: A.length becomes A.count (12.0). The precedence table gets the
     fill forms :|T and :%, and ! stands alone on its line (12.0).
   - Page 6: Voices says that ! and !N stand alone on their line (12.0).
+  - Pages 3, 4 and the quick reference: steps (s, .s), lens (l, .l) and fold
+    (f) were removed in 12.0. Their rows keep their place, with blank fan and
+    cog cells and the core forms in code type; Lens becomes Windows. The mot
+    examples use the core forms, and page 3 gets a note under the table.
   - The quick reference moves to page 10. It gets rows for _, A : | T and
     A : %, and the @ row moves up to the rows above it.
 
@@ -178,15 +182,15 @@ def page_7(c):
            'deferred assignment. An ordinary assignment counts.')
 
     p.heading('Names and operator letters', space=2)
-    p.para('r is the rest. The letters f j k l p s t z are operators, and m was mirror, removed in '
-           '7.0. An operator letter must not touch a letter, digit, or _ after it: write B l 3, not '
-           'B l3. After a dot, count, duration, and length are properties. An assignment to r, to '
-           'one of these letters, or to a property name runs, but it gives a warning.')
+    p.para('r is the rest. k p t z are operators; f j l m s were, and each gives an error that names '
+           'its new form. An operator letter must not touch a letter, digit, or _ after it: B p 3, not '
+           'B p3. After a dot, count, duration, and length are properties. An assignment to r, to one '
+           'of these letters, or to a property name runs, with a warning.')
 
     p.heading('Changed and deprecated', space=2)
     p.para('Jam is .j only, and sets only timescales; before 12.0 it set steps too. j, d, and .d '
-           'are errors: write .j, or an @ entry with no operator to replace a pip. || and .length '
-           'still run, with a warning: write A * [| k] and .count.',
+           'are errors: write .j, or an @ entry with no operator to replace a pip. s, .s, l, .l and f '
+           'are errors: see p. 3. || and .length still run, with a warning: write A * [| k] and .count.',
            after=0)
     if p.y + 16 < 55:  # the last baseline
         raise SystemExit('page 7 overflows (y=%s)' % p.y)
@@ -217,7 +221,7 @@ def page_8(c):
 
     p.heading('Frame ops', space=2)
     p.para('A statement with % as its leftmost operand is a frame op. It runs on each placed voice, '
-           'after the _ ops. These work on %: the binary * ^ s f > k and the comma, and the postfix '
+           'after the _ ops. These work on %: the binary * ^ > k and the comma, and the postfix '
            ': N, : | T, : %, / and t. So all voices keep one length. The right side makes its random '
            'choices once for all voices.', after=6)
     p.code([('[0, 1, 2, 3]', 'Voice 1.'),
@@ -316,9 +320,9 @@ MOT_EXAMPLES = [
     ('A ~ [1]', '[2, 3, 0]', [(2, 1), (3, 1), (0, 1)]),
     ('A .~ [0, 1]', '[0, 3, 3]', [(0, 1), (3, 1), (3, 1)]),
     ('A .j [| 2, |]', '[0 | 2, 2, 3 | 2]', [(0, 2), (2, 1), (3, 2)]),
-    ('A s [1]', '[0, 2, 3, 1, 3, 4]', [(0, 1), (2, 1), (3, 1), (1, 1), (3, 1), (4, 1)]),
-    ('A l [2]', '[0, 2, 2, 3]', [(0, 1), (2, 1), (2, 1), (3, 1)]),
-    ('A f [0]', '[0, 2, 3, 3, 2, 0]', [(0, 1), (2, 1), (3, 1), (3, 1), (2, 1), (0, 1)]),
+    ('A * [0 -> 1]', '[0, 2, 3, 1, 3, 4]', [(0, 1), (2, 1), (3, 1), (1, 1), (3, 1), (4, 1)]),
+    ('A p [0, 1, 1, 2]', '[0, 2, 2, 3]', [(0, 1), (2, 1), (2, 1), (3, 1)]),
+    ('A * [0, 0 | -1]', '[0, 2, 3, 3, 2, 0]', [(0, 1), (2, 1), (3, 1), (3, 1), (2, 1), (0, 1)]),
     ('A p [-1, 0]', '[3, 0]', [(3, 1), (0, 1)]),
 ]
 
@@ -334,6 +338,7 @@ TEXT_EDITS = {
     3: [  # Operators for pips: .length is .count (12.0)
         (b'A.length counts', b'A.count counts'),
         (b'([A.length]) Tj', b'([A.count]) Tj'),
+        (b'(*   .   ^   s   @) Tj', b'(*   .   ^   p   @) Tj'),  # s was removed (12.0)
         # Precedence: fill is a postfix (12.0); ! stands alone on its line (12.0)
         # The subset has no % or T: the new forms are drawn by page_4_overlay.
         (b'(/   :N   \\\\N   t) Tj', b'() Tj'),
@@ -346,6 +351,18 @@ TEXT_EDITS = {
         (b'BT/F5+0 11 Tf 44 240 TD (f)Tj ET BT/F4+0 11 Tf 96 240 TD <06>Tj ET',
          b'BT/F5+0 11 Tf 44 240 TD (f)Tj ET'),
         (b'TD (Replace the step, duration, or both.)Tj', b'TD (Set each timescale to the timescale of k. No fan form.)Tj'),
+        # Steps, lens and fold were removed (12.0): blank fan and cog cells, the
+        # core forms in code type (F5, Courier New Bold), Lens becomes Windows.
+        (b'BT/F5+0 11 Tf 44 290 TD (s)Tj ET BT/F5+0 11 Tf 96 290 TD (.s)Tj ET ', b''),
+        (b'BT/F4+0 10.5 Tf 268 290 TD (Transpose the mot \\(Fan\\) or each pip \\(Cog\\) by 0 through k steps.)Tj ET',
+         b'BT/F5+0 10.5 Tf 268 290 TD (A * [0 -> k]     A . [[0 -> k]])Tj ET'),
+        (b'BT/F5+0 11 Tf 44 265 TD (l)Tj ET BT/F5+0 11 Tf 96 265 TD (.l)Tj ET ', b''),
+        (b'TD (Lens)Tj', b'TD (Windows)Tj'),
+        (b'BT/F4+0 10.5 Tf 268 265 TD (Emit windows of k pips. Cog wraps at the end.)Tj ET',
+         b'BT/F5+0 10.5 Tf 268 265 TD (N p \\([0 -> k - 1] * [0 -> N.count - k]\\))Tj ET'),
+        (b'BT/F5+0 11 Tf 44 240 TD (f)Tj ET ', b''),
+        (b'BT/F4+0 10.5 Tf 268 240 TD (Append a reversed copy displaced by k.)Tj ET',
+         b'BT/F5+0 10.5 Tf 268 240 TD (A * [0, k | -1])Tj ET'),
     ],
     4: [  # Indexed application
         (b'TD (@ applies an operator to a pip or an inclusive span. Indices are zero-based and)Tj ET',
@@ -367,6 +384,17 @@ TEXT_EDITS = {
         (b'(Replace displacement, timescale, or both.) Tj', b'(Set timescales from the timescales of k. Steps stay.) Tj'),
         (b'(Apply [@i op k] at index i. @i..j selects a span.) Tj', b'(Apply [@i op k], or replace with [@i v]. @i..j is a span.) Tj'),
         (b'(A || [k]) Tj', b'(A * [| k]) Tj'),
+        # Steps, lens and fold were removed (12.0), as on page 3.
+        (b'BT\n/F5+0 10.4 Tf\n44 521 TD\n(s) Tj\nET\nBT\n/F5+0 10.4 Tf\n92 521 TD\n(.s) Tj\nET\n', b''),
+        (b'BT\n/F4+0 10.4 Tf\n264 521 TD\n(Transpose the mot \\(Fan\\) or each pip \\(Cog\\) by 0 through k steps.) Tj',
+         b'BT\n/F5+0 10.4 Tf\n264 521 TD\n(A * [0 -> k]     A . [[0 -> k]]) Tj'),
+        (b'BT\n/F5+0 10.4 Tf\n44 502 TD\n(l) Tj\nET\nBT\n/F5+0 10.4 Tf\n92 502 TD\n(.l) Tj\nET\n', b''),
+        (b'(Lens) Tj', b'(Windows) Tj'),
+        (b'BT\n/F4+0 10.4 Tf\n264 502 TD\n(Emit sliding windows. Cog wraps at the end.) Tj',
+         b'BT\n/F5+0 10.4 Tf\n264 502 TD\n(N p \\([0 -> k - 1] * [0 -> N.count - k]\\)) Tj'),
+        (b'BT\n/F5+0 10.4 Tf\n44 483 TD\n(f) Tj\nET\n', b''),
+        (b'BT\n/F4+0 10.4 Tf\n264 483 TD\n(Append a displaced retrograde.) Tj',
+         b'BT\n/F5+0 10.4 Tf\n264 483 TD\n(A * [0, k | -1]) Tj'),
     ],
 }
 
@@ -435,6 +463,16 @@ def mot_examples_stream():
     return ' '.join(out).encode('latin1')
 
 
+def page_3_overlay(c):
+    """The version stamp, and a note under the operator table: steps, windows
+    and fold are forms of * and p since 12.0."""
+    stamp(c)
+    c.setFillColorRGB(*INK)
+    c.setFont('Geo', 10)
+    c.drawString(LEFT, 440, 'Steps, windows and fold are forms of * and p (before 12.0: s, .s, l, .l and f). N is a name.')
+    c.showPage()
+
+
 def page_4_overlay(c):
     """The version stamp, and the postfix forms of the precedence table with
     the fill forms : | T and : % (12.0), where the old forms were."""
@@ -498,7 +536,7 @@ def main():
 
     stamp_pdf = make_pdf(stamp_overlay)
     for i, page in enumerate(list(pdf.pages)[:6]):
-        overlay(pdf, page, make_pdf(page_4_overlay) if i == 3 else stamp_pdf)
+        overlay(pdf, page, make_pdf(page_4_overlay) if i == 3 else make_pdf(page_3_overlay) if i == 2 else stamp_pdf)
 
     new = make_pdf(lambda c: (page_7(c), page_8(c), page_9(c)))
     del pdf.pages[6]

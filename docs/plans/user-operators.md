@@ -560,7 +560,7 @@ Golden runs 13.0.
 | 3a calls | built | suite, 16 call programs against their written-out forms, astra |
 | 3b entries and statements | built | the same |
 | review fixes for PR 3 | built: 2 to 8 and 11 to 13 checked by the supervisor. 10 is not checked | supervisor probes |
-| 4 trace, fold, cost | started: a first version of the trace frames (a call, a read of `_` or `$`) and of the cost tokens, each with tests. Not reviewed. Fold and the check of the tools are not done | suite only |
+| 4 trace, fold, cost | built. Trace frames, fold, cost tokens; `;` ends a statement in the cost tokenizer (a 13.0 gap). Metrics, tiers, fold and cost run on every call program. The refactor and root-first searches read pips, not program text, so calls do not reach them | suite, supervisor read and probes |
 | 5a, 5b frame | not started | |
 | 6 docs, version 14.0.0 | not started | |
 | 7 hosts | not started | |

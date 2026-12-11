@@ -74,7 +74,8 @@ export function tokenize(code) {
       keyPath = 1;
     }
     if (c === ' ' || c === '\t' || c === '\r') { i++; continue; }
-    if (c === '\n') { tokens.push({ type: 'nl' }); i++; continue; }
+    // ';' ends a statement, as a newline does.
+    if (c === '\n' || c === ';') { tokens.push({ type: 'nl' }); i++; continue; }
     const num = /^-?\d+(?:\.\d+)?(?:\/\d+)?/.exec(text.slice(i));
     // A leading '-' is a sign only after an operator/separator, not after a value.
     const prev = tokens[tokens.length - 1];

@@ -377,4 +377,23 @@ test('cost: holes, calls, and the sign of a number after a name', async () => {
   assert.deepEqual({ ...calls.breakdown, names: Number(calls.breakdown.names.toFixed(6)) }, { numbers: 78, names: Number((10 * Math.log2(5)).toFixed(6)), operators: 44, structure: 29, durations: 0, rests: 0, keys: 0 });
   assert.equal(written.bits, 242);
   assert.ok(calls.bits < written.bits);
+  // ';' ends a statement, as a newline does.
+  assert.deepEqual(b('op = _ * $; [2] op -3'), b('op = _ * $\n[2] op -3'));
+});
+
+test('the fold tools read a program with calls', async () => {
+  const { programMetrics } = await import('../src/fold/metrics.js');
+  const { programTiers } = await import('../src/fold/tiers.js');
+  const { foldModel } = await import('../src/fold/model.js');
+  const { programBits } = await import('../src/refactor/cost.js');
+  const old = golden.CRUX_SEED;
+  golden.CRUX_SEED = 'u1';
+  try {
+    for (const src of CALL_PROGRAMS.filter(s => !/\{/.test(s))) {
+      assert.doesNotThrow(() => programMetrics(src), src);
+      assert.doesNotThrow(() => programTiers(src), src);
+      assert.doesNotThrow(() => foldModel(golden.crux_trace(src)), src);
+      assert.doesNotThrow(() => programBits(src), src);
+    }
+  } finally { golden.CRUX_SEED = old; }
 });

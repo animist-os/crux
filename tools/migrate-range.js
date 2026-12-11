@@ -20,24 +20,33 @@
 //   X s k ^ 2          ((X ^ 1/k) ... ^ k) ^ 2
 //   [0, .5]            [0, 0.5]
 //
-// Each program is run as 12.2.0 before and as 13.0 after, under four run
-// seeds (Math.random seeded too), and the pips must stay the same: steps, timeScales, rests, diads and
-// key contexts. For X s k the rewrite is checked on its own, on 12.2.0, by the
-// count, time and rounded pitch of each note, because (X ^ 1/k) ... ^ k can
-// differ from X s k in the last bits of a step.
+// Every program that runs as 12.2.0 is run as 13.0 too, rewritten or not,
+// under four run seeds (Math.random seeded too): the original text on 12.2.0
+// against the new text on 13.0. The pips must stay the same: steps,
+// timeScales, rests, diads and key contexts. With X s k in the program the
+// steps are compared to 1e-6 and by the note they round to, because
+// (X ^ 1/k) ... ^ k can differ from X s k in the last bits of a step.
+// Everything else stays exact.
 //
-// A program is left as written, and reported, when its pips change, when it
-// does not run as 12.2.0, when the new text does not run, when a range has |
-// on an end (13.0 gives an error), or when X s k has a curly or an unlocked
-// name (K ?= ...) as k (each factor of the compound form would draw again).
-// Also reported, but rewritten: a range in a curly with an end that the tool
-// cannot prove whole (13.0 gives an error for a fractional end there), and a
-// name `indexes` (A . indexes reads the new property).
+// A program is left as written, and reported, when its pips change (with or
+// without a rewrite), when it does not run as 12.2.0, when the new text does
+// not run as 13.0, when a range has | on an end (13.0 gives an error), when
+// X s k has a curly or an unlocked name (K ?= ...) as k (each factor of the
+// compound form would draw again), when a curly range has an end that the
+// tool cannot prove whole (13.0 gives an error for a fractional end there),
+// or when a chained range has a point after the first that it cannot prove
+// whole (12.2.0 snapped to whole steps after a fractional point). A name
+// `indexes` is noted: A . indexes reads the new property.
 //
 // A text that does not parse as 12.2.0 but parses as 13.0 is taken for 13.0
-// text and left alone, so a second run changes nothing. Comments are not
-// touched. The count of @a..b entries is reported: 13.0 reads an old @1..3 as
-// pip 2 only.
+// text and left alone, so a second run changes nothing; it is reported when
+// it does not run as 13.0. Comments are not touched. The count of @a..b
+// entries is reported: 13.0 reads an old @1..3 as pip 2 only.
+//
+// --write writes through a temporary file and a rename. --json puts each
+// rewritten program string back into the original text and changes nothing
+// else; a file with no rewritten program is not written. With --keys every
+// string under those keys is a program; without it, a string with a [.
 //
 // Old semantics: the tool runs the 12.2.0 bundle (dist/crux.cjs of commit
 // cd63e35) in a separate vm context, read from git history, or from the file
@@ -46,7 +55,8 @@
 //
 // Module API: migrateRange(text) -> { text, edits, reports, atRanges, status }.
 // status is 'rewritten', 'unchanged', 'current' (13.0 text), 'left' (reported
-// and not rewritten) or 'failed' (does not run as 12.2.0; error in `error`).
+// and not rewritten) or 'failed' (does not run as 12.2.0, or 13.0 text that
+// does not run as 13.0: `failedIn` and `error`).
 // Each edit is { line, before, after }; each report is { line, text, reason,
 // blocking }.
 import fs from 'node:fs';
@@ -82,7 +92,7 @@ function old() {
   const ctx = vm.createContext({ require: createRequire(path.join(ROOT, 'package.json')), console });
   vm.runInContext(code, ctx, { filename: 'crux-12.2.0.cjs' });
   const golden = vm.runInContext('golden', ctx);
-  if (!/^12\.2\./.test(golden.cruxVersion || '')) throw new Error(`migrate-range: the old bundle is ${golden.cruxVersion}, not 12.2.x`);
+  if (golden.cruxVersion !== '12.2.0') throw new Error(`migrate-range: the old bundle is version ${golden.cruxVersion}; the baseline is 12.2.0`);
   OLD = { golden, g: vm.runInContext('g', ctx), preprocess: golden._cruxInternals.preprocessSource, math: vm.runInContext('Math', ctx) };
   return OLD;
 }
@@ -103,7 +113,10 @@ function seededRandom(seed) {
 }
 
 // The pips of every voice under a seed, as a string, or null with the error.
-// loose: rounded steps and times, for X s k.
+// loose: steps to 1e-6 and their rounded value, for X s k, whose compound
+// form can differ from it in the last bits of a step ([1, 6] s 5 against
+// 6.000000000000001). A step that rounds to another note ([3.5] s 3) still
+// differs. Everything else stays exact.
 function outputOf(golden, text, seed, loose = false) {
   const saved = golden.CRUX_SEED;
   const math = golden === G ? Math : old().math;
@@ -113,10 +126,10 @@ function outputOf(golden, text, seed, loose = false) {
   try {
     const r = golden.crux_interp(text);
     const key = k => (k ? [k.ctx ?? null, k.area ?? null, k.base ?? null] : null);
-    const pip = p => loose
-      ? [round(p.step, 1), round(p.timeScale), p.tag ?? null, deep(p.diad ?? null, x => round(x, 1))]
-      : [p.step, p.timeScale, p.tag ?? null, p.diad ?? null, key(p.key)];
-    return { out: JSON.stringify([r.sections.map(s => s.values.map(pip)), loose ? round(r.duration) : r.duration]) };
+    const near = x => (typeof x === 'number' ? [round(x), Math.round(x)] : x);
+    const pip = p => [loose ? near(p.step) : p.step, p.timeScale, p.tag ?? null,
+      loose ? deep(p.diad ?? null, near) : p.diad ?? null, key(p.key)];
+    return { out: JSON.stringify([r.sections.map(s => s.values.map(pip)), r.duration]) };
   } catch (e) {
     return { out: null, error: String(e && e.message || e).split('\n')[0] };
   } finally {
@@ -137,8 +150,9 @@ function lineAround(text, offset) {
 // ---- Whole-number proof for a range end in a curly ----
 
 function bindingOf(name, text) {
-  const m = new RegExp(`(?:^|[\\n;])[ \\t]*${name}[ \\t]*(\\?=|=)[ \\t]*([^\\n;]*)`).exec(text);
-  return m ? { locked: m[1] === '=', rhs: m[2].replace(/\/\/.*$/, '').trim() } : null;
+  // = and := (evaluated once) keep one choice; ?= chooses at each use.
+  const m = new RegExp(`(?:^|[\\n;])[ \\t]*${name}[ \\t]*(\\?=|:=|=)[ \\t]*([^\\n;]*)`).exec(text);
+  return m ? { locked: m[1] !== '?=', rhs: m[2].replace(/\/\/.*$/, '').trim() } : null;
 }
 
 function provablyWhole(t, text, depth = 0) {
@@ -171,8 +185,7 @@ const PIPE_ON_RANGE = new Set([
 const ARROW_RULES = new Set(['Range_inclusive', 'RefRange', 'MotRange']);
 
 // Walk the 12.2.0 tree of text. Returns { edits, reports, atRanges } with
-// offsets in text. An edit is { start, end, now, old?, order }: `old` is the
-// text the edit has in the 12.2.0 form of the program (only X s k has one).
+// offsets in text. An edit is { start, end, now, order, sk? }.
 function collect(text, match, positionMap) {
   const at = i => positionMap[i];
   const after = i => positionMap[i - 1] + 1;
@@ -196,10 +209,23 @@ function collect(text, match, positionMap) {
         while (e < text.length && /[ \t]/.test(text[e])) e++;
         edits.push({ start: s, end: e, now: '...', order: 1 });
       }
+      // 13.0 refuses a fractional end in a curly, and no longer snaps a chain
+      // to whole steps after a fractional point: a point the tool cannot prove
+      // whole can change the notes on some draw, so the program is left.
       if (name === 'RefRange' && stack.some(a => a.ctorName === 'CurlyEntry_range')) {
         for (const end of kids.filter(k => k.ctorName === 'RefRangeEnd')) {
           if (!provablyWhole(end.sourceString, text)) {
-            report(at(end.source.startIdx), `a range end in a curly that the tool cannot prove whole (${end.sourceString.trim()}): 13.0 gives an error for a fractional end there`, false);
+            report(at(end.source.startIdx), `a range end in a curly that the tool cannot prove whole (${end.sourceString.trim()}): 13.0 gives an error for a fractional end there`, true);
+          }
+        }
+      }
+      if (name === 'MotRange') {
+        const points = kids.flatMap(k => (k.ctorName === '_iter' ? k.children : [k])).filter(k => k.ctorName === 'RefRangeEnd');
+        if (points.length > 2) {
+          for (const pt of points.slice(1)) {
+            if (!provablyWhole(pt.sourceString, text)) {
+              report(at(pt.source.startIdx), `a chained range with a point that the tool cannot prove whole (${pt.sourceString.trim()}): after a fractional point 12.2.0 snapped to whole steps and 13.0 does not`, true);
+            }
           }
         }
       }
@@ -217,12 +243,12 @@ function collect(text, match, positionMap) {
 
     if (name === 'PostfixExpr_stepsBare') {
       const op = kids[1];
-      edits.push({ start: at(op.source.startIdx), end: after(op.source.endIdx), now: '...', old: 's', order: 1 });
+      edits.push({ start: at(op.source.startIdx), end: after(op.source.endIdx), now: '...', order: 1 });
     }
 
     if (name === 'PostfixExpr_stepsArg') {
       const [x, , arg] = kids;
-      const k = arg.sourceString.trim();
+      let k = arg.sourceString.trim();
       const xStart = at(x.source.startIdx), xEnd = after(x.source.endIdx), end = after(node.source.endIdx);
       const kind = arg.children[0].ctorName;
       let inv = null, why = null;
@@ -239,7 +265,13 @@ function collect(text, match, positionMap) {
       } else if (/\{/.test(k)) {
         why = `the step size ${k} is a curly: bind it to a locked name first (K = ${k})`;
       } else {
-        inv = /^\d+$/.test(k) ? `1/${k}` : `[1/${k}]`;
+        // A number: written in 13.0 form (0.5, not .5), and 1/k as a whole
+        // number when it is one.
+        const num = /^[+-]?(\d+(\.\d+)?|\.\d+)$/.test(k) ? Number(k) : null;
+        if (num !== null) k = String(num);
+        inv = num !== null && Number.isInteger(num) && num > 0 ? `1/${k}`
+          : num !== null && Number.isInteger(1 / num) ? String(1 / num)
+          : `[1/${k}]`;
       }
       if (why) {
         report(at(node.source.startIdx), `X s k not rewritten: ${why}, then write (X ^ [1/K]) ... ^ K`, true);
@@ -249,12 +281,13 @@ function collect(text, match, positionMap) {
         const whole = expr && expr.sourceString.trim() === node.sourceString.trim();
         const open = whole ? '(' : '((';
         const close = whole ? '' : ')';
-        edits.push({ start: xStart, end: xStart, now: open, old: open, order: 0 });
-        edits.push({ start: xEnd, end, now: ` ^ ${inv}) ... ^ ${k}${close}`, old: ` ^ ${inv}) s ^ ${k}${close}`, order: 1 });
+        edits.push({ start: xStart, end: xStart, now: open, order: 0 });
+        edits.push({ start: xEnd, end, now: ` ^ ${inv}) ... ^ ${k}${close}`, order: 1, sk: true });
       }
     }
 
-    if (name === 'number' && /^[+-]?\./.test(node.sourceString)) {
+    const inStepSize = stack.some((a, i) => a.ctorName === 'PostfixArg' && stack[i - 1]?.ctorName === 'PostfixExpr_stepsArg');
+    if (name === 'number' && /^[+-]?\./.test(node.sourceString) && !inStepSize) {
       const s = at(node.source.startIdx) + (/^[+-]/.test(node.sourceString) ? 1 : 0);
       edits.push({ start: s, end: s, now: text[s - 1] === '.' ? ' 0' : '0', order: 2 });
     }
@@ -273,10 +306,10 @@ function collect(text, match, positionMap) {
 }
 
 // Apply edits from the end; at one offset the lower order comes first.
-function apply(text, edits, useOld) {
+function apply(text, edits) {
   const sorted = [...edits].sort((a, b) => b.start - a.start || b.order - a.order);
   let out = text;
-  for (const e of sorted) out = out.slice(0, e.start) + (useOld ? e.old ?? text.slice(e.start, e.end) : e.now) + out.slice(e.end);
+  for (const e of sorted) out = out.slice(0, e.start) + e.now + out.slice(e.end);
   return out;
 }
 
@@ -289,9 +322,9 @@ function lineEdits(a, b) {
 }
 
 // Compare two runs under each seed: { same, seed, oldError, newError }.
-function compare(runA, runB, loose) {
+function compare(runA, runB) {
   for (const seed of SEEDS) {
-    const a = runA(seed, loose), b = runB(seed, loose);
+    const a = runA(seed), b = runB(seed);
     if (a.out === null) return { same: false, oldError: a.error };
     if (b.out === null) return { same: false, newError: b.error };
     if (a.out !== b.out) return { same: false, seed };
@@ -299,6 +332,8 @@ function compare(runA, runB, loose) {
   return { same: true };
 }
 
+// Every program that runs as 12.2.0 is run as 13.0 too, rewritten or not:
+// the original text on 12.2.0 against the new text on 13.0, under each seed.
 export function migrateRange(input) {
   const text = String(input);
   const base = { text, edits: [], reports: [], atRanges: 0 };
@@ -306,68 +341,144 @@ export function migrateRange(input) {
   const { source, positionMap } = O.preprocess(text);
   const match = O.g.match(source);
   if (match.failed()) {
-    if (newGrammar.match(newPreprocess(text).source).succeeded()) return { ...base, status: 'current' };
-    return { ...base, status: 'failed', error: match.shortMessage || match.message.split('\n')[0] };
+    if (!newGrammar.match(newPreprocess(text).source).succeeded()) {
+      return { ...base, status: 'failed', failedIn: '12.2.0', error: match.shortMessage || match.message.split('\n')[0] };
+    }
+    // 13.0 text: it must run.
+    for (const seed of SEEDS) {
+      const r = outputOf(G, text, seed);
+      if (r.out === null) return { ...base, status: 'failed', failedIn: '13.0', error: r.error };
+    }
+    return { ...base, status: 'current' };
   }
   const { edits, reports, atRanges } = collect(text, match, positionMap);
   const before = outputOf(O.golden, text, SEEDS[0]);
-  if (before.out === null) return { ...base, reports, atRanges, status: 'failed', error: before.error };
+  if (before.out === null) return { ...base, reports, atRanges, status: 'failed', failedIn: '12.2.0', error: before.error };
   if (reports.some(r => r.blocking)) return { ...base, reports, atRanges, status: 'left' };
-  if (!edits.length) return { ...base, reports, atRanges, status: 'unchanged' };
 
   const leave = (reason) => ({ ...base, reports: [...reports, { line: 1, text: '', reason, blocking: true }], atRanges, status: 'left' });
-
-  // X s k first, on 12.2.0: X s k against (X ^ 1/k) s ^ k, loosely.
-  const mid = apply(text, edits, true);
-  if (mid !== text) {
-    const c = compare((s, l) => outputOf(O.golden, text, s, l), (s, l) => outputOf(O.golden, mid, s, l), true);
-    if (!c.same) return leave(c.newError ? `the compound form for X s k does not run: ${c.newError}` : `the compound form for X s k gives other notes (seed ${c.seed})`);
-  }
-  // Then the whole rewrite: the 12.2.0 text on 12.2.0 against the new text on 13.0.
-  const out = apply(text, edits, false);
-  const c = compare(s => outputOf(O.golden, mid, s), s => outputOf(G, out, s));
+  const out = apply(text, edits);
+  const loose = edits.some(e => e.sk);
+  const c = compare(s => outputOf(O.golden, text, s, loose), s => outputOf(G, out, s, loose));
   if (!c.same) {
-    if (c.oldError) return { ...base, reports, atRanges, status: 'failed', error: c.oldError };
-    if (c.newError) return leave(`the new text does not run: ${c.newError}`);
-    // A seeded curly draws from its place in the text, and the rewrite moved it.
-    const seeded = /\}[$?][A-Za-z0-9_]/.test(text) ? ': a seeded curly ({...}$name or ?name) draws from its place in the text, and the rewrite moved it' : '';
-    return leave(`the pips change (seed ${c.seed})${seeded}`);
+    if (c.oldError) return { ...base, reports, atRanges, status: 'failed', failedIn: '12.2.0', error: c.oldError };
+    const what = edits.length ? 'the new text' : 'the text, which needs no rewrite,';
+    if (c.newError) return leave(`${what} does not run as 13.0: ${c.newError}`);
+    // A seeded curly draws from its place in the text, and a rewrite moves it.
+    const seeded = edits.length && /\}[$?][A-Za-z0-9_]/.test(text) ? ': a seeded curly ({...}$name or ?name) draws from its place in the text, and the rewrite moved it' : '';
+    return leave(`${edits.length ? 'the pips change' : 'the pips change under 13.0 with no rewrite'} (seed ${c.seed})${seeded}`);
   }
+  if (!edits.length) return { ...base, reports, atRanges, status: 'unchanged' };
   return { text: out, edits: lineEdits(text, out), reports, atRanges, status: 'rewritten' };
 }
 
 export default migrateRange;
 
-// Every string in a JSON value that holds a program. A string with no mot ([)
-// is not taken for a program.
-function rewriteJson(value, report, keys = null, p = '', key = null) {
-  if (typeof value === 'string') {
-    if (!value.includes('[')) return value;
-    if (keys && !keys.has(key)) return value;
-    const r = migrateRange(value);
-    if (r.status === 'unchanged' && !r.reports.length && !r.atRanges) return value;
-    if (r.status === 'current') return value;
-    report.push({ ...r, path: p || '$' });
-    return r.text;
-  }
-  if (Array.isArray(value)) return value.map((v, i) => rewriteJson(v, report, keys, `${p}[${i}]`, key));
-  if (value && typeof value === 'object') {
-    return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, rewriteJson(v, report, keys, `${p}.${k}`, k)]));
-  }
-  return value;
+// The string values of a JSON text, each with its key (or null in an array),
+// its path and its span in the text. A small reader of its own, so that the
+// tool can put a program back into the original text and leave everything
+// else, numbers included, as it was.
+function jsonStrings(src) {
+  let i = 0;
+  const out = [];
+  const ws = () => { while (/\s/.test(src[i] || '')) i++; };
+  const str = () => {
+    const start = i++;
+    while (src[i] !== '"') { if (src[i] === '\\') i++; if (i >= src.length) throw new Error('unterminated string'); i++; }
+    i++;
+    return { start, end: i, value: JSON.parse(src.slice(start, i)) };
+  };
+  const value = (key, p) => {
+    ws();
+    const c = src[i];
+    if (c === '"') { const t = str(); out.push({ ...t, key, path: p || '$' }); return; }
+    if (c === '{') {
+      i++; ws();
+      if (src[i] === '}') { i++; return; }
+      for (;;) {
+        ws(); const k = str().value; ws();
+        if (src[i++] !== ':') throw new Error('expected : at ' + (i - 1));
+        value(k, `${p}.${k}`); ws();
+        if (src[i] === ',') { i++; continue; }
+        if (src[i++] !== '}') throw new Error('expected } at ' + (i - 1));
+        return;
+      }
+    }
+    if (c === '[') {
+      i++; ws();
+      if (src[i] === ']') { i++; return; }
+      for (let n = 0; ; n++) {
+        value(key, `${p}[${n}]`); ws();
+        if (src[i] === ',') { i++; continue; }
+        if (src[i++] !== ']') throw new Error('expected ] at ' + (i - 1));
+        return;
+      }
+    }
+    const m = /^(-?\d+(\.\d+)?([eE][+-]?\d+)?|true|false|null)/.exec(src.slice(i));
+    if (!m) throw new Error('unexpected text at ' + i);
+    i += m[0].length;
+  };
+  JSON.parse(src); // the same errors as JSON.parse for a bad file
+  value(null, '');
+  return out;
 }
+
+// Every string in a JSON text that holds a program: under one of `keys`, or,
+// with no keys, any string with a mot ([). Only the rewritten program strings
+// change in the text.
+export function rewriteJsonText(src, keys = null) {
+  const results = [];
+  let text = src;
+  const found = jsonStrings(src);
+  for (const t of found.reverse()) {
+    if (keys ? !keys.has(t.key) : !t.value.includes('[')) continue;
+    const r = migrateRange(t.value);
+    if (r.status === 'current' || (r.status === 'unchanged' && !r.reports.length && !r.atRanges)) continue;
+    results.unshift({ ...r, path: t.path });
+    if (r.status === 'rewritten') text = text.slice(0, t.start) + JSON.stringify(r.text) + text.slice(t.end);
+  }
+  return { text, results };
+}
+
+// Write through a file beside the target and a rename, so that a failed
+// write leaves the old file whole.
+export function writeAtomic(file, text) {
+  const tmp = path.join(path.dirname(file), `.${path.basename(file)}.migrate-range-${process.pid}.tmp`);
+  try {
+    fs.writeFileSync(tmp, text, { mode: fs.statSync(file).mode & 0o777 });
+    fs.renameSync(tmp, file);
+  } catch (e) {
+    try { fs.unlinkSync(tmp); } catch (e2) { /* nothing to remove */ }
+    throw e;
+  }
+}
+
+function parseArgs(args) {
+  const opts = { write: false, json: false, quiet: false, keys: null, old: null, files: [] };
+  for (let i = 0; i < args.length; i++) {
+    const a = args[i];
+    if (a === '--write') opts.write = true;
+    else if (a === '--json') opts.json = true;
+    else if (a === '--quiet') opts.quiet = true;
+    else if (a === '--keys' || a === '--old') {
+      if (i + 1 >= args.length) throw new Error(`${a} needs a value`);
+      const v = args[++i];
+      if (a === '--keys') opts.keys = new Set(v.split(',').filter(Boolean));
+      else opts.old = v;
+    } else if (a.startsWith('--')) throw new Error(`unknown option ${a}`);
+    else opts.files.push(a);
+  }
+  return opts;
+}
+
+const failText = r => `does not run as ${r.failedIn}; left alone: ${r.error}`;
 
 const realArg = () => { try { return fs.realpathSync(path.resolve(process.argv[1])); } catch (e) { return null; } };
 if (process.argv[1] && fileURLToPath(import.meta.url) === realArg()) {
-  const args = process.argv.slice(2);
-  const write = args.includes('--write');
-  const json = args.includes('--json');
-  const quiet = args.includes('--quiet');
-  const keysAt = args.indexOf('--keys');
-  const oldAt = args.indexOf('--old');
-  if (oldAt >= 0) setOldBundle(args[oldAt + 1]);
-  const keys = keysAt >= 0 ? new Set(String(args[keysAt + 1] || '').split(',').filter(Boolean)) : null;
-  const files = args.filter((a, i) => !a.startsWith('--') && i !== keysAt + 1 && i !== oldAt + 1);
+  let opts;
+  try { opts = parseArgs(process.argv.slice(2)); } catch (e) { console.error('migrate-range: ' + e.message); process.exit(2); }
+  const { write, json, quiet, keys, files } = opts;
+  if (opts.old) setOldBundle(opts.old);
   if (files.length === 0 && json) {
     console.error('migrate-range: --json needs file names');
     process.exitCode = 2;
@@ -376,7 +487,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === realArg()) {
     const r = migrateRange(input);
     process.stdout.write(r.text);
     for (const f of r.reports) console.error(`line ${f.line}: ${f.blocking ? 'LEFT' : 'NOTE'}: ${f.text}  (${f.reason})`);
-    if (r.status === 'failed') console.error(`migrate-range: does not run as 12.2.0: ${r.error}`);
+    if (r.status === 'failed') console.error('migrate-range: ' + failText(r));
     if (r.atRanges) console.error(`${r.atRanges} @a..b entr${r.atRanges === 1 ? 'y' : 'ies'}`);
     if (r.status === 'left' || r.status === 'failed') process.exitCode = 1;
   } else {
@@ -385,12 +496,10 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === realArg()) {
       const before = fs.readFileSync(file, 'utf8');
       let results, text;
       if (json) {
-        results = [];
-        const indent = /^[[{]\s*\n( +)/.exec(before)?.[1].length;
-        text = JSON.stringify(rewriteJson(JSON.parse(before), results, keys), null, indent) + (before.endsWith('\n') ? '\n' : '');
+        ({ text, results } = rewriteJsonText(before, keys));
       } else {
         const r = migrateRange(before);
-        results = r.status === 'unchanged' && !r.reports.length && !r.atRanges || r.status === 'current' ? [] : [r];
+        results = (r.status === 'unchanged' && !r.reports.length && !r.atRanges) || r.status === 'current' ? [] : [r];
         text = r.text;
       }
       for (const r of results) {
@@ -403,16 +512,16 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === realArg()) {
           else { notes++; console.log(`${where}:${f.line}: NOTE: ${f.text}  (${f.reason})`); }
         }
         if (r.status === 'left') left++;
-        if (r.status === 'failed') { failed++; console.log(`${where}: does not run as 12.2.0; left alone: ${r.error}`); }
+        if (r.status === 'failed') { failed++; console.log(`${where}: ${failText(r)}`); }
         if (r.atRanges) console.log(`${where}: ${r.atRanges} @a..b entr${r.atRanges === 1 ? 'y' : 'ies'}`);
       }
       if (text !== before) {
         changedFiles++;
-        if (write) fs.writeFileSync(file, text);
+        if (write) writeAtomic(file, text);
       }
     }
     console.log(`${changedFiles} file(s) ${write ? 'rewritten' : 'would change'}, ${programs} program(s) rewritten, ` +
-      `${left} left as written, ${failed} that do not run as 12.2.0, ${notes} note(s), ${atRanges} @a..b entr${atRanges === 1 ? 'y' : 'ies'}.`);
+      `${left} left as written, ${failed} that do not run, ${notes} note(s), ${atRanges} @a..b entr${atRanges === 1 ? 'y' : 'ies'}.`);
     if (left || failed) process.exitCode = 1;
   }
 }

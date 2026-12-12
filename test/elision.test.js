@@ -8,6 +8,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { g, g13, gNoCalls, gNoCalls14 } from '../src/grammar.js';
 import '../src/index.js';
+import '../src/fold/trace.js';
 
 const golden = globalThis.golden;
 const I = golden._cruxInternals;
@@ -464,4 +465,98 @@ test('cost: one operator, and an explicit width as a number', async () => {
   assert.equal(bits('A = [0]\nA <3?> A'), comma - 1 + 4 + integerBits(3));
   assert.equal(bits('A = [0]\nA <1> A'), comma - 1 + 4 + integerBits(1));
   assert.deepEqual(programBits('A = [0]\nA <12> A').breakdown.operators, 4);
+});
+
+// ---- PR 4: trace ----
+
+const traced = (src, seed) => {
+  const old = golden.CRUX_SEED;
+  if (seed !== undefined) golden.CRUX_SEED = seed;
+  try { return golden.crux_trace(src).sections.map(s => s.values); } finally { golden.CRUX_SEED = old; }
+};
+// A frame as a short text: lit@pos, ref name[index], or op copy[index], with
+// S on a shared pip.
+const frameText = f => (f.kind === 'lit' ? `lit@${f.pos}` : f.kind === 'ref' ? `${f.name}[${f.index}]` : `${f.op}${f.copy}[${f.index}]${f.shared ? 'S' : ''}`);
+const pathsOf = p => golden.crux_trace_paths(p).map(path => path.map(frameText).join(' > '));
+
+test('trace: a shared pip has the left path as next and the right path as a branch', () => {
+  const v = traced('A = [0...3]\nB = [3...0]\nA <> B')[0];
+  assert.deepEqual(v.map(p => p.step), [0, 1, 2, 3, 2, 1, 0]);
+  assert.deepEqual(pathsOf(v[3]), ['lit@9 > A[3] > <>0[3]S', 'lit@17 > B[0] > <>1[0]S']);
+  assert.deepEqual(golden.crux_trace_frames(v[3]).map(frameText), ['lit@9', 'A[3]', '<>0[3]S']);
+  assert.deepEqual(pathsOf(v[2]), ['lit@5 > A[2] > <>0[2]']);
+  assert.deepEqual(pathsOf(v[4]), ['lit@17 > B[1] > <>1[1]']);
+  const f = v[3].origin;
+  assert.deepEqual(f.branches.map(b => [b.copy, b.index]), [[1, 0]]);
+  assert.deepEqual([f.elision.token, f.elision.width, f.elision.joined, f.elision.shared, f.elision.leftCount, f.elision.rightCount, f.elision.pos, f.elision.end],
+    ['<>', 1, true, 1, 4, 4, 26, 28]);
+  // One decision for the whole application.
+  assert.ok(v.every(p => p.origin.elision === f.elision));
+});
+
+test('trace: repeated values keep their own indices', () => {
+  const v = traced('[0, 0, 1] <> [1, 2, 2]')[0];
+  assert.deepEqual(v.map(p => pathsOf(p)), [
+    ['lit@1 > <>0[0]'], ['lit@4 > <>0[1]'], ['lit@7 > <>0[2]S', 'lit@14 > <>1[0]S'], ['lit@17 > <>1[1]'], ['lit@20 > <>1[2]'],
+  ]);
+});
+
+test('trace: nested joins keep the earlier branches', () => {
+  const [v] = traced('[0] <> [0] <> [0]');
+  assert.equal(v.length, 1);
+  assert.deepEqual(pathsOf(v[0]).sort(), ['lit@1 > <>0[0]S > <>0[0]S', 'lit@15 > <>1[0]S', 'lit@8 > <>1[0]S > <>0[0]S'].sort());
+  // The outer join's frame is above the inner one's; each has its own decision.
+  const outer = v[0].origin, inner = outer.next;
+  assert.ok(outer.shared && inner.shared && outer.elision !== inner.elision);
+  // Two uses of one definition are two paths each.
+  const [w] = traced('A := [0] <> [0]\nA <> A');
+  assert.equal(golden.crux_trace_paths(w[0]).length, 4);
+  assert.deepEqual(new Set(golden.crux_trace_paths(w[0]).map(p => p.find(f => f.kind === 'ref').use)).size, 2);
+  // A join on the right: the branch has the inner branches below it.
+  const [u] = traced('[1, 0] <> ([0] <> [0, 2])');
+  assert.deepEqual(u.map(p => golden.crux_trace_paths(p).length), [1, 3, 1]);
+});
+
+test('trace: a fallback is a comma, with one owner per pip', () => {
+  const v = traced('[0, 1] <?> [3, 2]')[0];
+  assert.deepEqual(v.map(p => pathsOf(p)), [['lit@1 > <?>0[0]'], ['lit@4 > <?>0[1]'], ['lit@12 > <?>1[0]'], ['lit@15 > <?>1[1]']]);
+  const d = v[0].origin.elision;
+  assert.deepEqual([d.joined, d.shared, d.mismatch], [false, 0, { kind: 'pitch', pair: 0, left: 1, right: 0 }]);
+  assert.ok(v.every(p => !p.origin.branches));
+  // Empty sides.
+  assert.deepEqual(traced('[] <?> []'), [[]]);
+  assert.deepEqual(traced('[0] <?> []')[0].map(pathsOf), [['lit@1 > <?>0[0]']]);
+  assert.deepEqual(traced('[] <?> [0]')[0].map(pathsOf), [['lit@8 > <?>1[0]']]);
+});
+
+test('trace: the source pips are not changed', () => {
+  const [joined, x] = traced('X := [0, 1]\nY := [1, 2]\nX <> Y\n!\nX');
+  assert.equal(joined.length, 3);
+  assert.ok(golden.crux_trace_frames(x[1]).every(f => !f.branches && !f.shared));
+  assert.equal(golden.crux_trace_paths(x[1]).length, 1);
+});
+
+test('trace: the same pips as the run, and the same later draws as a comma control', () => {
+  const join = PEAK + 'A <?> B' + LATER;
+  const comma = PEAK + 'A  ,  B' + LATER;
+  const seeds = seedsFor(comma, ['five', 'four']);
+  for (const [outcome, seed] of Object.entries(seeds)) {
+    const t = traced(join, seed), c = traced(comma, seed);
+    assert.deepEqual(t.map(v => v.map(p => p.toString())), text(join, seed).map(s => (s ? s.split(', ') : [])), outcome);
+    assert.deepEqual(t[1].map(p => p.step), c[1].map(p => p.step), outcome);
+    // The peak: two owners when the phrases share it, one (B) when they do not.
+    const peak = t[0][5];
+    assert.equal(peak.step, 5);
+    const owners = golden.crux_trace_paths(peak).map(p => p.find(f => f.kind === 'ref').name);
+    assert.deepEqual(owners, outcome === 'five' ? ['A', 'B'] : ['B'], outcome);
+  }
+});
+
+test('trace: the Bach tail belongs to both phrases', () => {
+  const [v] = traced(BACH + 'Subject <4> ThreeFourths');
+  assert.equal(v.length, 22);
+  v.forEach((p, k) => {
+    const owners = golden.crux_trace_paths(p).map(path => path.filter(f => f.kind === 'ref').pop().name);
+    assert.deepEqual(owners, k >= 10 && k <= 13 ? ['Subject', 'ThreeFourths'] : [k < 10 ? 'Subject' : 'ThreeFourths'], `pip ${k}`);
+  });
 });

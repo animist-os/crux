@@ -16,6 +16,16 @@
 //   { kind: 'op', op, app, copy, index, arg, exact } passed through an operator
 //                                                     (a fill frame can also carry `cut`)
 //
+// An elision (A <> B, in development) is an exact operator whose op is the
+// token as written. Each of its frames has `elision`, the decision of that
+// evaluation (shared by the frames of one app): { token, width, optional,
+// joined, shared, leftCount, rightCount, mismatch, pos, end }. A pip that both
+// sides share has `shared: true`, its left path as `next` (copy 0, index in
+// A) and its right path in `branches`: [{ copy: 1, index, next }], index in
+// B. A third join that shares the note again adds a frame of its own, so the
+// branches of the earlier join stay below it. golden.crux_trace_frames follows
+// `next` only, as before; golden.crux_trace_paths follows the branches too.
+//
 // `use` is unique to one evaluation of one reference. `app` is unique to one
 // evaluation of one operator. `index` is the pip's position in the operand (op)
 // or in the definition's value (ref). `pos` values are offsets in the source
@@ -32,7 +42,7 @@
 // evaluator shares between uses are never changed: a frame is added to a copy.
 import '../index.js';
 
-const EXACT = { FollowedBy: ',', Mul: '*', Expand: '^', RepeatByCount: ':', FillOp: ':', Dot: '.', MotTimeScaleOp: '||', PickOp: 'p' };
+const EXACT = { FollowedBy: ',', Elision: '<>', Mul: '*', Expand: '^', RepeatByCount: ':', FillOp: ':', Dot: '.', MotTimeScaleOp: '||', PickOp: 'p' };
 const GENERIC = {
   DotJam: '.j', DotExpand: '.^', RotateOp: '~', DotRotate: '.~', Steps: 's', DotSteps: '.s',
   Lens: 'l', DotLens: '.l', DotZip: '.,', ZipInfix: 'z',
@@ -110,7 +120,7 @@ function exactMap(name, node, out, cap) {
   const kids = motChildren(cap);
   const n = out.values.length;
   const app = ++T.app;
-  const op = EXACT[name];
+  const op = name === 'Elision' ? node.token : EXACT[name];
   const res = new Array(n);
   const put = (k, src, extra) => {
     // A rest that placement added (12.0) has no origin, and keeps none.
@@ -124,6 +134,7 @@ function exactMap(name, node, out, cap) {
     b.values.forEach((p, i) => put(a.values.length + i, p, { copy: 1, index: i, arg: null }));
     return res;
   }
+  if (name === 'Elision') return elisionMap(out, kids, put, res);
   if (name === 'Mul' || name === 'Expand') {
     const [x0, y, ...more] = kids;
     if (!x0 || !y) return null;
@@ -251,6 +262,34 @@ function dotSplitMap(node, out, kids, app) {
   return res;
 }
 
+// An elision: the pips of A, then the pips of B after the shared ones. A
+// shared pip keeps the left pip's path as `next` and adds the right pip's path
+// as a branch. On a miss of <?> it is a comma. Returns null when the counts do
+// not add up.
+function elisionMap(out, kids, put, res) {
+  const d = out.elision;
+  const [a, b] = kids;
+  if (!d || !a || !b) return null;
+  const n = d.shared;
+  const left = a.values.length;
+  if (left + b.values.length - n !== out.values.length) return null;
+  const elision = {
+    token: d.token, width: d.width, optional: d.optional, joined: d.joined, shared: n,
+    leftCount: d.leftCount, rightCount: d.rightCount, mismatch: d.mismatch,
+    pos: mapPos(d.pos), end: typeof d.end === 'number' ? mapPos(d.end - 1) + 1 : null,
+  };
+  const put1 = (k, src, extra) => put(k, src, { arg: null, elision, ...extra });
+  a.values.forEach((p, i) => put1(i, p, { copy: 0, index: i }));
+  for (let j = 0; j < n; j++) {
+    const f = res[left - n + j].origin;
+    if (!f) continue;
+    f.shared = true;
+    f.branches = [{ copy: 1, index: j, next: originOf(b.values[j]) }];
+  }
+  for (let j = n; j < b.values.length; j++) put1(left + j - n, b.values[j], { copy: 1, index: j });
+  return res;
+}
+
 function sameValue(a, b) {
   return a.step === b.step && a.timeScale === b.timeScale && (a.tag ?? null) === (b.tag ?? null);
 }
@@ -355,6 +394,13 @@ function post(name, node, out, cap) {
     if (src) return withValues(out, vals.map((p, k) => clonePip(p, originOf(src[k]) || litFrame(p))));
     return withValues(out, genericMap('[]', out, cap));
   }
+  if (name === 'Elision') {
+    // The decision stays on the result, hidden, as Elision.eval left it.
+    const mapped = exactMap(name, node, out, cap) || genericMap(node.token, out, cap);
+    const m = withValues(out, mapped);
+    if (out.elision) Object.defineProperty(m, 'elision', { value: out.elision });
+    return m;
+  }
   if (name in EXACT) {
     const mapped = exactMap(name, node, out, cap);
     if (mapped) return withValues(out, mapped);
@@ -435,5 +481,38 @@ golden.crux_trace_frames = function (pip) {
   return out.reverse();
 };
 
+// Every path of one traced pip, each innermost (the literal) first, as
+// crux_trace_frames gives one. A pip shared by an elision has one path per
+// phrase it belongs to: the first path is that of crux_trace_frames (the left
+// side at each join), and each branch adds the paths below it. Two uses of one
+// definition are two paths, even when their frames below the use are the same
+// objects. A frame met again on the same path ends that path (no cycle);
+// options.limit (default 10000) caps the number of paths.
+golden.crux_trace_paths = function (pip, options = {}) {
+  const limit = options.limit ?? 10000;
+  const paths = [];
+  const walk = (frame, above, onPath) => {
+    if (paths.length >= limit) return;
+    const chain = above.slice();
+    const seen = new Set(onPath);
+    const forks = [];
+    for (let f = frame; f && !seen.has(f); f = f.next) {
+      seen.add(f);
+      chain.push(f);
+      if (Array.isArray(f.branches)) for (const b of f.branches) forks.push([b, chain.slice(), new Set(seen)]);
+    }
+    paths.push(chain.slice().reverse());
+    for (const [b, upper, s] of forks) {
+      // The branch takes the place of the frame's next: the right side's
+      // path, under the frames above and at the join.
+      const { branches: _b, ...at } = upper[upper.length - 1];
+      walk(b.next, [...upper.slice(0, -1), { ...at, copy: b.copy, index: b.index, branch: true, next: b.next }], s);
+    }
+  };
+  if (pip && pip.origin) walk(pip.origin, [], new Set());
+  return paths;
+};
+
 export const cruxTrace = golden.crux_trace;
 export const traceFrames = golden.crux_trace_frames;
+export const tracePaths = golden.crux_trace_paths;

@@ -560,14 +560,14 @@ const PIN_RULES = String.raw`
 
 `;
 
-// Phrase elision (in development, see docs/plans/phrase-elision.md): A <> B
+// Phrase elision (see docs/plans/phrase-elision.md): A <> B
 // plays the last pip of A and the first pip of B once. A <n> B shares n pips;
 // A <?> B and A <n?> B play A, B when the pips differ. Its own level between
 // "," and z, chained from the left: A <> B <?> C is (A <> B) <?> C, and
 // A z B <> C z D is (A z B) <> (C z D). A comma before an elision still builds
 // FollowedBy. The two comma cases keep the tree of 13.0 for a program with no
 // elision. A call tail stops at the operator (CallItem does not read "<").
-// The index.js parse action refuses it unless elision is turned on.
+// The index.js parse action refuses it when elision is turned off (tests).
 const ELISION_RULES = String.raw`
 
   FollowedByExpr
@@ -591,11 +591,6 @@ const ELISION_RULES = String.raw`
 // With no calls: the grammar that gives the message of a program that does
 // not parse, so that the message does not list the call forms.
 export const gNoCalls = ohm.grammar(flatten(BASE, PIN_RULES + '\n\n' + ELISION_RULES));
-
-// The message grammar of 14.0, with no elision. index.js uses it while
-// elision is turned off, so that the message of a program that does not
-// parse stays as it was.
-export const gNoCalls14 = ohm.grammar(flatten(BASE, PIN_RULES));
 
 // 14.0: user operators. One new alternative reads a call word after a
 // complete MulExpr, and a flat tail after it: the operands, operators and

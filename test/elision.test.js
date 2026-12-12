@@ -1,12 +1,12 @@
 // Phrase elision (docs/plans/phrase-elision.md): A <> B, A <n> B, A <?> B and
-// A <n?> B. The syntax is in development: the parse refuses it unless
-// _cruxInternals.setElision is on. This file turns it on for its own process.
+// A <n?> B. The syntax is on by default. _cruxInternals.setElision(false)
+// turns it off: the parse then refuses it.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { g, g13, gNoCalls, gNoCalls14 } from '../src/grammar.js';
+import { g, g13, gNoCalls } from '../src/grammar.js';
 import '../src/index.js';
 import '../src/fold/trace.js';
 import { foldSelect } from '../src/fold/model.js';
@@ -16,7 +16,6 @@ import '../src/fold/tiers.js';
 const golden = globalThis.golden;
 const I = golden._cruxInternals;
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
-I.setElision(true);
 
 const parseErr = src => { try { golden.parse(src); } catch (e) { return e.message; } return null; };
 
@@ -93,21 +92,19 @@ test('a malformed width is an error at the operator', () => {
   assert.ok(parseErr('<> B'));
 });
 
-test('with elision off the parse refuses it at the operator, and old messages stay', () => {
+test('elision is on by default; turned off, the parse refuses it at the operator', () => {
   const was = I.setElision(false);
+  assert.equal(was, true);
   try {
-    assert.match(parseErr('[0] <> [0]'), /^Line 1, col 5: "<>" \(phrase elision\) is in development and not turned on\./);
+    assert.match(parseErr('[0] <> [0]'), /^Line 1, col 5: "<>" \(phrase elision\) is turned off\./);
     assert.match(parseErr('[0], [1] <3?> [0]'), /^Line 1, col 10: "<3\?>" \(phrase elision\)/);
-    // A program that does not parse gets the message of 14.0.
-    for (const src of ['[0, 1', 'A * * B', '[0] ]', 'A = \n[0]']) {
-      const m = parseErr(src);
-      assert.ok(m && !m.includes('"<"'), m);
-      assert.ok(m.startsWith(gNoCalls14.match(I.preprocessSource(src).source).message.split('\n')[0]), m);
-    }
     assert.deepEqual(golden.crux_interp('[0, 1], [2]').sections[0].values.map(p => p.step), [0, 1, 2]);
   } finally {
     I.setElision(was);
   }
+  // Old messages of a program that does not parse.
+  assert.match(parseErr('[0] ]'), /Expected end of input$/);
+  assert.match(parseErr('[0, 1'), /Expected "\]"$/);
 });
 
 // A summary of an Ohm parse tree, as in test/call-grammar.test.js.
@@ -146,8 +143,9 @@ test('old programs keep their trees under the message grammar', () => {
   let compared = 0;
   for (const [name, text] of programs()) {
     const { source } = I.preprocessSource(text);
-    const before = treeOf(gNoCalls14, source);
-    if (before === null) continue;
+    const before = treeOf(g13, source);
+    // The pin of a curly changed in 14.0.
+    if (before === null || before.includes('seedSuffix')) continue;
     assert.equal(treeOf(gNoCalls, source), before, name);
     compared++;
   }

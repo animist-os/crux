@@ -1,5 +1,5 @@
 import * as ohm from 'ohm-js';
-import { g, gNoCalls, gNoCalls14 } from './grammar.js';
+import { g, gNoCalls } from './grammar.js';
 
 // this just makes the code portable to golden
 const golden = globalThis.golden || {};
@@ -328,10 +328,10 @@ let _legacyStepsFoldLens = false;
 // "==" (14.0).
 let _legacyPins = false;
 
-// Phrase elision (A <> B, A <n> B, A <?> B, A <n?> B) is in development
-// (docs/plans/phrase-elision.md). The grammar reads it; the parse refuses it
-// unless this is on. Set by _cruxInternals.setElision (tests).
-let _elision = false;
+// Phrase elision (A <> B, A <n> B, A <?> B, A <n?> B; see
+// docs/plans/phrase-elision.md). On. The grammar always reads it; the parse
+// refuses it when this is off. Set by _cruxInternals.setElision (tests).
+let _elision = true;
 const STEPS_FOLD_LENS_ERRORS = {
   s: '"X s [k]" (steps with a mot on the right) was removed in Crux 12.0. Write "X * [0...k]": [0, 3] * [0...2] plays [0, 3] 0, 1 and 2 steps up. Since 13.0, postfix "X ..." fills the leaps of X with steps: [0, 3] ... plays [0, 1, 2, 3].',
   '.s': '".s" (cog steps) was removed in Crux 12.0. Write "X . [[0...k]]": [0, 3] . [[0...2]] makes each pip a run of three.',
@@ -1205,7 +1205,7 @@ const s = g.createSemantics().addOperation('parse', withFrameRefusals({
   // A <> B <?> C is (A <> B) <?> C: each join compares against the result
   // so far.
   Elided(first, ops, rest) {
-    if (!_elision) throw atEntryError(ops.child(0), `"${ops.child(0).sourceString}" (phrase elision) is in development and not turned on.`);
+    if (!_elision) throw atEntryError(ops.child(0), `"${ops.child(0).sourceString}" (phrase elision) is turned off.`);
     let out = first.parse();
     for (let i = 0; i < ops.numChildren; i++) {
       const op = ops.child(i);
@@ -6624,7 +6624,7 @@ function parseInternal(input, preprocess = true, seedEnv = null) {
     // a call of a name the program defines with a hole and the grammar with
     // calls read farther: then the failure is after the call, and its place
     // is the one to show.
-    const plain = (_elision ? gNoCalls : gNoCalls14).match(source);
+    const plain = gNoCalls.match(source);
     const at = plain.failed() ? plain.getRightmostFailurePosition() : -1;
     const farther = at >= 0 && matchResult.getRightmostFailurePosition() > at && definedOpenName(source, wordAt(source, at));
     const use = plain.failed() && !farther ? plain : matchResult;
@@ -6855,8 +6855,8 @@ golden._cruxInternals = {
   // tools/migrate-user-operators.js: read the pin "$" of 13.0. Returns the
   // previous setting.
   setLegacyPins: on => { const was = _legacyPins; _legacyPins = !!on; return was; },
-  // Phrase elision is in development: the parse refuses it unless this is
-  // on. Returns the previous setting.
+  // Phrase elision: the parse refuses it when this is off. On by default.
+  // Returns the previous setting.
   setElision: on => { const was = _elision; _elision = !!on; return was; },
   // tools/migrate-user-operators.js: where a 13.0 text needs a rewrite for
   // 14.0, in offsets of the text as given. pins: each "$" after a curly

@@ -1,5 +1,5 @@
 import * as ohm from 'ohm-js';
-import { g, gNoCalls } from './grammar.js';
+import { g, gNoCalls, gNoCalls14 } from './grammar.js';
 
 // this just makes the code portable to golden
 const golden = globalThis.golden || {};
@@ -327,6 +327,11 @@ let _legacyStepsFoldLens = false;
 // (frozen, or frozen-seeded with a name). Otherwise it is an error that names
 // "==" (14.0).
 let _legacyPins = false;
+
+// Phrase elision (A <> B, A <n> B, A <?> B, A <n?> B) is in development
+// (docs/plans/phrase-elision.md). The grammar reads it; the parse refuses it
+// unless this is on. Set by _cruxInternals.setElision (tests).
+let _elision = false;
 const STEPS_FOLD_LENS_ERRORS = {
   s: '"X s [k]" (steps with a mot on the right) was removed in Crux 12.0. Write "X * [0...k]": [0, 3] * [0...2] plays [0, 3] 0, 1 and 2 steps up. Since 13.0, postfix "X ..." fills the leaps of X with steps: [0, 3] ... plays [0, 1, 2, 3].',
   '.s': '".s" (cog steps) was removed in Crux 12.0. Write "X . [[0...k]]": [0, 3] . [[0...2]] makes each pip a run of three.',
@@ -1190,6 +1195,40 @@ const s = g.createSemantics().addOperation('parse', withFrameRefusals({
 
   FollowedByExpr_fby(x, _comma, y) {
     return new FollowedBy(x.parse(), y.parse());
+  },
+
+  // A comma before an elision: I, A <> B is I, (A <> B).
+  FollowedByExpr_fbyElided(x, _comma, y) {
+    return new FollowedBy(x.parse(), y.parse());
+  },
+
+  // A <> B <?> C is (A <> B) <?> C: each join compares against the result
+  // so far.
+  Elided(first, ops, rest) {
+    if (!_elision) throw atEntryError(ops.child(0), `"${ops.child(0).sourceString}" (phrase elision) is in development and not turned on.`);
+    let out = first.parse();
+    for (let i = 0; i < ops.numChildren; i++) {
+      const op = ops.child(i);
+      const { width, optional } = op.parse();
+      out = new Elision(out, rest.child(i).parse(), width, optional, op.sourceString, op.source.startIdx, op.source.endIdx, sourcePlace(op));
+    }
+    return out;
+  },
+
+  // <> and <?> share one pip. A width is a whole number above 0 in base ten,
+  // with no leading zero, up to Number.MAX_SAFE_INTEGER.
+  elisionOp_numeric(_lt, digits, question, _gt) {
+    const text = digits.sourceString;
+    const optional = question.numChildren > 0;
+    if (text === '') return { width: 1, optional };
+    const width = Number(text);
+    if (/^0/.test(text)) throw elisionWidthError(this);
+    if (!Number.isSafeInteger(width)) throw atEntryError(this, `"${this.sourceString}": the width of an elision is at most ${Number.MAX_SAFE_INTEGER}.`);
+    return { width, optional };
+  },
+
+  elisionOp_malformed(_lt, _chars, _gt) {
+    throw elisionWidthError(this);
   },
 
   PostfixExpr_drop(expr, _h1, _backslash, _h2, n) {
@@ -2194,6 +2233,8 @@ const repeatRewriteSem = g.createSemantics().addOperation('collectRepeatSuffixRe
   ExprStmt(expr) { return expr.collectRepeatSuffixRewrites(); },
   Expr(e) { return e.collectRepeatSuffixRewrites(); },
   FollowedByExpr_fby(x, _comma, y) { return [...x.collectRepeatSuffixRewrites(), ...y.collectRepeatSuffixRewrites()]; },
+  FollowedByExpr_fbyElided(x, _comma, y) { return [...x.collectRepeatSuffixRewrites(), ...y.collectRepeatSuffixRewrites()]; },
+  Elided(x, _ops, ys) { return [...x.collectRepeatSuffixRewrites(), ...ys.children.flatMap(y => y.collectRepeatSuffixRewrites())]; },
   PostfixExpr(x) { return x.collectRepeatSuffixRewrites(); },
   MulExpr(x) { return x.collectRepeatSuffixRewrites(); },
   ZipExpr(x) { return x.collectRepeatSuffixRewrites(); },
@@ -2332,6 +2373,8 @@ const tsSemantics = g.createSemantics().addOperation('collectTs', {
   ExprStmt(expr) { return expr.collectTs(); },
   Expr(e) { return e.collectTs(); },
   FollowedByExpr_fby(x, _comma, y) { return [...x.collectTs(), ...y.collectTs()]; },
+  FollowedByExpr_fbyElided(x, _comma, y) { return [...x.collectTs(), ...y.collectTs()]; },
+  Elided(x, _ops, ys) { return [...x.collectTs(), ...ys.children.flatMap(y => y.collectTs())]; },
   PostfixExpr(x) { return x.collectTs(); },
   MulExpr(x) { return x.collectTs(); },
   ZipExpr(x) { return x.collectTs(); },
@@ -3296,6 +3339,28 @@ class FollowedBy {
     const xv = requireMot(left);
     const yv = requireMot(right);
     return new Mot([...xv.values, ...yv.values]);
+  }
+}
+
+// Phrase elision (in development): A <n> B plays A, then B without its first
+// n pips, when those are the last n pips of A. width is n; optional (<?>,
+// <n?>) plays A, B when they differ. token is the operator as written; pos and
+// end are its place in the parsed text (ast.positionMap gives the source as
+// given), and where is "line L, col C" for errors.
+class Elision {
+  constructor(x, y, width, optional, token, pos, end, where) {
+    this.x = x;
+    this.y = y;
+    this.width = width;
+    this.optional = optional;
+    this.token = token;
+    this.pos = pos;
+    this.end = end;
+    this.where = where;
+  }
+
+  eval(_env) {
+    throw new Error(`${this.where ? this.where[0].toUpperCase() + this.where.slice(1) + ': ' : ''}"${this.token}" (phrase elision) cannot be evaluated yet.`);
   }
 }
 
@@ -5342,6 +5407,10 @@ function mirrorRemovedError(node, was) {
   return atEntryError(node, `"${was}" (mirror) was removed in Crux 7.0. To mirror X about c, write ${now}. About 0 that is X ^ [-1]. tools/migrate-mirror.js rewrites old programs.`);
 }
 
+function elisionWidthError(node) {
+  return atEntryError(node, `"${node.sourceString}": the width of an elision is a whole number above 0 with no space, sign or point inside the brackets, as in <3> or <3?>. <> and <?> share one pip.`);
+}
+
 function atEntryError(node, message) {
   let where = '';
   try {
@@ -6412,7 +6481,7 @@ function parseInternal(input, preprocess = true, seedEnv = null) {
     // a call of a name the program defines with a hole and the grammar with
     // calls read farther: then the failure is after the call, and its place
     // is the one to show.
-    const plain = gNoCalls.match(source);
+    const plain = (_elision ? gNoCalls : gNoCalls14).match(source);
     const at = plain.failed() ? plain.getRightmostFailurePosition() : -1;
     const farther = at >= 0 && matchResult.getRightmostFailurePosition() > at && definedOpenName(source, wordAt(source, at));
     const use = plain.failed() && !farther ? plain : matchResult;
@@ -6626,7 +6695,7 @@ MemberAccess.prototype.eval = markMemberEval(MemberAccess.prototype.eval);
 // Internals for src/fold/trace.js (crux_trace). Not a public API.
 golden._cruxInternals = {
   preprocessSource, Pip, Mot, NestedMot, NestedMotExpr, Ref, GlobalPlaceholder,
-  FollowedBy, Mul, Expand, RepeatByCount, FillOp, Dot, MotTimeScaleOp,
+  FollowedBy, Elision, Mul, Expand, RepeatByCount, FillOp, Dot, MotTimeScaleOp,
   DotJam, LegacyJamOp, LegacyDotJam, DotExpand, RotateOp, DotRotate, Steps, DotSteps,
   Lens, DotLens, DotZip, ZipInfix, FoldOp, DisplaceOp, Subdivide,
   PickOp, pickIndex,
@@ -6643,6 +6712,9 @@ golden._cruxInternals = {
   // tools/migrate-user-operators.js: read the pin "$" of 13.0. Returns the
   // previous setting.
   setLegacyPins: on => { const was = _legacyPins; _legacyPins = !!on; return was; },
+  // Phrase elision is in development: the parse refuses it unless this is
+  // on. Returns the previous setting.
+  setElision: on => { const was = _elision; _elision = !!on; return was; },
   // tools/migrate-user-operators.js: where a 13.0 text needs a rewrite for
   // 14.0, in offsets of the text as given. pins: each "$" after a curly
   // ({ start, end, name }, the "$" and its seed name). entries: each replace

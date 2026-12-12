@@ -26,7 +26,9 @@
 // branches of the earlier join stay below it. golden.crux_trace_frames follows
 // `next` only, as before; golden.crux_trace_paths follows the branches too.
 // The result of crux_trace lists every decision in `elisions`, in the order
-// of evaluation, also one whose join made no pips ([] <?> []).
+// of evaluation, also one whose join made no pips ([] <?> []). A named
+// elision (<Tail>, 14.1) has `witness`: { name, pos, count, use }, the
+// evidence for the join. Its pips are not in the output, so it adds no path.
 //
 // `use` is unique to one evaluation of one reference. `app` is unique to one
 // evaluation of one operator. `index` is the pip's position in the operand (op)
@@ -299,11 +301,20 @@ function elisionDecision(d) {
       token: d.token, width: d.width, optional: d.optional, joined: d.joined, shared: d.shared,
       leftCount: d.leftCount, rightCount: d.rightCount, mismatch: d.mismatch,
       pos: mapPos(d.pos), end: typeof d.end === 'number' ? mapPos(d.end - 1) + 1 : null,
+      witness: d.witness ? witnessOf(d.witness) : null,
     };
     decisions.set(d, e);
     if (T) T.elisions.push(e);
   }
   return e;
+}
+
+// <Tail> (14.1): the name is evidence for the join, not a sounding use. Its
+// name, its place, its count, and the use its reference made in the trace
+// (the pips of that use are not in the output).
+function witnessOf(w) {
+  const f = w.values && w.values[0] && w.values[0].origin;
+  return { name: w.name, pos: mapPos(w.pos), count: w.count, use: f && f.kind === 'ref' && f.name === w.name ? f.use : null };
 }
 
 function sameValue(a, b) {

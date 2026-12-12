@@ -34,7 +34,9 @@
 //   [ ] ( ) , = &        1 bit   (structure, roughly a stop code per item)
 //   elision <> <?>       4 bits  (an operator symbol; the ? is part of it).
 //                                 An explicit width costs as an integer:
-//                                 <3> and <3?> are 4 bits and the cost of 3
+//                                 <3> and <3?> are 4 bits and the cost of 3.
+//                                 A name (<Tail>, 14.1) costs as a reference:
+//                                 4 bits and the cost of the name
 //   ?=                   2 bits  (= and one bit for unlocked)
 //   newline, '!'         0       (voices and statements are fixed overhead)
 
@@ -79,12 +81,13 @@ export function tokenize(code) {
     if (c === ' ' || c === '\t' || c === '\r') { i++; continue; }
     // ';' ends a statement, as a newline does.
     if (c === '\n' || c === ';') { tokens.push({ type: 'nl' }); i++; continue; }
-    // An elision (in development): <>, <n>, <?>, <n?>. One operator, and
-    // the width as a number. The number comes first, so that a sign after
-    // the operator reads as after any operator.
-    const elision = /^<(\d*)\??>/.exec(text.slice(i));
+    // An elision: <>, <n>, <?>, <n?>, and <Tail> (14.1). One operator, and
+    // the width as a number or the name as a reference. Those come first,
+    // so that a sign after the operator reads as after any operator.
+    const elision = /^<(\d*)\??>/.exec(text.slice(i)) || /^<([A-Za-z_]\w*)>/.exec(text.slice(i));
     if (elision) {
-      if (elision[1]) tokens.push({ type: 'num', text: elision[1] });
+      if (/^\d/.test(elision[1])) tokens.push({ type: 'num', text: elision[1] });
+      else if (elision[1]) tokens.push({ type: 'id', text: elision[1] });
       tokens.push({ type: 'op', text: '<>' });
       i += elision[0].length;
       continue;

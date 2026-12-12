@@ -244,6 +244,7 @@ parentheses.
 | `<>` elide one shared pip | `[0, 1, 2] <> [2, 1, 0]` | `[0, 1, 2, 1, 0]` |
 | `<n>` elide n shared pips | `[0, 1, 2] <2> [1, 2, 3]` | `[0, 1, 2, 3]` |
 | `<?>`, `<n?>` elide, or concatenate on a miss | `[0, 1] <?> [3, 2]` | `[0, 1, 3, 2]` |
+| `<T>` elide a named phrase (14.1) | `T = [1, 2]` then `[0, 1, 2] <T> [1, 2, 3]` | `[0, 1, 2, 3]` |
 | `: N` repeat | `[0, 1, 2] : 2` | `[0, 1, 2, 0, 1, 2]` |
 | `: name` repeat | `n = 2` then `[0, 1] : n` | `[0, 1, 0, 1]` |
 | `: \| T` fill a time | `[0, 2, 4] : \| 8` | `[0, 2, 4, 0, 2, 4, 0, 2]` |
@@ -301,7 +302,12 @@ Facts worth remembering:
   degree after transposition (mod 7). `k c` compares its anchor. A degree and
   a numeral always differ, because the home scale decides whether `k [0]`
   sounds as `k [I]`. Two rests of the same time are the same pip, whatever
-  their keys. A width is one exact test:
+  their keys.
+- Named elision (14.1): `A <Tail> B` shares the pips of `Tail`. Both sides
+  must be `Tail` there, so a phrase with the wrong pitches fails even when
+  the sides agree. `Tail` is a closed name for a nonempty mot, or a number
+  (one pip). It runs once, after both sides, as a reference there would.
+  `<Tail?>` and expressions in the brackets are errors for now. A width is one exact test:
   `[0, 1, 2] <2?> [2, 3]` is `[0, 1, 2, 2, 3]`. It refuses the frame. To
   make a random peak always join, give both phrases one locked name:
   `Peak = {4,5}`, `A = [0...Peak]`, `B = [Peak...0]`, `A <> B`.
@@ -632,7 +638,9 @@ a new pip from nothing the trace can follow.
   belongs to: `[0] <> [0] <> [0]` gives 3. Two uses of one definition are
   two paths. At 10000 paths (`{ limit }`) it stops and sets
   `truncated: true` on the result. On a miss of `<?>` the frames are those
-  of `,`, with one path per pip.
+  of `,`, with one path per pip. A named elision (`<Tail>`) adds `witness:
+  { name, pos, count, use }` to its decision: the evidence for the join. The
+  witness adds no path, and its pips are not in the output.
 - A fill (12.0) adds `:` frames, with the pass as `copy`. The pip that the
   fill cut has `cut: true`, and `arg.ts` is its new time over its old time.
   A pip that placement cut has an `op: 'place'` frame with `cut: true`. The
@@ -668,7 +676,10 @@ the program has random choices without a seed.
   `{ owner, use, refs, joins }` per phrase, outermost first. `memberships.uses`
   gives the notes of each definition use through every path, shared notes
   included. `memberships.joins` gives the decision of each evaluation of an
-  elision, its voice and its shared notes. A join that made no pips
+  elision, its voice, its shared notes and, for `<Tail>`, its `witness`.
+  The witness is not a membership: no note belongs to it, and its use is not
+  in `memberships.uses`. Each entry of a shared note's `uses[].joins` has
+  `witness`, the name or null. A join that made no pips
   (`[] <?> []`) is there too, with `voice: null`. The trace lists the
   decisions in `elisions`. A dictionary entry is built from all the pips of
   a phrase, shared pips included, so `B` after `A <> B` is the same entry as

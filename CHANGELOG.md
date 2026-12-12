@@ -44,6 +44,14 @@ A <> A * |-1                  -> [0, 1, 2, 3, 4, 5, 4, 3, 2, 1, 0]
   width when it is written. `tools/migrate-postfix-zip.js` keeps the
   operands of an elision.
 - `_cruxInternals.setElision(false)` turns the syntax off, for tests.
+- Named elision: `A <Tail> B` shares the pips of the phrase `Tail`. Both
+  sides must be `Tail` there and must agree, so a phrase with the wrong
+  pitches fails. `Tail` is a closed name for a nonempty mot, or a number
+  (one pip). It runs once, after both sides, as a reference there would,
+  so a `?=` name draws again and an `=` name does not. The decision has
+  `witness: { name, pos, count, use }`, in the trace and in Fold's joins.
+  It is evidence, not a membership. Cost: one operator and the name.
+  `<Tail?>` and expressions in the brackets are errors for now.
 
 ## 14.0.0 (unreleased)
 

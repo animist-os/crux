@@ -1111,7 +1111,9 @@ function buildInstanceTrees(all, nVoices) {
 //          order of evaluation): its decision (token, pos, end, width,
 //          optional, joined, shared, leftCount, rightCount, mismatch), its
 //          voice (null when none of its pips is in the output, as for
-//          [] <?> []) and its shared notes
+//          [] <?> []) and its shared notes. A named join (<Tail>) has
+//          `witness`: { name, pos, count, use }, the evidence for the join.
+//          It is not a membership: no note belongs to the witness.
 //   counts { attacks, memberships }: the shared notes, and their phrase
 //          memberships
 // A shared note also gets `uses`: one { owner, use, refs, joins } per path
@@ -1149,7 +1151,8 @@ function phraseMemberships(all, decisions = []) {
       return {
         owner: a.owner ? a.owner.name : null, use: a.owner ? a.owner.use : null,
         refs: out.filter(f => f.kind === 'ref').map(f => ({ name: f.name, use: f.use })),
-        joins: out.filter(f => f.elision).map(f => ({ token: f.elision.token, pos: f.elision.pos, side: f.copy, index: f.index })),
+        joins: out.filter(f => f.elision).map(f => ({ token: f.elision.token, pos: f.elision.pos, side: f.copy, index: f.index,
+          witness: f.elision.witness ? f.elision.witness.name : null })),
       };
     });
   }

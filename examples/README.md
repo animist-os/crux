@@ -38,7 +38,7 @@ mot's content. They are independent of `!N` and operate within one voice.
 
 | File | Topic |
 |------|-------|
-| `elision-bwv846.crux` | `A <4> B`: the tail of the subject of BWV 846 also starts its sequence, and the four shared notes play once |
+| `elision-bwv846.crux` | `A <Tail> B`: the tail of the subject of BWV 846 also starts its sequence, and the four shared notes play once |
 
 ## Running
 

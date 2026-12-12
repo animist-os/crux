@@ -65,6 +65,7 @@ test('postfix zip: an elision (14.x) is a comma part and an operand that binds l
       ['(A <?> B, C)z', '(A <?> B) z C'],
       ['(A, B <?> C)z', 'A z (B <?> C)'],
       ['(C, A <> B)z', 'C z (A <> B)'],
+      ['T = [2]\n(C, A <T> B)z', 'T = [2]\nC z (A <T> B)'],
     ];
     for (const [before, after] of cases) {
       assert.equal(mig(D3 + before), D3 + after, before);

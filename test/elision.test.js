@@ -85,8 +85,8 @@ test('a malformed width is an error at the operator', () => {
   }
   assert.match(parseErr('A <9007199254740992> B'), /^Line 1, col 3: "<9007199254740992>": the width of an elision is at most 9007199254740991/);
   assert.match(parseErr('A <99999999999999999999?> B'), /is at most/);
-  // Anything else in angle brackets does not parse.
-  assert.ok(parseErr('A <x> B'));
+  // A name is the named form (14.1). Any other text in angle brackets is an error.
+  assert.equal(parseErr('A <x> B'), null);
   assert.ok(parseErr('A < B'));
   assert.ok(parseErr('A <> '));
   assert.ok(parseErr('<> B'));
@@ -746,4 +746,103 @@ test('review: a join that made no pips is recorded', () => {
   const k = fold('A = [0]\n[1] <?> A, A <> A, [] <?> []');
   assert.deepEqual(k.memberships.joins.map(j => [j.token, j.joined, j.voice]), [['<?>', false, 0], ['<>', true, 0], ['<?>', false, null]]);
   assert.equal(golden.crux_trace('[0] <> [0] <> [0]').elisions.length, 2);
+});
+
+// ---- PR 7: named elision ----
+
+
+test('named: <Tail> shares the whole value of Tail', () => {
+  const [named] = values(BACH + 'Subject <Tail> ThreeFourths');
+  const [numeric] = values(BACH + 'Subject <4> ThreeFourths');
+  assert.equal(named.length, 22);
+  assert.equal(duration(named), 32);
+  assert.deepEqual(named.map(p => p.toString()), numeric.map(p => p.toString()));
+  assert.deepEqual(text('T = [1, 2]\n[0, 1, 2] <T> [1, 2, 3]'), ['0, 1, 2, 3']);
+  assert.deepEqual(text('T = [0]\n[0] <T> [0] <T> [0]'), ['0']);
+  assert.deepEqual(text('T = [1]\nA = [0, 1]\nB = [1, 2]\nA <T> B'), ['0, 1, 2']);
+  // A numeric binding is a one-pip mot. Digits are a count.
+  assert.deepEqual(text('n = 3\n[0, 3] <n> [3, 4]'), ['0, 3, 4']);
+  assert.deepEqual(text('[0, 3, 4] <2> [3, 4, 5]'), ['0, 3, 4, 5']);
+  // A user operator body can name a phrase.
+  assert.deepEqual(text('T = [1]\njoinT = _ <T> $\n[0, 1] joinT [1, 2]'), ['0, 1, 2']);
+  // The tree: the witness is a Ref beside the two operands.
+  const ast = golden.parse('T = [1]\nA <T> B').sections[0][1];
+  const e = ast.expr || ast;
+  assert.equal(shape(e), '(<T> A B)');
+  assert.equal(e.witness.name, 'T');
+  assert.equal(e.width, null);
+});
+
+test('named: both sides must be the phrase, and must agree', () => {
+  // Both sides agree, but they are not T.
+  assert.match(runErr('T = [1, 2]\n[0, 1, 5] <T> [1, 5, 3]'),
+    /^Line 2, col 11: <T> needs the two pips of T at the end of left and the start of right\. left\[2\] is 5 and T\[1\] is 2\.$/);
+  assert.match(runErr('T = [1, 2]\n[0, 1, 2] <T> [1, 3]'), /right\[1\] is 3 and T\[1\] is 2\.$/);
+  assert.match(runErr('T = [1, 2]\n[2] <T> [1, 2]'), /T has two pips and left has one pip\.$/);
+  assert.match(runErr('T = [1 | 2]\nA = [1]\nA <T> [1 | 2]'), /A\[0\] and T\[0\] are both 1, but their lengths differ: 1 and 2\./);
+  assert.match(runErr('T = [0] k [V]\n[0] <T> [0]'), /left\[0\] and T\[0\] are both 0, but under different keys\./);
+  // The four-note phrase with the wrong pitches fails, though the sides agree.
+  const wrong = BACH.replace('Tail = F p [2...5] * 1', 'Tail = F p [2...5] * 1\nWrong = Tail * [1]');
+  assert.match(runErr(wrong + 'Subject <Wrong> ThreeFourths'), /<Wrong> needs the four pips of Wrong at the end of Subject and the start of ThreeFourths\. Subject\[10\] is 5 and Wrong\[0\] is 6\./);
+  // Rests ignore keys, as in the numeric forms.
+  assert.deepEqual(text('T = [r]\n(([0] k [V]) * [r]) <T> [r]'), ['r']);
+});
+
+test('named: what the brackets can hold', () => {
+  assert.match(parseErr('T = [0]\n[0] <T?> [0]'), /^Line 2, col 5: "<T\?>": a named elision has no optional form yet\./);
+  assert.match(parseErr('T = [0]\n[0] <T * 2> [0]'), /^Line 2, col 5: "<T \* 2>": an elision takes a count or a name in its brackets/);
+  assert.match(parseErr('[0] <(T)> [0]'), /an elision takes a count or a name/);
+  assert.match(parseErr('[0] <[0]> [0]'), /an elision takes a count or a name/);
+  assert.match(parseErr('w = _ * [0, 7]\n[0] <w> [0]'), /^Line 2, col 5: "<w>": w is a user operator \(it has a free _\)\./);
+  assert.match(parseErr('h = $ p [0]\n[0] <h> [0]'), /h is a user operator \(it has a free \$\)/);
+  assert.match(runErr('E = []\n[0] <E> [0]'), /^Line 2, col 5: "<E>": E is empty\./);
+  assert.match(runErr('[0] <Q> [0]'), /undeclared identifier: Q/);
+  assert.match(runErr('%.duration = 2\n[0]\n!\n[0]\nP = %\n_ <P> [0]'), /user operator|frame/);
+  // Old programs that use < and > keep their trees: -> and > still parse.
+  assert.equal(grouped('A > [1]'), '(DisplaceOp A Mot)');
+});
+
+test('named: the witness follows lock rules and draws as a reference there would', () => {
+  // The witness runs after both sides. A control names it in the same place.
+  for (const seed of ['n1', 'n2', 'n3']) {
+    assert.deepEqual(text('W ?= [{5, 5}]\nW <W> W' + LATER, seed)[1], text('W ?= [{5, 5}]\nW, W, W' + LATER, seed)[1]);
+    assert.notDeepEqual(text('W ?= [{5, 5}]\nW, W' + LATER, seed)[1], text('W ?= [{5, 5}]\nW, W, W' + LATER, seed)[1]);
+    // A locked name is the same value in all three places.
+    const [j, later] = text('W = [{0...9}]\nW <W> W' + LATER, seed);
+    const [c, laterC] = text('W = [{0...9}]\nW, W, W' + LATER, seed);
+    assert.equal(c, [j, j, j].join(', '));
+    assert.equal(later, laterC);
+  }
+});
+
+test('named: cost is one operator and the name', async () => {
+  const { programBits } = await import('../src/refactor/cost.js');
+  const b = src => programBits(src);
+  const named = b('T = [1]\nA = [0, 1]\nA <T> A'), numeric = b('T = [1]\nA = [0, 1]\nA <1> A');
+  assert.equal(named.breakdown.operators, 4);
+  assert.equal(named.breakdown.names, numeric.breakdown.names + Math.log2(named.names + 1));
+});
+
+test('named: the witness is evidence in the trace and the fold, not a membership', () => {
+  const src = BACH + 'Subject <Tail> ThreeFourths';
+  const t = golden.crux_trace(src);
+  assert.equal(t.elisions.length, 1);
+  const [d] = t.elisions;
+  assert.deepEqual([d.token, d.width, d.shared, d.joined, d.witness.name, d.witness.count, d.witness.pos], ['<Tail>', 4, 4, true, 'Tail', 4, src.lastIndexOf('<Tail>') + 1]);
+  assert.ok(Number.isInteger(d.witness.use));
+  const v = t.sections[0].values;
+  for (let k = 10; k < 14; k++) {
+    assert.equal(golden.crux_trace_paths(v[k]).length, 2);
+    assert.equal(golden.crux_trace_frames(v[k]).at(-1).elision.witness, d.witness);
+  }
+  const m = fold(src);
+  assert.equal(m.counts.notes, 22);
+  assert.deepEqual(m.memberships.counts, { attacks: 4, memberships: 8 });
+  assert.deepEqual(m.memberships.joins.map(j => [j.token, j.notes, j.witness.name]), [['<Tail>', [10, 11, 12, 13], 'Tail']]);
+  // The witness's own use is not a membership.
+  assert.ok(!m.memberships.uses.some(u => u.use === d.witness.use));
+  for (let k = 10; k < 14; k++) {
+    assert.deepEqual(m.notes[k].uses.map(u => u.refs[0].name), ['Subject', 'ThreeFourths']);
+    assert.deepEqual(m.notes[k].uses.map(u => u.joins[0].witness), ['Tail', 'Tail']);
+  }
 });

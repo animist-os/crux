@@ -1209,8 +1209,8 @@ const s = g.createSemantics().addOperation('parse', withFrameRefusals({
     let out = first.parse();
     for (let i = 0; i < ops.numChildren; i++) {
       const op = ops.child(i);
-      const { width, optional } = op.parse();
-      out = new Elision(out, rest.child(i).parse(), width, optional, op.sourceString, op.source.startIdx, op.source.endIdx, sourcePlace(op));
+      const { width, optional, witness } = op.parse();
+      out = new Elision(out, rest.child(i).parse(), width, optional, op.sourceString, op.source.startIdx, op.source.endIdx, sourcePlace(op), witness);
     }
     return out;
   },
@@ -1229,6 +1229,23 @@ const s = g.createSemantics().addOperation('parse', withFrameRefusals({
 
   elisionOp_malformed(_lt, _chars, _gt) {
     throw elisionWidthError(this);
+  },
+
+  // <Tail> (14.1): both sides share the whole value of Tail. The name must be
+  // closed: a name with a free hole is a user operator, not a phrase.
+  elisionOp_named(_lt, id, _gt) {
+    const name = id.sourceString;
+    const holes = tableHoles(name);
+    if (holes && holes.size) throw atEntryError(this, `"${this.sourceString}": ${name} is a user operator (it has a free ${[...holes][0]}). The name in an elision is a phrase, a mot with no holes.`);
+    return { width: null, optional: false, witness: new Ref(name, id.source.startIdx) };
+  },
+
+  elisionOp_namedOptional(_lt, id, _q, _gt) {
+    throw atEntryError(this, `"${this.sourceString}": a named elision has no optional form yet. Write <${id.sourceString}> for a join that must hold, or <n?> with a count.`);
+  },
+
+  elisionOp_expression(_lt, _chars, _gt) {
+    throw atEntryError(this, `"${this.sourceString}": an elision takes a count or a name in its brackets, with no space, as in <3> or <Tail>. For anything else, name the phrase first: T = ..., then <T>.`);
   },
 
   PostfixExpr_drop(expr, _h1, _backslash, _h2, n) {
@@ -3353,9 +3370,12 @@ class FollowedBy {
 // carries the decision as its hidden field `elision` (see elisionRecord), so
 // that the trace can read it without evaluating either side again.
 class Elision {
-  constructor(x, y, width, optional, token, pos, end, where) {
+  constructor(x, y, width, optional, token, pos, end, where, witness = null) {
     this.x = x;
     this.y = y;
+    // <Tail>: witness is the Ref of Tail and the width is its count, known
+    // only when it runs.
+    this.witness = witness;
     this.width = width;
     this.optional = optional;
     this.token = token;
@@ -3371,17 +3391,40 @@ class Elision {
     if (left.frameMark || right.frameMark) {
       throw new Error(`${this.at()}"${this.token}" cannot work on the frame: voices could lose different amounts of time. Join each voice with _ before it is placed.`);
     }
-    const a = left.values, b = right.values, n = this.width;
-    const mismatch = elisionMismatch(a, b, n, this);
-    const record = elisionRecord(this, a.length, b.length, mismatch);
+    const a = left.values, b = right.values;
+    // The witness runs once, after both sides, as a reference there would.
+    const w = this.witness ? this.witnessValues(env) : null;
+    const n = w ? w.length : this.width;
+    const mismatch = w ? elisionMismatchNamed(a, b, w, this) : elisionMismatch(a, b, n, this);
+    const record = elisionRecord(this, a.length, b.length, mismatch, n);
+    if (w) {
+      record.witness = { name: this.witness.name, pos: this.witness.pos, count: n };
+      Object.defineProperty(record.witness, 'values', { value: w });
+    }
     if (mismatch && !this.optional) {
-      const e = new Error(this.at() + elisionMessage(this, a, b, mismatch));
+      const e = new Error(this.at() + (w ? elisionNamedMessage(this, a, b, w, mismatch) : elisionMessage(this, a, b, mismatch)));
       Object.defineProperty(e, 'elision', { value: record });
       throw e;
     }
     const out = new Mot(mismatch ? [...a, ...b] : [...a, ...b.slice(n)]);
     Object.defineProperty(out, 'elision', { value: record });
     return out;
+  }
+
+  // The pips of the witness: a closed name for a nonempty mot, or for one
+  // number (a one-pip mot).
+  witnessValues(env) {
+    const name = this.witness.name;
+    const binding = env.has(name) ? env.get(name) : undefined;
+    if (binding instanceof MacroBinding && holesOfBinding(binding, env).size) {
+      throw new Error(`${this.at()}"${this.token}": ${name} is a user operator (it has a free ${[...holesOfBinding(binding, env)][0]}). The name in an elision is a phrase, a mot with no holes.`);
+    }
+    let v = this.witness.eval(env);
+    if (typeof v === 'number') v = new Mot([new Pip(v, 1)]);
+    if (!(v instanceof Mot)) throw new Error(`${this.at()}"${this.token}": ${name} is not a mot.`);
+    if (v.frameMark) throw new Error(`${this.at()}"${this.token}" cannot work on the frame: voices could lose different amounts of time. Join each voice with _ before it is placed.`);
+    if (!v.values.length) throw new Error(`${this.at()}"${this.token}": ${name} is empty. A named elision needs a phrase of one pip or more.`);
+    return v.values;
   }
 
   // "Line L, col C: ", or ''.
@@ -3393,11 +3436,56 @@ class Elision {
 // The decision of one evaluation of an elision: the node (with its place,
 // token, width and mode), the counts of the two sides, the pips shared (0 on
 // a miss), joined or not, and the first mismatch or null.
-function elisionRecord(node, leftCount, rightCount, mismatch) {
+function elisionRecord(node, leftCount, rightCount, mismatch, width = node.width) {
   return {
-    node, pos: node.pos, end: node.end, token: node.token, width: node.width, optional: node.optional,
-    leftCount, rightCount, shared: mismatch ? 0 : node.width, joined: !mismatch, mismatch,
+    node, pos: node.pos, end: node.end, token: node.token, width, optional: node.optional,
+    leftCount, rightCount, shared: mismatch ? 0 : width, joined: !mismatch, mismatch, witness: null,
   };
+}
+
+// <Tail>: the last n pips of a and the first n of b must each be the n pips
+// of the witness w, in order. Returns null, { kind: 'short' }, or the first
+// difference: { kind, pair, left, right, against } with against 'x' (a left
+// pip and the witness), 'y' (a right pip and the witness) or null (a left
+// and a right pip).
+function elisionMismatchNamed(a, b, w, node) {
+  const n = w.length;
+  if (a.length < n || b.length < n) return { kind: 'short' };
+  for (let i = 0; i < n; i++) {
+    const li = a.length - n + i;
+    for (const [p, side, k] of [[a[li], 'x', li], [b[i], 'y', i], [w[i], 'w', i]]) {
+      if (!(p instanceof Pip) || Array.isArray(p.values) || p.tag === 'x' || typeof p.step !== 'number' || typeof p.timeScale !== 'number') {
+        const label = side === 'w' ? node.witness.name : elisionSide(node, side);
+        throw new Error(`${node.at()}"${node.token}" cannot compare ${label}[${k}]: it is ${p && p.tag === 'x' ? 'an x marker' : 'not a single pip'}.`);
+      }
+    }
+    for (const [p, q, against] of [[a[li], w[i], 'x'], [b[i], w[i], 'y'], [a[li], b[i], null]]) {
+      const kind = pipDifference(p, q);
+      if (kind) return { kind, pair: i, left: li, right: i, against };
+    }
+  }
+  return null;
+}
+
+// The message of a strict miss of <Tail>, after "Line L, col C: ".
+function elisionNamedMessage(node, a, b, w, m) {
+  const name = node.witness.name, n = w.length;
+  const L = elisionSide(node, 'x'), R = elisionSide(node, 'y');
+  const pips = k => `${ELISION_COUNT_WORDS[k] ?? k} ${k === 1 ? 'pip' : 'pips'}`;
+  const needs = `${node.token} needs the ${n === 1 ? 'pip' : pips(n)} of ${name} at the end of ${L} and the start of ${R}.`;
+  if (m.kind === 'short') {
+    const short = a.length < n ? [L, a.length] : [R, b.length];
+    return `${needs} ${name} has ${pips(n)} and ${short[0]} has ${pips(short[1])}.`;
+  }
+  const [p, pl, q, ql] = m.against === 'x' ? [a[m.left], `${L}[${m.left}]`, w[m.pair], `${name}[${m.pair}]`]
+    : m.against === 'y' ? [b[m.right], `${R}[${m.right}]`, w[m.pair], `${name}[${m.pair}]`]
+      : [a[m.left], `${L}[${m.left}]`, b[m.right], `${R}[${m.right}]`];
+  let why;
+  if (m.kind === 'pitch') why = `${pl} is ${soundText(p)} and ${ql} is ${soundText(q)}.`;
+  else if (m.kind === 'time') why = `${pl} and ${ql} are both ${soundText(p)}, but their lengths differ: ${timeText(p.timeScale)} and ${timeText(q.timeScale)}.`;
+  else if (m.kind === 'sign') why = `${pl} and ${ql} are both ${soundText(p)}, but their times differ in sign: ${timeText(p.timeScale)} and ${timeText(q.timeScale)}.`;
+  else why = `${pl} and ${ql} are both ${soundText(p)}, but under different keys.`;
+  return `${needs} ${why}`;
 }
 
 // The first reason the last n pips of a differ from the first n of b, or

@@ -580,11 +580,16 @@ const ELISION_RULES = String.raw`
       = ZipExpr (elisionOp ZipExpr)+
 
   // A width is digits with no space inside the brackets: <>, <3>, <?>, <3?>.
-  // Any other text of digits, signs, points, spaces and ? in angle brackets
-  // parses only to give an error: < 3>, <-1>, <1.5>, <3 ?>.
+  // A name is the phrase both sides share: <Tail> (14.1). Any other text of
+  // digits, signs, points, spaces and ? in angle brackets parses only to give
+  // an error: < 3>, <-1>, <1.5>, <3 ?>. So do <Tail?> and an expression in
+  // the brackets (<Tail * 2>), which are not supported yet.
   elisionOp
       = "<" digit* "?"? ">"                            -- numeric
+      | "<" ident ">"                                  -- named
+      | "<" ident "?" ">"                              -- namedOptional
       | "<" (hspace | digit | sign | "." | "?" | "/")* ">"  -- malformed
+      | "<" (~(">" | nl) any)+ ">"                     -- expression
 
 `;
 

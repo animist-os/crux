@@ -201,7 +201,7 @@ Keep each review near 400 changed lines. Split the host work by repository. Keep
 
 - [x] **PR 6 · Documentation and integration.** After PR 5, update `GRAMMAR.md`, help, the agent guide, examples and release notes. Refresh bundles through the normal build. Check Golden and Wad separately before enabling their syntax support.
 
-- [ ] **PR 7 · Named elision.** After the numeric forms stabilize, add name resolution, comparison, pricing, trace evidence and diagnostics. Repeat the host and documentation checks with the Bach example.
+- [x] **PR 7 · Named elision.** After the numeric forms stabilize, add name resolution, comparison, pricing, trace evidence and diagnostics. Repeat the host and documentation checks with the Bach example.
 
 ## Release checks
 

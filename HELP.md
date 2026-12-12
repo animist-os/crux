@@ -46,7 +46,7 @@ Changes in 14.0:
 
 ### Operators (fan vs cog)
 - Concatenation: `,` — concatenate mots.
-- Elision: `A <> B` plays the last pip of A and the first pip of B once. They must be the same pip, or the run stops with an error at the operator. `A <3> B` shares three pips. `A <?> B` and `A <3?> B` play `A, B` when the pips differ. The run evaluates each side once. It binds looser than `z` and tighter than `,`: `A <> B * |-1` is `A <> (B * |-1)`. See "Elision" in `GRAMMAR.md`.
+- Elision: `A <> B` plays the last pip of A and the first pip of B once. They must be the same pip, or the run stops with an error at the operator. `A <3> B` shares three pips. `A <Tail> B` shares the pips of the phrase `Tail`, and both sides must be `Tail` there (14.1). `A <?> B` and `A <3?> B` play `A, B` when the pips differ. The run evaluates each side once. It binds looser than `z` and tighter than `,`: `A <> B * |-1` is `A <> (B * |-1)`. See "Elision" in `GRAMMAR.md`.
 - Repeat: `Expr : N` — repeat a mot N times, unpacks to a fan add followed by an identity mot of length N. N may be a name bound to a number (`X : n`)
 - Fill: `Expr : | T` (postfix) repeats a mot until it lasts exactly T, and shortens the pip that crosses the end. `X : %` fills to the frame duration (12.0).
 - Subdivide: `/` (postfix) — scale the mot to one unit of time: divide each pip's timeScale by the mot's total duration.
@@ -94,6 +94,7 @@ Pips:
 | Elide `<>` | `[0, 1, 2] <> [2, 1, 0]` | `[0, 1, 2, 1, 0]` |
 | Elide n `<n>` | `[0, 1, 2] <2> [1, 2, 3]` | `[0, 1, 2, 3]` |
 | Elide or concatenate `<?>` | `[0, 1] <?> [3, 2]` | `[0, 1, 3, 2]` |
+| Elide a named phrase `<T>` | `T = [1, 2]` then `[0, 1, 2] <T> [1, 2, 3]` | `[0, 1, 2, 3]` |
 | Repeat `Expr : N` | `[1] : 3` | `[1, 1, 1]` |
 | Fill `Expr : \| T` | `[0, 2, 4] : \| 8` | `[0, 2, 4, 0, 2, 4, 0, 2]` |
 | Fill as a cut | `[0 \| 2, 1 \| 2] : \| 3` | `[0 \| 2, 1]` |

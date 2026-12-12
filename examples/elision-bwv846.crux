@@ -1,9 +1,11 @@
 // Phrase elision (A <> B): Bach, Well-Tempered Clavier I, Fugue in C, BWV 846.
 // The subject ends with a descending fourth. That fourth also starts a
-// three-part sequence. Subject <4> ThreeFourths keeps both phrases whole in
-// the source and plays the four shared notes once. The result is the same as
-// Body, ThreeFourths: 22 attacks over 32 sixteenths. Output notes 10 to 13
-// belong to both phrases. In the fold, select one of them to see both uses.
+// three-part sequence. Subject <Tail> ThreeFourths keeps both phrases whole
+// in the source and plays the four shared notes once. It also checks that the
+// four notes are Tail. Subject <4> ThreeFourths plays the same and checks
+// only that the two sides agree. Both give the notes of Body, ThreeFourths:
+// 22 attacks over 32 sixteenths. Output notes 10 to 13 belong to both
+// phrases. In the fold, select one of them to see both uses.
 hold = _ @ [@-1 .j $]
 R = [0, 1, 4, 3]
 T = R ...
@@ -15,4 +17,4 @@ Flick = [|/2 : 2]
 Body = (T, Leap * [2, 1]) .j (H, Flick, H)
 Subject = Body, Tail
 ThreeFourths = Tail * [0, -2, -4] hold |2
-Subject <4> ThreeFourths
+Subject <Tail> ThreeFourths

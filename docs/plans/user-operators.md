@@ -1,8 +1,10 @@
 # User operators: definitions with holes
 
-Status: approved 2026-12-11, draft 6. PRs 1 to 6 are built, reviewed and
-committed (dafa8ad to 694bef0), and the version is 14.0.0. PR 7 (hosts) is in
-progress. See *Where the build stands* and *PR 7 scope* at the end. Draft 4 folded in a review
+Status: approved 2026-12-11, draft 6. Built. PRs 1 to 6 are committed here
+(dafa8ad to 694bef0), and the version is 14.0.0. PR 7 is committed in the
+hosts: Golden in disrupterbox 119129aa3, Wad d6362bd and 90d521f (Wad
+0.8.23). Left for Andy: the library run on unet.run, in the order under *PR 7
+scope*. See *Where the build stands* and *PR 7 scope* at the end. Draft 4 folded in a review
 by gpt-6.2-astra (16 findings, see *Review*). Draft 3 is in
 `docs/backups/user-operators.2026-12-11.draft3.md`. The examples use the
 12.2 range `->`, because those forms were run. In 13.0 `[0 -> k]` is
@@ -564,7 +566,14 @@ Golden runs 13.0.
 | 5a frame mark | built. A call on `%` is a frame op (`% echo2`, `% win 2`). A form with no call refuses at the parse, as in 13.0. A refused operator reached through a call refuses at the run, by the mark, and names the body. 13.0 programs: same notes, errors, error order | suite, runall, gen+gdiff3, a frame corpus with trace frames, 45 error texts (0 differences), astra (gpt-6-astra: 7 findings, all fixed), supervisor probes |
 | 5b frame new forms | built. `%` in any operand position and on the right, `A = % * [3, 0]`, phase from free holes, the guards (finite time, empty pattern on `.^ .~ .t`, 100000 pips per voice, checked after the op is built, as in 13.0), the choice key (curly place and evaluation number; a later voice reads only the keyed record). The parse refuses only the 13.0 shape; other positions go to the mark. A nested `crux_interp` or `crux_env` runs isolated | suite, runall, gen+gdiff3, frame corpus, error texts; a Sonnet review (leads only, 1 fix), astra (gpt-6-astra: 1 fault before its quota ran out, then 3 findings, all fixed), supervisor probes |
 | 6 docs | built: CHANGELOG, GRAMMAR, HELP, agent guide, the manual (pin with random choices, no deprecated section, an appendix of examples and prelude operators, directives next to last), `examples/lens.crux` with `win`. `crux_fold`, `crux_program_metrics` and `crux_program_tiers` take `{ seedEnv }` | every example run, ste-lint, manual pages checked |
-| 7 hosts | built, not committed (other repos). 7a Golden: 14.0.0 bundle, pins in the tests, `ResolveSeededCurlies`, the voice-leading seed helpers, cheat sheet, tutorial, `docs/golden.md`. 7c: `scripts/migrate_crux_user_operators.cjs` with a test and a dry run (2 programs and 1 mise rewritten; one, "Stochasticism Types", changes its notes). 7d Wad: 14.0.0 `crux-wad.js`, the seed rule of the tokenizer, two comments | Golden Crux tests 451/442/0 fail; the cheat sheet seen in Golden; Wad's `wadCrux` run in a VM |
+| 7 hosts | committed 2026-12-11/12: Golden 119129aa3; Wad d6362bd, then 90d521f bumps Wad to 0.8.23 with a CHANGES line (Wad's rule: agents pick the patch bump). 7a Golden: 14.0.0 bundle, pins in the tests, `ResolveSeededCurlies`, the voice-leading seed helpers, cheat sheet, tutorial, `docs/golden.md`. 7c: `scripts/migrate_crux_user_operators.cjs` with a test and a dry run (2 programs and 1 mise rewritten; one, "Stochasticism Types", changes its notes). 7d Wad: 14.0.0 `crux-wad.js`, the seed rule of the tokenizer, two comments | Golden Crux tests 451/442/0 fail; the cheat sheet seen in Golden; Wad's `wadCrux` run in a VM |
+
+Check on 2026-12-12, at a116548: crux suite 1209 tests, 1206 pass, 3 fail
+(the same 3 Invention 1 tests). Golden Crux tests 414, 405 pass, 0 fail. The
+library script test passes. Golden's `crux.js` and Wad's `crux-wad.js` are
+14.0.0. Wad's `wadCrux` in a VM: `[0...5] win 3` gives the windows, a `$beef`
+pin gives the 14.0 error, Freeze Randoms writes `?` and `==` seeds. `swift
+build` of Wad passes. `tools/user-operators-proof/` is committed and stays.
 
 Suite at the stop: 1194 tests, 1191 pass, 3 fail. The 3 are the Invention 1
 fixture tests (an old `j` form). They failed before this work.

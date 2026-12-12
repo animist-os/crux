@@ -3423,7 +3423,8 @@ function elisionMismatch(a, b, n, node) {
 // How two pips differ for an elision, or null when they are the same pip.
 // Two rests are the same when their times are: their steps are not heard.
 // Times must have the same sign (a later operator can reverse one) and agree
-// within TIME_EPSILON. Places and trace origins are not compared.
+// within TIME_EPSILON. Keys compare by value (sameKeyValue). Places and trace
+// origins are not compared.
 function pipDifference(p, q) {
   const rest = p.tag === 'r';
   if (rest !== (q.tag === 'r')) return 'pitch';
@@ -3434,8 +3435,30 @@ function pipDifference(p, q) {
   }
   if ((p.timeScale < 0) !== (q.timeScale < 0)) return 'sign';
   if (!sameTime(p.timeScale, q.timeScale)) return 'time';
-  if (!sameKey(p, q)) return 'key';
+  if (!sameKeyValue(p, q)) return 'key';
   return null;
+}
+
+// Two pips sound under the same key: neither has one, or both have the same
+// frame shift and an area with the same content (key, alter, dir, rule,
+// chromatic, name, and the steps of local). Unlike sameKey, which ties use,
+// the context of the k that made a key is not read: two evaluations of
+// A k [I] give the same key.
+function sameKeyValue(p, q) {
+  const x = p.key, y = q.key;
+  if (!x || !y) return !x && !y;
+  if (x.base !== y.base) return false;
+  const a = x.area, b = y.area;
+  if (a === b) return true;
+  if (!a || !b) return false;
+  const fields = new Set([...Object.keys(a), ...Object.keys(b)]);
+  for (const f of fields) {
+    const u = a[f], v = b[f];
+    if (Array.isArray(u) && Array.isArray(v)) {
+      if (u.length !== v.length || u.some((s, i) => s !== v[i])) return false;
+    } else if (u !== v) return false;
+  }
+  return true;
 }
 
 const ELISION_COUNT_WORDS = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
@@ -3462,7 +3485,7 @@ function elisionMessage(node, a, b, m) {
   if (m.kind === 'pitch') why = n === 1 ? `${l} ends on ${soundText(p)} and ${r} starts on ${soundText(q)}.` : `${l} is ${soundText(p)} and ${r} is ${soundText(q)}.`;
   else if (m.kind === 'time') why = `${l} and ${r} are both ${soundText(p)}, but their lengths differ: ${timeText(p.timeScale)} and ${timeText(q.timeScale)}.`;
   else if (m.kind === 'sign') why = `${l} and ${r} are both ${soundText(p)}, but their times differ in sign: ${timeText(p.timeScale)} and ${timeText(q.timeScale)}.`;
-  else why = `${l} and ${r} are both ${soundText(p)}, but under different key contexts. Each evaluation of k makes its own: to share one, join before k, as in (A <> B) k K.`;
+  else why = `${l} and ${r} are both ${soundText(p)}, but under different keys.`;
   return `${needs} ${why}${fix}`;
 }
 

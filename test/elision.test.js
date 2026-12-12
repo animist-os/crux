@@ -264,17 +264,23 @@ test('diads compare every step, in order', () => {
   assert.match(runErr('[4 & 0] <> [0 & 4]'), /needs one shared pip/);
 });
 
-test('key contexts: the same context joins, another does not', () => {
-  // One evaluation of k: one context.
+test('key contexts compare by value, not by the k that made them', () => {
   const v = values('X := [0, 1, 2] k [I]\nX p [0, 1] <> X p [1, 2]')[0];
   assert.equal(v.length, 3);
-  assert.ok(v.every(p => p.key && p.key.ctx === v[0].key.ctx));
   assert.deepEqual(text('A := [0...3] k [I]\nA <> A * |-1'), ['0, 1, 2, 3, 2, 1, 0']);
   assert.deepEqual(text('([0, 1] <> [1, 2]) k [I]'), ['0, 1, 2']);
-  // Two evaluations of k make two contexts, even of the same key.
-  assert.match(runErr('([0, 1] k [I]) <> ([1, 2] k [V])'), /left\[1\] and right\[0\] are both 1, but under different key contexts/);
-  assert.match(runErr('A = [0...3] k [I]\nA <> A * |-1'), /different key contexts/);
-  assert.match(runErr('[0, 1] <> ([1, 2] k [I])'), /different key contexts/);
+  // Two evaluations of k [I] give the same key; the left pip is kept.
+  const [w] = values('A = [0...3] k [I]\nA <> A * |-1');
+  assert.deepEqual(w.map(p => p.step), [0, 1, 2, 3, 2, 1, 0]);
+  assert.ok(w.every(p => p.key && p.key.area.name === 'I'));
+  assert.deepEqual(text('([0, 1] k [ii~]) <> ([1, 2] k [ii~])'), ['0, 1, 2']);
+  assert.deepEqual(text('([0, 1] k [4]) <> ([1, 2] k [4])'), ['0, 1, 2']);
+  // A different area, flavor or frame shift differs.
+  assert.match(runErr('([0, 1] k [I]) <> ([1, 2] k [V])'), /left\[1\] and right\[0\] are both 1, but under different keys\./);
+  assert.match(runErr('([0, 1] k [ii]) <> ([1, 2] k [ii+])'), /different keys/);
+  assert.match(runErr('([0, 1] k [I]) <> ([1, 2] k [bI])'), /different keys/);
+  assert.match(runErr('([0, 1] k [I]) <> (([0, 1] k [I]) * [1])'), /different keys/);
+  assert.match(runErr('[0, 1] <> ([1, 2] k [I])'), /different keys/);
   assert.deepEqual(text('([0, 1] k [I]) <?> ([1, 2] k [V])'), ['0, 1, 1, 2']);
 });
 

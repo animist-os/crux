@@ -1,9 +1,8 @@
 # User operators: definitions with holes
 
-Status: approved 2026-12-11, draft 6. **Build stopped part way on
-2026-12-11, at the owner's request.** PRs 1a, 1b, 2, 3a and 3b are built and
-reviewed in the working tree. PR 4 is started. PRs 5 to 7 are not started.
-Nothing is committed. See *Where the build stands* at the end. Draft 4 folded in a review
+Status: approved 2026-12-11, draft 6. PRs 1 to 6 are built, reviewed and
+committed (dafa8ad to 694bef0), and the version is 14.0.0. PR 7 (hosts) is in
+progress. See *Where the build stands* and *PR 7 scope* at the end. Draft 4 folded in a review
 by gpt-6.2-astra (16 findings, see *Review*). Draft 3 is in
 `docs/backups/user-operators.2026-12-11.draft3.md`. The examples use the
 12.2 range `->`, because those forms were run. In 13.0 `[0 -> k]` is

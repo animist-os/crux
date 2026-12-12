@@ -21,6 +21,7 @@ Cog (elementwise): Pair positions; RHS cycles as needed to cover LHS.  Length wi
 - **Unlocked Assignment**: `Name ?= Expr` — as `=`, but every use makes its random choices again, each curly by its flavor. This was the meaning of `=` before 3.0.0.
 - **Evaluating Assignment**: `Name := Expr` — deprecated; write `Name = Expr`. Evaluates the expression immediately and stores the resulting Mot. The stored value is flattened and deterministic.
 - **Reference**: use a previously assigned `Name` in an expression.
+- **User operator** (14.0): a definition with holes, `_` on the left and `$` on the right, called between two operands or after one: `win = _ p ([0...$ - 1] * [0..._.count - $])`, then `run win 3`. See *User operators*.
 
 #### Assignment Examples
 
@@ -118,8 +119,9 @@ Returns `[[0, 2, 4, 1, 3, 5], [0, 2, 4, 2, 4, 6]]` (assignments persist across s
   - **Flavors**: a suffix after the closing brace says how often a curly chooses. The seed name must touch the sigil.
     - `{0, 1}` open: chosen at each evaluation, from the run.
     - `{0, 1}?seed` seeded: chosen at each evaluation; the sequence is set by the seed and is the same in every run. Example: `[{1...6}?c0de]:4`.
-    - `{0, 1}$` frozen: chosen at the first evaluation in a run; later evaluations in that run give the same choice.
-    - `{0, 1}$seed` frozen-seeded: chosen from the seed, the same every time. Example: `[{1...6}$c0de]`.
+    - `{0, 1}==` frozen: chosen at the first evaluation in a run; later evaluations in that run give the same choice.
+    - `{0, 1}==seed` frozen-seeded: chosen from the seed, the same every time. Example: `[{1...6}==c0de]`.
+    - The pin `==` is new in 14.0. Before, it was `$` (`{0, 1}$`, `{0, 1}$seed`). `$` after a curly, also after a space, is now an error that names `==`, because `$` is the right hole of a user operator. `tools/migrate-user-operators.js` rewrites old programs. A seeded draw depends on its place in the source, so a seeded curly after a rewritten pin can draw a different value.
   - **Arithmetic and names inside a mot**: inside `[ ... ]`, `+ - * /` on numbers and on names bound to a single number are arithmetic. No parentheses are needed; use them only to group. Range endpoints take the same arithmetic.
     - With `P = 3`: `[P - 1 | 2, P * 2] -> [2 | 2, 6]`, `[P...P - 1] -> [3, 2]`, `[2 * (P + 1)] -> [8]`, `[P | 2] -> [3 | 2]`.
     - Numbers alone work the same way: `[3 - 1, 2 * 3] -> [2, 6]`.
@@ -395,6 +397,9 @@ toon p [0, 9, 1]             -> [2, 1]                     // index 9 is skipped
      - **Errors**: `first` after `last` (after negative ends are resolved), two entries that share a pip, and an entry that is only a target, with no operator and no value (`@2...3`, `@2 ... 3`). A value cannot follow postfix dots: `@2...3 ... 7` is an error.
      - **Replacement** (since 11.1.0): an entry with no operator replaces its target, the one pip or the whole range, with the value: any value a mot can hold. `@6 7` is a pip of duration 1 (the whole pip is replaced; write `@6 7 | 2` for another duration). `@2 [5, 4]` puts two pips in the place of one, `@1...3 [7 | 3]` puts one pip in the place of three, `@4 []` removes the pip. `@0 r`, `@0 2 & 4`, `@0 {0, 2}` and `@0 A` (a name) work too. Before 11.1 an entry with no operator was a parse error (in 3.x it added the value). `[@3 .5]` is refused as ambiguous: write `@3 0.5`, `@3 * 0.5` or `@3 . 5`.
      - **Durations**: `@i * | 2` multiplies the duration, `@i .j | 2` sets it, and `@i 7 | 2` replaces the pip.
+     - **Calls** (14.0): an entry takes a user operator as it takes an operator. The target is `_`. With `nb = _ * [0, 1, 0]`, `@1 nb` is `@1 * [0, 1, 0]`. A call can start a chain (`@1 nb * [0, 7]`, `@1 nb * 2`, `@1 nb win 2`), and a binary call takes its right operand (`@0...2 win 2`). With an open name, `@1 nb * 2` is the call and then `* 2`. Other shapes with an open name are errors: `@1 nb | 2` names `@1 [nb]`, and `@1 win` with a binary `win` names `@1 win 2`. A closed name still replaces the target: `@1 A`, `@1 beat * [2]`. A name glued to the target (`@1hi`) keeps the replace reading. See *User operators*.
+     - **Break in 14.0**: an open name in an entry is a call. With `keep = _`, `@1 keep` replaced the target with the voice in 13.0. That reading is now written `@1 [keep]`, which gives the same notes in 13.0.
+     - **`@N %`** (14.0): in a frame op, `%` as the value of an entry puts the placed voice in the place of the target: `[1, 2] @ [@0 %]`. `[1] @ %` is the error of a right side that is not a list of entries.
      - Examples:
 ```text
 [0...9] @ [@5 * -7]                    -> [0, 1, 2, 3, 4, -2, 6, 7, 8, 9]     // index 5: 5+(-7)=-2
@@ -415,6 +420,8 @@ toon p [0, 9, 1]             -> [2, 1]                     // index 9 is skipped
 [0, 1, 4, 0] @ [@2...3 ... * 7]        -> [0, 1, 11, 10, 9, 8, 7]             // fill, then add 7
 [0...5] @ [@1 * [3] * [| 2], @-1 r]   -> [0, 4 | 2, 2, 3, 4, r]              // a chain, and a replacement
 [0...5] @ [@0 []]                      -> [1, 2, 3, 4, 5]                     // an empty value removes the pip
+[0, 1, 4, 3] @ [@1 nb]                 -> [0, 1, 2, 1, 4, 3]                  // a call, with nb = _ * [0, 1, 0]
+[0, 1, 4, 3] @ [@1 nb * [0, 7]]        -> [0, 1, 2, 1, 8, 9, 8, 4, 3]         // a call, then * [0, 7]
 ```
 
    - `k` key context (since 2.4.0): `X k K` gives the notes of `X` a key. The steps do not change; a host
@@ -486,13 +493,13 @@ A                                     -> three-voice canon, entries at 0, 4, 8
 7) **Voice placeholder** (`_`):
    - Before 12.0 this was the "global placeholder", and a `_` statement was a "global op". It was never global: it works on each voice alone. The new name says so.
    - `_` is a placeholder for each voice's content.
-   - Any expression statement that contains `_` is a **`_` op**. It adds nothing to its own voice. It runs on every voice after all voices are evaluated. The offset of `!N` is added after the `_` ops, so `_` never sees the leading rest.
+   - Any expression statement with a free `_` is a **`_` op**: a `_` written in it, or a name whose definition has a free `_` (14.0, see *User operators*). A `_` that a call fills is not free. A `_` op adds nothing to its own voice. It runs on every voice after all voices are evaluated. The offset of `!N` is added after the `_` ops, so `_` never sees the leading rest.
    - `_` takes part in normal Crux expressions. It can stand on either side of a binary operator, and before a postfix operator.
    - `_` ops run in the order written, each on the result of the one before.
    - A section that holds only `_` ops is not a voice.
    - `_` can stand in any section, beside regular statements.
    - `_.count` is the number of pips in the voice the `_` op works on, and `_.duration` is its time. They can be used wherever a number can, also inside a mot: `_ p [0..._.count - 1]`. `_.indexes` is the mot of the indices of the voice: `_ p _.indexes`. See *Properties*.
-   - An assignment whose expression uses `_`, or a name defined that way, is **deferred**. It is bound with no evaluation and adds nothing to its voice. It is worked out again for each voice when a `_` op uses it. `:=` with `_` is deferred as `=` is. A deferred name used outside a `_` op is an error.
+   - An assignment whose expression uses `_`, or a name defined that way, is **deferred**. Since 14.0 such a name is called **open** (see *User operators*). It is bound with no evaluation and adds nothing to its voice. It is worked out again for each voice when a `_` op uses it, or for each call. `:=` with `_` is deferred as `=` is. A statement that uses a name with a free `_` is a `_` op, so `w = _ * [0, 7]` then `w` alone transposes every voice. In 13.0 such a name alone was an error, and a statement that used it inside an `@` entry was a voice: with `nb = _`, the line `[9] @ [@9 * nb]` was a voice, and it is now a `_` op.
    - A voice's output is the value of its last statement that is not a `_` op, a frame op, a frame declaration or a deferred assignment. An ordinary assignment counts. So a definition written after a voice's expression replaces it. This gives the warning `assignment-after-output`. Put definitions above the voice's expression.
    - Write a space between `_` and a postfix letter (`_ t`, not `_t`). Else `_t` is a name.
    - `_` and `%` have different jobs. `_` works on a voice's content only: no offset, no padding, no shared time. See *The frame* for `%`.
@@ -552,12 +559,13 @@ A property read gives a number. It can stand wherever a number can: as a repeat 
 | | `.count` | `.duration` | `.indexes` |
 |---|---|---|---|
 | a name `A` | pips in A | time of A | the indices of A |
-| `_` | pips in the voice | time of the voice's content | the indices of the voice |
+| `_` | pips in the voice, or in the left operand of a call | time of the voice's content, or of the left operand | the indices of the voice, or of the left operand |
+| `$` | pips in the right operand of a call | time of the right operand | the indices of the right operand |
 | `%` | an error | the frame duration | an error |
 
 - `.count` always counts pips. `.duration` always means time, the sum of the times of the pips (see *Time of a pip*). Both are read only.
 - `A.count` and `A.duration` measure one evaluation of `A`, by the rules of its binding. A locked name replays, so `A, [A.duration]` gives the time that `A` plays.
-- `_.count` and `_.duration` can be read in a `_` op only. A read makes an assignment deferred, as `_` does.
+- `_.count` and `_.duration` can be read in a `_` op or in the body of a call. A read makes an assignment deferred, as `_` does. `$.count`, `$.duration` and `$.indexes` (14.0) read the right operand of a call. In a frame op, `.count` and `.indexes` of an operand made from `%` are the error of `%.count`, and `.duration` is the time of that operand.
 - `%.duration` is the frame duration. `%` has no pip count, so `%.count` and `%.indexes` are errors. See *The frame*.
 - `N.indexes` is a mot of the index of each pip of N, from 0 to `N.count - 1`, with timeScale 1, and `[]` for an empty mot. `[N.indexes]` splices the mot, and `N p N.indexes` is N. It replaces `[0...N.count - 1]`, which gives `[0, -1]` for an empty mot. Where one number is needed (a range end, a count, arithmetic) the one-number rule for names applies: an error unless N has one pip. `_.indexes` is deferred as `_.count` is. On the right of the dot operator a range counts as one entry, its first pip, as it did before 13.0, and `.indexes` does the same: `A . A.indexes` adds 0 to each pip.
 - `X.count`, `X.duration` and `X.indexes` are always property reads, with or without spaces at the dot (since 12.0; `indexes` since 13.0). Before 12.0, `A.count` was the dot operator with a name `count`. To cog-add a mot named `count`, write `X .* count`. Any other name after a dot is the dot operator, as before.
@@ -576,6 +584,141 @@ _ , [_.count, _.duration]         -> [0, 1, 2, 3, 3] and [5, 6, 2, 2]
 N = [5, 6, 7]
 N.indexes                         -> [0, 1, 2]
 ```
+
+### User operators
+
+A definition can leave holes (since 14.0). A name with holes is a **user operator**: write it between two operands, or after one. It gives a short name to a long expression.
+
+```text
+win = _ p ([0...$ - 1] * [0..._.count - $])
+run = [0...5]
+run win 3                         -> [0, 1, 2, 1, 2, 3, 2, 3, 4, 3, 4, 5]
+```
+
+`run win 3` puts `run` in `_` and `3` in `$`. It is the windows form `run p ([0...2] * [0...run.count - 3])`, the old `run l [3]`.
+
+#### Holes
+
+| Hole | Name | Filled by |
+|---|---|---|
+| `_` | left hole | the left operand of a call. With no call: the run, with each voice |
+| `$` | right hole | the right operand of a call |
+| `%` | the frame | the run only, with each placed voice |
+
+`$` is a primary, as `_` is. It stands where an operand can. In a mot it stands where a name can, with arithmetic: `[0...$ - 1]`, `[$ * 2, $ | 2]`, `[$ & 4]`. There an operand of one pip reads as a number, by the rule for a name. A rest reads as 0, a diad gives its first note, and the time is dropped. `[$]` splices the operand, as `[name]` does.
+
+#### Free holes
+
+Each expression has a set of **free holes**: the holes that nothing in it fills. The parser works them out.
+
+- A hole written in the expression is free.
+- A name used as an operand adds the free holes of its definition.
+- A call fills the `_` and `$` of the name it calls. It adds the free holes of its own operands, and a free `%` of the name.
+- `%.duration` and `X : %` are reads of a number, not holes.
+
+```text
+win  = _ p ([0...$ - 1] * [0..._.count - $])     free: _ $    binary
+win3 = _ win 3                                   free: _      postfix
+size = $ p [0]                                   free: $      a helper
+take = _ p size                                  free: _ $    binary
+echo = %, %                                      free: %      a frame op when it is a statement
+```
+
+A name is **open** when its definition has a free hole. This is the deferred name of 10.2. Its definition is not evaluated at its statement and adds nothing to a voice.
+
+#### Calls
+
+A **call** is an open name in the place of an operator.
+
+```text
+X name Y          // binary: the name has a free _ and a free $
+X name            // postfix: the name has a free _ and no free $
+```
+
+- The name has two or more characters. Single letters stay with the built-in operators. `A = _` then `[1] A` is an error that says so.
+- A call word needs a space before it: `[1] nb`, not `[1]nb`.
+- A name with a free `$` and no free `_` (`size` above) is a **helper**. In the place of an operator it is an error. These are errors too:
+  - a closed name (`beat = [1]`, then `[0] beat`), or an unknown name
+  - a name whose only free hole is `%`: write it alone as a statement
+  - a binary name with no right operand (`[5] post`)
+  - a right operand after a postfix name (`[1] nb [2]`)
+- A free `$` in a statement is an error. Only a call fills `$`.
+- An operand is any expression that can stand beside a binary operator. That is a name, a mot, a number (`-3` too), a curly, a property read (`food.count`), `r`, or an expression in parentheses. In an `@` entry the target is the left operand.
+- After `d` and `a` a name is their argument, as before: `[0, 2] a cnt`. To call after a bare `d`, write `(A d) nb`.
+- Inside a mot a call stands in parentheses: `[(A win 2), 9]`. A bare `[A win 2, 9]` is an error that names the parentheses. So mot arithmetic keeps its two readings: with `A = [3]`, `[A * 2, A * [2]]` is `[6, 5]`.
+
+A call binds as the binary operators do, left to right. A postfix call binds at the binary level too: `A * B nb` is `(A * B) nb`, but `A * B t` is `A * (B t)`.
+
+| Written | Read as |
+|---|---|
+| `A nb win 3` | `(A nb) win 3` |
+| `A nb t` | `(A nb) t` |
+| `A win B t` | `A win (B t)` |
+| `A win 3 * B` | `(A win 3) * B` |
+| `A z B win 3, C` | `(A z (B win 3)), C` |
+
+#### The shape of a call is fixed where it is written
+
+The parser fixes each call as binary or postfix, with its holes, from the definition above it. A later definition of the name is still the one that runs, as for any name. If its shape or its holes differ, the run gives an error at the call.
+
+```text
+op = _
+wrap = _ op
+op = _, $
+[1] wrap          -> error: "op" took no right operand where "wrap" calls it
+```
+
+A plain reference (a name as an operand) keeps the late lookup of 13.0. A name in its own definition means its earlier value, in a call too: `op = _`, then `op = (_ op), [7]`, then `[2] op` gives `[2, 7]`.
+
+#### Operands
+
+An operand is passed as its expression, with the holes of the place of the call.
+
+- It keeps its nested structure. With `shape = _ . $`, `[0...9] shape [[0, 0], [0, 0, 0, 0], 0, 0]` is the written dot.
+- `_.count`, `_.duration`, `_.indexes`, `$.count`, `$.duration` and `$.indexes` measure it. So the left side of the windows form can be any expression: `(B * A) win 2`.
+- It reads the holes of the caller, not of the body. With `first = _ p [0]`, `pair = _, $` and `outer = [9] pair first`, the call `[4, 5] outer` gives `[9, 4]`: `first` reads the `_` of `outer`. `_ win 3` in a `_` op reads the voice.
+
+#### Helper names
+
+An open name used as an operand reads the holes of the place where it stands. So a definition can use helper names, and one right operand can carry two values:
+
+```text
+size = $ p [0]
+reps = $ p [1]
+winr = _ p (([0...size - 1] : reps) * [0..._.count - size])
+run = [0...5]
+run winr [3, 2]                   -> [0, 1, 2, 0, 1, 2, 1, 2, 3, 1, 2, 3, ...]
+```
+
+`winr` is binary because `size` has a free `$`.
+
+#### Random choices
+
+The assignment decides for the body, as for any name.
+
+- `shove = _ * [{0...7}]`: every call replays the same choices. `[0] shove, [10] shove` moves both by the same amount.
+- `shove ?= _ * [{0...7}]`: every call chooses again.
+- `:=` with a hole acts as `=`. It stays deprecated.
+
+Each record of choices has one owner. A locked definition has one record, shared by all its calls. Each operand of each call has its own record. So an operand makes its choices once for the call: `twice = _, _` then `[{0...9}] twice` plays one note twice. Two calls choose apart. An operand that is a locked name keeps the record of that name.
+
+#### Statements
+
+A statement with a free `_` is a `_` op, and a statement with a free `%` is a frame op. So an open name alone is a statement: `w = _ * [0, 7]`, then `w`, transposes every voice. `_ win 3` and `win3` alone are `_` ops. A statement with no free hole is a voice: `[1] echo2` with `echo2 = _, _`.
+
+#### Errors
+
+An error inside a body names each call it passed through:
+
+```text
+nb = _ * [0, 1, 0]
+(B * A) nb        -> undeclared identifier: B
+                     In the body of "nb" (defined at line 1, col 1), called at line 2, col 9.
+```
+
+#### What user operators do not do
+
+No recursion, no conditions, no loops, and no operands past the left and the right. A user operator is a substitution with two slots.
 
 ### The frame
 
@@ -688,22 +831,35 @@ Placement makes every voice last exactly the frame duration F.
 
 #### Frame ops
 
-A statement that has `%` as an operand is a frame op, as a statement with `_` is a `_` op. It adds nothing to the voice it is written in. A section that holds only frame ops is not a voice. A frame op runs once for each placed voice, in step 6. `%` is each placed voice in turn.
+A statement with a free `%` is a frame op, as a statement with a free `_` is a `_` op (see *User operators*). The `%` can be written in the statement, or come from a name whose definition has a free `%` (14.0). It adds nothing to the voice it is written in. A section that holds only frame ops is not a voice. A frame op runs once for each placed voice, in step 6. `%` is each placed voice in turn.
 
 The offset is in the voice before the op. So in `% * [3, 0]` the second copy of a voice that enters late starts in the right place.
 
-A frame op must keep all voices the same length. It must not depend on pip positions, because a placed voice has pad rests that other voices lack. That gives the forms of the first version:
+A frame op must keep all voices the same length. On the left of an operator it must not depend on pip positions. A placed voice has pad rests that other voices lack.
 
-- `%` is the leftmost operand of the statement. Parentheses are fine: `(% * [3, 0]) : 2`.
+Where `%` can stand (14.0). Before 14.0 it was the leftmost operand only.
+
+- Where any operand can, any number of times. Parentheses are fine: `(% * [3, 0]) : 2`. `%, % * 2` is the frame, then the frame 2 steps up: the notes of `% * [0, 2]`. `%, % * [0 | -1]` is the frame, then the frame backward.
+- On the right of any operator. The placed voice is the pattern, pad rests included: `[0, 7] * %`, `[1] pair %`. So two voices of the same time can give different notes: `[7, 9] p %` follows the pips of each voice. An operator that changes the time by the pips of `%` (`[7, 9] > %`) makes voices of different lengths. The check after the op gives its error.
+- As the value of an `@` entry: `[1, 2] @ [@0 %]`. `[1] @ %` is the error of a right side that is not a list of entries.
+- In a mot, in parentheses: `[(% * 2)]`. A bare `[%]` is a parse error.
+- In a definition: `A = % * [3, 0]` makes `A` an open name, and the statement `A` is a frame op with the notes of `% * [3, 0]`. A definition that no statement uses does not put the frame in use. Before 14.0 this was an error.
+- As the left operand of a call: `echo2 = _, _` then `% echo2`. A name such as `echo = %, %` is a frame op when it stands alone.
+
+What works on `%` on the left of an operator:
+
 - Binary operators: `*`, `^`, `>`, `k` and `,`. So steps (`% * [0...k]`) and fold (`% * [0, k | -1]`) work on `%`.
 - Postfix operators: `:`, `: |`, `: %`, `/` and `t`.
 - The cog operators (`.`, `.*`, `.^`, `.j`, `.t`, `.,`), `\`, postfix `...` and `..`, `p` and `@` would give voices of different lengths. They are errors.
 - `~`, `.~` and `z` keep the length, but they move notes by the pad rests. They are errors.
 - The deprecated `||` is an error on `%`. `j`, `d` and `.d` are errors anywhere.
-- `%` on the right of an operator is an error. The short fill `X : %` is a read, not an operand.
-- `%` as an operand in an assignment (`A = % * [3, 0]`) is an error. Write the frame op as a statement.
-- A statement with both a `_` operand and a `%` operand is an error. So is a `_.count` read, or a name deferred on `_`, in a frame op.
 - Each error names `_`, which has none of these limits.
+
+**The mark** (14.0). A placed voice carries a mark. A result made from a marked operand carries it too: through operators, names, calls and `,`. An operator of the list above refuses when its **left** operand has the mark. So `([0, 7] * %) p [0]` is refused at `p`, and `[0, 7] p %` runs. A form with no call is refused at the parse, as in 13.0. Through a call the check runs at the run, so it holds inside a body. `% win 2` is refused at the `p` in the body of `win`. The error names the operator in the body and the call. `.count` and `.indexes` of a marked operand are the error of `%.count`. `.duration` of a marked operand is the time of that operand, and `%.duration` stays the frame duration.
+
+**`_` and `%`**. A free `_` and a free `%` cannot share a statement, because `_` ops run before placement and frame ops after. So a `_.count` read, or a name with a free `_`, in a frame op is an error. A call fills the `_` of its name, so `nb = _` then `% * ([8] @ [@0 nb])` is a frame op.
+
+**Guards** (14.0). A frame op that gives a voice a time that is not finite is an error (`% * [0 | /0]`). An empty right side of `.^` or `.~` is an error with a plain message (`[1] .^ []`). A frame op makes at most 100000 pips for a voice, as a fill does.
 
 A property read is a number, not an operand. `_ : %` and `_ : | %.duration` are `_` ops. `% : %` and `% : | %.duration` are frame ops.
 
@@ -745,6 +901,8 @@ The same program with `_` has no `%`, so it runs as before 12.0. Nothing is padd
 
 The right side of a frame op makes its random choices once, and every voice gets the same ones, as with a locked name. A `_` op chooses again for each voice.
 
+Since 14.0 the key of the shared record is the place of each curly in the source and its evaluation number there. So the voices share the choices also when one voice evaluates a curly more times than another. In `([{1...50}] * %), [{100...199}]`, `*` evaluates its left once for each pip of the voice, and every voice still gets the same choice from `{100...199}`. In a frame op, the voices share the record of each operand of a call in the same way. In `% pair [{100...199}]` every voice gets the same note.
+
 ```text
 %.duration = 4
 [0, 1]
@@ -763,7 +921,7 @@ The run gives a `frame-random` warning when three things hold. The frame is in u
 
 From highest to lowest binding:
 1. Postfix operators: drop (`\`), subdivide (`/`), tie (`t`), postfix dots (`...`, `..`), delay (`d`), anticipation (`a`), repeat (`:`), fill (`: |`, `: %`). A range (`a...b`, `a..b`) is a value, not an operator: it binds tighter than all of these.
-2. Binary operators: `.*`, `.^`, `.j`, `.t`, `.,`, `.~`, `p`, `*`, `^`, `.`, `~`, `k`, `@`, `>`, and the deprecated `||` (all left-associative)
+2. Binary operators: `.*`, `.^`, `.j`, `.t`, `.,`, `.~`, `p`, `*`, `^`, `.`, `~`, `k`, `@`, `>`, and the deprecated `||` (all left-associative). A call of a user operator, binary or postfix, binds at this level, left to right (14.0)
 3. Binary zip: `z` (a chain `A z B z C` is one zip)
 4. Concatenation: `,` (left-associative)
 5. Assignment: `=`, `?=`, `:=`, and the frame declaration `%.duration =`
@@ -772,8 +930,10 @@ From highest to lowest binding:
 ### Identifiers
 
 - A name is either a single letter, or starts with a letter or `_` followed by one or more `(alnum | "_")` characters (`ident = (letter | "_") (alnum | "_")+ | letter`).
-- A bare `_` is **not** an identifier. It is the voice placeholder.
-- `%` is not an identifier. It is the frame: an operand in a frame op, and `%.duration` in a read or the declaration.
+- A bare `_` is **not** an identifier. It is the voice placeholder, the left hole of a user operator.
+- `$` is not an identifier. It is the right hole of a user operator (14.0). After a curly, `$` is the 13.0 pin and an error that names `==`.
+- A name of two or more characters can be a call word, in the place of an operator, when its definition has a free `_`. A name of one letter cannot be called. A call word needs a space before it.
+- `%` is not an identifier. It is the frame: an operand in a frame op or in a definition, and `%.duration` in a read or the declaration.
 - `count`, `duration`, `length` and `indexes` after a dot are properties, not names. An assignment to one of them gives the `reserved-name` warning (since 12.0; `indexes` since 13.0).
 - Referencing an unknown name is an error: "undeclared identifier: Name".
 - The letters `r` (rest), `a d k p t z` (operators; `X d [..]` is still an error) and `f j l m s` (removed operators, which give an error that names the form to write; postfix `s` since 13.0) can be assigned to, but a later use can be read as the rest or the operator. An assignment to one of them gives a warning (`warnings` on the result of `crux_interp`, or `golden.CruxWarnings(source)`). The program still runs.
@@ -790,7 +950,8 @@ From highest to lowest binding:
 - `!` or `!N` stands alone on its logical line. A statement or a second `!` on its line is a parse error with the line and column.
 - A fill time must be 0 or more. A pass of a fill that lasts 0 is an error when the time is more than 0. A fill makes at most 100000 pips.
 - The frame declaration takes a number above 0, once, above the first expression. A read of `%.duration` in a voice or a `_` op needs a declared or host duration. `%.count` is an error.
-- A frame op takes `%` as its leftmost operand and only the operators listed under *Frame ops*. `%` cannot be an operand in an assignment or share a statement with `_`. A `_` op cannot follow a frame op.
+- In a frame op, an operator that refuses the frame gives its error when its left operand is made from `%` (see *Frame ops*). A free `%` cannot share a statement with a free `_`. A `_` op cannot follow a frame op. A frame op that gives a time that is not finite, or more than 100000 pips for a voice, is an error. An empty right side of `.^` or `.~` is an error.
+- User operators (14.0): a name in the place of an operator must be open, with a free `_`, and have two or more characters. A helper (a free `$` and no free `_`), a closed name, an unknown name and a name with only a free `%` cannot be called. A binary call needs its right operand, and a postfix call takes none. A free `$` in a statement is an error. A call inside a mot needs parentheses. A call whose name has a new shape or new holes at the run is an error at the call. An error in a body names each call it passed through.
 - An at-index entry needs an operator or a value (`@3 * -3` or `@3 7`). A `..` entry that selects no pip is skipped with an `empty-between-selection` warning. Its errors give the line and column, as parse errors do.
 
 ### Directives
@@ -825,9 +986,9 @@ them from `// #theme` and `// #core` lines. See `docs/crux-agent-guide.md`
 // Random choices (result varies)
 [{0, 1, 2}]                  -> one of [0], [1], [2]
 [{-2...2}]                   -> random integer from -2 to 2
-[{1...6}$c0de]               -> frozen-seeded: the same choice every time
+[{1...6}==c0de]              -> frozen-seeded: the same choice every time
 [{1...6}?c0de]:4             -> seeded: four choices, the same four in every run
-[{1...6}$]:4                 -> frozen: one choice, repeated, new in each run
+[{1...6}==]:4                -> frozen: one choice, repeated, new in each run
 
 // Concatenation (comma only)
 [0, 1], [2, 3]               -> [0, 1, 2, 3]
@@ -886,7 +1047,7 @@ A                            -> two-voice canon, second voice enters at t=4
 
 ### Ohm-JS grammar (reference)
 
-This is the grammar in `src/grammar.js`, copied as it is.
+This is the 13.0 grammar text in `src/grammar.js` (`BASE`), copied as it is. The 14.0 grammar is this text with the rules under *14.0 rules* below applied to it. Those rules are written in Ohm's forms for a grammar that extends another: `+=` tries a new alternative first, `:=` replaces a rule, and `=` adds one. `src/grammar.js` applies them to the 13.0 text, so that the 14.0 grammar is one flat grammar: Ohm matches a grammar that extends another 10 to 25% slower. The rule and case names stay those of 13.0, so a program that parses under 13.0 gives the same tree. The 13.0 grammar stays available as `g13` for the migrate tools.
 
 ```text
 Crux {
@@ -1394,6 +1555,138 @@ CurlyPip
   nls = nl+
 
 }
+```
+
+#### 14.0 rules
+
+The pin of a curly (`PIN_RULES`):
+
+```text
+// What follows a curly. Lexical, so a seed name must touch its sigil:
+// {0, 1}== m [1] is a frozen curly, then the mirror operator.
+//   ==      frozen: chosen once per run
+//   ==name  frozen-seeded: chosen once, from the seed
+//   ?name   seeded: chosen at each evaluation, a sequence set by the seed
+//   $, $name  the pin of 13.0: an error that names ==
+seedSuffix
+  := "==" seedChar+  -- frozenSeeded
+  | "=="             -- frozen
+  | "?" seedChar+    -- seeded
+  | "$" seedChar*    -- oldPin
+```
+
+User operators (`CALL_RULES`). The new alternative of `MulExpr` reads a call word after a complete `MulExpr`, and a flat tail after it. The parse action of the call groups the tail by the free holes of each name (`resolveCall` in `src/index.js`), because the grammar cannot know which names take a right operand.
+
+```text
+// X name Y, X name: a call. Tried before the 13.0 alternatives, which never
+// match a call word, so every program that parses under 13.0 parses the
+// same way here. A call word does not touch what stands before it: the
+// lexified ~#nameChar is read before any space is skipped, so r_x is never
+// the rest r and a call _x, and (A d)nb is not a call.
+MulExpr
+    += MulExpr ~#nameChar callWord (~#(nameChar callWord) CallItem)*  -- call
+
+// @N name ...: the replace of 13.0 (13.0 tried chain first, but chain
+// never matched a name right after the target). Read first, so that a call
+// in chain does not take it. @N name word ... is left to chain. The name
+// must stand apart from the target: @1hi keeps the reading of 13.0.
+AtIndexEntry
+    += &(AtTarget #hspaces callWord) ~(AtTarget hspaces? ident callWord) AtTarget hspaces? SingleValue &(atIndexSep | "]")  -- replaceWord
+
+// @N %: the placed voice replaces the target (14.0, in a frame op).
+AtIndexEntry
+    += AtTarget hspaces? "%" &(atIndexSep | "]")  -- replaceFrame
+
+// One part of the tail of a call. The postfixes come first, with the
+// lookaheads of their PostfixExpr forms. An operand is a PriExpr: the
+// postfixes after it are parts of their own.
+CallItem
+    = "/"                                   -- subdivide
+    | tieOp                                 -- tie
+    | dots ~RandNum                         -- dotsPost
+    | delayOp ~("[" | "|") PostfixArg       -- delayArg
+    | delayOp ~("[" | "|")                  -- delayBare
+    | anticOp ~"[" PostfixArg               -- anticArg
+    | anticOp ~"["                          -- anticBare
+    | ":" "|" (TimeScale | NumRef)          -- fill
+    | ":" RandNum                           -- repeatRand
+    | ":" NumRef                            -- repeatName
+    | ":" "%"                               -- fillFrame
+    | "\\" RandNum                          -- dropRand
+    | binOp PostfixExpr                     -- bin
+    | kOp KeySpec                           -- key
+    | ~callOpLetter &(ident "." memberProp) PriExpr  -- propOperand
+    | callWord                              -- word
+    | ~callOpLetter ~zipOp PriExpr          -- operand
+    | letter ~(alnum | "_") &("," | ")" | "]" | nl | end)  -- letterOperand
+
+// The binary operators of MulExpr, longest first.
+binOp
+    = ".*" | ".^" | dotStepsOp | ".->" | dotJamOp | dotDurOp | dotMirrorOp | dotLensOp | dotTieOp | ".,"
+    | stepsOp | "->" | jamOp | durOp | mirrorOp | lensOp | foldOp | pickOp
+    | "*" | "^" | ".~" | "." | "~" | "@" | ">" | "||"
+
+// A name of two or more characters in the place of an operator. Single
+// letters stay with the built-in operators. A property read (food.count)
+// is read as an operand before a name is read as a call word.
+callWord = (letter | "_") (alnum | "_")+
+
+// The operator letters that cannot be an operand in a call tail. The rest
+// r can.
+callOpLetter = ("a" | "d" | "f" | "j" | "k" | "l" | "m" | "p" | "s" | "t" | "z") ~(alnum | "_")
+
+// $ (14.0): the right hole. It stands where an operand can, and, in a mot,
+// where a name can ([0...$ - 1], [$], {0, $}, $.count). Right after a
+// curly, $ is the old pin (see seedSuffix in CruxPins).
+PriExpr
+    += "$" ~("." memberProp)  -- dollar
+
+MemberAccess
+    += "$" "." memberProp  -- dollar
+
+NumRef
+    := ident | "$"
+
+RefStep
+    := ~((ident | "$") valueEnd) RefArithExpr
+
+// A call in a mot stands in parentheses: [(A win 2), 9]. bareCall parses
+// only to give the error that says so. Its lookahead reads only a name or
+// a number and a word, so it costs little on the values 13.0 reads.
+SingleValue
+    := &((ident | number) callWord) MulExpr          -- bareCall
+    | SingleValue hspaces? "&" ~"&" hspaces? DiadValue  -- diad
+    | MotLiteral hspaces? "*" hspaces? MotLiteral   -- inlineMulMots
+    | MotLiteral "/"                                -- motSubdivide
+    | NestedMotLiteral "/"                          -- nestedSubdivide
+    | NestedMotLiteral
+    | NestedMotAbbrev
+    | MotLiteral
+    | ~(Pip valueEnd) MotNum
+    | Pip
+    | Range
+    | Curly
+    | CurlyPip
+    | (ident | "$") hspaces? "*" hspaces? MotLiteral      -- inlineMulRefMot
+    | "(" Expr ")"                                -- exprInMot
+    | (ident | "$")                                   -- refInMot
+
+DiadValue
+    := Pip
+    | Range
+    | Curly
+    | CurlyPip
+    | (ident | "$")                           -- refInDiad
+    | "(" Expr ")"                            -- exprInDiad
+
+CurlyEntry
+    := RefRange  -- range
+    | number "/" number  -- frac
+    | number  -- num
+    | MemberAccess  -- member
+    | (ident | "$")   -- ref
+
+nameChar = alnum | "_"
 ```
 
 ### Implementation notes

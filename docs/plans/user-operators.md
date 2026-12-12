@@ -532,7 +532,8 @@ differ.
 - **Postfix calls bind at the binary level**, as the plan says: `A * B nb`
   is `(A * B) nb`, but `A * B t` is `A * (B t)`.
 - **Hosts** must pass their prelude to `crux_trace`, `CruxWarnings` and
-  `CruxSectionRanges` too. Golden plays through `crux_trace`.
+  `CruxSectionRanges` too. Golden plays through `crux_interp` and uses
+  `crux_trace` for the hover and the mot panel. (Corrected 2026-12-11.)
 - **Error texts.** Two words side by side now reach the resolver. It keeps
   the glued-operator text for a word that starts with an operator letter.
 
@@ -562,7 +563,8 @@ Golden runs 13.0.
 | review fixes for PR 3 | built: 2 to 8 and 11 to 13 checked by the supervisor. 10 is not checked | supervisor probes |
 | 4 trace, fold, cost | built. Trace frames, fold, cost tokens; `;` ends a statement in the cost tokenizer (a 13.0 gap). Metrics, tiers, fold and cost run on every call program. The refactor and root-first searches read pips, not program text, so calls do not reach them | suite, supervisor read and probes |
 | 5a frame mark | built. A call on `%` is a frame op (`% echo2`, `% win 2`). A form with no call refuses at the parse, as in 13.0. A refused operator reached through a call refuses at the run, by the mark, and names the body. 13.0 programs: same notes, errors, error order | suite, runall, gen+gdiff3, a frame corpus with trace frames, 45 error texts (0 differences), astra (gpt-6-astra: 7 findings, all fixed), supervisor probes |
-| 5b frame new forms | not started. Also: the choice key is now reachable through a body (`ch = [{0...9}] * _`, `% ch` on voices of different pip counts), and a body can put the frame on the right (`take = [5, 6] p _`, `% take`) | |
+| 5b frame new forms | built. `%` in any operand position and on the right, `A = % * [3, 0]`, phase from free holes, the guards (finite time, empty pattern on `.^ .~ .t`, 100000 pips per voice, checked after the op is built, as in 13.0), the choice key (curly place and evaluation number; a later voice reads only the keyed record). The parse refuses only the 13.0 shape; other positions go to the mark. A nested `crux_interp` or `crux_env` runs isolated | suite, runall, gen+gdiff3, frame corpus, error texts; a Sonnet review (leads only, 1 fix), astra (gpt-6-astra: 1 fault before its quota ran out, then 3 findings, all fixed), supervisor probes |
+| 6 docs | built: CHANGELOG, GRAMMAR, HELP, agent guide, the manual (pin with random choices, no deprecated section, an appendix of examples and prelude operators, directives next to last), `examples/lens.crux` with `win`. `crux_fold`, `crux_program_metrics` and `crux_program_tiers` take `{ seedEnv }` | every example run, ste-lint, manual pages checked |
 | 6 docs, version 14.0.0 | not started | |
 | 7 hosts | not started | |
 
@@ -603,3 +605,25 @@ For the next builder:
    them at the end.
 6. Build with `node build.js --no-install` until PR 7, so that Golden's
    bundle is not written.
+
+## PR 7 scope (decided 2026-12-11, after the host scout)
+
+- Golden plays through `crux_interp`. It uses `crux_trace` for the hover and
+  the mot panel only.
+- No Golden prelude in 14.0. Golden has none today, so nothing passes
+  `seedEnv` yet. A program calls its own operators only.
+- Names shared between panels (`CruxGlobalVarMap`) stay text expansion. A
+  call of a shared open name does not work in 14.0. This is a known limit.
+- No Crux tokenizer in Golden in 14.0. The editor stays plain text.
+- Wad project documents are not migrated. A `$` pin in an old project gives
+  the 14.0 error, to fix by hand.
+- PR 7 is: 7a Golden (bundle, the 4 test programs with pins, the pin code in
+  `ResolveSeededCurlies` and the voice-leading seed guard, the cheat sheet,
+  the tutorial, `docs/golden.md`); 7c the library script
+  (`scripts/migrate_crux_user_operators.cjs`, from the 13.0 script) with a
+  dry run, for Andy to run on unet.run; 7d Wad (bundle, the seed rule of its
+  tokenizer, comments).
+- Order on unet.run: the 13.0 library write, then the 14.0 deploy, then the
+  14.0 library write. Wad gets the 14.0 bundle before the 14.0 library write.
+- Wad's `dev.sh` and `release.sh` copy `crux/dist` at build time. Do not
+  build Wad from an uncommitted crux tree.

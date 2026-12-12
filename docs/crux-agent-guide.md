@@ -13,7 +13,9 @@ Full grammar: `GRAMMAR.md` in the Crux repo (github.com/animist-os/crux).
 Every example below was run through the interpreter on 2026-11-16. The
 examples for Crux 12.0 (fill, the frame, `.count` and `.duration`) were run on
 2026-12-10, and the examples for Crux 13.0 (ranges with `...` and `..`,
-postfix dots, `.indexes`) on 2026-12-11.
+postfix dots, `.indexes`) on 2026-12-11. The examples for Crux 14.0 (user
+operators, `%` in any operand position, the pin `==`) were run on
+2026-12-11, against the source in the working tree.
 
 ## 1. The language
 
@@ -29,6 +31,9 @@ postfix dots, `.indexes`) on 2026-12-11.
 | **cog** | An operator that pairs positions. The right side cycles. The length stays that of the left side. |
 | **frame** | The one span of time that all voices share (12.0). `%.duration` is its length. `%` stands for each voice in it. |
 | **voice placeholder** | `_`: each voice's content, in a `_` op. Before 12.0 it was called the global placeholder. |
+| **hole** | `_` (left), `$` (right) or `%` (the frame) in a definition. A hole that nothing in the expression fills is free (14.0). |
+| **open name** | A name whose definition has a free hole. The 10.2 word was "deferred" (14.0). |
+| **user operator** | An open name with a free `_`, called after its left operand: `run win 3` (14.0). |
 
 A step is a relative pitch position, usually a scale degree. Crux does not know
 what key or scale it is in. A timeScale is relative too: 1 is whatever unit
@@ -79,8 +84,8 @@ the host sets.
 [7/2]                  fractional step 3.5 (see half steps, 2.3)
 [{0, 2, 5}]            random choice;  [{1...6}] random integer
 [{0, 2, 5}?beef]       seeded: chosen at each use, the same sequence every run
-[{0, 2, 5}$]           frozen: chosen once per run
-[{0, 2, 5}$beef]       frozen-seeded: the same choice every time (see 1.7)
+[{0, 2, 5}==]          frozen: chosen once per run (14.0; it was {0, 2, 5}$)
+[{0, 2, 5}==beef]      frozen-seeded: the same choice every time (see 1.7)
 [[0, 1, 2]]/           nested mot, subdivided: three pips of 1/3
 ```
 
@@ -135,14 +140,21 @@ span of time that all voices share. Full rules: "The frame" in `GRAMMAR.md`.
   every voice is placed: its offset becomes a leading rest, a short voice gets
   a rest at its end, and a long voice is cut, with a `voice-cut` warning.
   A placed pip holds its time as a positive timeScale.
-- A frame op is a statement with `%` as its leftmost operand: `% * [3, 0]`.
-  It runs on each placed voice after placement, in the order written. Only
-  `*`, `^`, `>`, `k`, `,` and the postfix `:`, `: |`, `: %`, `/` and `t`
-  can work on `%`, so that the voices keep one length. Steps and fold are
-  `*` forms, so `% * [0...2]` and `% * [0, 0 | -1]` work. The right side makes
-  its random choices once for all voices.
-- `_` and `%` do not share a statement. Every `_` op is written above the
-  frame ops. `%` is not an operand in an assignment.
+- A frame op is a statement with a free `%`: `% * [3, 0]`. It runs on each
+  placed voice after placement, in the order written. Since 14.0 `%` can
+  stand where any operand can, also on the right (`%, % * 2`, `[0, 7] * %`)
+  and in a definition (`A = % * [3, 0]`, then the statement `A`). Before
+  14.0 it was the leftmost operand only.
+- On the left of an operator, only `*`, `^`, `>`, `k`, `,` and the postfix
+  `:`, `: |`, `: %`, `/` and `t` can work on `%`, so that the voices keep one
+  length. Steps and fold are `*` forms, so `% * [0...2]` and
+  `% * [0, 0 | -1]` work. The check follows the placed voice through names
+  and calls: `% win 2` is refused at the `p` in the body of `win`, and the
+  error names the call. On the right, `%` is the pattern, pad rests
+  included, so `[7, 9] p %` gives each voice its own notes.
+- The rest of the frame op makes its random choices once for all voices.
+- A free `_` and a free `%` do not share a statement. Every `_` op is
+  written above the frame ops.
 
 ```
 [0, 1, 2, 3]
@@ -156,6 +168,69 @@ span of time that all voices share. Full rules: "The frame" in `GRAMMAR.md`.
 
 The same program with `_ * [3, 0]` in the last line has no `%`. It runs as
 before 12.0: `[3, 4, 5, 6, 0, 1, 2, 3]` and `[r | 8, 7, 8, 4, 5]`, not padded.
+
+User operators (14.0). A definition can leave holes: `_` is the left hole
+and `$` the right hole. A name with holes is called after its left operand,
+and before its right operand if it has `$`. Full rules: "User operators" in
+`GRAMMAR.md`.
+
+```
+win = _ p ([0...$ - 1] * [0..._.count - $])
+run = [0...5]
+run win 3              -> [0, 1, 2, 1, 2, 3, 2, 3, 4, 3, 4, 5]
+(B * A) win 2          the left side is any expression
+_ win 3                a _ op: the windows of every voice
+win3 = _ win 3         free _ only: postfix. [0...5] win3 is run win 3
+nb = _ * [0, 1, 0]     postfix: [0, 2] nb -> [0, 2, 1, 3, 0, 2]
+R @ [@1 nb]            a call in an @ entry: R @ [@1 * [0, 1, 0]]
+```
+
+- Free holes decide everything. A hole written in an expression is free. A
+  name used as an operand adds the free holes of its definition. A call
+  fills the `_` and `$` of its name. A name with a free hole is open: it is
+  not evaluated at its statement and adds no voice.
+- Binary: the name has a free `_` and a free `$` (`X win 3`). Postfix: a free
+  `_` and no free `$` (`X nb`). A name with `$` and no `_` is a helper: it
+  cannot be called, but a definition can use it, and it reads the holes of
+  the call. `size = $ p [0]`, `reps = $ p [1]`, then
+  `winr = _ p (([0...size - 1] : reps) * [0..._.count - size])` and
+  `run winr [3, 2]` plays each window of 3 twice.
+- The phase of a statement comes from its free holes. A free `_` makes a
+  `_` op, a free `%` a frame op, no free hole a voice. So `w = _ * [0, 7]`
+  then `w` alone is a `_` op. A free `$` in a statement is an error.
+- An operand keeps its nesting (`shape = _ . $` is the written dot), and
+  `_.count`, `_.duration`, `_.indexes`, `$.count`, `$.duration` and
+  `$.indexes` measure it. It reads the holes of the place where it is
+  written, not those of the body.
+- `$` in a mot stands where a name can: `[0...$ - 1]`, `[$ * 2]`, `[$]`. An
+  operand of one pip reads as a number there.
+- Choices: with `=` every call replays the same choices, with `?=` every
+  call chooses again. An operand chooses once for its call:
+  `twice = _, _` then `[{0...9}] twice` plays one note twice.
+- Rules that cause errors. The name has two or more characters. A space
+  stands before it: `[1] nb`, not `[1]nb`. Inside a mot a call stands in
+  parentheses: `[(A win 2), 9]`. After `d` and `a` a name is their
+  argument, so write `(A d) nb`. A call binds as a binary operator, left to
+  right: `A nb win 3` is `(A nb) win 3`, `A win 3 * B` is `(A win 3) * B`.
+- The parser fixes the shape and the holes of each call where it is
+  written. A later definition with another shape is an error at the call.
+  An error in a body names each call it passed through.
+- No recursion, no conditions, no loops, no operands past the left and the
+  right.
+
+Breaks in 14.0, each with a rewrite that keeps the notes:
+
+- The pin of a curly is `==`. `{0, 1}$beef` is an error: write
+  `{0, 1}==beef`. A seeded draw depends on its place in the source, and `==`
+  is one character longer, so a seeded curly after a rewritten pin can draw
+  a different (fixed) value.
+- An open name in an `@` entry is a call. With `keep = _`, write
+  `@1 [keep]` for the 13.0 `@1 keep` (the voice in the place of the pip).
+- A statement that uses a name with a free `_` is a `_` op, also when `_`
+  is not written in it. With `nb = _`, the line `[9] @ [@9 * nb]` was a
+  voice in 13.0 and is a `_` op now.
+- `tools/migrate-user-operators.js` rewrites 13.0 programs and checks the
+  pips under four seeds against the 13.0 bundle.
 
 ### 1.5 Operators
 
@@ -187,6 +262,7 @@ then `,`, then assignment. When in doubt, add parentheses.
 | steps per pip: a nested range | `[0, 3] . [[0...2]]` | `[0, 1, 2, 3, 4, 5]` |
 | fold (palindrome) | `[0, 1, 2] * [0, 0 \| -1]` | `[0, 1, 2, 2, 1, 0]` |
 | windows of 3 (N a name) | `N p ([0...2] * [0...N.count - 3])` | with `N = [0...5]`: `[0, 1, 2, 1, 2, 3, 2, 3, 4, 3, 4, 5]` |
+| windows, as a user operator (14.0) | `win = _ p ([0...$ - 1] * [0..._.count - $])` then `N win 3` | the same |
 | `.j` jam (apply a rhythm) | `[0, 1, 2, 3] .j [\|, \| /2]` | `[0, 1 \| 1/2, 2, 3 \| 1/2]` |
 | `.j` the rhythm of another mot | `[0, 2, 4] .j [7 \| 2, 5 \| /2]` | `[0 \| 2, 2 \| 1/2, 4 \| 2]` |
 | `* [\| k]` scale durations | `[0 \| 2, 1] * [\| 3]` | `[0 \| 6, 1 \| 3]` |
@@ -359,6 +435,26 @@ returns the environment. `crux_interp(source, seedEnv)` copies `seedEnv`, so
 the program's own assignments win and the caller's map is not changed. With no
 `seedEnv`, `crux_interp` behaves as before. Lup's global Crux panel uses this.
 
+A prelude of user operators (14.0). The parser must know which names are
+open before it can group a call, so a host that keeps shared operators must
+pass the same `seedEnv` to every function that parses the program:
+
+```js
+const prelude = golden.crux_env('win = _ p ([0...$ - 1] * [0..._.count - $])');
+golden.crux_interp('[0...5] win 3', prelude);
+golden.crux_trace('[0...5] win 3', { seedEnv: prelude });
+golden.CruxWarnings('[0...5] win 3', prelude);
+golden.CruxSectionRanges('[0...5] win 3', prelude);
+```
+
+Without the prelude, a call of `win` is an error: "win" stands where an
+operator goes, but no name "win" is defined above. Golden plays through
+`crux_interp` and uses `crux_trace` for the hover, so it passes the prelude
+to both. A name that the program
+defines hides the name in the prelude. A `crux_env` built on another keeps
+its operators. `crux_fold`, `crux_program_metrics` and `crux_program_tiers` take
+the prelude as `{ seedEnv }` too.
+
 The frame duration (12.0). A host can pass a frame duration in Crux units as
 a third argument:
 
@@ -404,15 +500,16 @@ A warning never stops a run. The kinds:
 
 A run is one call of `crux_interp`. A curly such as `{0, 2}` can be evaluated many
 times in a run: inside a repeat, or through a name used more than once. The
-suffix of a curly gives its flavor. `$` pins, `?` flows, and a name after the
-sigil is a seed. The name must touch the sigil.
+suffix of a curly gives its flavor. `==` pins, `?` flows, and a name after the
+sigil is a seed. The name must touch the sigil. The pin was `$` before 14.0.
+`{0, 1}$` is now an error that names `==`.
 
 | Written | Flavor | Chosen |
 |---|---|---|
 | `{0, 1}` | open | at each evaluation, from the run. Differs from run to run |
 | `{0, 1}?beef` | seeded | at each evaluation, from the seed. The same sequence in every run |
-| `{0, 1}$` | frozen | at the first evaluation in a run. Differs from run to run |
-| `{0, 1}$beef` | frozen-seeded | from the seed. The same choice every time |
+| `{0, 1}==` | frozen | at the first evaluation in a run. Differs from run to run |
+| `{0, 1}==beef` | frozen-seeded | from the seed. The same choice every time |
 
 All curly forms (numbers, ranges, names, member values, whole pips) and all
 positions (step, timeScale, repeat count, drop count, range endpoint, a bare
@@ -446,7 +543,7 @@ choice was made); when it is false, another run gives the same notes.
 Bindings from `crux_env` keep their kind, and a locked binding starts a new
 record in each run. `CruxRewriteCurlySeeds` (freeze seeds) gives each curly
 with no seed a 4-hex seed and keeps its flavor: `{0, 1}` becomes
-`{0, 1}?hhhh` and `{0, 1}$` becomes `{0, 1}$hhhh`. The trace counts open and
+`{0, 1}?hhhh` and `{0, 1}==` becomes `{0, 1}==hhhh`. The trace counts open and
 frozen choices with no `CRUX_SEED` as unseeded.
 
 ### 1.8 Trace and fold
@@ -494,6 +591,15 @@ a new pip from nothing the trace can follow.
   each pip of the entry has the one `@` frame, as if the `@` had made it.
 - A `_` op adds an `op: '_'` frame, with the frames of its operators outside
   it. A frame op adds an `op: '%'` frame in the same way (12.0).
+- A call (14.0) is a use of its definition: a `ref` frame with `call: true`,
+  the name, and `pos` at the call word. Each read of an operand in the body
+  adds an `op: '_'` or `op: '$'` frame with its own `use`, so
+  `twice = _, _` on `[4]` gives two pips with the origin of the `4` and two
+  different reads. A call in a prelude has `pos: null` and
+  `external: true`. A rest made by the pad rests of `%` on the right of an
+  operator has no literal origin.
+- The fold shows a call as a reference to its definition, over its
+  operands. There is no new level.
 - A fill (12.0) adds `:` frames, with the pass as `copy`. The pip that the
   fill cut has `cut: true`, and `arg.ts` is its new time over its old time.
   A pip that placement cut has an `op: 'place'` frame with `cut: true`. The

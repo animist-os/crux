@@ -383,6 +383,23 @@ test('cost: holes, calls, and the sign of a number after a name', async () => {
   assert.deepEqual(b('op = _ * $; [2] op -3'), b('op = _ * $\n[2] op -3'));
 });
 
+test('the fold entry points pass the host prelude on to the trace', async () => {
+  await import('../src/fold/model.js');
+  await import('../src/fold/metrics.js');
+  await import('../src/fold/tiers.js');
+  const prelude = golden.crux_env(WIN + 'nb = _ * [0, 1, 0]');
+  const old = golden.CRUX_SEED;
+  golden.CRUX_SEED = 'u1';
+  try {
+    for (const src of ['[0, 2] nb', 'A = [0...5] win 3\nA nb']) {
+      assert.doesNotThrow(() => golden.crux_fold(src, { seedEnv: prelude }), src);
+      assert.doesNotThrow(() => golden.crux_program_metrics(src, { seedEnv: prelude }), src);
+      assert.doesNotThrow(() => golden.crux_program_tiers(src, { seedEnv: prelude }), src);
+      assert.throws(() => golden.crux_fold(src), src);
+    }
+  } finally { golden.CRUX_SEED = old; }
+});
+
 test('the fold tools read a program with calls', async () => {
   const { programMetrics } = await import('../src/fold/metrics.js');
   const { programTiers } = await import('../src/fold/tiers.js');

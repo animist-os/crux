@@ -47,9 +47,14 @@ import '../index.js';
 import './trace.js';
 import './tiers.js';
 
-// The run option of crux_interp (12.0), from the options of a fold entry point.
+// The run options of crux_trace, from the options of a fold entry point:
+// frameDuration (12.0) and seedEnv, the host's bindings (14.0).
 function frameOption(options) {
-  return options && options.frameDuration != null ? { frameDuration: options.frameDuration } : undefined;
+  if (!options) return undefined;
+  const out = {};
+  if (options.frameDuration != null) out.frameDuration = options.frameDuration;
+  if (options.seedEnv) out.seedEnv = options.seedEnv;
+  return Object.keys(out).length ? out : undefined;
 }
 
 const DEF_LINE = /^([A-Za-z_][A-Za-z0-9_]*)\s*:?=\s*(.*?)\s*(\/\/\s*(.*))?$/;
@@ -87,10 +92,10 @@ function evaluateDefs(source, run) {
   // frame duration goes in as the run option, ahead of the host's (12.0).
   try {
     const declared = golden.parse(source).frameDeclared;
-    if (declared != null) run = { frameDuration: declared };
+    if (declared != null) run = { ...run, frameDuration: declared };
   } catch (e) { /* the source does not parse: the replay fails the same way */ }
   try {
-    const r = golden.crux_interp(lines.join('\n') + '\n' + defs.map(d => d.name).join('\n!\n'), undefined, run);
+    const r = golden.crux_interp(lines.join('\n') + '\n' + defs.map(d => d.name).join('\n!\n'), run && run.seedEnv, run);
     if (r.sections.length === defs.length) {
       defs.forEach((d, k) => {
         d.value = r.sections[k].values.map(p => ({ s: p.tag === 'r' || p.tag === 'x' ? null : p.step, d: p.timeScale }));

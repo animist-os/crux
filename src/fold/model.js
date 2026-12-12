@@ -1090,9 +1090,14 @@ function touch(n, rec) {
 
 golden.crux_fold_model = foldModel;
 
-// The run option of crux_interp (12.0), from the options of a fold entry point.
+// The run options of crux_trace, from the options of a fold entry point:
+// frameDuration (12.0) and seedEnv, the host's bindings (14.0).
 function frameOption(options) {
-  return options && options.frameDuration != null ? { frameDuration: options.frameDuration } : undefined;
+  if (!options) return undefined;
+  const out = {};
+  if (options.frameDuration != null) out.frameDuration = options.frameDuration;
+  if (options.seedEnv) out.seedEnv = options.seedEnv;
+  return Object.keys(out).length ? out : undefined;
 }
 golden.crux_fold = function (source, options) {
   return foldModel(golden.crux_trace(source, frameOption(options)), options);

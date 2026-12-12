@@ -28,6 +28,17 @@ script works on the PDF itself:
     quick reference drop ->, @a..b becomes @a...b, and postfix ... and ..
     take the place of s on page 10. The rows of page 2 are glyph strings,
     edited by GLYPH_EDITS.
+  - 14.0. The pages after the six base pages are: 7 the voice placeholder
+    and names (without the old "Changed and deprecated" section), 8 fill
+    and the frame (% can stand where any operand can), 9 elaboration, 10
+    user operators, the appendix of examples (as many pages as it needs),
+    Golden directives (next to last) and the quick reference (last).
+  - The pin is == (14.0). Page 5 (stochasticism) gets the new table cells
+    and two new lines by page_5_overlay, and the quick reference rows read
+    {a, b}== and {a, b}==seed.
+  - The appendix prints the notes of each example from a run of ../src
+    (node, CRUX_SEED 's1'), so the script needs node. An example that does
+    not run stops the script.
 
 The version in the header is the Crux version the manual covers, read from
 package.json. Bump package.json first, then run this script.
@@ -42,8 +53,8 @@ docs/backups/Crux Reference Manual.2026-12-09.before-11.0.0.pdf.
 DIR holds Georgia.ttf, Georgia Bold.ttf, Arial Bold.ttf and
 Courier New Bold.ttf (default: /System/Library/Fonts/Supplemental).
 
-To change the new pages, edit page_7, page_8 and page_9 below and run again
-from the same BASE.pdf. Needs reportlab and pikepdf.
+To change the new pages, edit page_7 to page_user_ops, EXAMPLES and PRELUDE below and run again from the
+same BASE.pdf. Needs reportlab, pikepdf and fonttools.
 """
 import io
 import json
@@ -65,6 +76,13 @@ RULE = (.662745, .67451, .662745)
 STAMP = (.45, .46, .45)
 LEFT, RIGHT = 44, 568
 BODY_WIDTH = 450
+
+# Page order after the six base pages: 7 the voice placeholder and names,
+# 8 fill and the frame, 9 elaboration, 10 user operators, the appendix of
+# examples, then Golden directives (next to last) and the quick reference.
+PAGE_ELABORATION = 9
+PAGE_USER_OPS = 10
+PAGE_APPENDIX = 11
 
 
 def register_fonts(font_dir):
@@ -175,7 +193,8 @@ def page_7(c):
     p.para('_.count is the number of pips in the voice that the _ op works on, and _.duration is '
            'its time. They can be used wherever a number can, also inside a mot. An assignment '
            'that uses _, or a name defined that way, is deferred: it adds nothing to its voice, '
-           'and Crux works it out again for each voice.')
+           'and Crux works it out again for each voice. Since 14.0 such a name is open, and it can '
+           'be called as an operator (p. %d).' % PAGE_USER_OPS)
     p.code([('[0...3]', 'Voice 1.'),
             ('!', ''),
             ('[0...5]', 'Voice 2.'),
@@ -190,14 +209,7 @@ def page_7(c):
     p.para('r is the rest. a d k p t z are operators; f j l m s were, and each gives an error that names '
            'its new form. An operator letter must not touch a letter, digit, or _ after it: B p 3, not '
            'B p3. After a dot, count, duration, indexes, and length are properties. An assignment to r, '
-           'to one of these letters, or to a property name runs, with a warning.')
-
-    p.heading('Changed and deprecated', space=2)
-    p.para('Jam is .j only, and sets only timescales. j, .d and A d [k] are errors: write .j, or '
-           'an @ entry with no operator. A s [k], .s, l, .l and f were removed; d is a postfix '
-           'operator since 12.2 (p. 10). A decimal needs a digit before the point: 0.5, not .5. '
-           '|| and .length run with a warning.',
-           after=0)
+           'to one of these letters, or to a property name runs, with a warning.', after=0)
     if p.y + 16 < 55:  # the last baseline
         raise SystemExit('page 7 overflows (y=%s)' % p.y)
     c.showPage()
@@ -226,10 +238,11 @@ def page_8(c):
            'voice is cut, with a warning.')
 
     p.heading('Frame ops', space=2)
-    p.para('A statement with % as its leftmost operand is a frame op. It runs on each placed voice, '
-           'after the _ ops. These work on %: the binary * ^ > k and the comma, and the postfix '
-           ': N, : | T, : %, / and t. So all voices keep one length. The right side makes its random '
-           'choices once for all voices.', after=6)
+    p.para('A statement with % in it is a frame op. It runs on each placed voice, after the _ ops. '
+           'Since 14.0, % can stand where any operand can, also on the right. On the left of an '
+           'operator, these work on %: the binary * ^ > k and the comma, and the postfix '
+           ': N, : | T, : %, / and t. So all voices keep one length. The rest of the op makes its '
+           'random choices once for all voices.', after=6)
     p.code([('[0, 1, 2, 3]', 'Voice 1.'),
             ('!8', ''),
             ('[4, 5]', 'Voice 2, at 8.'),
@@ -243,8 +256,8 @@ def page_8(c):
     c.showPage()
 
 
-def page_9(c):
-    p = Page(c, 9)
+def page_directives(c, number):
+    p = Page(c, number)
     p.title('Golden directives')
     p.para('A directive is a comment line // #name value, on a line of its own. Crux reads it as a '
            'comment. Golden reads it as a setting each time the program runs. When a name appears '
@@ -288,12 +301,12 @@ def page_9(c):
         ('#eval', 'Evaluate the supplied JavaScript.'),
     ], after=0)
     if p.y + 19 < 55:  # the last baseline
-        raise SystemExit('page 9 overflows (y=%s)' % p.y)
+        raise SystemExit('page %d overflows (y=%s)' % (number, p.y))
     c.showPage()
 
 
-def page_10(c):
-    p = Page(c, 10)
+def page_elaboration(c):
+    p = Page(c, PAGE_ELABORATION)
     p.title('Elaboration')
     p.para('Four postfix operators elaborate a line the way a Schenkerian reading does: the dots '
            'fill leaps with passing steps, and d and a move the boundary between two notes. With @ '
@@ -325,7 +338,202 @@ def page_10(c):
            'is a pip like any other: [r, 0] d is [r | 3/2, 0 | /2]. % ..., % d and % a are errors.',
            after=0)
     if p.y + 16 < 55:  # the last baseline
-        raise SystemExit('page 10 overflows (y=%s)' % p.y)
+        raise SystemExit('page %d overflows (y=%s)' % (PAGE_ELABORATION, p.y))
+    c.showPage()
+
+
+def page_user_ops(c):
+    p = Page(c, PAGE_USER_OPS)
+    p.title('User operators')
+    p.para('A definition can leave holes (14.0). _ is the left hole and $ the right hole. A name '
+           'whose definition has a hole is open. An open name of two or more characters can stand '
+           'where an operator goes: X name Y puts X in _ and Y in $. This is a call.', after=6)
+    p.code([('win = _ p ([0...$ - 1] * [0..._.count - $])', ''),
+            ('run = [0...5]', ''),
+            ('run win 3', '[0, 1, 2, 1, 2, 3, 2, 3, 4, 3, 4, 5]'),
+            ('(B * A) win 2', 'The left side is any expression.')], after=8)
+
+    p.heading('Binary and postfix', space=2)
+    p.para('A name with _ and $ takes a right operand. A name with _ and no $ takes none. A call '
+           'binds as the binary operators do, left to right: A nb win 3 is (A nb) win 3. Write a '
+           'space before the name. Inside a mot a call stands in parentheses: [(A win 2), 9].',
+           after=6)
+    p.code([('nb = _ * [0, 1, 0]', ''),
+            ('[0, 2] nb', '[0, 2, 1, 3, 0, 2]'),
+            ('[0, 1, 4, 3] @ [@1 nb]', '[0, 1, 2, 1, 4, 3]: the target is _.')], after=8)
+
+    p.heading('Helper names', space=2)
+    p.para('A name with $ and no _ is a helper. It cannot be called, but a definition can use it, '
+           'and it reads the holes of the call. So one right operand can carry two values.', after=6)
+    p.code([('size = $ p [0]', ''),
+            ('reps = $ p [1]', ''),
+            ('winr = _ p (([0...size - 1] : reps) * [0..._.count - size])', ''),
+            ('run winr [3, 2]', 'Each window of 3, twice.')], after=8)
+
+    p.heading('Statements, choices and the frame', space=2)
+    p.para('A statement with a free _ is a _ op: _ win 3 works on every voice. With = every call '
+           'replays the same choices. With ?= every call chooses again. % works as an operand too: '
+           'with echo2 = _, _ the frame op % echo2 plays every voice twice. % win 2 is an error at '
+           'the p in the body of win.')
+    p.para('An open name in an @ entry is a call. With keep = _, write @1 [keep] for the voice in '
+           'the place of the pip. More operators and examples are in the appendix (p. %d).'
+           % PAGE_APPENDIX, after=0)
+    if p.y + 16 < 55:  # the last baseline
+        raise SystemExit('page %d overflows (y=%s)' % (PAGE_USER_OPS, p.y))
+    c.showPage()
+
+
+# The appendix. Each example mixes two or three ideas. The notes printed under
+# each one are not written here: run_crux runs every program with the Crux in
+# ../src (CRUX_SEED 's1') and the page prints its output.
+EXAMPLES = [
+    ('A range whose end is a choice: 2 or 4.', '[0...{2, 4}]'),
+    ('A range, played twice.', '[0...3] : 2'),
+    ('A two-note figure moved up by 0, 1 and 2: a sequence.', '[0, 2] * [0...2]'),
+    ('One pip on the right reverses the range and halves each note.', '[0...3] * [0 | -1/2]'),
+    ('A diad, then a range.', '[0 & 4, 1...3]'),
+    ('Pick with negative indices reads a mot backward.', 'A = [5, 7, 9]\nA p [-1...-3]'),
+    ('Jam gives a range a long-short rhythm.', '[0...3] .j [| 2, | /2]'),
+    ('Fill only the first leap with passing steps.', '[0, 4, 2] @ [@0...1 ...]'),
+    ('Delay the last boundary: a suspension.', '[0, 1, 2, 3] @ [@2...3 d]'),
+    ('Fill a time of 5. Each pass chooses again.', '[0, {2, 4}] : | 5'),
+    ('A seeded choice: the same four notes in every run.', '[{0...7}?beef] : 4'),
+    ('A pinned choice: one note for the run, four times.', '[{0...7}==] : 4'),
+    ('A = replays its choice. B ?= chooses again.', 'A = [{0...99}]\nB ?= [{0...99}]\nA, A, B, B'),
+    ('A line zipped with its inversion.', 'A = [0, 2, 4]\nA z (A ^ [-1])'),
+    ('Every rotation of a three-note cell.', '[0, 1, 2] ~ [0, 1, 2]'),
+    ('Two voices, the second one unit behind.', '[0, 1, 2]\n!\n[0, 1, 2] > [1]'),
+    ('A _ op adds a copy one step up to every voice.', '[0, 2, 4]\n!2\n[7, 5]\n_ * [0, 1]'),
+    ('A frame op with a pinned step, on two voices.', '%.duration = 4\n[0, 1]\n!\n[4]\n% * [0, {1...3}==]'),
+    ('Fill to the frame, with a voice that enters late.', '%.duration = 6\n[0, 1, 2] : %\n!3\n[7]'),
+    ('A neighbour figure on one pip, by a call in @.', 'nb = _ * [0, 1, 0]\n[0, 2, 4] @ [@1 nb]'),
+    ('A binary operator: $ is the top of a range.', 'up = _, [0...$]\n[7] up 3'),
+    ('With ?= each call chooses its own step.', 'shake ?= _ * [{0...9}]\n[0, 2] shake, [0, 2] shake'),
+    ('A call as a _ op: every voice gets the neighbour figure.', 'nb = _ * [0, 1, 0]\n[0, 2]\n!\n[4]\n_ nb'),
+    ('A frame op through a call, with a voice that enters late.',
+     'echo2 = _, _ * 2\n%.duration = 3\n[0, 1, 2]\n!1\n[5]\n% echo2'),
+    ('Repeat, then tie the equal neighbours.', '([0, 0, 1] : 2) t'),
+    ('Three notes in one unit, twice.', '[[0, 1, 2]]/ : 2'),
+    ('Fill to twice the duration of A.', 'A = [0, 2 | 2]\nA : | (A.duration * 2)'),
+]
+
+# User operators a composer can keep in a prelude (a host passes it as
+# seedEnv). The first line of each program is the definition.
+PRELUDE = [
+    ('Windows of $ pips. run win 3 is the old lens, run l [3].',
+     'win = _ p ([0...$ - 1] * [0..._.count - $])\n[0...4] win 3'),
+    ('Windows of size, each played reps times. size and reps are helpers.',
+     'size = $ p [0]\nreps = $ p [1]\nwinr = _ p (([0...size - 1] : reps) * [0..._.count - size])\n'
+     '[0...3] winr [2, 2]'),
+    ('Reverse, with the durations.', 'rev = _ * [0 | -1]\n[0, 2, 4 | 2] rev'),
+    ('A neighbour figure: up a step and back.', 'nb = _ * [0, 1, 0]\n[0, 4] nb'),
+    ('Play it twice.', 'echo = _, _\n[0, 2] echo'),
+    ('Play it, then again $ steps higher.', 'tr = _, _ * $\n[0, 1, 2] tr 4'),
+    ('A sequence on $ steps, each one step higher.', 'seq = _ * [0...$ - 1]\n[0, 2] seq 3'),
+    ('A palindrome: the mot, then the mot backward.', 'pal = _, _ * [0 | -1]\n[0, 1, 2] pal'),
+    ('Upside down about step $.', 'inv = _ ^ [-1] * [$ * 2]\n[0, 2, 4] inv 2'),
+    ('Twice as fast.', 'fast = _ * [| 1/2]\n[0, 1 | 2] fast'),
+    ('A frame op: the frame, then the frame two steps higher.',
+     'echo2 = _, _ * 2\n%.duration = 2\n[0]\n!\n[4, 5]\n% echo2'),
+]
+
+RUNNER = r"""
+import { pathToFileURL } from 'node:url';
+await import(pathToFileURL(process.argv[1]).href);
+const g = globalThis.golden;
+let input = '';
+for await (const chunk of process.stdin) input += chunk;
+console.log(JSON.stringify(JSON.parse(input).map(src => {
+  g.CRUX_SEED = 's1';
+  try { return { voices: g.crux_interp(src).sections.map(String) }; }
+  catch (e) { return { error: e.message }; }
+})));
+"""
+
+
+def run_crux(programs):
+    """The voices of each program, as Crux prints them, from ../src."""
+    import subprocess
+    src = os.path.join(HERE, '..', 'src', 'index.js')
+    out = subprocess.run(['node', '--input-type=module', '-e', RUNNER, src],
+                         input=json.dumps(programs), capture_output=True, text=True, check=True)
+    results = json.loads(out.stdout)
+    for program, r in zip(programs, results):
+        if 'error' in r:
+            raise SystemExit('appendix example does not run: %r\n%s' % (program, r['error']))
+    return [r['voices'] for r in results]
+
+
+def appendix(c, first):
+    """The appendix pages from page `first`. Returns the next page number."""
+    entries = EXAMPLES + PRELUDE
+    notes = run_crux([program for _, program in entries])
+    number = first
+    p = Page(c, number)
+    p.title('Appendix: examples')
+    p.para('Each example mixes two or three ideas. The notes under it are what Crux gives, with '
+           'the run seed s1. A program with random choices gives other notes with another seed.',
+           after=4)
+    p.heading('Examples', space=2)
+    sections = [(None, EXAMPLES)]
+    sections.append(('Operators for a prelude', PRELUDE))
+    i = 0
+    width = RIGHT - 57
+    for head, items in sections:
+        if head:
+            if p.y - 24 - 60 < 55:
+                c.showPage()
+                number += 1
+                p = Page(c, number)
+            p.heading(head, space=6)
+            p.para('A host passes a prelude to Crux as seedEnv. Then every program can call its '
+                   'operators. Each name has two or more characters.', after=4)
+        for caption, program in items:
+            voices = notes[i]
+            i += 1
+            label = (lambda k, v: 'voice %d: %s' % (k + 1, v)) if len(voices) > 1 else (lambda k, v: v)
+            result = []
+            for k, v in enumerate(voices):
+                result += wrap('-> ' + label(k, v), 'CouB', 9.5, width)
+            caps = wrap(caption, 'Geo', 10.8, BODY_WIDTH)
+            code = program.split('\n')
+            need = 14 * len(caps) + 12.5 * (len(code) + len(result)) + 8
+            if p.y - need + 12 < 55:
+                c.showPage()
+                number += 1
+                p = Page(c, number)
+            c.setFillColorRGB(*INK)
+            c.setFont('Geo', 10.8)
+            for line in caps:
+                c.drawString(LEFT, p.y, line)
+                p.y -= 14
+            c.setFont('CouB', 10)
+            for line in code:
+                c.drawString(57, p.y, line)
+                p.y -= 12.5
+            c.setFillColorRGB(*STAMP)
+            c.setFont('CouB', 9.5)
+            for line in result:
+                c.drawString(57, p.y, line)
+                p.y -= 12.5
+            c.setFillColorRGB(*INK)
+            p.y -= 8
+    c.showPage()
+    return number + 1
+
+
+def page_5_overlay(c):
+    """The version stamp, and the pin == (14.0) in the stochasticism table and
+    the text under it. The old text is taken out by TEXT_EDITS. The page draws
+    this block under "1 0 0 1 0 48 cm"."""
+    stamp(c)
+    c.setFillColorRGB(*INK)
+    c.setFont('CouB', 11)
+    c.drawString(375, 511 + 48, '{0, 2, 5}==')
+    c.drawString(375, 446 + 48, '{0, 2, 5}==beef')
+    c.setFont('Geo', 11)
+    c.drawString(44, 398 + 48, 'The pin == keeps the first choice for the run. Before Crux 14.0 the pin was $.')
+    c.drawString(44, 382 + 48, 'With a named seed, the seeded form reproduces a sequence, and the frozen-seeded form one value.')
     c.showPage()
 
 
@@ -342,13 +550,13 @@ def make_pdf(draw):
 QR_SHIFT = 70
 
 
-def quick_ref_overlay(c):
-    """Page number 11, the rows for _, A : | T and A : % in the quick
+def quick_ref_overlay(c, number):
+    """The page number, the rows for _, A : | T and A : % in the quick
     reference, and its Elaboration rows (12.1, 12.2) at the foot."""
     stamp(c)
     c.setFillColorRGB(*INK)
     c.setFont('Geo', 10)
-    c.drawRightString(RIGHT, 752, '11')
+    c.drawRightString(RIGHT, 752, str(number))
     c.setFont('GeoB', 14)
     c.drawString(44, 120, 'Elaboration')
     c.setStrokeColorRGB(*RULE)
@@ -435,6 +643,13 @@ TEXT_EDITS = {
         (b'TD (A = [{0 -> 4}] : 3)Tj', b'TD (A = [{0...4}] : 3)Tj'),
         (b'TD (A ?= [{0 -> 4}] : 3)Tj', b'TD (A ?= [{0...4}] : 3)Tj'),
         (b'TD ([0, 1, 2, 3] @ [@1..2 * 2])Tj', b'TD ([0, 1, 2, 3] @ [@1...2 * 2])Tj'),
+        # The pin is == (14.0): page_5_overlay draws the new cells and lines.
+        (b'TD ({0, 2, 5}$)Tj', b'TD ()Tj'),
+        (b'TD ({0, 2, 5}$beef)Tj', b'TD ()Tj'),
+        (b'TD (With a named seed, the seeded form reproduces a sequence across runs. The frozen-seeded)Tj',
+         b'TD ()Tj'),
+        (b'TD (form reproduces one value. A host can also set a run seed to reproduce run-generator choices.)Tj',
+         b'TD ()Tj'),
     ],
     5: [  # Repetition, shift, and truncation
         (b'TD (A || [2])Tj', b'TD (A * [| 2])Tj'),
@@ -452,8 +667,9 @@ TEXT_EDITS = {
         # Curlies (13.0): {a...b}, and no "..." for a curly's contents.
         (b'({a -> b}) Tj', b'({a...b}) Tj'),
         (b'({...}?seed) Tj', b'({a, b}?seed) Tj'),
-        (b'({...}$) Tj', b'({a, b}$) Tj'),
-        (b'({...}$seed) Tj', b'({a, b}$seed) Tj'),
+        # The pin is == (14.0).
+        (b'({...}$) Tj', b'({a, b}==) Tj'),
+        (b'({...}$seed) Tj', b'({a, b}==seed) Tj'),
     ],
 }
 
@@ -579,6 +795,21 @@ def main():
     base, out = args
     register_fonts(font_dir)
 
+    # The new pages first: the appendix decides how many pages there are, so
+    # the page numbers of the directives and the quick reference follow it.
+    last = {}
+
+    def new_pages(c):
+        page_7(c)
+        page_8(c)
+        page_elaboration(c)
+        page_user_ops(c)
+        directives = appendix(c, PAGE_APPENDIX)
+        page_directives(c, directives)
+        last['page'] = directives + 1
+    new = make_pdf(new_pages)
+    last_page = last['page']
+
     pdf = pikepdf.open(base)
     if len(pdf.pages) != 8:
         raise SystemExit('expected the 8-page manual as the base')
@@ -591,7 +822,7 @@ def main():
     if n != 1:
         raise SystemExit('page number of the quick reference not found')
     qr.Contents = pdf.make_stream(data)
-    overlay(pdf, qr, make_pdf(quick_ref_overlay))
+    overlay(pdf, qr, make_pdf(lambda c: quick_ref_overlay(c, last_page)))
 
     # Quick reference: steps, lens and fold go (12.0), and Pick and @ move up
     # to their rows.
@@ -634,14 +865,11 @@ def main():
 
     stamp_pdf = make_pdf(stamp_overlay)
     for i, page in enumerate(list(pdf.pages)[:6]):
-        overlay(pdf, page, make_pdf(page_4_overlay) if i == 3 else stamp_pdf)
+        overlay(pdf, page, make_pdf(page_4_overlay) if i == 3 else make_pdf(page_5_overlay) if i == 4 else stamp_pdf)
 
-    new = make_pdf(lambda c: (page_7(c), page_8(c), page_9(c), page_10(c)))
     del pdf.pages[6]
-    pdf.pages.insert(6, new.pages[0])
-    pdf.pages.insert(7, new.pages[1])
-    pdf.pages.insert(8, new.pages[2])
-    pdf.pages.insert(9, new.pages[3])
+    for i in range(len(new.pages)):
+        pdf.pages.insert(6 + i, new.pages[i])
 
     with pdf.open_metadata(set_pikepdf_as_editor=False) as meta:
         meta['dc:title'] = 'Crux Reference Manual'

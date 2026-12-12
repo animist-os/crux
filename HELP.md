@@ -5,9 +5,44 @@
 - **The `!` line**: `!` or `!N` stands alone on its line. Only a comment can share it. A `;` ends a line, so `[0, 1]; !8; [4, 5]` is legal (12.0).
 - **Assignments**: Variables persist across sections within the same program.
 - **Voice placeholder**: `_` is each voice's content. A statement with `_` is a `_` op: it runs on every voice and adds no voice. It was called the global placeholder before 12.0.
-- **The frame**: `%.duration = N` declares the frame duration. `%` is each voice after it is placed in the frame. A statement with `%` as its leftmost operand is a frame op, such as `% * [3, 0]` (12.0). See "The frame" in `GRAMMAR.md`.
+- **The frame**: `%.duration = N` declares the frame duration. `%` is each voice after it is placed in the frame. A statement with `%` in it is a frame op, such as `% * [3, 0]` (12.0). Since 14.0 `%` can stand where any operand can, also on the right: `%, % * 2`, `[0, 7] * %`. See "The frame" in `GRAMMAR.md`.
 - **Properties**: `A.count` is the number of pips in A, and `A.duration` its time. `_.count`, `_.duration` and `%.duration` read the voice and the frame. `.length` is the old name of `.count` and warns (12.0).
+- **User operators**: a name defined with `_` (and `$`) is called after its left operand: `run win 3` (14.0). See below.
 - **Directives**: a line `// #name value` is a comment to Crux. Directives are a convention of the hosts (Golden, Wad), not part of the language, and they are still changing. The current forms and examples are in the disrupterbox repo, `modules/golden/crux_directives.js` and its tests. Ask Andy about anything not covered there.
+
+### User operators (14.0)
+
+A definition can leave holes: `_` on the left and `$` on the right. A name with holes is a user operator. Write it after its left operand, and before its right operand if it has `$`.
+
+```text
+win = _ p ([0...$ - 1] * [0..._.count - $])
+run = [0...5]
+run win 3          -> [0, 1, 2, 1, 2, 3, 2, 3, 4, 3, 4, 5]
+```
+
+`run win 3` puts `run` in `_` and `3` in `$`. The left side can be any expression: `(B * A) win 2`. `_ win 3` on a line of its own works on every voice.
+
+A name with `$` and no `_` is a helper. You cannot call it, but a user operator can use it. It reads the right operand of the call. So one right operand can carry two values:
+
+```text
+size = $ p [0]
+reps = $ p [1]
+winr = _ p (([0...size - 1] : reps) * [0..._.count - size])
+run = [0...5]
+run winr [3, 2]    -> each window of 3, twice: [0, 1, 2, 0, 1, 2, 1, 2, 3, 1, 2, 3, ...]
+```
+
+- A name with `_` and no `$` takes no right operand: `nb = _ * [0, 1, 0]`, then `[0, 2] nb` is `[0, 2, 1, 3, 0, 2]`.
+- The name of a user operator has two or more characters. Put a space before it: `[1] nb`, not `[1]nb`. Inside a mot, put the call in parentheses: `[(A win 2), 9]`.
+- In an `@` entry a call works on the target: `R @ [@1 nb]` is `R @ [@1 * [0, 1, 0]]`.
+- `=` makes every call replay the same random choices. `?=` chooses again at each call.
+- `%` works too: `echo2 = _, _`, then `% echo2` plays every voice twice in the frame.
+
+Changes in 14.0:
+
+- The pin of a curly is `==`: `{0, 1}==` (frozen) and `{0, 1}==beef` (frozen-seeded). `{0, 1}$` and `{0, 1}$beef` are errors that name `==`.
+- With `keep = _`, `@1 keep` is now a call. Write `@1 [keep]` to put the voice in the place of the pip, as 13.0 did.
+- `tools/migrate-user-operators.js` rewrites old programs.
 
 ### Operators (fan vs cog)
 - Concatenation: `,` — concatenate mots.
@@ -26,7 +61,7 @@
 - Before 12.0, `.j` also set steps and `j` was its fan form; 11.1 called the new jam `.d` and `d`. `j`, `d` and `.d` are now errors. Write `@i value` to replace a pip.
 - Steps: `A * [0...k]` — A transposed by 0 to k, concatenated. k is a distance, not a target. Per pip: `A . [[0...k]]` makes each pip a run.
 - Inversion: `^ [-1]` turns a mot upside down about 0. About k: `X ^ [-1] * [2k]`. (`m` and `.m`, mirror, were removed in 7.0.)
-- Windows: `N p ([0...k - 1] * [0...N.count - k])` plays each window of k pips of the name N in turn. `(N, N) p ([0...k - 1] * N.indexes)` takes one window from each pip, wrapping.
+- Windows: `N p ([0...k - 1] * [0...N.count - k])` plays each window of k pips of the name N in turn. With the user operator `win` below, write `N win k`. `(N, N) p ([0...k - 1] * N.indexes)` takes one window from each pip, wrapping.
 - Tie: `t` (postfix unary), `.t` (cog) — `t` merges adjacent equal-step pips; `.t` uses mask.
 - Fold: `A * [0, k | -1]` — the mot followed by its reverse, k steps up.
 - Passing steps: postfix `...` fills each leap between neighbouring pips with steps of 1, and `..` gives only those steps: `[0, 4, 1] ...` is `[0, 1, 2, 3, 4, 3, 2, 1]`, `[0, 4, 1] ..` is `[1, 2, 3, 3, 2]`. Each new pip copies the duration of the pip on its left. (Since 13.0; postfix `s` of 12.1 is now an error.)
@@ -117,9 +152,9 @@ Pips:
 
 - **Curly flavors** (see `docs/crux-agent-guide.md` section 1.7)
 ```text
-[{1...6}$c0de]       // frozen-seeded: the same choice every time
+[{1...6}==c0de]      // frozen-seeded: the same choice every time
 [{0,2,5}?beef]:4     // seeded: chosen at each use, the same sequence every run
-[{0,2,5}$]:4         // frozen: chosen once per run
+[{0,2,5}==]:4        // frozen: chosen once per run
 ```
 
 - **Random endpoints in ranges**:
@@ -139,7 +174,7 @@ Pips:
 ```text
 [{1,2} | 2]                 // fixed ts
 [{1,2} | * {2,4}]           // random ts
-[{1...4}$cafe | / {2,4}$babe]  // both seeded
+[{1...4}==cafe | / {2,4}==babe]  // both seeded
 ```
 
 - **Random timeScale for special/tagged pips (e.g., rest `r`)**
@@ -166,7 +201,7 @@ Pips:
 
 - Note: You can combine these forms inside larger expressions (concat, fan/cog ops, etc.). RNG is used wherever a `Curly` appears, and wherever a `RandNum` is accepted after a pipe.
 
-- If you need determinism for a specific random choice or range, add `$hhhh` (one fixed choice) or `?hhhh` (a fixed sequence) to that curly expression.
+- If you need determinism for a specific random choice or range, add `==hhhh` (one fixed choice) or `?hhhh` (a fixed sequence) to that curly expression.
 - `A = expr` makes the same choices at every use of `A` in a run. `A ?= expr` chooses again at each use.
 - A name used in its own definition means its earlier value: `A = [0, 1]` then `A = A * [1, 0]` gives `[1, 2, 0, 1]`.
 

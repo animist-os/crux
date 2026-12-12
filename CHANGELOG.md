@@ -9,6 +9,167 @@ Bump the version for any change a host can notice: grammar, evaluation, the
 `golden.*` API, or directives. Patch for fixes, minor for additions, major for
 changes that can break existing programs or hosts.
 
+## 14.0.0 (unreleased)
+
+Major: two forms of 13.0 change meaning (see Breaks), and a host must pass
+its prelude to more functions (see Hosts). See
+`docs/plans/user-operators.md`.
+
+New: user operators. A definition can leave holes. `_` is the left hole and
+`$` the right hole. A name whose definition has a free hole is open. An
+open name in the place of an operator is a call: `X name Y` puts X in `_`
+and Y in `$`, and `X name` puts X in `_`.
+
+```text
+win = _ p ([0...$ - 1] * [0..._.count - $])
+run = [0...5]
+run win 3          -> [0, 1, 2, 1, 2, 3, 2, 3, 4, 3, 4, 5]
+(B * A) win 2      // the left side is any expression
+```
+
+- A name with a free `_` and a free `$` is binary. A name with a free `_`
+  and no free `$` is postfix: with `win3 = _ win 3`, `[0...5] win3` gives
+  the same windows.
+- An operand keeps its nested structure, and `_.count`, `_.duration`,
+  `_.indexes`, `$.count` and `$.duration` measure it. So the windows form no
+  longer needs a name on its left.
+- `$` in a mot stands where a name can: `[0...$ - 1]`, `[$ * 2]`, `[$]`. An
+  operand of one pip reads as a number there, as a name does.
+- Helper names. A name with `$` and no `_` is a helper. It cannot be called,
+  but a definition can use it, and it reads the holes of the call. With
+  `size = $ p [0]`, `reps = $ p [1]` and
+  `winr = _ p (([0...size - 1] : reps) * [0..._.count - size])`,
+  `run winr [3, 2]` plays each window of 3 twice.
+- An operand reads the holes of the place where it is written. In
+  `first = _ p [0]`, `pair = _, $`, `outer = [9] pair first`, the call
+  `[4, 5] outer` gives `[9, 4]`.
+- Choices. With `=` every call replays the same choices. With `?=` every
+  call chooses again. An operand makes its choices once for its call:
+  `twice = _, _` then `[{0...9}] twice` plays one note twice. `:=` with a
+  hole acts as `=`, as before.
+- Calls in `@` entries. The target is `_`. `R @ [@1 nb]` with
+  `nb = _ * [0, 1, 0]` is `R @ [@1 * [0, 1, 0]]`. `@1 nb * [0, 7]`,
+  `@1 nb * 2` and `@0...2 win 2` work too. A closed name still replaces
+  the target.
+- A statement with a free `_` is a `_` op. So an open name alone
+  (`w = _ * [0, 7]`, then `w`) is a `_` op. In 13.0 it was an error.
+  `_ win 3` is a `_` op too.
+- The parser fixes the shape of each call (binary or postfix) and its holes
+  where the call is written. A later definition of the name is still the one
+  that runs. If its shape or holes differ, the run gives an error at the
+  call. A plain reference keeps late lookup, as in 13.0.
+- A name in its own definition means its earlier value, in a call too:
+  `op = _`, then `op = (_ op), [7]`, then `[2] op` gives `[2, 7]`.
+- A call word has two or more characters. Single letters stay with the
+  built-in operators. A call word needs a space before it: `[1] nb`, not
+  `[1]nb`. Inside a mot a call stands in parentheses: `[(A win 2), 9]`.
+  After `d` and `a` a name is their argument, as before. To call after a
+  bare `d`, write `(A d) nb`.
+- A call binds as the binary operators do, left to right: `A nb win 3` is
+  `(A nb) win 3`, and `A win 3 * B` is `(A win 3) * B`.
+- An error in a body names the call: "In the body of "nb" (defined at line
+  1, col 1), called at line 2, col 9."
+- No recursion, no conditions, no loops, and no operands past the left and
+  the right.
+
+New: `%` in more places.
+
+- `%` can stand where any operand can, any number of times, also on the
+  right: `%, % * 2` (the notes of `% * [0, 2]`), `%, % * [0 | -1]`,
+  `[0, 7] * %`, `[1] pair %`. `[1, 2] @ [@0 %]` puts the placed voice in
+  the place of a pip. A bare `%` in a mot is still an error. Write
+  `[(% * 2)]`.
+- On the right, the placed voice is the pattern, pad rests included. So two
+  voices of the same time can give different notes: `[7, 9] p %` follows
+  the pips of each voice.
+- `A = % * [3, 0]` makes `A` an open name, and the statement `A` is a frame
+  op. A definition that no statement uses does not put the frame in use.
+- A call on `%` is a frame op: `echo2 = _, _` then `% echo2`.
+- The frame mark. The check that refuses `%` on the left of `p`, `@`, `~`
+  and the other operators of the 13.0 list now runs at the run, on a mark
+  that the placed voice carries through operators, names, calls and `,`. So
+  `% win 2` is refused at the `p` in the body of `win`, and the error names
+  the call. A form with no call still refuses at the parse, as in 13.0.
+  `.count` and `.indexes` of a marked operand are the error of `%.count`.
+  `.duration` of a marked operand is its time.
+- Phase from free holes. A statement with a free `_` is a `_` op. A
+  statement with a free `%` is a frame op. A free `_` and a free `%` still
+  cannot share a statement. A call fills the `_` of its name, so
+  `% * ([8] @ [@0 nb])` is a frame op.
+- Guards. A frame op that gives a time that is not finite is an error
+  (`% * [0 | /0]`). An empty right side of `.^` or `.~` is a Crux error, not a
+  JavaScript error (`[1] .^ []`). A frame op makes at most 100000 pips for a
+  voice, as a fill does.
+- The right side of a frame op still chooses once for all voices. The
+  shared record is now keyed by the place of each curly in the source and
+  its evaluation number there. So the voices share the right choices also
+  when one voice evaluates a curly more times than another
+  (`([{1...50}] * %), [{100...199}]`).
+
+New: the pin of a curly is `==`, so that `$` has one meaning.
+
+| | 13.0 | 14.0 |
+|---|---|---|
+| frozen | `{0, 1}$` | `{0, 1}==` |
+| frozen-seeded | `{0, 1}$beef` | `{0, 1}==beef` |
+
+`$` after a curly, also after a space (`{0, 1} $`), is an error that names
+`==`. `CruxRewriteCurlySeeds` writes `==hhhh`.
+
+Breaks:
+
+- A pinned curly needs `==`. Rewrite `{0, 1}$beef` to `{0, 1}==beef`. A
+  seeded draw depends on its place in the source, and `==` is one character
+  longer than `$`. So a seeded or frozen-seeded curly after a pin can draw a
+  different value. The program stays deterministic: it gives its new notes
+  on every run.
+- An open name in an `@` entry is a call. With `keep = _`, `@1 keep`
+  replaced the target with the voice in 13.0. Write `@1 [keep]` for that
+  reading. It gives the same notes in 13.0.
+- The phase of a statement comes from its free holes. A statement that uses
+  a name with a free `_` is a `_` op, also when `_` is not written in it.
+  With `nb = _`, the program `[8]`, `!`, `[9] @ [@9 * nb]` had two voices,
+  `[8]` and `[9]`, in 13.0. In 14.0 the last line is a `_` op on `[8]`, and
+  the program has one voice, `[9]`.
+
+Migration: `tools/migrate-user-operators.js` reads a program as 13.0 and
+rewrites the pins and the `@1 keep` entries. It runs the 13.0.0 bundle (from
+git history) beside 14.0 and compares whole pips under four seeds. A
+rewrite that moves a seeded draw is kept and reported. An entry such as
+`@1 keep * [2]` is reported and not rewritten. `examples/lens.crux` now
+uses `win`.
+
+Hosts:
+
+- A host that keeps a prelude of operators passes it as `seedEnv`
+  (`crux_env` gives it) to `crux_interp`, `crux_trace` (`{ seedEnv }`),
+  `CruxWarnings` and `CruxSectionRanges`. The parser needs the prelude to
+  know which names are open. Without it, a call of a prelude name is an
+  error. Golden plays through `crux_interp` and uses `crux_trace` for the
+  hover and the mot panel, so it passes the prelude to both.
+- `crux_fold`, `crux_program_metrics` and `crux_program_tiers` take the
+  prelude as `{ seedEnv }` too, and pass it to the trace.
+
+Trace, fold and cost:
+
+- Trace: a call is a `ref` frame with `call: true`, as a use of its
+  definition. Each read of an operand is an `_` or `$` frame with its own
+  use, so the pips of an operand keep their origins. A call in a prelude
+  has no place in the traced source (`external`). A pad rest on the right of
+  an operator has no literal origin.
+- Fold: a call shows as a reference to its definition, over its operands.
+  There is no new level.
+- Cost: a call costs its name, as a reference does, plus its right operand.
+  The definition is paid once. The cost tokenizer reads `_`, `$`, `%` and
+  the pin, reads the sign of a number after a name as part of the number
+  outside a mot, and ends a statement at `;`.
+- The refactor and root-first searches read pips, so they do not write
+  calls.
+
+Speed: the parse is about 8% slower than 13.0 on the corpus. Each 14.0
+grammar is built flat from the 13.0 text, because an Ohm grammar that
+extends another matches 10 to 25% slower.
+
 ## 13.0.0 (unreleased)
 
 New: ranges with `...` and `..`. `a...b` is inclusive: a, the notes

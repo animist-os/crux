@@ -16,6 +16,9 @@
     "build": "node build.js",
     "build:test": "npm run build && node --test",
     "build:scripter": "node scripter/build-scripter.js",
+    "manual": "node tools/manual/build.mjs",
+    "manual:pdf": "node tools/manual/build.mjs --pdf",
+    "manual:check": "node tools/manual/build.mjs --check",
     "fit-kernel": "node tools/fit-kernel.js"
   },
   "dependencies": {

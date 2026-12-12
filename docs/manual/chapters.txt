@@ -1,0 +1,13 @@
+# The chapters of the manual, in order. Built by tools/manual/build.mjs.
+01-pips-and-mots.md
+02-operators.md
+03-sequence-and-time.md
+04-elision.md
+05-voice-placeholder.md
+06-fill-and-frame.md
+07-elaboration.md
+08-user-operators.md
+09-libraries.md
+10-appendix.md
+11-directives.md
+quick-reference.md

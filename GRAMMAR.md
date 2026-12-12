@@ -492,7 +492,7 @@ A                                     -> three-voice canon, entries at 0, 4, 8
    - A width selects one test. `<3?>` never tries two pips or one: `[0, 1, 2] <2?> [2, 3]` gives `[0, 1, 2, 2, 3]`.
    - The run evaluates each side once, as for `,`. Nothing is drawn again. A miss of `<?>` plays the two values the run already has.
    - The result has `A.count + B.count - n` pips. Its time is the time of A plus the time of the pips of B that are not shared.
-   - The same pip: the same step, the same diad steps in order, the same tag, a time of the same sign within the time tolerance, and the same key. Two rests of the same time are the same pip. Their steps are not heard. A rest and a note always differ. The shared pip is the pip of A.
+   - The same pip: the same step, the same diad steps in order, the same tag, a time of the same sign within the time tolerance, and the same key. Two rests of the same time are the same pip. Their steps and keys are not heard. Two equal times are the same, also when they are not finite (`[0 | /0]`). A rest and a note always differ. The shared pip is the pip of A.
    - Keys compare by value: two uses of `A k [I]` give the same key. `k [I]` and `k [V]` differ, and so do `k [I]` and a pip with no key.
    - A side with fewer than n pips is a miss. A complete overlap can take all of either side: `[0, 1] <2> [0, 1, 2]` gives `[0, 1, 2]`.
    - The width is a whole number above 0, with no space, sign, point or leading zero: `<3>`, not `< 3>`, `<-1>`, `<1.5>` or `<03>`. Spaces around the operator are free.

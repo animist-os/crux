@@ -296,7 +296,7 @@ Facts worth remembering:
   from 0. The optional forms (`<?>`, `<n?>`) play `A, B` then. Each side is
   evaluated once, so a miss never draws again. The same pip: step, diad
   steps, tag, time (same sign, within the tolerance) and key, by value. Two
-  rests of the same time are the same pip. A width is one exact test:
+  rests of the same time are the same pip, whatever their keys. A width is one exact test:
   `[0, 1, 2] <2?> [2, 3]` is `[0, 1, 2, 2, 3]`. It refuses the frame. To
   make a random peak always join, give both phrases one locked name:
   `Peak = {4,5}`, `A = [0...Peak]`, `B = [Peak...0]`, `A <> B`.
@@ -662,8 +662,12 @@ the program has random choices without a seed.
   its left phrase as `owner`. It also has `uses`: one
   `{ owner, use, refs, joins }` per phrase, outermost first. `memberships.uses`
   gives the notes of each definition use through every path, shared notes
-  included. `memberships.joins` gives the decision of each elision and its
-  shared notes. `memberships.counts` is `{ attacks, memberships }`. Each note
+  included. `memberships.joins` gives the decision of each evaluation of an
+  elision, its voice and its shared notes. A join that made no pips
+  (`[] <?> []`) is there too, with `voice: null`. The trace lists the
+  decisions in `elisions`. A dictionary entry is built from all the pips of
+  a phrase, shared pips included, so `B` after `A <> B` is the same entry as
+  `B` alone. `memberships.counts` is `{ attacks, memberships }`. Each note
   has `ownerUse`, the `use` of its owner.
   `golden.crux_fold_select(model, { note })` or `(model, { use })` gives the
   uses of a selection, their notes, and the shared notes with all their uses.

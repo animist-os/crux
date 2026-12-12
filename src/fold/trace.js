@@ -25,6 +25,8 @@
 // B. A third join that shares the note again adds a frame of its own, so the
 // branches of the earlier join stay below it. golden.crux_trace_frames follows
 // `next` only, as before; golden.crux_trace_paths follows the branches too.
+// The result of crux_trace lists every decision in `elisions`, in the order
+// of evaluation, also one whose join made no pips ([] <?> []).
 //
 // `use` is unique to one evaluation of one reference. `app` is unique to one
 // evaluation of one operator. `index` is the pip's position in the operand (op)
@@ -273,11 +275,7 @@ function elisionMap(out, kids, put, res) {
   const n = d.shared;
   const left = a.values.length;
   if (left + b.values.length - n !== out.values.length) return null;
-  const elision = {
-    token: d.token, width: d.width, optional: d.optional, joined: d.joined, shared: n,
-    leftCount: d.leftCount, rightCount: d.rightCount, mismatch: d.mismatch,
-    pos: mapPos(d.pos), end: typeof d.end === 'number' ? mapPos(d.end - 1) + 1 : null,
-  };
+  const elision = elisionDecision(d);
   const put1 = (k, src, extra) => put(k, src, { arg: null, elision, ...extra });
   a.values.forEach((p, i) => put1(i, p, { copy: 0, index: i }));
   for (let j = 0; j < n; j++) {
@@ -288,6 +286,24 @@ function elisionMap(out, kids, put, res) {
   }
   for (let j = n; j < b.values.length; j++) put1(left + j - n, b.values[j], { copy: 1, index: j });
   return res;
+}
+
+// The decision of one evaluation, with positions in the source as written.
+// One object per evaluation: its frames share it, and the trace lists it in
+// `elisions` (also when the join made no pips).
+const decisions = new WeakMap();
+function elisionDecision(d) {
+  let e = decisions.get(d);
+  if (!e) {
+    e = {
+      token: d.token, width: d.width, optional: d.optional, joined: d.joined, shared: d.shared,
+      leftCount: d.leftCount, rightCount: d.rightCount, mismatch: d.mismatch,
+      pos: mapPos(d.pos), end: typeof d.end === 'number' ? mapPos(d.end - 1) + 1 : null,
+    };
+    decisions.set(d, e);
+    if (T) T.elisions.push(e);
+  }
+  return e;
 }
 
 function sameValue(a, b) {
@@ -396,6 +412,7 @@ function post(name, node, out, cap) {
   }
   if (name === 'Elision') {
     // The decision stays on the result, hidden, as Elision.eval left it.
+    if (out.elision) elisionDecision(out.elision);
     const mapped = exactMap(name, node, out, cap) || genericMap(node.token, out, cap);
     const m = withValues(out, mapped);
     if (out.elision) Object.defineProperty(m, 'elision', { value: out.elision });
@@ -461,13 +478,13 @@ golden.crux_trace = function (source, options) {
   let seedEnv = options && options.seedEnv ? options.seedEnv : undefined;
   // Read once: crux_interp gets the entries, and the trace knows their pips.
   if (seedEnv && !(seedEnv instanceof Map)) seedEnv = new Map(seedEnv);
-  T = { use: 0, app: 0, cap: null, unseededRandom: false,
+  T = { use: 0, app: 0, cap: null, unseededRandom: false, elisions: [],
     positionMap: golden._cruxInternals.preprocessSource(source).positionMap,
     external: seedEnv ? externalObjects(seedEnv) : null };
   const uninstall = install();
   try {
     const result = golden.crux_interp(source, seedEnv, options);
-    return { ...result, trace: true, unseededRandom: T.unseededRandom, source };
+    return { ...result, trace: true, unseededRandom: T.unseededRandom, source, elisions: T.elisions };
   } finally {
     uninstall();
     T = null;

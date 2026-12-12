@@ -3434,8 +3434,10 @@ function pipDifference(p, q) {
     if (pd.length !== qd.length || pd.some((s, i) => s !== qd[i])) return 'pitch';
   }
   if ((p.timeScale < 0) !== (q.timeScale < 0)) return 'sign';
-  if (!sameTime(p.timeScale, q.timeScale)) return 'time';
-  if (!sameKeyValue(p, q)) return 'key';
+  // Equal times are the same, infinite ones included ([0 | /0] plays).
+  if (p.timeScale !== q.timeScale && !sameTime(p.timeScale, q.timeScale)) return 'time';
+  // A rest is not heard, so its key is not compared.
+  if (!rest && !sameKeyValue(p, q)) return 'key';
   return null;
 }
 

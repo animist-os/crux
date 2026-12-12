@@ -28,7 +28,8 @@ A <> A * |-1                  -> [0, 1, 2, 3, 4, 5, 4, 3, 2, 1, 0]
 - `A <n> B` shares n pips. `A <?> B` and `A <n?> B` play `A, B` when the
   pips differ. A width is one exact test.
 - The same pip: step, diad steps, tag, time (same sign, within the
-  tolerance) and key, by value. Two rests of the same time are the same pip.
+  tolerance) and key, by value. Two rests of the same time are the same pip,
+  whatever their keys.
 - The run evaluates each side once. An elision cannot work on the frame.
 - Precedence: below `z`, above `,`, left-associative. A call stops at the
   operator. Programs with no elision keep their parse trees.

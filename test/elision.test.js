@@ -673,3 +673,53 @@ test('fold: one sound, two analyses', () => {
     assert.equal(m.counts.notes, 11 + 2);
   }
 });
+
+// ---- Review fixes ----
+
+test('review: a rest compares no key', () => {
+  const v = golden.crux_interp('(([0] k [V]) * [r]) <> [r]').sections[0].values;
+  assert.deepEqual(v.map(p => [p.tag, p.timeScale]), [['r', 1]]);
+  // The shared rest is the rest of the left side, with its key.
+  assert.equal(v[0].key.area.name, 'V');
+  // A note still compares its key.
+  assert.match(runErr('([0] k [V]) <> [0]'), /under different keys/);
+});
+
+test('review: equal infinite times are the same', () => {
+  // An infinite time is not an error elsewhere.
+  assert.equal(golden.crux_interp('[0 | /0], [0]').sections[0].values.length, 2);
+  const v = golden.crux_interp('[0 | /0] <> [0 | /0]').sections[0].values;
+  assert.deepEqual(v.map(p => [p.step, p.timeScale]), [[0, Infinity]]);
+  assert.match(runErr('[0 | /0] <> [0]'), /lengths differ: Infinity and 1/);
+});
+
+test('review: the dictionary builds a phrase from all its pips', () => {
+  const dict = src => fold(src).dictionary.map(e => [e.id, e.count, e.pips]);
+  assert.deepEqual(dict('A = [0...3]\nB = [3...0]\nA <> B\n!\nB'), [['A', 1, 4], ['B', 2, 4]]);
+  assert.deepEqual(dict('A = [0...3]\nB = [3...0]\nA <> B\n!\nA'), [['A', 2, 4], ['B', 1, 4]]);
+  assert.deepEqual(dict('A = [0, 1, 0]\nA <> A'), [['A', 2, 3]]);
+  assert.deepEqual(dict('B = [0]\nA = [5, 0]\nA <> B'), [['B', 1, 1], ['A', 1, 2]]);
+  // Notes keep one owner: no note is counted twice.
+  const m = fold('A = [0, 1, 0]\nA <> A');
+  assert.equal(m.counts.notes, 5);
+  assert.deepEqual(m.notes.map(n => n.owner), ['A', 'A', 'A', 'A', 'A']);
+  assert.deepEqual(m.notes.map(n => n.pos[3].t), [0, 1, 2, 3, 4]);
+  assert.equal(golden.crux_program_metrics('A = [0, 1, 0]\nA <> A').notes, 5);
+  // Bach: the Subject's tail is one more statement of Tail's R and T.
+  const b = fold(BACH + 'Subject <4> ThreeFourths'), c = fold(BACH + 'Body, ThreeFourths');
+  const counts = M => Object.fromEntries(M.dictionary.map(e => [e.id, [e.count, e.pips]]));
+  assert.deepEqual(counts(b), { ...counts(c), R: [3, 2], T: [4, 2] });
+  assert.equal(b.counts.notes, c.counts.notes);
+});
+
+test('review: a join that made no pips is recorded', () => {
+  const t = golden.crux_trace('[] <?> []');
+  assert.equal(t.elisions.length, 1);
+  const m = fold('[] <?> []');
+  assert.equal(m.counts.notes, 0);
+  assert.deepEqual(m.memberships.joins.map(j => [j.token, j.joined, j.voice, j.notes, j.mismatch.kind]), [['<?>', false, null, [], 'short']]);
+  // Every evaluation is one join, in the order of evaluation.
+  const k = fold('A = [0]\n[1] <?> A, A <> A, [] <?> []');
+  assert.deepEqual(k.memberships.joins.map(j => [j.token, j.joined, j.voice]), [['<?>', false, 0], ['<>', true, 0], ['<?>', false, null]]);
+  assert.equal(golden.crux_trace('[0] <> [0] <> [0]').elisions.length, 2);
+});

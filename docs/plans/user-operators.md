@@ -3,8 +3,11 @@
 Status: approved 2026-12-11, draft 6. Built. PRs 1 to 6 are committed here
 (dafa8ad to 694bef0), and the version is 14.0.0. PR 7 is committed in the
 hosts: Golden in disrupterbox 119129aa3, Wad d6362bd and 90d521f (Wad
-0.8.23). Left for Andy: the library run on unet.run, in the order under *PR 7
-scope*. See *Where the build stands* and *PR 7 scope* at the end. Draft 4 folded in a review
+0.8.23). The library on unet.run is migrated (2026-12-12): the 14.0 deploy
+went first, then the 13.0 write (with a fix to its parse check, disrupterbox
+e38b5b244), then the 14.0 write. A dry run of each script from the routes
+then finds nothing to change. The 11 rows that did not run before are left
+alone. See *Where the build stands* and *PR 7 scope* at the end. Draft 4 folded in a review
 by gpt-6.2-astra (16 findings, see *Review*). Draft 3 is in
 `docs/backups/user-operators.2026-12-11.draft3.md`. The examples use the
 12.2 range `->`, because those forms were run. In 13.0 `[0 -> k]` is

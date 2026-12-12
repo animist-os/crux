@@ -487,6 +487,7 @@ def pips_ops(d):
             ('5', 'Concatenation', [','], 'Left to right'),
             ('6', 'Assignment', ['=   ?=   %.duration ='], 'Name on left'),
             ('7  Lowest', 'Voice separator', ['!   !N'], 'Alone on its line')]:
+        d.need(20 + 13 * (len(forms) - 1))
         d.c.setFont('Geo', 10.5)
         d.c.drawString(LEFT, d.y, order)
         d.c.drawString(146, d.y, cls)
@@ -499,12 +500,14 @@ def pips_ops(d):
             d.c.drawString(262, d.y - 13 * i, f)
         d.y -= 20 + 13 * (len(forms) - 1)
     d.rule(after=10)
+    d.need(16 * 2 + 4 + 17 * 5)
     d.para('A call of a user operator (p. %d) binds at the binary level, also when it takes no right '
            'operand.' % d.ref('user_ops'), after=4)
     d.c.setFont('CouB', 10.5)
     for a, b in [('A * B ^ C', '(A * B) ^ C'), ('A * 2 z B * 3', '(A * 2) z (B * 3)'),
                  ('A * B t', 'A * (B t)'), ('A * B nb', '(A * B) nb'),
                  ('A z B <> C, D', '((A z B) <> C), D')]:
+        d.need(17)
         d.c.setFont('CouB', 10.5)
         d.c.drawString(LEFT, d.y, a)
         d.c.setFont('Geo', 11)

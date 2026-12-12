@@ -99,11 +99,19 @@ test('frame op: the right side chooses once for all voices', () => {
   }
 });
 
-test('frame op: % is the leftmost operand, and on no right side', () => {
-  assert.throws(() => golden.parse('[0]\n[1] * %'), err('"%" can only be the leftmost operand of a frame op, not on the right of "*".' + USE));
-  assert.throws(() => golden.parse('[0]\n% * [1] , %'), err('"%" can only be the leftmost operand of a frame op, not on the right of ",".' + USE));
-  assert.throws(() => golden.parse('[0]\n[(% * 2)]'), err('"%" must be the leftmost operand of a frame op, as in "% * [3, 0]".' + USE));
+test('frame op: % stands in any operand position (14.0)', () => {
+  const v = '%.duration = 2\n[0, 1]\n!\n[5]\n';
+  // The frame, then the frame 2 steps up: the notes of % * [0, 2].
+  assert.deepEqual(strs(v + '%, % * 2'), strs(v + '% * [0, 2]'));
+  assert.deepEqual(strs(v + '%, % * [0 | -1]'), ['[0, 1, 1, 0]', '[5, r, r, 5]']);
+  assert.deepEqual(strs(v + '[0, 7] * %'), ['[0, 7, 1, 8]', '[5, 12, r, r]']);
+  assert.deepEqual(strs(v + '[1, 2] @ [@0 %]'), ['[0, 1, 2]', '[5, r, 2]']);
+  assert.deepEqual(strs('pair = _, $\n' + v + '[1] pair %'), ['[1, 0, 1]', '[1, 5, r]']);
+  assert.deepEqual(strs('[0]\n[(% * 2)]'), ['[2]']);
+  // A mot takes no bare %, and [1] @ % is the error of a right side that is
+  // not a list of entries.
   assert.throws(() => golden.parse('[0]\n[%]'), /Line 2, col 3/);
+  assert.throws(() => run('[0]\n[1] @ %'), /^Error: @ operator requires \[@index operator value, \.\.\.\] on the right side/);
   assert.equal(golden.parse('[0]\n(% * [3, 0]) : 2').sections[0].length, 2);
 });
 
@@ -156,10 +164,18 @@ test('frame op: _ and % do not mix, and _ ops come first', () => {
   assert.deepEqual(strs('[0]\n_ * [1]\n% * [0, 2]'), ['[1, 3]']);
 });
 
-test('frame op: % cannot be an operand in an assignment', () => {
-  for (const [src, name] of [['A = %\n[0]', 'A'], ['B ?= % * [3, 0]\n[0]', 'B'], ['C := %\n[0]', 'C']]) {
-    assert.throws(() => golden.parse(src), err(`"%" cannot be an operand in an assignment, so "${name}" cannot hold a frame op. Write the frame op as a statement, as in "% * [3, 0]".`));
+test('frame op: a name defined with % is open, and the statement that uses it is a frame op (14.0)', () => {
+  for (const [def, name] of [['A = %', 'A'], ['B ?= % * [3, 0]', 'B'], ['C := %', 'C']]) {
+    // A definition no statement uses does not put the frame in use.
+    const r = run(`${def}\n[0, 1]`);
+    assert.deepEqual(r.sections.map(String), ['[0, 1]'], def);
+    assert.equal(r.frame.used, false, def);
+    assert.equal(run(`${def}\n[0, 1]\n${name}`).frame.used, true, def);
   }
+  assert.deepEqual(strs('A = % * [3, 0]\n[0, 1]\n!\n[5]\nA'), strs('[0, 1]\n!\n[5]\n% * [3, 0]'));
+  // Free _ and free % in one statement stay an error.
+  assert.throws(() => golden.parse('A = % * [3, 0]\n[0]\n_ , A'),
+    err('A statement cannot have both _ and % as operands, or a name defined with _ and a % operand. Write the _ op and the frame op as two statements.'));
   // A read binds an ordinary name, read at its statement.
   assert.throws(() => run('F = %.duration\n[0]\n% : | F'), /The frame duration is not known here/);
   assert.deepEqual(strs('[0]\n% : | (%.duration * 2)'), ['[0, 0]']);
@@ -246,9 +262,6 @@ test('frame mark: a call on % is a frame op, and its result keeps the voices the
   // A call in a chain, and a call in a call.
   assert.deepEqual(strs('nb = _ * [0, 1]\n[0]\n!\n[3]\n% * [1] nb'), ['[1, 2]', '[4, 5]']);
   assert.deepEqual(strs('echo2 = _, _\nsh = _ echo2 * [0, 7]\n[0]\n% sh'), ['[0, 0, 7, 7]']);
-  // % stays out of the right operand of a call.
-  assert.throws(() => golden.parse('pair = _, $\n[0]\n[1] pair %'),
-    err('"%" can only be the leftmost operand of a frame op, not on the right of "pair".' + USE));
 });
 
 test('frame mark: an operator in the body of a call refuses the frame on its left', () => {
@@ -299,4 +312,118 @@ test('frame mark: a fill on the frame keeps its exact trace', () => {
   const fill = t.sections[0].values.map(p => golden.crux_trace_frames(p).at(-1)).map(f => [f.op, f.exact, f.index, f.copy, f.cut]);
   assert.deepEqual(fill, [[':', true, 0, 0, undefined], [':', true, 1, 0, undefined], [':', true, 0, 1, undefined],
     [':', true, 1, 1, undefined], [':', true, 0, 2, true]]);
+});
+
+// The new frame forms (14.0, PR 5b).
+test('frame on the right: voices of the same time with different pips, for each operator', () => {
+  const v = '[0, 1]\n!\n[1, 0]\n';
+  const cases = {
+    '*': ['[7, 9, 8, 10]', '[8, 10, 7, 9]'], '^': ['[0, 0, 7, 9]', '[7, 9, 0, 0]'], '.': ['[7, 10]', '[8, 9]'],
+    '.*': ['[7, 10]', '[8, 9]'], '.^': ['[0, 9]', '[7, 0]'], '.t': ['[7, 9]', '[7, 9]'], '.,': ['[7, 0, 9, 1]', '[7, 1, 9, 0]'],
+    '.~': ['[7, 7]', '[9, 9]'], '.j': ['[7, 9]', '[7, 9]'], p: ['[7, 9]', '[9, 7]'], '~': ['[7, 9, 9, 7]', '[9, 7, 7, 9]'],
+    z: ['[7, 0, 9, 1]', '[7, 1, 9, 0]'], ',': ['[7, 9, 0, 1]', '[7, 9, 1, 0]'], k: ['[7, 9]', '[7, 9]'],
+  };
+  for (const [op, want] of Object.entries(cases)) assert.deepEqual(strs(`${v}[7, 9] ${op} %`), want, op);
+  // The pad rests are part of the pattern: [7, 9] p % follows the pips of each voice.
+  assert.deepEqual(strs('%.duration = 2\n[0, 1]\n!\n[1 | 2]\n[7, 9] p %'), ['[7, 9]', '[9 | 2]']);
+  // An operator that changes the time by the pips of % breaks the invariant.
+  assert.throws(() => run(`${v}[7, 9] > %`), /made voices of different lengths \(2, 3\)/);
+  // A body that puts the frame on the right follows the same rules.
+  assert.deepEqual(strs('take = [5, 6] p _\n' + v + '% take'), ['[5, 6]', '[6, 5]']);
+});
+
+test('frame op: % howmany is the error of %.count', () => {
+  assert.throws(() => run('howmany = _.count\n[0]\n% howmany'),
+    { message: `Line 1, col 11: The frame has no pip count, so "%.count" is an error. %.duration is the frame duration.${IN('howmany', 1, 3)}` });
+});
+
+test('frame op: the guards', () => {
+  assert.throws(() => run('[0]\n% * [0 | /0]'),
+    { message: 'The frame op "% * [0 | /0]" made a voice whose time is not finite (Infinity). A frame op must keep a finite time.' });
+  assert.throws(() => run('[0]\n% : 200000'), { message: 'The frame op "% : 200000" made more than 100000 pips (MAX_FILL_PIPS) for a voice.' });
+  for (const op of ['.^', '.~', '.t']) {
+    assert.throws(() => run(`[1] ${op} []`), { message: `The right side of "${op}" is empty. "${op}" needs at least one pip on its right, as in X ${op} [1].` });
+    assert.throws(() => run(`[0]\n[1] ${op} (% : 0)`), { message: `The right side of "${op}" is empty. "${op}" needs at least one pip on its right, as in X ${op} [1].` });
+  }
+});
+
+test('frame op: the right side chooses once for all voices, keyed by the curly and its evaluation', () => {
+  const last = (src) => run(src).sections.map(s => s.values.at(-1).step);
+  for (const seed of [1, 7, 4242, 'beef']) {
+    golden.CRUX_SEED = seed;
+    try {
+      // * evaluates its left once for each pip of the voice, so the voices
+      // evaluate {1...50} a different number of times. {100...199} is shared.
+      const [a, b] = last('%.duration = 4\n[0, 0, 0, 0]\n!\n[5 | 4]\n([{1...50}] * %), [{100...199}]');
+      assert.equal(a, b, seed);
+      // Choices shared across voices with a call on the right.
+      const [c, d] = last('pair = _, $\n%.duration = 4\n[0, 0, 0, 0]\n!\n[5 | 4]\n% pair [{100...199}]');
+      assert.equal(c, d, seed);
+      // In a locked name, in either order of the voices.
+      for (const voices of ['[0, 0, 0]\n!\n[5 | 3]', '[5 | 3]\n!\n[0, 0, 0]']) {
+        const [e, f] = last(`ch = ([{0...9}] * _), [{100...199}]\n%.duration = 3\n${voices}\n% ch`);
+        assert.equal(e, f, `${seed} ${voices}`);
+      }
+    } finally {
+      golden.CRUX_SEED = undefined;
+    }
+  }
+});
+
+test('frame op: a later voice reads only the keyed record, never a place of another curly', () => {
+  for (const seed of [1, 7, 4242, 'beef']) {
+    golden.CRUX_SEED = seed;
+    try {
+      for (const voices of ['[5 | 3]\n!\n[0, 0, 0]', '[0, 0, 0]\n!\n[5 | 3]']) {
+        const r = run(`ch = ([{0...99}] * _), [{200...299}]\n%.duration = 3\n${voices}\n% ch`);
+        const [v1, v2] = r.sections.map(s => s.values.map(p => p.step));
+        // The second curly is shared, and in its range.
+        assert.equal(v1.at(-1), v2.at(-1), `${seed} ${voices}`);
+        const c2 = v1.at(-1);
+        assert.ok(c2 >= 200 && c2 <= 299);
+        // [0, 0, 0] evaluates {0...99} more times than [5 | 3]. Its extra
+        // evaluations draw new values: none is the choice of {200...299}.
+        const zeros = voices.startsWith('[5') ? v2 : v1;
+        for (const x of zeros.slice(0, 3)) assert.ok(x >= 0 && x <= 99 && x !== c2 - 200, `${seed} ${voices}: ${zeros}`);
+      }
+    } finally {
+      golden.CRUX_SEED = undefined;
+    }
+  }
+});
+
+test('frame op: a keyed record holds the index as drawn, so a replay over a wider range is as in 13.0', () => {
+  golden.CRUX_SEED = 7;
+  try {
+    // The result of 13.0 (13d886a) under seed 7.
+    assert.deepEqual(strs('pick = _ * [{0...$}]\n[0] pick 99\n% pick 1\n% pick 99'), ['[80]']);
+  } finally {
+    golden.CRUX_SEED = undefined;
+  }
+});
+
+test('frame op: a refusal at the parse only when the left chain reaches %, else the run decides', () => {
+  assert.deepEqual(strs('[0]\n([1] @ [@9 * %]) p [0]'), ['[1]']);
+  assert.deepEqual(strs('A = [1] @ [@9 * %]\n[0]\nA p [0]'), ['[1]']);
+  // The 13.0 shape is refused at the parse, the outermost operator first.
+  assert.throws(() => run('[0]\n(% p [0]) ~ [1]'), { message: /^Line 2, col 1: "~" cannot work on the frame/ });
+});
+
+test('frame op: a host value that runs Crux in a frame op does not change the choices of the voices', () => {
+  const { Mot, Pip } = golden._cruxInternals;
+  class HostMot extends Mot {
+    eval(env) {
+      golden.crux_interp('[7]');
+      return super.eval(env);
+    }
+  }
+  const seedEnv = new Map([['host', new HostMot([new Pip(0, 1)])]]);
+  golden.CRUX_SEED = 7;
+  try {
+    const r = golden.crux_interp('[0]\n!\n[0]\n% * [{0...99}], [host.duration], [{100...199}]', seedEnv);
+    const [a, b] = r.sections.map(s => s.values.map(p => p.step));
+    assert.deepEqual(a, b);
+  } finally {
+    golden.CRUX_SEED = undefined;
+  }
 });

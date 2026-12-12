@@ -586,6 +586,10 @@ const CALL_RULES = String.raw`
   AtIndexEntry
       += &(AtTarget #hspaces callWord) ~(AtTarget hspaces? ident callWord) AtTarget hspaces? SingleValue &(atIndexSep | "]")  -- replaceWord
 
+  // @N %: the placed voice replaces the target (14.0, in a frame op).
+  AtIndexEntry
+      += AtTarget hspaces? "%" &(atIndexSep | "]")  -- replaceFrame
+
   // One part of the tail of a call. The postfixes come first, with the
   // lookaheads of their PostfixExpr forms. An operand is a PriExpr: the
   // postfixes after it are parts of their own.

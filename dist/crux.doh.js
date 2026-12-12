@@ -16,8 +16,8 @@
 // the result back here. See docs/crux-rebuild.md in the disrupterbox repo.
 //
 // Source:    crux/src/{grammar,index,decompose}.js, crux/src/fold/{trace,thematic,model}.js
-// Version:   13.0.0 (source c7106f6816d5)
-// Generated: 2026-12-11T23:56:41.411Z
+// Version:   13.0.0 (source ebc85d88c7b6)
+// Generated: 2026-12-12T02:41:52.254Z
 // =============================================================================
 Doh.Module('crux', [
   'ohm',
@@ -611,6 +611,10 @@ const CALL_RULES = String.raw`
   AtIndexEntry
       += &(AtTarget #hspaces callWord) ~(AtTarget hspaces? ident callWord) AtTarget hspaces? SingleValue &(atIndexSep | "]")  -- replaceWord
 
+  // @N %: the placed voice replaces the target (14.0, in a frame op).
+  AtIndexEntry
+      += AtTarget hspaces? "%" &(atIndexSep | "]")  -- replaceFrame
+
   // One part of the tail of a call. The postfixes come first, with the
   // lookaheads of their PostfixExpr forms. An operand is a PriExpr: the
   // postfixes after it are parts of their own.
@@ -937,9 +941,8 @@ function splitSeed(seedEnv) {
 // a free hole. Records the name's free holes in the table.
 function parseNotingPlaceholder(expr, name) {
   const { parsed, written } = parseWritten(expr);
-  if (written.has('%')) {
-    throw atEntryError(expr, `"%" cannot be an operand in an assignment, so "${name}" cannot hold a frame op. Write the frame op as a statement, as in "% * [3, 0]".`);
-  }
+  // A % operand makes an open name (14.0): the statement that uses it is a
+  // frame op.
   const holes = new Set([...written, ...freeHoles(parsed, tableHoles, false)]);
   _holesTable.set(name, holes);
   return { parsed, usesPlaceholder: holes.size > 0, holes };
@@ -1082,16 +1085,8 @@ function noteDeprecatedProperty(propNode) {
   });
 }
 
-// The operators a frame op may apply to %, by the name of their grammar case
-// (12.0). Every one keeps the voices the same length and does not depend on
-// where the pad rests are.
-const FRAME_OP_ALLOWED = {
-  MulExpr_mul: '*', MulExpr_expand: '^', MulExpr_steps: 's', MulExpr_fold: 'f',
-  MulExpr_displace: '>', MulExpr_key: 'k', FollowedByExpr_fby: ',',
-  PostfixExpr_repeatPost: ':', PostfixExpr_repeatPostRand: ':', PostfixExpr_repeatPostName: ':',
-  PostfixExpr_fill: ': |', PostfixExpr_fillFrame: ': %', PostfixExpr_subdivide: '/', PostfixExpr_tiePostfix: 't',
-};
-// The operators that are errors on %, with the reason.
+// The operators that are errors on a frame on their left (12.0), by the name
+// of their grammar case, with the reason.
 const FRAME_OP_LENGTHS = 'it would give voices of different lengths';
 const FRAME_OP_RESTS = 'it moves notes by the pad rests of each voice';
 const FRAME_OP_REFUSED = {
@@ -1108,60 +1103,37 @@ const FRAME_OP_REFUSED = {
   MulExpr_motTimeScale: ['||', 'it is deprecated'],
 };
 
-// True if a parse node holds a % operand.
-function holdsFrameOperand(node) {
-  if (node.ctorName === 'PriExpr_frame') return true;
-  return node.children.some(holdsFrameOperand);
+// True if the chain of leftmost operands from a parse node reaches %, with
+// no call on the way: the shape of a frame op in 13.0.
+function leftChainIsFrame(node) {
+  for (let n = node; ;) {
+    if (n.ctorName === 'PriExpr_frame') return true;
+    if (n.isTerminal() || n.ctorName === 'MulExpr_call') return false;
+    if (n.ctorName === 'PriExpr_parens') { n = n.child(1); continue; }
+    n = n.child(0);
+  }
 }
 
-// A frame op has % as its leftmost operand, and only allowed operators on the
-// way from % up to the statement. Their right sides hold no %. An operator
-// that refuses the frame is refused here, as in 13.0, when no call stands
-// between it and %. With a call in between (14.0) the run refuses it when its
-// left operand has the mark (see frameMarked), so that the check holds inside
-// a call too. A call is on the way when % is in its left operand.
+// % can stand in any operand position (14.0). An operator that refuses the
+// frame is refused here, as in 13.0, when its left operand reaches % by the
+// chain of leftmost operands with no call: the outermost one first. Anything
+// else the run refuses when the left operand has the mark (see
+// frameMarked), in a call too.
 function checkFrameOpForm(expr) {
-  const leftmost = n => atEntryError(n, '"%" must be the leftmost operand of a frame op, as in "% * [3, 0]". Use _, which has no such limit.');
-  const onRight = (n, op) => atEntryError(n, `"%" can only be the leftmost operand of a frame op, not on the right of "${op}". Use _, which has no such limit.`);
-  let n = expr;
-  for (;;) {
+  const walk = n => {
+    if (n.isTerminal()) return;
     const name = n.ctorName;
-    if (name === 'PriExpr_frame') return;
     // A removed operator (12.0) gives its own error, not a frame error.
     if (!_legacyStepsFoldLens && STEPS_FOLD_LENS_RULES[name]) throw stepsFoldLensError(n.child(1), STEPS_FOLD_LENS_RULES[name]);
-    if (name === 'PriExpr_parens') { n = n.child(1); continue; }
-    if (name === 'MulExpr_call') {
-      // The tail of a call, from its last part back, as the tree would be.
-      const items = [n.child(1), ...n.child(2).children.map(c => c.child(0))];
-      let word = null;
-      const ops = items.map(c => {
-        if (c.ctorName === 'callWord' || c.ctorName === 'CallItem_word') word = c.sourceString;
-        return frameTailOp(c) || word;
-      });
-      for (let i = items.length - 1; i >= 0; i--) {
-        const rule = frameTailRule(items[i]);
-        if (rule && !FRAME_OP_ALLOWED[rule] && !FRAME_OP_REFUSED[rule]) throw leftmost(n);
-        if (holdsFrameOperand(items[i])) throw onRight(n, ops[i]);
-        if (FRAME_OP_REFUSED[rule]) return;
-      }
-      n = n.child(0);
-      continue;
-    }
-    if (n.numChildren === 1 && !n.child(0).isTerminal()) { n = n.child(0); continue; }
-    const allowed = FRAME_OP_ALLOWED[name];
     const refused = FRAME_OP_REFUSED[name];
-    // Postfix dots name the spelling that was written: ... or ..
-    const op = allowed || (refused && (refused[0] || n.child(1).sourceString));
-    if (!op) throw leftmost(n);
-    const left = n.child(0);
-    const right = n.children.slice(1);
-    if (right.some(holdsFrameOperand)) throw onRight(n, op);
-    if (refused && holdsFrameOperand(left)) {
-      if (cstHasCall(left)) return;
+    if (refused && leftChainIsFrame(n.child(0))) {
+      // Postfix dots name the spelling that was written: ... or ..
+      const op = refused[0] || n.child(1).sourceString;
       throw atEntryError(n, `"${op}" cannot work on the frame: ${refused[1]}. Use _, which has no such limit.`);
     }
-    n = left;
-  }
+    n.children.forEach(walk);
+  };
+  walk(expr);
 }
 
 // The rule of 13.0 that one part of a call tail stands for, or null for a
@@ -1175,13 +1147,10 @@ function frameTailRule(c) {
   return null;
 }
 
-// The text of the operator of one part of a call tail, or null.
+// The text of the refused operator of one part of a call tail.
 function frameTailOp(c) {
-  const rule = frameTailRule(c);
-  if (!rule) return null;
-  if (c.ctorName === 'CallItem_bin' || c.ctorName === 'CallItem_key') return c.child(0).sourceString.trim();
-  const refused = FRAME_OP_REFUSED[rule];
-  return FRAME_OP_ALLOWED[rule] || (refused && refused[0]) || c.child(0).sourceString.trim();
+  const refused = FRAME_OP_REFUSED[frameTailRule(c)];
+  return (refused && refused[0]) || c.child(0).sourceString.trim();
 }
 
 // The parse actions, with the refusal of the frame on each operator of
@@ -1739,7 +1708,20 @@ class Call {
 // so that reading an operand twice replays its choices (twice = _, _ on
 // ([{0...99}] hold)). Anywhere else each evaluation gets new bindings.
 Call.prototype.operands = function (env) {
-  const make = () => [new OperandBinding(this.left, env, '_'), this.right ? new OperandBinding(this.right, env, '$') : null];
+  const make = () => {
+    const made = [new OperandBinding(this.left, env, '_'), this.right ? new OperandBinding(this.right, env, '$') : null];
+    // In a frame op the nth evaluation of this call in a voice shares the
+    // records of its operands with the other voices (14.0).
+    if (_frameOperands) {
+      const k = _frameOperands.counts.get(this) || 0;
+      _frameOperands.counts.set(this, k + 1);
+      let list = _frameOperands.shared.get(this);
+      if (!list) _frameOperands.shared.set(this, list = []);
+      if (!list[k]) list[k] = [{}, {}];
+      made.forEach((b, side) => { if (b) b.recordKey = list[k][side]; });
+    }
+    return made;
+  };
   const scope = _operandReads[_operandReads.length - 1];
   if (!scope) return make();
   const n = scope.counts.get(this) || 0;
@@ -1886,17 +1868,17 @@ const s = g.createSemantics().addOperation('parse', withFrameRefusals({
 
   ExprStmt(expr) {
     _seenExprStmt = true;
-    // The phase of the statement comes from the holes written in it. A name
-    // with a free _ does not make a _ op (14.0 changes that).
     const { parsed, written } = parseWritten(expr);
     // Only a call fills $ (14.0).
     if (written.has('$') || freeHoles(parsed, tableHoles, false).has('$')) {
       throw atEntryError(this, HOLE_OUTSIDE);
     }
-    // A frame op (12.0): a statement with a % operand.
-    if (written.has('%')) {
-      // A call fills the _ of its name (14.0): % echo2 is a frame op.
-      if (written.has('_') || freeHoles(parsed, tableHoles, false).has('_')) {
+    // The phase of the statement comes from its free holes (14.0): the holes
+    // written in it, and the free holes of the names it uses.
+    const holes = new Set([...written, ...freeHoles(parsed, tableHoles, false)]);
+    // A frame op (12.0): a statement with a free %.
+    if (holes.has('%')) {
+      if (holes.has('_')) {
         throw atEntryError(this, 'A statement cannot have both _ and % as operands, or a name defined with _ and a % operand. Write the _ op and the frame op as two statements.');
       }
       checkFrameOpForm(expr);
@@ -1905,7 +1887,7 @@ const s = g.createSemantics().addOperation('parse', withFrameRefusals({
     }
     // A statement with a free _ is a _ op (14.0): the _ written, or the _ of
     // an open name it uses (w alone, with w = _ * [0, 7], or win3).
-    if (written.has('_') || freeHoles(parsed, tableHoles, false).has('_')) {
+    if (holes.has('_')) {
       if (_seenFrameOp) {
         throw atEntryError(this, 'This _ op is written after a frame op, but every _ op runs before the voices are placed in the frame. Move it above the frame ops.');
       }
@@ -2256,6 +2238,13 @@ const s = g.createSemantics().addOperation('parse', withFrameRefusals({
 
   AtIndexEntry_replace(targetNode, _h, valueNode, _end) {
     return replaceEntry(targetNode, valueNode, this.sourceString.trim());
+  },
+
+  // @N % (14.0): the frame replaces the target.
+  AtIndexEntry_replaceFrame(targetNode, _h, _pct, _end) {
+    _writtenHoles.add('%');
+    const t = targetNode.parse();
+    return { first: t.first, last: t.last, between: t.between, target: t.text, expr: new FramePlaceholder(), text: this.sourceString.trim(), pos: targetNode.source.startIdx };
   },
 
   PriExpr_atTarget(t) {
@@ -3142,6 +3131,7 @@ const tsSemantics = g.createSemantics().addOperation('collectTs', {
   AtIndexEntry_chain(_at, expr, _end) { return expr.collectTs(); },
   AtIndexEntry_replace(_target, _h, value, _end) { return value.collectTs(); },
   AtIndexEntry_replaceWord(_t, _h0, _w, _target, _h, value, _end) { return value.collectTs(); },
+  AtIndexEntry_replaceFrame(_t, _h, _pct, _end) { return []; },
   PriExpr_atTarget(_t) { return []; },
   PriExpr_nestedMot(_ob, body, _cb) { return body.collectTs(); },
   NestedBody_nestedAbsolute(values) { return values.collectTs(); },
@@ -3551,19 +3541,31 @@ function endOnF(values, F) {
 // The frame ops (12.0), in the order written, on each placed voice. % is the
 // voice. The right side makes its choices once for all voices: each op has a
 // lock record, as a locked name has (enterLock). The first voice records the
-// choices and the others replay them. After each op every voice must last the
-// same time.
+// choices and the others replay them. The record is keyed (14.0): by the
+// curly and its evaluation number in the voice, so that a voice that
+// evaluates a curly more times than another does not shift the choices of the
+// others. The operands of each call share keyed records across the voices in
+// the same way (Call.operands). After each op every voice must last the same
+// time.
 function runFrameOps(frameOps, sections, env) {
   // A host binding can run Crux inside a frame op: keep the outer state.
-  const saved = [_inFrameOps, _markScope];
+  const saved = [_inFrameOps, _markScope, _frameOperands, _frameVoice];
   _inFrameOps = true;
   _markScope = null;
   try {
     runFrameOpsInner(frameOps, sections, env);
   } finally {
-    [_inFrameOps, _markScope] = saved;
+    [_inFrameOps, _markScope, _frameOperands, _frameVoice] = saved;
   }
 }
+
+// The operand records of the frame op in progress: { shared, counts }, where
+// shared maps a call to its records by evaluation number, and counts the
+// evaluations of each call in the voice in progress. Null outside a frame op.
+let _frameOperands = null;
+
+// The index of the voice the frame op in progress works on.
+let _frameVoice = 0;
 
 // True while the frame ops run.
 let _inFrameOps = false;
@@ -3580,13 +3582,20 @@ function motRng(mot) {
 function runFrameOpsInner(frameOps, sections, env) {
   for (const op of frameOps) {
     const record = { locked: true };
+    const shared = new Map();
     for (let i = 0; i < sections.length; i++) {
       env.set(FRAME_VOICE_KEY, sections[i]);
+      _frameOperands = { shared, counts: new Map() };
+      _frameVoice = i;
       const leave = enterLock(record);
       try {
         // A frame op can bring a sign back (% , [0 | -1]): store positive time
         // again. The voice keeps no mark.
         const out = requireMot(op.expr.eval(env));
+        // A frame op makes at most MAX_FILL_PIPS pips, as a fill does (14.0).
+        if (out.values.length > MAX_FILL_PIPS) {
+          throw new Error(`The frame op "${op.text}" made more than ${MAX_FILL_PIPS} pips (MAX_FILL_PIPS) for a voice.`);
+        }
         if (out.values.some(p => p.timeScale < 0)) sections[i] = new Mot(out.values.map(positiveTime));
         else if (out.frameMark) {
           sections[i] = copyMot(out);
@@ -3598,6 +3607,11 @@ function runFrameOpsInner(frameOps, sections, env) {
     }
     // The tolerance grows with the time: many additions drift (12.0).
     const times = sections.map(motTime);
+    // A time that is not finite (% * [0 | /0]) is an error (14.0).
+    const lost = times.find(t => !Number.isFinite(t));
+    if (lost !== undefined) {
+      throw new Error(`The frame op "${op.text}" made a voice whose time is not finite (${lost}). A frame op must keep a finite time.`);
+    }
     if (times.some(t => Math.abs(t - times[0]) >= TIME_EPSILON * Math.max(1, Math.abs(times[0])))) {
       throw new Error(`The frame op "${op.text}" made voices of different lengths (${times.map(t => Number(t.toFixed(9))).join(', ')}). A frame op must keep the voices the same length.`);
     }
@@ -4357,6 +4371,7 @@ class DotExpand {
     const xv = requireMot(this.x.eval(env));
     const yv = requireMot(this.y.eval(env));
     const values = [];
+    if (xv.values.length && !yv.values.length) throw emptyCogError('.^');
 
     for (let xi = 0; xi < xv.values.length; xi++) {
       let yi = xi % yv.values.length;
@@ -4401,6 +4416,11 @@ class RotateOp {
   }
 }
 
+// A cog reads its right side as a pattern, pip by pip (14.0).
+function emptyCogError(op) {
+  return new Error(`The right side of "${op}" is empty. "${op}" needs at least one pip on its right, as in X ${op} [1].`);
+}
+
 class DotRotate {
   constructor(x, y) {
     this.x = x;
@@ -4413,6 +4433,7 @@ class DotRotate {
     const out = [];
     const n = left.values.length;
     if (n === 0) return new Mot([]);
+    if (!right.values.length) throw emptyCogError('.~');
 
     // Per-element circular indexing: each position i gets rotated by right[i].step
     for (let i = 0; i < n; i++) {
@@ -5109,6 +5130,7 @@ class DotTie {
     const right = requireMot(this.y.eval(env));
     const values = left.values;
     if (values.length === 0) return new Mot([]);
+    if (!right.values.length) throw emptyCogError('.t');
     const out = [];
     let i = 0;
     while (i < values.length) {
@@ -5149,7 +5171,7 @@ function requireMot(value) {
 // seed changes.
 let _run = null;
 function resetRunRng() {
-  _run = { seed: golden.CRUX_SEED, rng: null, draws: 0, frozen: new Map(), seq: new Map(), records: new Map() };
+  _run = { seed: golden.CRUX_SEED, rng: null, draws: 0, frozen: new Map(), seq: new Map(), records: new Map(), keyed: new Map() };
 }
 function runState() {
   if (!_run || _run.seed !== golden.CRUX_SEED) resetRunRng();
@@ -5197,9 +5219,23 @@ function enterLock(binding) {
   }
   if (!binding || !binding.locked) return () => {};
   const r = runState();
-  let choices = r.records.get(binding);
-  if (!choices) r.records.set(binding, choices = []);
-  _lockStack.push({ choices, cursor: 0 });
+  // A record shared by several bindings has a key of its own (14.0).
+  const key = binding.recordKey || binding;
+  let choices = r.records.get(key);
+  if (!choices) r.records.set(key, choices = []);
+  const frame = { choices, cursor: 0 };
+  // In a frame op the record is also keyed (14.0): by the curly and its
+  // evaluation number in this use. A voice that evaluates a curly more times
+  // than another does not shift the choices of the others.
+  // After the first voice only the keyed record is read: a position of the
+  // ordered record can belong to another curly.
+  if (_inFrameOps) {
+    if (!r.keyed.has(key)) r.keyed.set(key, new Map());
+    frame.keyed = r.keyed.get(key);
+    frame.counts = new Map();
+    frame.keyedOnly = _frameVoice > 0;
+  }
+  _lockStack.push(frame);
   return () => { _lockStack.pop(); };
 }
 function withLock(binding, fn) {
@@ -5211,10 +5247,25 @@ function withLock(binding, fn) {
 // curly's own generator (curlyRng), rng the generator of the enclosing mot.
 function chooseIndex(value, gen, rng, n) {
   const frame = _lockStack[_lockStack.length - 1];
-  if (frame && frame.cursor < frame.choices.length) return frame.choices[frame.cursor++] % n;
-  const idx = drawIndex(value, gen, rng, n);
-  if (frame) { frame.choices.push(idx); frame.cursor = frame.choices.length; }
-  return idx;
+  let list = null;
+  if (frame && frame.keyed) {
+    // The nth evaluation of this curly in this use, made by an earlier use.
+    const k = frame.counts.get(value) || 0;
+    frame.counts.set(value, k + 1);
+    if (!frame.keyed.has(value)) frame.keyed.set(value, []);
+    list = frame.keyed.get(value);
+    if (k < list.length) { frame.cursor++; return list[k] % n; }
+  }
+  // A record holds the index as drawn: a replay over another range reduces it.
+  let idx;
+  if (frame && frame.keyedOnly) idx = drawIndex(value, gen, rng, n);
+  else if (frame && frame.cursor < frame.choices.length) idx = frame.choices[frame.cursor++];
+  else {
+    idx = drawIndex(value, gen, rng, n);
+    if (frame) { frame.choices.push(idx); frame.cursor = frame.choices.length; }
+  }
+  if (list) list.push(idx);
+  return idx % n;
 }
 function drawIndex(value, gen, rng, n) {
   if (gen) return Math.floor(gen() * n);
@@ -7193,6 +7244,26 @@ golden.CruxSectionRanges = function (input, seedEnv) {
 
 // options (12.0): { frameDuration }, the frame duration in Crux units that the
 // host passes. Used only when the program declares none.
+// Run f with the run state of its own, and put back the run state of the
+// caller after it: a host value can run a program in the middle of a run (in
+// a frame op too) and leave its choices as they were.
+function isolatedRun(f) {
+  const saved = [_run, _lockStack, _frameOperands, _frameVoice, _inFrameOps, _markScope];
+  const lists = [_operandReads, _callStack, _atTargets];
+  const savedLists = lists.map(l => l.splice(0));
+  _lockStack = [];
+  _frameOperands = null;
+  _frameVoice = 0;
+  _inFrameOps = false;
+  _markScope = null;
+  try {
+    return f();
+  } finally {
+    [_run, _lockStack, _frameOperands, _frameVoice, _inFrameOps, _markScope] = saved;
+    lists.forEach((l, i) => { l.length = 0; l.push(...savedLists[i]); });
+  }
+}
+
 golden.crux_interp = function (input, seedEnv, options) {
   const frameDuration = options ? options.frameDuration : undefined;
   if (frameDuration != null && (typeof frameDuration !== 'number' || !Number.isFinite(frameDuration) || frameDuration <= 0)) {
@@ -7200,19 +7271,22 @@ golden.crux_interp = function (input, seedEnv, options) {
   }
   const { parseSeed, runSeed } = splitSeed(seedEnv);
   const prog = parse(input, parseSeed);
-  resetRunRng();
   const saved = _runWarnings;
   _runWarnings = [];
   let value, runWarnings;
   try {
-    value = prog.interp(runSeed, { frameDuration });
+    value = isolatedRun(() => {
+      resetRunRng();
+      const v = prog.interp(runSeed, { frameDuration });
+      // random: the run drew from the run generator (an open or frozen choice
+      // was made). A host can skip running the program again when it is false.
+      v.random = runState().draws > 0;
+      return v;
+    });
   } finally {
     runWarnings = _runWarnings;
     _runWarnings = saved;
   }
-  // random: the run drew from the run generator (an open or frozen choice was
-  // made). A host can skip running the program again when it is false.
-  value.random = runState().draws > 0;
   // warnings: problems that do not stop the run, such as an assignment to a
   // reserved operator letter. Each is { kind, name, message, position, line, column }.
   value.warnings = [...(prog.warnings || []), ...runWarnings.map(w => locateWarning(w, prog.input, prog.positionMap))];
@@ -7231,14 +7305,16 @@ golden.crux_interp = function (input, seedEnv, options) {
 golden.crux_env = function (input, seedEnv) {
   const { parseSeed, runSeed } = splitSeed(seedEnv);
   const prog = parse(input, parseSeed);
-  resetRunRng();
   const env = runSeed ? new Map(runSeed) : new Map();
   // A declared frame duration is known while the source runs (12.0). It is
   // not a binding, so it is not in the map returned.
   env.delete(FRAME_KEY);
   if (prog.frameDeclared != null) env.set(FRAME_KEY, prog.frameDeclared);
   try {
-    for (const stmts of prog.sections) for (const stmt of stmts) stmt.eval(env);
+    isolatedRun(() => {
+      resetRunRng();
+      for (const stmts of prog.sections) for (const stmt of stmts) stmt.eval(env);
+    });
   } finally {
     env.delete(FRAME_KEY);
   }
@@ -7460,8 +7536,8 @@ golden.findAllPipsWithPositions = function(source) {
 
 // === Version (stamped by crux/build.js from crux/package.json) ===
 golden.cruxVersion = "13.0.0";
-golden.cruxBuiltAt = "2026-12-11T23:56:41.411Z";
-golden.cruxSourceHash = "c7106f6816d5";
+golden.cruxBuiltAt = "2026-12-12T02:41:52.254Z";
+golden.cruxSourceHash = "ebc85d88c7b6";
 
 // === Decomposition Engine ===
 // Crux Decomposition Engine
@@ -10864,9 +10940,14 @@ function touch(n, rec) {
 
 golden.crux_fold_model = foldModel;
 
-// The run option of crux_interp (12.0), from the options of a fold entry point.
+// The run options of crux_trace, from the options of a fold entry point:
+// frameDuration (12.0) and seedEnv, the host's bindings (14.0).
 function frameOption(options) {
-  return options && options.frameDuration != null ? { frameDuration: options.frameDuration } : undefined;
+  if (!options) return undefined;
+  const out = {};
+  if (options.frameDuration != null) out.frameDuration = options.frameDuration;
+  if (options.seedEnv) out.seedEnv = options.seedEnv;
+  return Object.keys(out).length ? out : undefined;
 }
 golden.crux_fold = function (source, options) {
   return foldModel(golden.crux_trace(source, frameOption(options)), options);
@@ -10912,9 +10993,14 @@ golden.crux_fold = function (source, options) {
 //
 // Golden (golden.CruxMot.stats), tools/fold-report.js and Wad report these
 // numbers, so they agree. See docs/crux-fold.md in Disrupterbox.
-// The run option of crux_interp (12.0), from the options of a fold entry point.
+// The run options of crux_trace, from the options of a fold entry point:
+// frameDuration (12.0) and seedEnv, the host's bindings (14.0).
 function frameOption(options) {
-  return options && options.frameDuration != null ? { frameDuration: options.frameDuration } : undefined;
+  if (!options) return undefined;
+  const out = {};
+  if (options.frameDuration != null) out.frameDuration = options.frameDuration;
+  if (options.seedEnv) out.seedEnv = options.seedEnv;
+  return Object.keys(out).length ? out : undefined;
 }
 
 const DEF_LINE = /^([A-Za-z_][A-Za-z0-9_]*)\s*:?=\s*(.*?)\s*(\/\/\s*(.*))?$/;
@@ -11050,9 +11136,14 @@ golden.crux_program_tiers = programTiers;
 // Shared by Golden (golden.CruxMot.stats), tools/fold-report.js, and
 // scripts/backfill_crux_program_stats.mjs so every host reports the same
 // numbers.
-// The run option of crux_interp (12.0), from the options of a fold entry point.
+// The run options of crux_trace, from the options of a fold entry point:
+// frameDuration (12.0) and seedEnv, the host's bindings (14.0).
 function frameOption(options) {
-  return options && options.frameDuration != null ? { frameDuration: options.frameDuration } : undefined;
+  if (!options) return undefined;
+  const out = {};
+  if (options.frameDuration != null) out.frameDuration = options.frameDuration;
+  if (options.seedEnv) out.seedEnv = options.seedEnv;
+  return Object.keys(out).length ? out : undefined;
 }
 
 const DEF_LINE = /^([A-Za-z_][A-Za-z0-9_]*)\s*:?=\s*(.*?)\s*(\/\/\s*(.*))?$/;
@@ -11090,10 +11181,10 @@ function evaluateDefs(source, run) {
   // frame duration goes in as the run option, ahead of the host's (12.0).
   try {
     const declared = golden.parse(source).frameDeclared;
-    if (declared != null) run = { frameDuration: declared };
+    if (declared != null) run = { ...run, frameDuration: declared };
   } catch (e) { /* the source does not parse: the replay fails the same way */ }
   try {
-    const r = golden.crux_interp(lines.join('\n') + '\n' + defs.map(d => d.name).join('\n!\n'), undefined, run);
+    const r = golden.crux_interp(lines.join('\n') + '\n' + defs.map(d => d.name).join('\n!\n'), run && run.seedEnv, run);
     if (r.sections.length === defs.length) {
       defs.forEach((d, k) => {
         d.value = r.sections[k].values.map(p => ({ s: p.tag === 'r' || p.tag === 'x' ? null : p.step, d: p.timeScale }));

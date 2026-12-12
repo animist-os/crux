@@ -44,7 +44,8 @@ test('the phase of a statement comes from its free holes (14.0)', () => {
   assert.deepEqual(steps(golden.crux_interp('w = _ * [0, 7]\n[1]\n_ p [0], w')), [[1, 1, 8]]);
   // % with a name that has a free _ is the same error as before.
   assert.throws(() => golden.crux_interp('w = _ * [0, 7]\n[1]\n% * w'), /cannot have both _ and % as operands, or a name defined with _ and a % operand/);
-  assert.throws(() => golden.parse('A = % * [3, 0]'), /"%" cannot be an operand in an assignment, so "A" cannot hold a frame op/);
+  // A name defined with % has a free % (14.0): the statement A is a frame op.
+  assert.deepEqual(steps(golden.crux_interp('A = % * [3, 0]\n[1]\nA')), [[4, 1]]);
 });
 
 test('crux_env gives each binding its holes', () => {

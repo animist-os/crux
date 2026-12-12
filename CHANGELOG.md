@@ -9,11 +9,10 @@ Bump the version for any change a host can notice: grammar, evaluation, the
 `golden.*` API, or directives. Patch for fixes, minor for additions, major for
 changes that can break existing programs or hosts.
 
-## Unreleased
+## 14.1.0 (unreleased)
 
-New: phrase elision. A note can end one phrase and start the next. See
-"Elision" in `GRAMMAR.md` and `docs/plans/phrase-elision.md`. This entry does
-not bump the version. It is an addition, so it is a minor change.
+Minor: phrase elision, an addition. A note can end one phrase and start the
+next. See "Elision" in `GRAMMAR.md` and `docs/plans/phrase-elision.md`.
 
 ```text
 A = [0...5]

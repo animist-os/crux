@@ -16,8 +16,8 @@
 // the result back here. See docs/crux-rebuild.md in the disrupterbox repo.
 //
 // Source:    crux/src/{grammar,index,decompose}.js, crux/src/fold/{trace,thematic,model}.js
-// Version:   14.0.0 (source ad4edbff3d9f)
-// Generated: 2026-12-12T17:08:29.089Z
+// Version:   14.1.0 (source ad4edbff3d9f)
+// Generated: 2026-12-12T17:09:13.131Z
 // =============================================================================
 Doh.Module('crux', [
   'ohm',
@@ -7796,8 +7796,8 @@ golden.findAllPipsWithPositions = function(source) {
 
 
 // === Version (stamped by crux/build.js from crux/package.json) ===
-golden.cruxVersion = "14.0.0";
-golden.cruxBuiltAt = "2026-12-12T17:08:29.089Z";
+golden.cruxVersion = "14.1.0";
+golden.cruxBuiltAt = "2026-12-12T17:09:13.131Z";
 golden.cruxSourceHash = "ad4edbff3d9f";
 
 // === Decomposition Engine ===

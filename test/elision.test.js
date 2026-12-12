@@ -421,3 +421,47 @@ test('a locked choice shared by both phrases always joins', () => {
     assert.equal(w.length, 2 * Math.max(...w.map(p => p.step)) + 1, seed);
   }
 });
+
+// ---- PR 3: source tools ----
+
+test('height and leaf depths: an elision counts as a comma', () => {
+  for (const [join, comma] of [['[0] * [1] <> [2] * [3] * [4]', '[0] * [1], [2] * [3] * [4]'], ['A = [0] * [1]\nA <?> A', 'A = [0] * [1]\nA, A']]) {
+    assert.equal(golden.computeHeightFromLeaves(join), golden.computeHeightFromLeaves(comma), join);
+    const depths = src => golden.computeMotDepthsFromRoot(src).map(x => [x.depth, x.mot.values.length]);
+    assert.deepEqual(depths(join), depths(comma), join);
+  }
+  assert.equal(golden.computeHeightFromLeaves('[0] * [1] <> [2]', { excludeConcat: false }), golden.computeHeightFromLeaves('[0] * [1], [2]', { excludeConcat: false }));
+});
+
+test('pip positions are found on both sides', () => {
+  const src = '[0, 1] <> [1, 2]';
+  assert.deepEqual(golden.findAllPipsWithPositions(src).map(x => [x.position, x.motPath]),
+    [[1, 'sections[0][0].x.values[0]'], [4, 'sections[0][0].x.values[1]'], [11, 'sections[0][0].y.values[0]'], [14, 'sections[0][0].y.values[1]']]);
+  assert.equal(golden.findPipAtPosition(src, 11).motPath, 'sections[0][0].y.values[0]');
+});
+
+test('repeat rewrites and time scales read both sides', () => {
+  assert.equal(golden.CruxDesugarRepeats('[0] : 2 <> [0] : 3'), '[0] * [0, 0] <> [0] * [0, 0, 0]');
+  assert.equal(golden.CruxDesugarRepeats('[1], [0] : 2 <?> [0] : 3'), '[1], [0] * [0, 0] <?> [0] * [0, 0, 0]');
+  assert.deepEqual(golden.findAllTimescaleIndices('[0 | 2] <> [0 | 2, 1 | 3]'), [5, 16, 23]);
+  assert.deepEqual(golden.findAllTimescaleIndices('[1 | 4], [0 | 2] <3?> [0 | 2]'), [5, 14, 27]);
+});
+
+test('names on either side are uses', () => {
+  assert.deepEqual(text('A = [0]\nA = A <> [0, 1]\nA'), ['0, 1']);
+  assert.deepEqual(text('A = [1, 2]\nB = [0, 1] <> A\nB'), ['0, 1, 2']);
+  assert.match(parseErr('join = _ <> $\n[0] join'), /takes a right operand/);
+});
+
+test('cost: one operator, and an explicit width as a number', async () => {
+  const { programBits, integerBits } = await import('../src/refactor/cost.js');
+  const bits = src => programBits(src).bits;
+  const comma = bits('A = [0]\nA, A');
+  assert.equal(comma, 8);
+  assert.equal(bits('A = [0]\nA <> A'), comma - 1 + 4);
+  assert.equal(bits('A = [0]\nA <?> A'), comma - 1 + 4);
+  assert.equal(bits('A = [0]\nA <3> A'), comma - 1 + 4 + integerBits(3));
+  assert.equal(bits('A = [0]\nA <3?> A'), comma - 1 + 4 + integerBits(3));
+  assert.equal(bits('A = [0]\nA <1> A'), comma - 1 + 4 + integerBits(1));
+  assert.deepEqual(programBits('A = [0]\nA <12> A').breakdown.operators, 4);
+});

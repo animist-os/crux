@@ -32,6 +32,9 @@
 //                        right operand of a call ([2] op -3); inside a mot
 //                        [P -3] is P minus 3.
 //   [ ] ( ) , = &        1 bit   (structure, roughly a stop code per item)
+//   elision <> <?>       4 bits  (an operator symbol; the ? is part of it).
+//                                 An explicit width costs as an integer:
+//                                 <3> and <3?> are 4 bits and the cost of 3
 //   ?=                   2 bits  (= and one bit for unlocked)
 //   newline, '!'         0       (voices and statements are fixed overhead)
 
@@ -76,6 +79,16 @@ export function tokenize(code) {
     if (c === ' ' || c === '\t' || c === '\r') { i++; continue; }
     // ';' ends a statement, as a newline does.
     if (c === '\n' || c === ';') { tokens.push({ type: 'nl' }); i++; continue; }
+    // An elision (in development): <>, <n>, <?>, <n?>. One operator, and
+    // the width as a number. The number comes first, so that a sign after
+    // the operator reads as after any operator.
+    const elision = /^<(\d*)\??>/.exec(text.slice(i));
+    if (elision) {
+      if (elision[1]) tokens.push({ type: 'num', text: elision[1] });
+      tokens.push({ type: 'op', text: '<>' });
+      i += elision[0].length;
+      continue;
+    }
     const num = /^-?\d+(?:\.\d+)?(?:\/\d+)?/.exec(text.slice(i));
     // A leading '-' is a sign only after an operator/separator, not after a value.
     const prev = tokens[tokens.length - 1];

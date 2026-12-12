@@ -6100,7 +6100,8 @@ golden.collectMotLeavesWithDepth = function(root, env, { followRefs = true, excl
       return;
     }
 
-    if (excludeConcat && node instanceof FollowedBy) {
+    // An elision is a concatenation that shares pips: as ",".
+    if (excludeConcat && (node instanceof FollowedBy || node instanceof Elision)) {
       visit(node.x, depth);
       visit(node.y, depth);
       return;
@@ -6203,7 +6204,7 @@ golden.computeExprHeight = function(root, env, { followRefs = true, excludeConca
       return h;
     }
 
-    if (excludeConcat && node instanceof FollowedBy) {
+    if (excludeConcat && (node instanceof FollowedBy || node instanceof Elision)) {
       const h = Math.max(height(node.x), height(node.y));
       memo.set(node, h);
       return h;
@@ -7002,7 +7003,7 @@ golden.findAllPipsWithPositions = function(source) {
     } else if (isBinaryTransformNode(expr)) {
       walkExpr(expr.x, `${path}.x`, depth + 1);
       walkExpr(expr.y, `${path}.y`, depth + 1);
-    } else if (expr instanceof FollowedBy) {
+    } else if (expr instanceof FollowedBy || expr instanceof Elision) {
       walkExpr(expr.x, `${path}.x`, depth);
       walkExpr(expr.y, `${path}.y`, depth);
     } else if (expr instanceof KeyOp) {

@@ -62,6 +62,21 @@ const sem = g.createSemantics().addOperation('zips', {
     const a = x.zips(), b = y.zips();
     return { zips: [...a.zips, ...b.zips], bare: [...a.bare, ...b.bare, [y.source.startIdx, y.source.endIdx]] };
   },
+  // A comma before an elision (14.x): the elision is a comma part.
+  FollowedByExpr_fbyElided(x, _comma, y) {
+    const a = x.zips(), b = y.zips();
+    return { zips: [...a.zips, ...b.zips], bare: [...a.bare, ...b.bare, [y.source.startIdx, y.source.endIdx]] };
+  },
+  // An operand of an elision is a ZipExpr: a zip there needs no parentheses.
+  Elided(x, _ops, ys) {
+    const out = { zips: [], bare: [] };
+    for (const c of [x, ...ys.children]) {
+      const r = c.zips();
+      out.zips.push(...r.zips);
+      out.bare.push(...r.bare, [c.source.startIdx, c.source.endIdx]);
+    }
+    return out;
+  },
   PostfixExpr_zipColumns(expr, z) {
     const inner = expr.zips();
     return { zips: [...inner.zips, { node: this, expr, z }], bare: inner.bare };
@@ -77,11 +92,12 @@ function partsOf(expr) {
   const parts = [];
   let f = n.child(1); // Expr
   while (f.ctorName === 'Expr' || (f.ctorName === 'FollowedByExpr' && f.numChildren === 1 && f.child(0).ctorName !== 'ZipExpr')) f = f.child(0);
+  const comma = n => n.ctorName === 'FollowedByExpr_fby' || n.ctorName === 'FollowedByExpr_fbyElided';
   const walk = (node) => {
     if (node.ctorName === 'FollowedByExpr') {
       const c = node.child(0);
-      if (c.ctorName === 'FollowedByExpr_fby') { walk(c.child(0)); parts.push(c.child(2)); } else parts.push(c);
-    } else if (node.ctorName === 'FollowedByExpr_fby') { walk(node.child(0)); parts.push(node.child(2)); }
+      if (comma(c)) { walk(c.child(0)); parts.push(c.child(2)); } else parts.push(c);
+    } else if (comma(node)) { walk(node.child(0)); parts.push(node.child(2)); }
     else parts.push(node);
   };
   walk(f);
@@ -117,7 +133,8 @@ function onePass(text) {
     } else {
       body = parts.map(p => {
         const t = text.slice(at(p.source.startIdx), after(p.source.endIdx)).trim();
-        return isBareZip(p) ? `(${t})` : t;
+        // An elision binds looser than z: (A <> B, C)z is (A <> B) z C.
+        return isBareZip(p) || p.ctorName === 'Elided' ? `(${t})` : t;
       }).join(' z ');
     }
     const standsAlone = bare.some(([bs, be]) => bs === s && be === e);

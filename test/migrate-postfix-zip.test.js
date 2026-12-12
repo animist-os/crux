@@ -53,3 +53,26 @@ test('postfix zip: the rewrite runs in 10.0', () => {
   }
   assert.equal(pips(mig(D + '(A, B, C)z')), pips(D + 'A z B z C'));
 });
+
+test('postfix zip: an elision (14.x) is a comma part and an operand that binds looser than z', () => {
+  const D3 = 'A = [0, 1, 2]\nB = [2, 11]\nC = [20, 21, 22, 23]\n';
+  const was = golden._cruxInternals.setElision(true);
+  try {
+    const cases = [
+      ['(A, B)z <?> C', 'A z B <?> C'],
+      ['X = (A, B)z <?> C\nX', 'X = A z B <?> C\nX'],
+      ['C, (A, B)z <?> C', 'C, A z B <?> C'],
+      ['(A <?> B, C)z', '(A <?> B) z C'],
+      ['(A, B <?> C)z', 'A z (B <?> C)'],
+      ['(C, A <> B)z', 'C z (A <> B)'],
+    ];
+    for (const [before, after] of cases) {
+      assert.equal(mig(D3 + before), D3 + after, before);
+      // The rewrite plays as binary z with the parts written out.
+      const written = before.replace(/\(([^()]*)\)z/, (_, inner) => `(${inner.split(/,(?![^(]*\))/).map(p => `(${p.trim()})`).join(' z ')})`);
+      assert.equal(pips(D3 + after), pips(D3 + written), before);
+    }
+  } finally {
+    golden._cruxInternals.setElision(was);
+  }
+});

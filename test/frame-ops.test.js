@@ -107,7 +107,7 @@ test('frame op: % is the leftmost operand, and on no right side', () => {
   assert.equal(golden.parse('[0]\n(% * [3, 0]) : 2').sections[0].length, 2);
 });
 
-test('frame op: refused operators, each with its reason', () => {
+test('frame op: refused operators, each with its reason, from the run (14.0)', () => {
   const cases = {
     '.': 'it would give voices of different lengths', '.*': 'it would give voices of different lengths',
     '.^': 'it would give voices of different lengths',
@@ -121,10 +121,19 @@ test('frame op: refused operators, each with its reason', () => {
   };
   for (const [op, why] of Object.entries(cases)) {
     const rhs = op === '@' ? '[@0 * 2]' : '[1]';
-    assert.throws(() => golden.parse(`[0]\n% ${op} ${rhs}`), err(`"${op}" cannot work on the frame: ${why}.${USE}`), op);
+    assert.throws(() => run(`[0]\n% ${op} ${rhs}`), err(`"${op}" cannot work on the frame: ${why}.${USE}`), op);
   }
-  assert.throws(() => golden.parse('[0]\n% \\ 1'), err(`"\\" cannot work on the frame: it would give voices of different lengths.${USE}`));
-  assert.throws(() => golden.parse('[0]\n% * [1] ~ [1]'), /"~" cannot work on the frame/);
+  assert.throws(() => run('[0]\n% \\ 1'), err(`"\\" cannot work on the frame: it would give voices of different lengths.${USE}`));
+  assert.throws(() => run('[0]\n% * [1] ~ [1]'), /"~" cannot work on the frame/);
+  // With no call the parse refuses, as in 13.0, before any other error.
+  const P = `"p" cannot work on the frame: it would give voices of different lengths.${USE}`;
+  assert.throws(() => golden.parse('[0]\n% p [0]'), err(P));
+  assert.throws(() => run('% p [0]'), { message: `Line 1, col 1: ${P}` });
+  assert.throws(() => run('[missing]\n% p [0]'), { message: `Line 2, col 1: ${P}` });
+  assert.throws(() => run('[0]\n(% * missing) p [0]'), { message: `Line 2, col 1: ${P}` });
+  assert.throws(() => run('[0]\n% p [0]\n% s'), { message: `Line 2, col 1: ${P}` });
+  assert.throws(() => run('[0]\n% p [0] ~ [1]'), err(`"~" cannot work on the frame: it moves notes by the pad rests of each voice.${USE}`));
+  assert.throws(() => run('[0]\n([0] * %) p [1]'), err(`"p" cannot work on the frame: it would give voices of different lengths.${USE}`));
   // The operators removed in 12.0 give their own error on % too.
   for (const op of ['s', '.s', 'f', 'l', '.l']) {
     assert.throws(() => golden.parse(`[0]\n% ${op} [1]`), /was removed in Crux 12\.0/, op);
@@ -224,4 +233,70 @@ test('frame op: the AST utilities accept frame ops', () => {
   assert.deepEqual(golden.CruxSectionRanges(src).map(x => x.voice), [1, 2]);
   assert.deepEqual(golden.CruxWarnings(src), []);
   assert.equal(migrateLength(src).text, src);
+});
+
+// The mark (14.0, PR 5a): the check that keeps % from a refusing operator
+// runs at the run, so that it holds inside a call.
+const IN = (name, def, call) => `\nIn the body of "${name}" (defined at line ${def}, col 1), called at line ${call}, col 3.`;
+
+test('frame mark: a call on % is a frame op, and its result keeps the voices the same length', () => {
+  const r = run('echo2 = _, _\n%.duration = 2\n[0, 1]\n!\n[5]\n% echo2');
+  assert.deepEqual(r.sections.map(String), ['[0, 1, 0, 1]', '[5, r, 5, r]']);
+  assert.equal(r.duration, 4);
+  // A call in a chain, and a call in a call.
+  assert.deepEqual(strs('nb = _ * [0, 1]\n[0]\n!\n[3]\n% * [1] nb'), ['[1, 2]', '[4, 5]']);
+  assert.deepEqual(strs('echo2 = _, _\nsh = _ echo2 * [0, 7]\n[0]\n% sh'), ['[0, 0, 7, 7]']);
+  // % stays out of the right operand of a call.
+  assert.throws(() => golden.parse('pair = _, $\n[0]\n[1] pair %'),
+    err('"%" can only be the leftmost operand of a frame op, not on the right of "pair".' + USE));
+});
+
+test('frame mark: an operator in the body of a call refuses the frame on its left', () => {
+  const P = `"p" cannot work on the frame: it would give voices of different lengths.${USE}`;
+  assert.throws(() => run('win = _ p ([0...$ - 1] * [0...(_.count - $)])\n[0, 1, 2]\n% win 2'),
+    { message: `Line 1, col 7: ${P}${IN('win', 1, 3)}` });
+  // Through a name the body uses: the mark travels with the value of _.
+  assert.throws(() => run('sz = _ p [0]\npk = _ , sz\n[0]\n% pk'), { message: `Line 1, col 6: ${P}${IN('pk', 2, 4)}` });
+  // After the call, at the statement.
+  assert.throws(() => run('echo2 = _, _\n[0]\n% echo2 p [0]'), { message: `Line 3, col 1: ${P}` });
+  // A refusal in a body keeps its place and its call under an outer refusal.
+  assert.throws(() => run('aa = _ p [0]\n[0]\n% aa ~ [1]'), { message: `Line 1, col 6: ${P}${IN('aa', 1, 3)}` });
+  // A host binding that runs Crux inside the frame op does not end the check.
+  const { Mot, Pip } = golden._cruxInternals;
+  class HostMot extends Mot {
+    eval(env) {
+      golden.crux_interp('%.duration = 1\n[7]');
+      return super.eval(env);
+    }
+  }
+  const seedEnv = new Map([['host', new HostMot([new Pip(0, 1)])]]);
+  assert.throws(() => golden.crux_interp('aa = (_ * [host.duration]), (_ p [0])\n[0, 1]\n% aa', seedEnv),
+    { message: `Line 1, col 30: ${P}${IN('aa', 1, 3)}` });
+  // The left operand decides: a mark on the right is not refused by p.
+  assert.deepEqual(strs('take = [5, 6] p _\n[0]\n% take'), ['[5]']);
+  // A refusing operator whose left has no mark runs, as in 13.0.
+  assert.deepEqual(strs('[0, 1]\n% * ([3, 4] p [1])'), ['[4, 5]']);
+});
+
+test('frame mark: .count of a marked operand is the error of %.count, .duration is its time', () => {
+  assert.throws(() => run('cnt = [_.count]\n[0]\n% cnt'),
+    { message: `Line 1, col 8: The frame has no pip count, so "%.count" is an error. %.duration is the frame duration.${IN('cnt', 1, 3)}` });
+  for (const src of ['ix = [0..._.indexes]\n[0]\n% ix', 'ix = [0..._.indexes]\n[0, 1]\n% ix', 'ix = [0 | _.indexes]\n[0, 1]\n% ix']) {
+    assert.throws(() => run(src), /^Error: Line 1, col \d+: The frame has no pip count, so "%\.indexes" is an error/, src);
+  }
+  // _.duration is the time of the operand; %.duration stays the frame duration.
+  assert.deepEqual(strs('len = _, [r | _.duration], [7 | %.duration]\n%.duration = 2\n[0, 1]\n% : 2\n% len'), ['[0, 1, 0, 1, r | 4, 7 | 2]']);
+});
+
+test('frame mark: a marked result has no negative time when the next operator reads it', () => {
+  const src = '%.duration = 4\n[0, 1]\n!\n[5]\n';
+  assert.deepEqual(strs('bk = _ , [0 | -1]\n' + src + '% bk t'), strs(src + '(% , [0 | -1]) t'));
+  assert.deepEqual(strs('bk = _ * [0 | -1]\n' + src + '% bk , [9]'), strs(src + '% * [0 | -1] , [9]'));
+});
+
+test('frame mark: a fill on the frame keeps its exact trace', () => {
+  const t = golden.crux_trace('[0, 1]\n% : | 4.5');
+  const fill = t.sections[0].values.map(p => golden.crux_trace_frames(p).at(-1)).map(f => [f.op, f.exact, f.index, f.copy, f.cut]);
+  assert.deepEqual(fill, [[':', true, 0, 0, undefined], [':', true, 1, 0, undefined], [':', true, 0, 1, undefined],
+    [':', true, 1, 1, undefined], [':', true, 0, 2, true]]);
 });

@@ -1,7 +1,7 @@
 // Crux - Musical Motif DSL
 // Bundled Distribution
-// Version:   13.0.0 (source 7f52263f88fe)
-// Generated: 2026-12-11T23:18:22.875Z
+// Version:   13.0.0 (source c7106f6816d5)
+// Generated: 2026-12-11T23:56:41.411Z
 //
 // NOTE: This bundle requires ohm-js as a peer dependency
 
@@ -787,6 +787,13 @@ let _holesTable = new Map();
 // (as [[_.count | 0]/]) still counts, as the flags of 13.0 did.
 let _writtenHoles = new Set();
 
+// A property read with its place, for the error of the frame (14.0). Not
+// enumerable: the AST shape stays as before.
+function withSource(read, node) {
+  Object.defineProperty(read, 'source', { value: node.source });
+  return read;
+}
+
 // A definition with the place of its name, for errors in a call (14.0).
 function placed(assign, nameNode) {
   assign.where = sourcePlace(nameNode);
@@ -835,7 +842,7 @@ function parseWritten(expr) {
 // uses (as a Ref, a NumRef or name.count), or undefined. With written, the
 // holes written in the AST count too: _, _.count and the like, and %. A read
 // of %.duration is not a hole.
-function freeHoles(ast, lookup, written = true, callsAsUses = false) {
+function freeHoles(ast, lookup, written = true) {
   const holes = new Set();
   const seen = new Set();
   const add = set => { if (set) for (const h of set) holes.add(h); };
@@ -854,11 +861,8 @@ function freeHoles(ast, lookup, written = true, callsAsUses = false) {
     }
     if (node instanceof Call) {
       // A call fills the _ and $ of its name; a free % of the name stays.
-      // callsAsUses: count every hole of the name, as for a reference (the
-      // check of 12.0 on a frame op, kept as it was until 14.0's frame work).
       const callee = lookup(node.name);
-      if (callsAsUses) add(callee);
-      else if (callee && callee.has('%')) holes.add('%');
+      if (callee && callee.has('%')) holes.add('%');
       walk(node.left);
       walk(node.right);
       return;
@@ -1101,8 +1105,14 @@ function holdsFrameOperand(node) {
 }
 
 // A frame op has % as its leftmost operand, and only allowed operators on the
-// way from % up to the statement. Their right sides hold no %.
+// way from % up to the statement. Their right sides hold no %. An operator
+// that refuses the frame is refused here, as in 13.0, when no call stands
+// between it and %. With a call in between (14.0) the run refuses it when its
+// left operand has the mark (see frameMarked), so that the check holds inside
+// a call too. A call is on the way when % is in its left operand.
 function checkFrameOpForm(expr) {
+  const leftmost = n => atEntryError(n, '"%" must be the leftmost operand of a frame op, as in "% * [3, 0]". Use _, which has no such limit.');
+  const onRight = (n, op) => atEntryError(n, `"%" can only be the leftmost operand of a frame op, not on the right of "${op}". Use _, which has no such limit.`);
   let n = expr;
   for (;;) {
     const name = n.ctorName;
@@ -1110,24 +1120,98 @@ function checkFrameOpForm(expr) {
     // A removed operator (12.0) gives its own error, not a frame error.
     if (!_legacyStepsFoldLens && STEPS_FOLD_LENS_RULES[name]) throw stepsFoldLensError(n.child(1), STEPS_FOLD_LENS_RULES[name]);
     if (name === 'PriExpr_parens') { n = n.child(1); continue; }
+    if (name === 'MulExpr_call') {
+      // The tail of a call, from its last part back, as the tree would be.
+      const items = [n.child(1), ...n.child(2).children.map(c => c.child(0))];
+      let word = null;
+      const ops = items.map(c => {
+        if (c.ctorName === 'callWord' || c.ctorName === 'CallItem_word') word = c.sourceString;
+        return frameTailOp(c) || word;
+      });
+      for (let i = items.length - 1; i >= 0; i--) {
+        const rule = frameTailRule(items[i]);
+        if (rule && !FRAME_OP_ALLOWED[rule] && !FRAME_OP_REFUSED[rule]) throw leftmost(n);
+        if (holdsFrameOperand(items[i])) throw onRight(n, ops[i]);
+        if (FRAME_OP_REFUSED[rule]) return;
+      }
+      n = n.child(0);
+      continue;
+    }
     if (n.numChildren === 1 && !n.child(0).isTerminal()) { n = n.child(0); continue; }
     const allowed = FRAME_OP_ALLOWED[name];
     const refused = FRAME_OP_REFUSED[name];
     // Postfix dots name the spelling that was written: ... or ..
     const op = allowed || (refused && (refused[0] || n.child(1).sourceString));
-    if (!op) {
-      throw atEntryError(n, '"%" must be the leftmost operand of a frame op, as in "% * [3, 0]". Use _, which has no such limit.');
-    }
+    if (!op) throw leftmost(n);
     const left = n.child(0);
     const right = n.children.slice(1);
-    if (right.some(holdsFrameOperand)) {
-      throw atEntryError(n, `"%" can only be the leftmost operand of a frame op, not on the right of "${op}". Use _, which has no such limit.`);
-    }
+    if (right.some(holdsFrameOperand)) throw onRight(n, op);
     if (refused && holdsFrameOperand(left)) {
+      if (cstHasCall(left)) return;
       throw atEntryError(n, `"${op}" cannot work on the frame: ${refused[1]}. Use _, which has no such limit.`);
     }
     n = left;
   }
+}
+
+// The rule of 13.0 that one part of a call tail stands for, or null for a
+// call word or an operand.
+function frameTailRule(c) {
+  const kind = c.ctorName.startsWith('CallItem_') ? c.ctorName.slice('CallItem_'.length) : null;
+  if (kind === 'bin') return `MulExpr_${BIN_BY_TEXT[c.child(0).sourceString.trim()]}`;
+  if (kind === 'key') return 'MulExpr_key';
+  const rename = { tie: 'tiePostfix', repeatRand: 'repeatPostRand', repeatName: 'repeatPostName' };
+  if (CALL_POSTFIX.has(kind)) return `PostfixExpr_${rename[kind] || kind}`;
+  return null;
+}
+
+// The text of the operator of one part of a call tail, or null.
+function frameTailOp(c) {
+  const rule = frameTailRule(c);
+  if (!rule) return null;
+  if (c.ctorName === 'CallItem_bin' || c.ctorName === 'CallItem_key') return c.child(0).sourceString.trim();
+  const refused = FRAME_OP_REFUSED[rule];
+  return FRAME_OP_ALLOWED[rule] || (refused && refused[0]) || c.child(0).sourceString.trim();
+}
+
+// The parse actions, with the refusal of the frame on each operator of
+// FRAME_OP_REFUSED (14.0): the node gets the error it gives at the run when
+// its left operand has the mark. The text is the parse error of 13.0.
+function withFrameRefusals(actions) {
+  for (const [rule, [op, why]] of Object.entries(FRAME_OP_REFUSED)) {
+    const f = actions[rule];
+    if (!f) continue;
+    const wrapped = function (...args) {
+      return noteFrameRefusal(f.apply(this, args), this, op || args[1].sourceString, why);
+    };
+    Object.defineProperty(wrapped, 'length', { value: f.length });
+    actions[rule] = wrapped;
+  }
+  return actions;
+}
+
+// Give an operator node its refusal of the frame: node is the parse node of
+// the operator, whose start is the place of the error.
+function noteFrameRefusal(ast, node, op, why) {
+  if (!ast || typeof ast !== 'object' || !frameLeftSlot(ast)) return ast;
+  const source = node.source;
+  Object.defineProperty(ast, 'frameRefuse', {
+    configurable: true,
+    value: () => {
+      const e = atEntryError({ source }, `"${op}" cannot work on the frame: ${why}. Use _, which has no such limit.`);
+      e.frameRefusal = true;
+      return e;
+    },
+  });
+  return ast;
+}
+
+// Where the left operand of an operator node is: [holder, key], or null.
+function frameLeftSlot(ast) {
+  if (ast instanceof ZipInfix) return [ast.parts, 0];
+  if ('x' in ast) return [ast, 'x'];
+  if ('expr' in ast) return [ast, 'expr'];
+  return null;
 }
 
 // A declaration stands above the first expression statement, once.
@@ -1520,6 +1604,8 @@ function resolveCall(node, leftNode, wordNode, tail) {
         ? `"${prevItem.node.sourceString}" takes no right operand, so "${n.sourceString.trim()}" after "${before}" has no operator before it. Write an operator, as in "${before}, ${n.sourceString.trim()}".`
         : `"${n.sourceString.trim()}" follows "${before}" with no operator between them. Write an operator, as in "${before}, ${n.sourceString.trim()}".`);
     }
+    const refused = FRAME_OP_REFUSED[frameTailRule(n)];
+    if (refused) noteFrameRefusal(acc, node, frameTailOp(n), refused[1]);
     i++;
   }
   return { ast: acc, summary: sum };
@@ -1688,7 +1774,7 @@ function holesOfBinding(binding, env, busy = new Set()) {
   return holes;
 }
 
-const s = g.createSemantics().addOperation('parse', {
+const s = g.createSemantics().addOperation('parse', withFrameRefusals({
   Prog_empty(_leadingNls, _trailingNls) {
     return new Prog([], []);
   },
@@ -1799,12 +1885,13 @@ const s = g.createSemantics().addOperation('parse', {
     }
     // A frame op (12.0): a statement with a % operand.
     if (written.has('%')) {
-      if (written.has('_') || freeHoles(parsed, tableHoles, false, true).has('_')) {
+      // A call fills the _ of its name (14.0): % echo2 is a frame op.
+      if (written.has('_') || freeHoles(parsed, tableHoles, false).has('_')) {
         throw atEntryError(this, 'A statement cannot have both _ and % as operands, or a name defined with _ and a % operand. Write the _ op and the frame op as two statements.');
       }
       checkFrameOpForm(expr);
       _seenFrameOp = true;
-      return new FrameOpStmt(positivePath(parsed), this.sourceString.trim(), this.source.startIdx);
+      return new FrameOpStmt(parsed, this.sourceString.trim(), this.source.startIdx);
     }
     // A statement with a free _ is a _ op (14.0): the _ written, or the _ of
     // an open name it uses (w alone, with w = _ * [0, 7], or win3).
@@ -2490,7 +2577,7 @@ const s = g.createSemantics().addOperation('parse', {
 
   MemberAccess_prop(obj, _dot, prop) {
     noteDeprecatedProperty(prop);
-    return new MemberAccess(obj.sourceString, prop.sourceString);
+    return withSource(new MemberAccess(obj.sourceString, prop.sourceString), this);
   },
 
   // %.duration (12.0): the frame duration. The frame has no pip count.
@@ -2509,7 +2596,7 @@ const s = g.createSemantics().addOperation('parse', {
   MemberAccess_dollar(_d, _dot, prop) {
     noteDeprecatedProperty(prop);
     _writtenHoles.add('$');
-    return new MemberAccess('$', prop.sourceString, '$');
+    return withSource(new MemberAccess('$', prop.sourceString, '$'), this);
   },
 
   // [A win 2, 9]: a call in a mot needs parentheses (14.0).
@@ -2522,7 +2609,7 @@ const s = g.createSemantics().addOperation('parse', {
     noteDeprecatedProperty(prop);
     _writtenHoles.add('_');
     // Marked, so that a name spelled as the key is not read as _ (14.0).
-    const read = new MemberAccess(GLOBAL_PLACEHOLDER_KEY, prop.sourceString, '_');
+    const read = withSource(new MemberAccess(GLOBAL_PLACEHOLDER_KEY, prop.sourceString, '_'), this);
     Object.defineProperty(read, 'placeholder', { value: true }); // not enumerable: the AST shape stays as before
     return read;
   },
@@ -2781,7 +2868,7 @@ const s = g.createSemantics().addOperation('parse', {
     return this.sourceString;
   },
 
-});
+}));
 
 // Collect text rewrite edits for ": N" repeat sugar using CST spans (no re-parsing).
 // We rewrite only the suffix ": N" (or ": <number>") to " * [0, 0, ...]" and leave the left expr as-is.
@@ -3457,11 +3544,14 @@ function endOnF(values, F) {
 // choices and the others replay them. After each op every voice must last the
 // same time.
 function runFrameOps(frameOps, sections, env) {
+  // A host binding can run Crux inside a frame op: keep the outer state.
+  const saved = [_inFrameOps, _markScope];
   _inFrameOps = true;
+  _markScope = null;
   try {
     runFrameOpsInner(frameOps, sections, env);
   } finally {
-    _inFrameOps = false;
+    [_inFrameOps, _markScope] = saved;
   }
 }
 
@@ -3484,9 +3574,14 @@ function runFrameOpsInner(frameOps, sections, env) {
       env.set(FRAME_VOICE_KEY, sections[i]);
       const leave = enterLock(record);
       try {
-        // A frame op can bring a sign back (% , [0 | -1]): store positive time again.
+        // A frame op can bring a sign back (% , [0 | -1]): store positive time
+        // again. The voice keeps no mark.
         const out = requireMot(op.expr.eval(env));
-        sections[i] = out.values.some(p => p.timeScale < 0) ? new Mot(out.values.map(positiveTime)) : out;
+        if (out.values.some(p => p.timeScale < 0)) sections[i] = new Mot(out.values.map(positiveTime));
+        else if (out.frameMark) {
+          sections[i] = copyMot(out);
+          delete sections[i].frameMark;
+        } else sections[i] = out;
       } finally {
         leave();
       }
@@ -3750,7 +3845,7 @@ class GlobalOpMarker {
 // % (12.0): the placed voice a frame op is working on.
 class FramePlaceholder {
   eval(env) {
-    if (env.has(FRAME_VOICE_KEY)) return env.get(FRAME_VOICE_KEY);
+    if (env.has(FRAME_VOICE_KEY)) return frameMarked(env.get(FRAME_VOICE_KEY));
     throw new Error('% used outside of a frame op');
   }
 }
@@ -3768,30 +3863,102 @@ class FrameOpStmt {
   }
 }
 
-// Inside a frame op no operator on the path from % sees a negative timeScale
-// on its left (12.0): (% , [0 | -1]) t must tie positive times. positivePath
-// puts a PositiveTime node above the left operand of each operator on that
-// path. The form check has made sure the path holds only allowed operators.
-class PositiveTime {
-  constructor(x) {
-    this.x = x;
-  }
-  eval(env) {
-    const m = requireMot(this.x.eval(env));
-    return m.values.some(p => p.timeScale < 0) ? new Mot(m.values.map(positiveTime)) : m;
-  }
+// The mark (14.0). While the frame ops run, a placed voice carries a mark,
+// and so does a result made from a marked operand: through operators, calls,
+// names and ",". A marked result holds time that is not negative, so that no
+// operator reads a sign through the frame: (% , [0 | -1]) t ties positive
+// times. An operator that refuses the frame (FRAME_OP_REFUSED) gives its
+// error when its left operand has the mark, in a call too. .count of a marked
+// operand is the error of %.count. The mark is the own field frameMark of a mot,
+// so that the copies of the trace keep it. runFrameOpsInner takes it off.
+function frameMarked(m) {
+  if (m.frameMark) return m;
+  const out = m instanceof Mot && m.values.some(p => p.timeScale < 0)
+    ? new Mot(m.values.map(positiveTime))
+    : copyMot(m);
+  out.frameMark = true;
+  return out;
 }
 
-function positivePath(node) {
-  if (!node || node instanceof FramePlaceholder) return node;
-  if (node instanceof RepeatByCount || node instanceof FillOp) {
-    node.expr = new PositiveTime(positivePath(node.expr));
-  } else if (node instanceof Mul || node instanceof Expand || node instanceof Steps || node instanceof FoldOp
-      || node instanceof DisplaceOp || node instanceof KeyOp || node instanceof FollowedBy
-      || node instanceof Subdivide || node instanceof TieOp) {
-    node.x = new PositiveTime(positivePath(node.x));
-  }
-  return node;
+// A copy of a mot with all its own fields, the hidden ones too (fillPasses,
+// read by the trace).
+function copyMot(m) {
+  return Object.create(Object.getPrototypeOf(m), Object.getOwnPropertyDescriptors(m));
+}
+
+// The marks seen by the evaluation in progress: { seen }, or null at the top
+// of a frame op.
+let _markScope = null;
+
+// The eval of an operator while the frame ops run: the result has the mark
+// when a marked value was made inside it. A refused operator reads its left
+// operand through a gate.
+function markEval(orig) {
+  return function (env) {
+    if (!_inFrameOps) return orig.call(this, env);
+    const outer = _markScope;
+    const scope = { seen: this.frameMark === true };
+    _markScope = scope;
+    const restore = this.frameRefuse ? gateLeft(this) : null;
+    let out;
+    try {
+      out = orig.call(this, env);
+    } finally {
+      _markScope = outer;
+      if (restore) restore();
+    }
+    if (scope.seen && out && typeof out === 'object' && Array.isArray(out.values)) out = frameMarked(out);
+    if (out && out.frameMark && outer) outer.seen = true;
+    return out;
+  };
+}
+
+// Put a gate in place of the left operand of a refused operator, for one
+// evaluation. A refusal from inside the left operand becomes the refusal of
+// this operator, so that the outermost one is named, as the parse of 13.0
+// named it. Returns the function that puts the operand back.
+function gateLeft(node) {
+  const [holder, key] = frameLeftSlot(node);
+  const left = holder[key];
+  holder[key] = {
+    eval(env) {
+      let v;
+      try {
+        v = left.eval(env);
+      } catch (e) {
+        // An error from the body of a call keeps its place and its call.
+        throw e && e.frameRefusal && !e._cruxCalls ? node.frameRefuse() : e;
+      }
+      if (v && v.frameMark) throw node.frameRefuse();
+      return v;
+    },
+  };
+  return () => { holder[key] = left; };
+}
+
+// A property read keeps the mark inside (14.0): its value is a number.
+function markMemberEval(orig) {
+  return function (env) {
+    if (!_inFrameOps || this.frame) return orig.call(this, env);
+    const outer = _markScope;
+    const scope = { seen: false };
+    _markScope = scope;
+    const prop = this.propRead || this.propName;
+    const countError = () => atEntryError({ source: this.source }, `The frame has no pip count, so "%.${prop}" is an error. %.duration is the frame duration.`);
+    let out;
+    try {
+      out = orig.call(this, env);
+    } catch (e) {
+      // A refusal inside the read is not one of the operator around it.
+      if (e && e.frameRefusal) e.frameRefusal = false;
+      // A count of a marked operand is that error before any other.
+      throw scope.seen && prop !== 'duration' && !(e && e._cruxCalls) ? countError() : e;
+    } finally {
+      _markScope = outer;
+    }
+    if (scope.seen && prop !== 'duration') throw countError();
+    return out;
+  };
 }
 
 class FrameOpMarker {
@@ -5257,6 +5424,8 @@ class MemberAccess {
   // The number of indexes of A.indexes: the pip count of A.
   indexCount(env) {
     const count = new MemberAccess(this.objName, 'count', this.displayName);
+    Object.defineProperty(count, 'source', { value: this.source });
+    Object.defineProperty(count, 'propRead', { value: this.propName });
     return count.eval(env);
   }
 }
@@ -7066,6 +7235,16 @@ golden.crux_env = function (input, seedEnv) {
   return env;
 };
 
+// The mark of the frame (14.0, see frameMarked) on every operator, on a mot,
+// on % and on a property read. Outside the frame ops each eval is as before.
+for (const C of [FramePlaceholder, FollowedBy, Mul, Expand, RepeatByCount, FillOp, Dot, LegacyJamOp, LegacyDotJam, DotJam,
+  DotExpand, RotateOp, DotRotate, Steps, DotSteps, Lens, DotLens, DotZip, ZipInfix, FoldOp, PickOp, DisplaceOp,
+  MotTimeScaleOp, KeyOp, Subdivide, TieOp, DotsPost, BoundaryShift, DotTie, AtIndexOp, Mot, NestedMot, NestedMotExpr,
+  ArithOrMotExpr, DropTransform]) {
+  C.prototype.eval = markEval(C.prototype.eval);
+}
+MemberAccess.prototype.eval = markMemberEval(MemberAccess.prototype.eval);
+
 // Internals for src/fold/trace.js (crux_trace). Not a public API.
 golden._cruxInternals = {
   preprocessSource, Pip, Mot, NestedMot, NestedMotExpr, Ref, GlobalPlaceholder,
@@ -7075,7 +7254,7 @@ golden._cruxInternals = {
   PickOp, pickIndex,
   // Time (12.0): the time of a pip or a mot, and the tolerance for equal times.
   TIME_EPSILON, sameTime, pipTime, motTime, cutAtTime, MAX_FILL_PIPS,
-  FrameDecl, FRAME_KEY, FRAME_VOICE_KEY, FramePlaceholder, FrameOpStmt, PositiveTime,
+  FrameDecl, FRAME_KEY, FRAME_VOICE_KEY, FramePlaceholder, FrameOpStmt,
   TieOp, DotTie, AtIndexOp, DropTransform, KeyOp, DotsPost, BoundaryShift,
   // Number of at-index entries being evaluated: inside one, the trace adds no frames.
   atEntryDepth: () => _atTargets.length,
@@ -7271,8 +7450,8 @@ golden.findAllPipsWithPositions = function(source) {
 
 // === Version (stamped by crux/build.js from crux/package.json) ===
 golden.cruxVersion = "13.0.0";
-golden.cruxBuiltAt = "2026-12-11T23:18:22.875Z";
-golden.cruxSourceHash = "7f52263f88fe";
+golden.cruxBuiltAt = "2026-12-11T23:56:41.411Z";
+golden.cruxSourceHash = "c7106f6816d5";
 
 // === Decomposition Engine ===
 // Crux Decomposition Engine

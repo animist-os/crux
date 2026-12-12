@@ -561,7 +561,8 @@ Golden runs 13.0.
 | 3b entries and statements | built | the same |
 | review fixes for PR 3 | built: 2 to 8 and 11 to 13 checked by the supervisor. 10 is not checked | supervisor probes |
 | 4 trace, fold, cost | built. Trace frames, fold, cost tokens; `;` ends a statement in the cost tokenizer (a 13.0 gap). Metrics, tiers, fold and cost run on every call program. The refactor and root-first searches read pips, not program text, so calls do not reach them | suite, supervisor read and probes |
-| 5a, 5b frame | not started | |
+| 5a frame mark | built. A call on `%` is a frame op (`% echo2`, `% win 2`). A form with no call refuses at the parse, as in 13.0. A refused operator reached through a call refuses at the run, by the mark, and names the body. 13.0 programs: same notes, errors, error order | suite, runall, gen+gdiff3, a frame corpus with trace frames, 45 error texts (0 differences), astra (gpt-6-astra: 7 findings, all fixed), supervisor probes |
+| 5b frame new forms | not started. Also: the choice key is now reachable through a body (`ch = [{0...9}] * _`, `% ch` on voices of different pip counts), and a body can put the frame on the right (`take = [5, 6] p _`, `% take`) | |
 | 6 docs, version 14.0.0 | not started | |
 | 7 hosts | not started | |
 

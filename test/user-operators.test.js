@@ -237,8 +237,10 @@ test('a previous self reached through a call is not recursion', () => {
   assert.deepEqual(steps('op = _\nwrap = _ op\nwrap = (_ wrap), [7]\nop = _ wrap\n[2] op'), [[2, 7]]);
 });
 
-test('a frame statement with a name defined with _ is the error of 13.0, also through a call', () => {
-  assert.match(err('nb = _\n[1]\n% * ([8] @ [@0 nb])'), /A statement cannot have both _ and % as operands, or a name defined with _ and a % operand/);
+test('a frame statement with a name defined with _ is the error of 13.0, but a call fills the _ of its name', () => {
+  assert.match(err('nb = _\n[1]\n% * nb'), /A statement cannot have both _ and % as operands, or a name defined with _ and a % operand/);
+  // A call fills _, so the frame op runs (14.0): @0 nb calls nb on [8].
+  assert.deepEqual(steps('nb = _\n[1]\n% * ([8] @ [@0 nb])'), [[9]]);
 });
 
 test('a defined one-letter name is the right operand of a binary call', () => {

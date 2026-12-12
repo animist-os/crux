@@ -485,7 +485,47 @@ A                                     -> three-voice canon, entries at 0, 4, 8
    - Example: `[0, 1], [2, 3] -> [0, 1, 2, 3]`.
    - Note: Juxtaposition concatenation (space-separated expressions) is **not supported**; you must use explicit commas.
 
-6) **Grouping**: parentheses `(` `)` control evaluation order.
+6) **Elision** `A <> B` (phrase elision): A note can end one phrase and start another. Play it once.
+   - `A <> B` plays A, then B without its first pip. The last pip of A and the first pip of B must be the same pip. If they differ, the run stops with an error at the operator.
+   - `A <n> B` shares exactly n pips: the last n of A and the first n of B, in order. `<1>` is `<>`.
+   - `A <?> B` and `A <n?> B` are the optional forms. If the pips differ, they play `A, B`.
+   - A width selects one test. `<3?>` never tries two pips or one: `[0, 1, 2] <2?> [2, 3]` gives `[0, 1, 2, 2, 3]`.
+   - The run evaluates each side once, as for `,`. Nothing is drawn again. A miss of `<?>` plays the two values the run already has.
+   - The result has `A.count + B.count - n` pips. Its time is the time of A plus the time of the pips of B that are not shared.
+   - The same pip: the same step, the same diad steps in order, the same tag, a time of the same sign within the time tolerance, and the same key. Two rests of the same time are the same pip. Their steps are not heard. A rest and a note always differ. The shared pip is the pip of A.
+   - Keys compare by value: two uses of `A k [I]` give the same key. `k [I]` and `k [V]` differ, and so do `k [I]` and a pip with no key.
+   - A side with fewer than n pips is a miss. A complete overlap can take all of either side: `[0, 1] <2> [0, 1, 2]` gives `[0, 1, 2]`.
+   - The width is a whole number above 0, with no space, sign, point or leading zero: `<3>`, not `< 3>`, `<-1>`, `<1.5>` or `<03>`. Spaces around the operator are free.
+   - It cannot work on the frame (`% <> X`, `X <> %`): voices could lose different amounts of time. Join each voice with `_` before it is placed: `_ <?> [1, 0]`.
+   - A group or an `x` marker at a compared pair is an error in both modes. Away from the join it is not read.
+   - A strict miss names the width, the first pair that differs, with indices from 0, and the two values. For a time it gives both times. For a short side it gives both counts:
+```text
+Line 3, col 3: <> needs one shared pip. A[4] ends on 4 and B[0] starts on 5.
+Use <?> to keep both phrases when the boundary differs.
+```
+   - Precedence: below `z`, above `,`. A chain folds from the left, and the next join compares against the result so far.
+```text
+A <> B * |-1         reads as  A <> (B * |-1)
+A z B <> C z D       reads as  (A z B) <> (C z D)
+I, A <> B, C         reads as  I, (A <> B), C
+A <> B <?> C         reads as  (A <> B) <?> C
+A mirror <> B        reads as  (A mirror) <> B      a call stops at the join
+[(A <> B), 0]        a join inside a mot stands in parentheses
+join = _ <> $        a user operator: [0, 1] join [1, 2] is [0, 1, 2]
+```
+   - Examples:
+```text
+A = [0...5]
+A <> A * |-1                 -> [0, 1, 2, 3, 4, 5, 4, 3, 2, 1, 0]
+A, A * |-1                   -> [0, 1, 2, 3, 4, 5, 5, 4, 3, 2, 1, 0]
+[0, 0, 1] <> [1, 2, 2]       -> [0, 0, 1, 2, 2]
+[0, 1, 2, 3] <3> [1, 2, 3, 4] -> [0, 1, 2, 3, 4]
+[0, 1] <?> [3, 2]            -> [0, 1, 3, 2]
+[0] <> [0] <> [0]            -> [0]
+```
+   - With a random choice, give both phrases the same locked choice: `Peak = {4,5}`, `A = [0...Peak]`, `B = [Peak...0]`, then `A <> B` always joins. With `A = [0...{5,4}]` and `B = [5...0]`, `A <?> B` joins when A ends on 5 and plays `A, B` when it ends on 4. Both give the same notes. `A <> B` stops at the join on a 4.
+
+7) **Grouping**: parentheses `(` `)` control evaluation order.
 ```text
 ([0, 1] ^ [2]) * [0] -> [0, 2]
 ```
@@ -923,9 +963,10 @@ From highest to lowest binding:
 1. Postfix operators: drop (`\`), subdivide (`/`), tie (`t`), postfix dots (`...`, `..`), delay (`d`), anticipation (`a`), repeat (`:`), fill (`: |`, `: %`). A range (`a...b`, `a..b`) is a value, not an operator: it binds tighter than all of these.
 2. Binary operators: `.*`, `.^`, `.j`, `.t`, `.,`, `.~`, `p`, `*`, `^`, `.`, `~`, `k`, `@`, `>`, and the deprecated `||` (all left-associative). A call of a user operator, binary or postfix, binds at this level, left to right (14.0)
 3. Binary zip: `z` (a chain `A z B z C` is one zip)
-4. Concatenation: `,` (left-associative)
-5. Assignment: `=`, `?=`, `:=`, and the frame declaration `%.duration =`
-6. Section/voice separator: `!`, `!N` (top-level only)
+4. Elision: `<>`, `<n>`, `<?>`, `<n?>` (left-associative)
+5. Concatenation: `,` (left-associative)
+6. Assignment: `=`, `?=`, `:=`, and the frame declaration `%.duration =`
+7. Section/voice separator: `!`, `!N` (top-level only)
 
 ### Identifiers
 
@@ -952,6 +993,7 @@ From highest to lowest binding:
 - The frame declaration takes a number above 0, once, above the first expression. A read of `%.duration` in a voice or a `_` op needs a declared or host duration. `%.count` is an error.
 - In a frame op, an operator that refuses the frame gives its error when its left operand is made from `%` (see *Frame ops*). A free `%` cannot share a statement with a free `_`. A `_` op cannot follow a frame op. A frame op that gives a time that is not finite, or more than 100000 pips for a voice, is an error. An empty right side of `.^` or `.~` is an error.
 - User operators (14.0): a name in the place of an operator must be open, with a free `_`, and have two or more characters. A helper (a free `$` and no free `_`), a closed name, an unknown name and a name with only a free `%` cannot be called. A binary call needs its right operand, and a postfix call takes none. A free `$` in a statement is an error. A call inside a mot needs parentheses. A call whose name has a new shape or new holes at the run is an error at the call. An error in a body names each call it passed through.
+- Elision: a width is a whole number above 0 with no space, sign, point or leading zero, and at most 9007199254740991. A strict miss (`<>`, `<n>`) is an error at the operator that names the first pair that differs. An elision cannot work on the frame. A group or an `x` marker at a compared pair is an error.
 - An at-index entry needs an operator or a value (`@3 * -3` or `@3 7`). A `..` entry that selects no pip is skipped with an `empty-between-selection` warning. Its errors give the line and column, as parse errors do.
 
 ### Directives
@@ -992,6 +1034,10 @@ them from `// #theme` and `// #core` lines. See `docs/crux-agent-guide.md`
 
 // Concatenation (comma only)
 [0, 1], [2, 3]               -> [0, 1, 2, 3]
+
+// Elision: one shared pip, or n
+[0, 1, 2] <> [2, 1, 0]       -> [0, 1, 2, 1, 0]
+[0, 1, 2] <2?> [2, 3]        -> [0, 1, 2, 2, 3]
 
 // Multiplicative family
 [1, 2, 3] * [0 | -1]         -> [3, 2, 1]
@@ -1113,9 +1159,22 @@ Crux {
 Expr
     = FollowedByExpr
 
+// Elision: its own level between "," and z. The two comma cases keep the
+// tree of 13.0 for a program with no elision. A call tail does not read "<".
 FollowedByExpr
-    = FollowedByExpr "," ZipExpr   -- fby
+    = FollowedByExpr "," Elided  -- fbyElided
+    | FollowedByExpr "," ZipExpr  -- fby
+    | Elided
     | ZipExpr
+
+Elided
+    = ZipExpr (elisionOp ZipExpr)+
+
+// <>, <3>, <?>, <3?>. Other text of digits, signs, points, spaces and ? in
+// angle brackets parses only to give an error.
+elisionOp
+    = "<" digit* "?"? ">"                                 -- numeric
+    | "<" (hspace | digit | sign | "." | "?" | "/")* ">"  -- malformed
 
 // Binary zip: below the other binary operators, above ",". So
 // A * 2 z B * 3 is (A * 2) z (B * 3), and A z B, C is (A z B), C.

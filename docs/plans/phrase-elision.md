@@ -189,17 +189,17 @@ In `src/refactor/cost.js`, charge one operator token plus any explicit integer o
 
 Keep each review near 400 changed lines. Split the host work by repository. Keep new syntax behind a development gate until the core and trace checks pass.
 
-- [ ] **PR 1 · Grammar and trees.** Add numeric forms, source spans and AST construction. Cover grouping, malformed tokens, user calls and old trees. Keep the existing migration grammars stable.
+- [x] **PR 1 · Grammar and trees.** Add numeric forms, source spans and AST construction. Cover grouping, malformed tokens, user calls and old trees. Keep the existing migration grammars stable.
 
-- [ ] **PR 2 · Evaluation.** After PR 1, add the boundary comparison and join in `src/index.js`. Test locks, frame marks, errors and both acceptance scores. Record the decision without replaying either operand.
+- [x] **PR 2 · Evaluation.** After PR 1, add the boundary comparison and join in `src/index.js`. Test locks, frame marks, errors and both acceptance scores. Record the decision without replaying either operand.
 
-- [ ] **PR 3 · Source tools.** After PR 2, check AST visitors, height, pip locations and references on both sides. Test repeat rewrites, time scales and cost. Check `tools/migrate-postfix-zip.js` against the new comma branch.
+- [x] **PR 3 · Source tools.** After PR 2, check AST visitors, height, pip locations and references on both sides. Test repeat rewrites, time scales and cost. Check `tools/migrate-postfix-zip.js` against the new comma branch.
 
-- [ ] **PR 4 · Trace.** After PR 2, register the new node and add exact dual origins. Test repeated values, nested joins, empty fallback and seeded trace parity.
+- [x] **PR 4 · Trace.** After PR 2, register the new node and add exact dual origins. Test repeated values, nested joins, empty fallback and seeded trace parity.
 
-- [ ] **PR 5 · Fold.** After PRs 3 and 4, add overlapping phrase membership and selection tests. Verify metrics and tiers. Preserve single ownership for counting notes.
+- [x] **PR 5 · Fold.** After PRs 3 and 4, add overlapping phrase membership and selection tests. Verify metrics and tiers. Preserve single ownership for counting notes.
 
-- [ ] **PR 6 · Documentation and integration.** After PR 5, update `GRAMMAR.md`, help, the agent guide, examples and release notes. Refresh bundles through the normal build. Check Golden and Wad separately before enabling their syntax support.
+- [x] **PR 6 · Documentation and integration.** After PR 5, update `GRAMMAR.md`, help, the agent guide, examples and release notes. Refresh bundles through the normal build. Check Golden and Wad separately before enabling their syntax support.
 
 - [ ] **PR 7 · Named elision.** After the numeric forms stabilize, add name resolution, comparison, pricing, trace evidence and diagnostics. Repeat the host and documentation checks with the Bach example.
 
@@ -209,13 +209,13 @@ Keep each review near 400 changed lines. Split the host work by repository. Keep
 
 - [ ] Test `[0,0,1] <> [1,2,2]`. Expect `[0,0,1,2,2]`. Check both input mots again after the join.
 
-- [ ] Check `[0] <> [0] <> [0]`. Expect one pip, three uses and two successful joins.
+- [x] Check `[0] <> [0] <> [0]`. Expect one pip, three uses and two successful joins.
 
 - [ ] Exercise `test/call-grammar.test.js`, user operators, frame guards, random choices, trace, Fold and the migration tools. Preserve all old source locations and error behavior.
 
 - [ ] Compare random draws with a comma control. Keep source offsets fixed for position-sensitive seeds. Include a later independent draw to detect extra consumption. Test both outcomes without depending on a particular frequency.
 
-- [ ] Run `npm test`, `npm run build -- --no-install` and `node build.js --check --no-install`. Repeat the acceptance scores against the generated CommonJS and Doh bundles.
+- [x] Run `npm test`, `npm run build -- --no-install` and `node build.js --check --no-install`. Repeat the acceptance scores against the generated CommonJS and Doh bundles.
 
 - [ ] In the hosts, play both stochastic outcomes and select the peak. Check that fallback has one owner and success has two. Confirm strict failure highlights the operator. Repeat with the Bach tail and verify the key lane after the join.
 

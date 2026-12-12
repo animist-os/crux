@@ -1,7 +1,7 @@
 // Crux - Musical Motif DSL
 // Bundled Distribution
-// Version:   14.0.0 (source ebc85d88c7b6)
-// Generated: 2026-12-12T02:46:17.394Z
+// Version:   14.0.0 (source 5edea8009733)
+// Generated: 2026-12-12T16:41:18.821Z
 //
 // NOTE: This bundle requires ohm-js as a peer dependency
 
@@ -572,9 +572,37 @@ const PIN_RULES = String.raw`
 
 `;
 
+// Phrase elision (see docs/plans/phrase-elision.md): A <> B
+// plays the last pip of A and the first pip of B once. A <n> B shares n pips;
+// A <?> B and A <n?> B play A, B when the pips differ. Its own level between
+// "," and z, chained from the left: A <> B <?> C is (A <> B) <?> C, and
+// A z B <> C z D is (A z B) <> (C z D). A comma before an elision still builds
+// FollowedBy. The two comma cases keep the tree of 13.0 for a program with no
+// elision. A call tail stops at the operator (CallItem does not read "<").
+// The index.js parse action refuses it when elision is turned off (tests).
+const ELISION_RULES = String.raw`
+
+  FollowedByExpr
+      := FollowedByExpr "," Elided  -- fbyElided
+      | FollowedByExpr "," ZipExpr  -- fby
+      | Elided
+      | ZipExpr
+
+  Elided
+      = ZipExpr (elisionOp ZipExpr)+
+
+  // A width is digits with no space inside the brackets: <>, <3>, <?>, <3?>.
+  // Any other text of digits, signs, points, spaces and ? in angle brackets
+  // parses only to give an error: < 3>, <-1>, <1.5>, <3 ?>.
+  elisionOp
+      = "<" digit* "?"? ">"                            -- numeric
+      | "<" (hspace | digit | sign | "." | "?" | "/")* ">"  -- malformed
+
+`;
+
 // With no calls: the grammar that gives the message of a program that does
 // not parse, so that the message does not list the call forms.
-const gNoCalls = ohm.grammar(flatten(BASE, PIN_RULES));
+const gNoCalls = ohm.grammar(flatten(BASE, PIN_RULES + '\n\n' + ELISION_RULES));
 
 // 14.0: user operators. One new alternative reads a call word after a
 // complete MulExpr, and a flat tail after it: the operands, operators and
@@ -695,7 +723,7 @@ const CALL_RULES = String.raw`
 
 `;
 
-const g = ohm.grammar(flatten(BASE, PIN_RULES + '\n\n' + CALL_RULES));
+const g = ohm.grammar(flatten(BASE, PIN_RULES + '\n\n' + ELISION_RULES + '\n\n' + CALL_RULES));
 
 
 // === Main Implementation ===
@@ -1025,6 +1053,11 @@ let _legacyStepsFoldLens = false;
 // (frozen, or frozen-seeded with a name). Otherwise it is an error that names
 // "==" (14.0).
 let _legacyPins = false;
+
+// Phrase elision (A <> B, A <n> B, A <?> B, A <n?> B; see
+// docs/plans/phrase-elision.md). On. The grammar always reads it; the parse
+// refuses it when this is off. Set by _cruxInternals.setElision (tests).
+let _elision = true;
 const STEPS_FOLD_LENS_ERRORS = {
   s: '"X s [k]" (steps with a mot on the right) was removed in Crux 12.0. Write "X * [0...k]": [0, 3] * [0...2] plays [0, 3] 0, 1 and 2 steps up. Since 13.0, postfix "X ..." fills the leaps of X with steps: [0, 3] ... plays [0, 1, 2, 3].',
   '.s': '".s" (cog steps) was removed in Crux 12.0. Write "X . [[0...k]]": [0, 3] . [[0...2]] makes each pip a run of three.',
@@ -1888,6 +1921,40 @@ const s = g.createSemantics().addOperation('parse', withFrameRefusals({
 
   FollowedByExpr_fby(x, _comma, y) {
     return new FollowedBy(x.parse(), y.parse());
+  },
+
+  // A comma before an elision: I, A <> B is I, (A <> B).
+  FollowedByExpr_fbyElided(x, _comma, y) {
+    return new FollowedBy(x.parse(), y.parse());
+  },
+
+  // A <> B <?> C is (A <> B) <?> C: each join compares against the result
+  // so far.
+  Elided(first, ops, rest) {
+    if (!_elision) throw atEntryError(ops.child(0), `"${ops.child(0).sourceString}" (phrase elision) is turned off.`);
+    let out = first.parse();
+    for (let i = 0; i < ops.numChildren; i++) {
+      const op = ops.child(i);
+      const { width, optional } = op.parse();
+      out = new Elision(out, rest.child(i).parse(), width, optional, op.sourceString, op.source.startIdx, op.source.endIdx, sourcePlace(op));
+    }
+    return out;
+  },
+
+  // <> and <?> share one pip. A width is a whole number above 0 in base ten,
+  // with no leading zero, up to Number.MAX_SAFE_INTEGER.
+  elisionOp_numeric(_lt, digits, question, _gt) {
+    const text = digits.sourceString;
+    const optional = question.numChildren > 0;
+    if (text === '') return { width: 1, optional };
+    const width = Number(text);
+    if (/^0/.test(text)) throw elisionWidthError(this);
+    if (!Number.isSafeInteger(width)) throw atEntryError(this, `"${this.sourceString}": the width of an elision is at most ${Number.MAX_SAFE_INTEGER}.`);
+    return { width, optional };
+  },
+
+  elisionOp_malformed(_lt, _chars, _gt) {
+    throw elisionWidthError(this);
   },
 
   PostfixExpr_drop(expr, _h1, _backslash, _h2, n) {
@@ -2892,6 +2959,8 @@ const repeatRewriteSem = g.createSemantics().addOperation('collectRepeatSuffixRe
   ExprStmt(expr) { return expr.collectRepeatSuffixRewrites(); },
   Expr(e) { return e.collectRepeatSuffixRewrites(); },
   FollowedByExpr_fby(x, _comma, y) { return [...x.collectRepeatSuffixRewrites(), ...y.collectRepeatSuffixRewrites()]; },
+  FollowedByExpr_fbyElided(x, _comma, y) { return [...x.collectRepeatSuffixRewrites(), ...y.collectRepeatSuffixRewrites()]; },
+  Elided(x, _ops, ys) { return [...x.collectRepeatSuffixRewrites(), ...ys.children.flatMap(y => y.collectRepeatSuffixRewrites())]; },
   PostfixExpr(x) { return x.collectRepeatSuffixRewrites(); },
   MulExpr(x) { return x.collectRepeatSuffixRewrites(); },
   ZipExpr(x) { return x.collectRepeatSuffixRewrites(); },
@@ -3030,6 +3099,8 @@ const tsSemantics = g.createSemantics().addOperation('collectTs', {
   ExprStmt(expr) { return expr.collectTs(); },
   Expr(e) { return e.collectTs(); },
   FollowedByExpr_fby(x, _comma, y) { return [...x.collectTs(), ...y.collectTs()]; },
+  FollowedByExpr_fbyElided(x, _comma, y) { return [...x.collectTs(), ...y.collectTs()]; },
+  Elided(x, _ops, ys) { return [...x.collectTs(), ...ys.children.flatMap(y => y.collectTs())]; },
   PostfixExpr(x) { return x.collectTs(); },
   MulExpr(x) { return x.collectTs(); },
   ZipExpr(x) { return x.collectTs(); },
@@ -3995,6 +4066,170 @@ class FollowedBy {
     const yv = requireMot(right);
     return new Mot([...xv.values, ...yv.values]);
   }
+}
+
+// Phrase elision (in development): A <n> B plays A, then B without its first
+// n pips, when those are the last n pips of A. width is n; optional (<?>,
+// <n?>) plays A, B when they differ. token is the operator as written; pos and
+// end are its place in the parsed text (ast.positionMap gives the source as
+// given), and where is "line L, col C" for errors.
+//
+// Each side is evaluated once, as for ",". Nothing is drawn again: a miss of
+// <?> plays the two values it has, and a miss of <> is an error. The result
+// carries the decision as its hidden field `elision` (see elisionRecord), so
+// that the trace can read it without evaluating either side again.
+class Elision {
+  constructor(x, y, width, optional, token, pos, end, where) {
+    this.x = x;
+    this.y = y;
+    this.width = width;
+    this.optional = optional;
+    this.token = token;
+    this.pos = pos;
+    this.end = end;
+    this.where = where;
+  }
+
+  eval(env) {
+    const left = requireMot(this.x.eval(env));
+    const right = requireMot(this.y.eval(env));
+    // Voices in a frame can lose different amounts of time.
+    if (left.frameMark || right.frameMark) {
+      throw new Error(`${this.at()}"${this.token}" cannot work on the frame: voices could lose different amounts of time. Join each voice with _ before it is placed.`);
+    }
+    const a = left.values, b = right.values, n = this.width;
+    const mismatch = elisionMismatch(a, b, n, this);
+    const record = elisionRecord(this, a.length, b.length, mismatch);
+    if (mismatch && !this.optional) {
+      const e = new Error(this.at() + elisionMessage(this, a, b, mismatch));
+      Object.defineProperty(e, 'elision', { value: record });
+      throw e;
+    }
+    const out = new Mot(mismatch ? [...a, ...b] : [...a, ...b.slice(n)]);
+    Object.defineProperty(out, 'elision', { value: record });
+    return out;
+  }
+
+  // "Line L, col C: ", or ''.
+  at() {
+    return this.where ? this.where[0].toUpperCase() + this.where.slice(1) + ': ' : '';
+  }
+}
+
+// The decision of one evaluation of an elision: the node (with its place,
+// token, width and mode), the counts of the two sides, the pips shared (0 on
+// a miss), joined or not, and the first mismatch or null.
+function elisionRecord(node, leftCount, rightCount, mismatch) {
+  return {
+    node, pos: node.pos, end: node.end, token: node.token, width: node.width, optional: node.optional,
+    leftCount, rightCount, shared: mismatch ? 0 : node.width, joined: !mismatch, mismatch,
+  };
+}
+
+// The first reason the last n pips of a differ from the first n of b, or
+// null when they are the same: { kind: 'short' } when a side has fewer than
+// n pips, else { kind, pair, left, right } with the zero-based indices of the
+// two pips. Only the n pairs are read, in order. A value that is not a pip
+// (a group) or an x marker cannot be compared: an error, whatever the mode.
+function elisionMismatch(a, b, n, node) {
+  if (a.length < n || b.length < n) return { kind: 'short' };
+  for (let i = 0; i < n; i++) {
+    const li = a.length - n + i;
+    for (const [p, side, k] of [[a[li], 'x', li], [b[i], 'y', i]]) {
+      if (!(p instanceof Pip) || Array.isArray(p.values) || p.tag === 'x' || typeof p.step !== 'number' || typeof p.timeScale !== 'number') {
+        throw new Error(`${node.at()}"${node.token}" cannot compare ${elisionSide(node, side)}[${k}]: it is ${p && p.tag === 'x' ? 'an x marker' : 'not a single pip'}.`);
+      }
+    }
+    const kind = pipDifference(a[li], b[i]);
+    if (kind) return { kind, pair: i, left: li, right: i };
+  }
+  return null;
+}
+
+// How two pips differ for an elision, or null when they are the same pip.
+// Two rests are the same when their times are: their steps are not heard.
+// Times must have the same sign (a later operator can reverse one) and agree
+// within TIME_EPSILON. Keys compare by value (sameKeyValue). Places and trace
+// origins are not compared.
+function pipDifference(p, q) {
+  const rest = p.tag === 'r';
+  if (rest !== (q.tag === 'r')) return 'pitch';
+  if (!rest) {
+    if (p.step !== q.step || (p.tag ?? null) !== (q.tag ?? null)) return 'pitch';
+    const pd = p.diad || [], qd = q.diad || [];
+    if (pd.length !== qd.length || pd.some((s, i) => s !== qd[i])) return 'pitch';
+  }
+  if ((p.timeScale < 0) !== (q.timeScale < 0)) return 'sign';
+  if (!sameTime(p.timeScale, q.timeScale)) return 'time';
+  if (!sameKeyValue(p, q)) return 'key';
+  return null;
+}
+
+// Two pips sound under the same key: neither has one, or both have the same
+// frame shift and an area with the same content (key, alter, dir, rule,
+// chromatic, name, and the steps of local). Unlike sameKey, which ties use,
+// the context of the k that made a key is not read: two evaluations of
+// A k [I] give the same key.
+function sameKeyValue(p, q) {
+  const x = p.key, y = q.key;
+  if (!x || !y) return !x && !y;
+  if (x.base !== y.base) return false;
+  const a = x.area, b = y.area;
+  if (a === b) return true;
+  if (!a || !b) return false;
+  const fields = new Set([...Object.keys(a), ...Object.keys(b)]);
+  for (const f of fields) {
+    const u = a[f], v = b[f];
+    if (Array.isArray(u) && Array.isArray(v)) {
+      if (u.length !== v.length || u.some((s, i) => s !== v[i])) return false;
+    } else if (u !== v) return false;
+  }
+  return true;
+}
+
+const ELISION_COUNT_WORDS = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
+
+// The name of one side in a message: the name written there, else left or right.
+function elisionSide(node, side) {
+  const e = node[side];
+  if (e instanceof Ref) return e.name;
+  if (e instanceof GlobalPlaceholder) return '_';
+  return side === 'x' ? 'left' : 'right';
+}
+
+// The message of a strict miss, after "Line L, col C: ".
+function elisionMessage(node, a, b, m) {
+  const n = node.width;
+  const L = elisionSide(node, 'x'), R = elisionSide(node, 'y');
+  const pips = k => `${ELISION_COUNT_WORDS[k] ?? k} ${k === 1 ? 'pip' : 'pips'}`;
+  const needs = `${node.token} needs ${n === 1 ? 'one shared pip' : `${ELISION_COUNT_WORDS[n] ?? n} shared pips`}.`;
+  const fix = `\nUse ${node.token.slice(0, -1)}?> to keep both phrases when the boundary differs.`;
+  if (m.kind === 'short') return `${needs} ${L} has ${pips(a.length)} and ${R} has ${pips(b.length)}.${fix}`;
+  const p = a[m.left], q = b[m.right];
+  const l = `${L}[${m.left}]`, r = `${R}[${m.right}]`;
+  let why;
+  if (m.kind === 'pitch') why = n === 1 ? `${l} ends on ${soundText(p)} and ${r} starts on ${soundText(q)}.` : `${l} is ${soundText(p)} and ${r} is ${soundText(q)}.`;
+  else if (m.kind === 'time') why = `${l} and ${r} are both ${soundText(p)}, but their lengths differ: ${timeText(p.timeScale)} and ${timeText(q.timeScale)}.`;
+  else if (m.kind === 'sign') why = `${l} and ${r} are both ${soundText(p)}, but their times differ in sign: ${timeText(p.timeScale)} and ${timeText(q.timeScale)}.`;
+  else why = `${l} and ${r} are both ${soundText(p)}, but under different keys.`;
+  return `${needs} ${why}${fix}`;
+}
+
+// A pip as heard, with no time: 4, 4 & 7, r.
+function soundText(p) {
+  if (p.tag === 'r') return 'r';
+  const tag = p.tag ? ` (${p.tag})` : '';
+  return `${p.step}${(p.diad || []).map(s => ` & ${s}`).join('')}${tag}`;
+}
+
+// A timeScale as a short text: 2, 1/3, -1, 0.75.
+function timeText(ts) {
+  const sign = ts < 0 ? '-' : '';
+  const t = Math.abs(ts);
+  if (Number.isInteger(t)) return sign + t;
+  const inv = Math.round(1 / t);
+  if (inv && sameTime(t, 1 / inv)) return `${sign}1/${inv}`;
+  return sign + String(+t.toFixed(6));
 }
 
 class Mul {
@@ -6040,6 +6275,10 @@ function mirrorRemovedError(node, was) {
   return atEntryError(node, `"${was}" (mirror) was removed in Crux 7.0. To mirror X about c, write ${now}. About 0 that is X ^ [-1]. tools/migrate-mirror.js rewrites old programs.`);
 }
 
+function elisionWidthError(node) {
+  return atEntryError(node, `"${node.sourceString}": the width of an elision is a whole number above 0 with no space, sign or point inside the brackets, as in <3> or <3?>. <> and <?> share one pip.`);
+}
+
 function atEntryError(node, message) {
   let where = '';
   try {
@@ -6587,7 +6826,8 @@ golden.collectMotLeavesWithDepth = function(root, env, { followRefs = true, excl
       return;
     }
 
-    if (excludeConcat && node instanceof FollowedBy) {
+    // An elision is a concatenation that shares pips: as ",".
+    if (excludeConcat && (node instanceof FollowedBy || node instanceof Elision)) {
       visit(node.x, depth);
       visit(node.y, depth);
       return;
@@ -6690,7 +6930,7 @@ golden.computeExprHeight = function(root, env, { followRefs = true, excludeConca
       return h;
     }
 
-    if (excludeConcat && node instanceof FollowedBy) {
+    if (excludeConcat && (node instanceof FollowedBy || node instanceof Elision)) {
       const h = Math.max(height(node.x), height(node.y));
       memo.set(node, h);
       return h;
@@ -7313,7 +7553,7 @@ golden.crux_env = function (input, seedEnv) {
 
 // The mark of the frame (14.0, see frameMarked) on every operator, on a mot,
 // on % and on a property read. Outside the frame ops each eval is as before.
-for (const C of [FramePlaceholder, FollowedBy, Mul, Expand, RepeatByCount, FillOp, Dot, LegacyJamOp, LegacyDotJam, DotJam,
+for (const C of [FramePlaceholder, FollowedBy, Elision, Mul, Expand, RepeatByCount, FillOp, Dot, LegacyJamOp, LegacyDotJam, DotJam,
   DotExpand, RotateOp, DotRotate, Steps, DotSteps, Lens, DotLens, DotZip, ZipInfix, FoldOp, PickOp, DisplaceOp,
   MotTimeScaleOp, KeyOp, Subdivide, TieOp, DotsPost, BoundaryShift, DotTie, AtIndexOp, Mot, NestedMot, NestedMotExpr,
   ArithOrMotExpr, DropTransform]) {
@@ -7324,7 +7564,7 @@ MemberAccess.prototype.eval = markMemberEval(MemberAccess.prototype.eval);
 // Internals for src/fold/trace.js (crux_trace). Not a public API.
 golden._cruxInternals = {
   preprocessSource, Pip, Mot, NestedMot, NestedMotExpr, Ref, GlobalPlaceholder,
-  FollowedBy, Mul, Expand, RepeatByCount, FillOp, Dot, MotTimeScaleOp,
+  FollowedBy, Elision, Mul, Expand, RepeatByCount, FillOp, Dot, MotTimeScaleOp,
   DotJam, LegacyJamOp, LegacyDotJam, DotExpand, RotateOp, DotRotate, Steps, DotSteps,
   Lens, DotLens, DotZip, ZipInfix, FoldOp, DisplaceOp, Subdivide,
   PickOp, pickIndex,
@@ -7341,6 +7581,9 @@ golden._cruxInternals = {
   // tools/migrate-user-operators.js: read the pin "$" of 13.0. Returns the
   // previous setting.
   setLegacyPins: on => { const was = _legacyPins; _legacyPins = !!on; return was; },
+  // Phrase elision: the parse refuses it when this is off. On by default.
+  // Returns the previous setting.
+  setElision: on => { const was = _elision; _elision = !!on; return was; },
   // tools/migrate-user-operators.js: where a 13.0 text needs a rewrite for
   // 14.0, in offsets of the text as given. pins: each "$" after a curly
   // ({ start, end, name }, the "$" and its seed name). entries: each replace
@@ -7486,7 +7729,7 @@ golden.findAllPipsWithPositions = function(source) {
     } else if (isBinaryTransformNode(expr)) {
       walkExpr(expr.x, `${path}.x`, depth + 1);
       walkExpr(expr.y, `${path}.y`, depth + 1);
-    } else if (expr instanceof FollowedBy) {
+    } else if (expr instanceof FollowedBy || expr instanceof Elision) {
       walkExpr(expr.x, `${path}.x`, depth);
       walkExpr(expr.y, `${path}.y`, depth);
     } else if (expr instanceof KeyOp) {
@@ -7526,8 +7769,8 @@ golden.findAllPipsWithPositions = function(source) {
 
 // === Version (stamped by crux/build.js from crux/package.json) ===
 golden.cruxVersion = "14.0.0";
-golden.cruxBuiltAt = "2026-12-12T02:46:17.394Z";
-golden.cruxSourceHash = "ebc85d88c7b6";
+golden.cruxBuiltAt = "2026-12-12T16:41:18.821Z";
+golden.cruxSourceHash = "5edea8009733";
 
 // === Decomposition Engine ===
 // Crux Decomposition Engine
@@ -8768,6 +9011,16 @@ golden.decompose = function (input, options = {}) {
 //   { kind: 'op', op, app, copy, index, arg, exact } passed through an operator
 //                                                     (a fill frame can also carry `cut`)
 //
+// An elision (A <> B, in development) is an exact operator whose op is the
+// token as written. Each of its frames has `elision`, the decision of that
+// evaluation (shared by the frames of one app): { token, width, optional,
+// joined, shared, leftCount, rightCount, mismatch, pos, end }. A pip that both
+// sides share has `shared: true`, its left path as `next` (copy 0, index in
+// A) and its right path in `branches`: [{ copy: 1, index, next }], index in
+// B. A third join that shares the note again adds a frame of its own, so the
+// branches of the earlier join stay below it. golden.crux_trace_frames follows
+// `next` only, as before; golden.crux_trace_paths follows the branches too.
+//
 // `use` is unique to one evaluation of one reference. `app` is unique to one
 // evaluation of one operator. `index` is the pip's position in the operand (op)
 // or in the definition's value (ref). `pos` values are offsets in the source
@@ -8782,7 +9035,7 @@ golden.decompose = function (input, options = {}) {
 // The trace works by wrapping the evaluator's methods for the length of one
 // call. crux_interp is not changed and does no extra work. Pips that the
 // evaluator shares between uses are never changed: a frame is added to a copy.
-const EXACT = { FollowedBy: ',', Mul: '*', Expand: '^', RepeatByCount: ':', FillOp: ':', Dot: '.', MotTimeScaleOp: '||', PickOp: 'p' };
+const EXACT = { FollowedBy: ',', Elision: '<>', Mul: '*', Expand: '^', RepeatByCount: ':', FillOp: ':', Dot: '.', MotTimeScaleOp: '||', PickOp: 'p' };
 const GENERIC = {
   DotJam: '.j', DotExpand: '.^', RotateOp: '~', DotRotate: '.~', Steps: 's', DotSteps: '.s',
   Lens: 'l', DotLens: '.l', DotZip: '.,', ZipInfix: 'z',
@@ -8860,7 +9113,7 @@ function exactMap(name, node, out, cap) {
   const kids = motChildren(cap);
   const n = out.values.length;
   const app = ++T.app;
-  const op = EXACT[name];
+  const op = name === 'Elision' ? node.token : EXACT[name];
   const res = new Array(n);
   const put = (k, src, extra) => {
     // A rest that placement added (12.0) has no origin, and keeps none.
@@ -8874,6 +9127,7 @@ function exactMap(name, node, out, cap) {
     b.values.forEach((p, i) => put(a.values.length + i, p, { copy: 1, index: i, arg: null }));
     return res;
   }
+  if (name === 'Elision') return elisionMap(out, kids, put, res);
   if (name === 'Mul' || name === 'Expand') {
     const [x0, y, ...more] = kids;
     if (!x0 || !y) return null;
@@ -9001,6 +9255,34 @@ function dotSplitMap(node, out, kids, app) {
   return res;
 }
 
+// An elision: the pips of A, then the pips of B after the shared ones. A
+// shared pip keeps the left pip's path as `next` and adds the right pip's path
+// as a branch. On a miss of <?> it is a comma. Returns null when the counts do
+// not add up.
+function elisionMap(out, kids, put, res) {
+  const d = out.elision;
+  const [a, b] = kids;
+  if (!d || !a || !b) return null;
+  const n = d.shared;
+  const left = a.values.length;
+  if (left + b.values.length - n !== out.values.length) return null;
+  const elision = {
+    token: d.token, width: d.width, optional: d.optional, joined: d.joined, shared: n,
+    leftCount: d.leftCount, rightCount: d.rightCount, mismatch: d.mismatch,
+    pos: mapPos(d.pos), end: typeof d.end === 'number' ? mapPos(d.end - 1) + 1 : null,
+  };
+  const put1 = (k, src, extra) => put(k, src, { arg: null, elision, ...extra });
+  a.values.forEach((p, i) => put1(i, p, { copy: 0, index: i }));
+  for (let j = 0; j < n; j++) {
+    const f = res[left - n + j].origin;
+    if (!f) continue;
+    f.shared = true;
+    f.branches = [{ copy: 1, index: j, next: originOf(b.values[j]) }];
+  }
+  for (let j = n; j < b.values.length; j++) put1(left + j - n, b.values[j], { copy: 1, index: j });
+  return res;
+}
+
 function sameValue(a, b) {
   return a.step === b.step && a.timeScale === b.timeScale && (a.tag ?? null) === (b.tag ?? null);
 }
@@ -9105,6 +9387,13 @@ function post(name, node, out, cap) {
     if (src) return withValues(out, vals.map((p, k) => clonePip(p, originOf(src[k]) || litFrame(p))));
     return withValues(out, genericMap('[]', out, cap));
   }
+  if (name === 'Elision') {
+    // The decision stays on the result, hidden, as Elision.eval left it.
+    const mapped = exactMap(name, node, out, cap) || genericMap(node.token, out, cap);
+    const m = withValues(out, mapped);
+    if (out.elision) Object.defineProperty(m, 'elision', { value: out.elision });
+    return m;
+  }
   if (name in EXACT) {
     const mapped = exactMap(name, node, out, cap);
     if (mapped) return withValues(out, mapped);
@@ -9183,6 +9472,39 @@ golden.crux_trace_frames = function (pip) {
   const out = [];
   for (let f = pip && pip.origin; f; f = f.next) out.push(f);
   return out.reverse();
+};
+
+// Every path of one traced pip, each innermost (the literal) first, as
+// crux_trace_frames gives one. A pip shared by an elision has one path per
+// phrase it belongs to: the first path is that of crux_trace_frames (the left
+// side at each join), and each branch adds the paths below it. Two uses of one
+// definition are two paths, even when their frames below the use are the same
+// objects. A frame met again on the same path ends that path (no cycle);
+// options.limit (default 10000) caps the number of paths, and a result cut
+// there has `truncated: true`.
+golden.crux_trace_paths = function (pip, options = {}) {
+  const limit = options.limit ?? 10000;
+  const paths = [];
+  const walk = (frame, above, onPath) => {
+    if (paths.length >= limit) { paths.truncated = true; return; }
+    const chain = above.slice();
+    const seen = new Set(onPath);
+    const forks = [];
+    for (let f = frame; f && !seen.has(f); f = f.next) {
+      seen.add(f);
+      chain.push(f);
+      if (Array.isArray(f.branches)) for (const b of f.branches) forks.push([b, chain.slice(), new Set(seen)]);
+    }
+    paths.push(chain.slice().reverse());
+    for (const [b, upper, s] of forks) {
+      // The branch takes the place of the frame's next: the right side's
+      // path, under the frames above and at the join.
+      const { branches: _b, ...at } = upper[upper.length - 1];
+      walk(b.next, [...upper.slice(0, -1), { ...at, copy: b.copy, index: b.index, branch: true, next: b.next }], s);
+    }
+  };
+  if (pip && pip.origin) walk(pip.origin, [], new Set());
+  return paths;
 };
 
 
@@ -9894,6 +10216,8 @@ const z = x => (x === 0 ? 0 : x); // no -0 in the output
 // 'place': placement in the frame (12.0), which only cuts a pip at the end.
 // '%': the placed voice in a frame op, as '_' is the voice in a _ op.
 const TRANSPARENT = new Set([',', '_', ':', 'place', '%']);
+// An elision (A <> B) is a comma that shares pips: its frames place nothing.
+const transparent = f => TRANSPARENT.has(f.op) || !!f.elision;
 
 function framesOf(pip) {
   const out = [];
@@ -9905,7 +10229,7 @@ function framesOf(pip) {
 function apply(f, s, d, mode) {
   if (f.kind !== 'op' || !f.exact) return [s, d];
   // A fill (12.0) is a repeat, but the pip its cut shortened keeps that time.
-  if (TRANSPARENT.has(f.op)) return f.cut && mode.stretch ? [s, d * Math.abs(f.arg.ts)] : [s, d];
+  if (transparent(f)) return f.cut && mode.stretch ? [s, d * Math.abs(f.arg.ts)] : [s, d];
   const a = f.arg || { step: 0, ts: 1 };
   const ts = Math.abs(a.ts ?? 1);
   if (f.op === '*' || f.op === '.') {
@@ -10378,7 +10702,7 @@ function foldModel(trace, options = {}) {
     const T = themeLevel.info.get(rec), TE = T.I.entry;
     rec.note = {
       id: notes.length, voice: rec.voice, index: rec.index, tag: rec.tag, diad: rec.diad,
-      step: rec.step, edited: rec.a.edited, owner: I.name, entry: E.id, instance: rec.instance,
+      step: rec.step, edited: rec.a.edited, owner: I.name, ownerUse: rec.a.owner ? rec.a.owner.use : null, entry: E.id, instance: rec.instance,
       theme: TE.id,
       litPos: rec.a.lit ? rec.a.lit.pos : null, refPos: I.ownerPos,
       pos: [null, p1, p2, p3, p4, p5],
@@ -10485,6 +10809,7 @@ function foldModel(trace, options = {}) {
     voices,
     notes,
     instances: buildInstanceTrees(all, voices.length),
+    memberships: phraseMemberships(all),
     dictionary: entryList.map(E => ({
       id: E.id, name: E.name, count: E.count, pips: E.pips, residue: E.residue,
       litPos: E.litPos, refPos: E.refPos, slot: E.slot, instances: E.instances,
@@ -10889,7 +11214,7 @@ function buildInstanceTrees(all, nVoices) {
     let level = 0;
     for (let i = fr.length - 1; i >= 1; i--) {
       const f = fr[i];
-      if (f.kind === 'op' && (TRANSPARENT.has(f.op) || f.kept)) continue;
+      if (f.kind === 'op' && (transparent(f) || f.kept)) continue;
       const key = frameKey(f);
       let child = node._map && node._map.get(key);
       if (!child) {
@@ -10920,6 +11245,81 @@ function buildInstanceTrees(all, nVoices) {
   return roots.map(clean);
 }
 
+// Overlapping phrases (elision, in development). A note that two phrases
+// share is one sounding attack with one owner in the instance tree and the
+// counts (its left phrase), and one membership for each phrase it belongs
+// to. Returns { uses, joins, counts }, apart from the instance tree:
+//   uses   one entry per definition use: { use, name, pos, voice, notes },
+//          the notes of the use through every path, shared notes included
+//   joins  one entry per evaluation of an elision that made a pip: its
+//          decision (token, pos, end, width, optional, joined, shared,
+//          leftCount, rightCount, mismatch), its voice and its shared notes
+//   counts { attacks, memberships }: the shared notes, and their phrase
+//          memberships
+// A shared note also gets `uses`: one { owner, use, refs, joins } per path
+// (refs and joins outermost first; the first is its primary history).
+function phraseMemberships(all) {
+  const uses = new Map(), joins = new Map();
+  let attacks = 0, memberships = 0;
+  for (const rec of all) {
+    const fr = rec.a.frames;
+    const shared = fr.some(f => f.shared);
+    const paths = shared ? golden.crux_trace_paths(rec.pip) : [fr];
+    const id = rec.note ? rec.note.id : null;
+    for (const path of paths) {
+      for (const f of path) {
+        if (f.kind === 'ref' && id !== null) {
+          let u = uses.get(f.use);
+          if (!u) uses.set(f.use, (u = { use: f.use, name: f.name, pos: f.pos, voice: rec.voice, notes: [] }));
+          if (u.notes[u.notes.length - 1] !== id) u.notes.push(id);
+        }
+        if (f.elision && !joins.has(f.elision)) joins.set(f.elision, { ...f.elision, voice: rec.voice, notes: [] });
+        if (f.elision && f.shared && id !== null && f.copy === 0) {
+          const J = joins.get(f.elision);
+          if (!J.notes.includes(id)) J.notes.push(id);
+        }
+      }
+    }
+    if (paths.length < 2 || id === null) continue;
+    attacks++;
+    memberships += paths.length;
+    rec.note.uses = paths.map(path => {
+      const a = analyseFrames(path, rec.pip, null, null);
+      const out = path.slice().reverse();
+      return {
+        owner: a.owner ? a.owner.name : null, use: a.owner ? a.owner.use : null,
+        refs: out.filter(f => f.kind === 'ref').map(f => ({ name: f.name, use: f.use })),
+        joins: out.filter(f => f.elision).map(f => ({ token: f.elision.token, pos: f.elision.pos, side: f.copy, index: f.index })),
+      };
+    });
+  }
+  for (const u of uses.values()) u.notes.sort((x, y) => x - y);
+  return { uses: [...uses.values()].sort((x, y) => x.use - y.use), joins: [...joins.values()], counts: { attacks, memberships } };
+}
+
+// Selection over phrase memberships. sel is { note: id } or { use }. Returns
+// { uses, notes, shared }: the definition uses selected (for a note, every
+// phrase it belongs to; for a use, that use), the notes of those uses, and
+// the notes among them that more than one phrase shares, each with its uses.
+function foldSelect(model, sel) {
+  const byUse = new Map(model.memberships.uses.map(u => [u.use, u]));
+  let picked;
+  if (sel && sel.note != null) {
+    const n = model.notes[sel.note];
+    if (!n) return { uses: [], notes: [], shared: [] };
+    picked = n.uses ? n.uses.map(u => u.use) : [n.ownerUse];
+  } else picked = [sel && sel.use];
+  picked = [...new Set(picked)].filter(u => byUse.has(u));
+  const notes = new Set();
+  for (const u of picked) for (const id of byUse.get(u).notes) notes.add(id);
+  const ids = [...notes].sort((x, y) => x - y);
+  return {
+    uses: picked.map(u => ({ use: u, name: byUse.get(u).name })),
+    notes: ids,
+    shared: ids.filter(id => model.notes[id].uses).map(id => ({ note: id, uses: model.notes[id].uses.map(u => ({ use: u.use, name: u.owner })) })),
+  };
+}
+
 function touch(n, rec) {
   n.t0 = Math.min(n.t0, rec.t);
   n.t1 = Math.max(n.t1, rec.t + rec.d);
@@ -10929,6 +11329,7 @@ function touch(n, rec) {
 }
 
 golden.crux_fold_model = foldModel;
+golden.crux_fold_select = foldSelect;
 
 // The run options of crux_trace, from the options of a fold entry point:
 // frameDuration (12.0) and seedEnv, the host's bindings (14.0).
@@ -11394,7 +11795,7 @@ function reductionMetrics(trace, source, options = {}) {
     for (let i = startIdx + 1; i < frames.length; i++) {
       const f = frames[i];
       if (f.kind === 'op') {
-        if (f.op === ',' || f.op === '_' || f.op === ':' || f.op === 'place' || f.op === '%') continue;
+        if (f.op === ',' || f.elision || f.op === '_' || f.op === ':' || f.op === 'place' || f.op === '%') continue;
         if (f.op === '@') {
           if (!isFaithfulAt(f.app)) {
             // Unfaithful overwrite: reset lineage at this hop.

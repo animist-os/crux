@@ -235,11 +235,15 @@ Breaks in 14.0, each with a rewrite that keeps the notes:
 ### 1.5 Operators
 
 Postfix operators bind tightest, then binary operators (all left-associative),
-then `,`, then assignment. When in doubt, add parentheses.
+then `z`, then elision (`<>`), then `,`, then assignment. When in doubt, add
+parentheses.
 
 | Operator | Example | Result |
 |---|---|---|
 | `,` concatenate | `[0, 1], [2 \| 1/2, r]` | `[0, 1, 2 \| 1/2, r]` |
+| `<>` elide one shared pip | `[0, 1, 2] <> [2, 1, 0]` | `[0, 1, 2, 1, 0]` |
+| `<n>` elide n shared pips | `[0, 1, 2] <2> [1, 2, 3]` | `[0, 1, 2, 3]` |
+| `<?>`, `<n?>` elide, or concatenate on a miss | `[0, 1] <?> [3, 2]` | `[0, 1, 3, 2]` |
 | `: N` repeat | `[0, 1, 2] : 2` | `[0, 1, 2, 0, 1, 2]` |
 | `: name` repeat | `n = 2` then `[0, 1] : n` | `[0, 1, 0, 1]` |
 | `: \| T` fill a time | `[0, 2, 4] : \| 8` | `[0, 2, 4, 0, 2, 4, 0, 2]` |
@@ -286,6 +290,16 @@ so `A * 2 z B * 3` needs no parentheses. Postfix `(A, B)z` was removed in 10.0).
 
 Facts worth remembering:
 
+- Elision: `A <> B` plays A, then B without the pips it shares with the end
+  of A. A strict join (`<>`, `<n>`) whose pips differ stops the run with an
+  error at the operator. It names the first pair that differs, with indices
+  from 0. The optional forms (`<?>`, `<n?>`) play `A, B` then. Each side is
+  evaluated once, so a miss never draws again. The same pip: step, diad
+  steps, tag, time (same sign, within the tolerance) and key, by value. Two
+  rests of the same time are the same pip. A width is one exact test:
+  `[0, 1, 2] <2?> [2, 3]` is `[0, 1, 2, 2, 3]`. It refuses the frame. To
+  make a random peak always join, give both phrases one locked name:
+  `Peak = {4,5}`, `A = [0...Peak]`, `B = [Peak...0]`, `A <> B`.
 - Fill (12.0): `X : | T` repeats X until the result lasts exactly T, and
   shortens the pip that crosses the end. `X : 3` is a count, `X : | 3` a
   time. T is a number, a fraction, a property read, arithmetic in
@@ -600,6 +614,20 @@ a new pip from nothing the trace can follow.
   operator has no literal origin.
 - The fold shows a call as a reference to its definition, over its
   operands. There is no new level.
+- An elision (`<>`, `<n>`, `<?>`, `<n?>`) is an exact operator. Its `op` is
+  the token as written, and every frame of one evaluation has the same
+  `elision` decision: `{ token, width, optional, joined, shared, leftCount,
+  rightCount, mismatch, pos, end }`. `mismatch` is null, `{ kind: 'short' }`
+  or `{ kind, pair, left, right }`. A pip that both sides share has
+  `shared: true`. Its `next` is the left path (copy 0, its index in A). Its
+  `branches` hold the right path: `[{ copy: 1, index, next }]`, with the
+  index in B. `crux_trace_frames` follows `next` only, so it gives the left
+  path. `golden.crux_trace_paths(pip)` gives every path, innermost first.
+  The first is the left path. A shared pip has one path for each phrase it
+  belongs to: `[0] <> [0] <> [0]` gives 3. Two uses of one definition are
+  two paths. At 10000 paths (`{ limit }`) it stops and sets
+  `truncated: true` on the result. On a miss of `<?>` the frames are those
+  of `,`, with one path per pip.
 - A fill (12.0) adds `:` frames, with the pass as `copy`. The pip that the
   fill cut has `cut: true`, and `arg.ts` is its new time over its old time.
   A pip that placement cut has an `op: 'place'` frame with `cut: true`. The
@@ -629,6 +657,18 @@ the program has random choices without a seed.
   span, a pip range and `level` (the number of definitions above it).
 - `counts`: `notes`, `pipsWritten`, `leverage`, and `shapes` and `positions`
   per stop. `explained` gives `program`, `repeat`, `near` and `none`.
+- `memberships` (elision): kept apart from `instances`. A note that two
+  phrases share is one note, in the counts and in the instance tree, with
+  its left phrase as `owner`. It also has `uses`: one
+  `{ owner, use, refs, joins }` per phrase, outermost first. `memberships.uses`
+  gives the notes of each definition use through every path, shared notes
+  included. `memberships.joins` gives the decision of each elision and its
+  shared notes. `memberships.counts` is `{ attacks, memberships }`. Each note
+  has `ownerUse`, the `use` of its owner.
+  `golden.crux_fold_select(model, { note })` or `(model, { use })` gives the
+  uses of a selection, their notes, and the shared notes with all their uses.
+  Select a shared note, or a note of either phrase, to see both uses. Metrics
+  and tiers count a shared note once, for its left phrase.
 
 A note changed by an operator with `exact: false` is `edited`. Its owner is
 the innermost definition outside that operator.

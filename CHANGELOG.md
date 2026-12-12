@@ -9,6 +9,42 @@ Bump the version for any change a host can notice: grammar, evaluation, the
 `golden.*` API, or directives. Patch for fixes, minor for additions, major for
 changes that can break existing programs or hosts.
 
+## Unreleased
+
+New: phrase elision. A note can end one phrase and start the next. See
+"Elision" in `GRAMMAR.md` and `docs/plans/phrase-elision.md`. This entry does
+not bump the version. It is an addition, so it is a minor change.
+
+```text
+A = [0...5]
+A <> A * |-1                  -> [0, 1, 2, 3, 4, 5, 4, 3, 2, 1, 0]
+[0, 1, 2, 3] <3> [1, 2, 3, 4] -> [0, 1, 2, 3, 4]
+[0, 1] <?> [3, 2]             -> [0, 1, 3, 2]
+```
+
+- `A <> B` plays A, then B without its first pip. The two pips must be the
+  same pip, or the run stops with an error at the operator. The error names
+  the first pair that differs.
+- `A <n> B` shares n pips. `A <?> B` and `A <n?> B` play `A, B` when the
+  pips differ. A width is one exact test.
+- The same pip: step, diad steps, tag, time (same sign, within the
+  tolerance) and key, by value. Two rests of the same time are the same pip.
+- The run evaluates each side once. An elision cannot work on the frame.
+- Precedence: below `z`, above `,`, left-associative. A call stops at the
+  operator. Programs with no elision keep their parse trees.
+- Trace: an elision frame has `op` as written and an `elision` decision. A
+  shared pip has `shared: true`, the left path in `next` and the right path
+  in `branches`. `golden.crux_trace_paths(pip, { limit })` gives every path.
+  It sets `truncated: true` when it stops at the limit (10000).
+- Fold: a shared note is one note with one owner, so counts, metrics and
+  tiers do not count it twice. `model.memberships` and `note.uses` give its
+  phrases. `golden.crux_fold_select(model, { note } | { use })` gives the
+  uses of a selection and the shared notes.
+- Cost (`src/refactor/cost.js`) reads the operator as one token, plus the
+  width when it is written. `tools/migrate-postfix-zip.js` keeps the
+  operands of an elision.
+- `_cruxInternals.setElision(false)` turns the syntax off, for tests.
+
 ## 14.0.0 (unreleased)
 
 Major: two forms of 13.0 change meaning (see Breaks), and a host must pass

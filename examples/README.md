@@ -34,6 +34,12 @@ mot's content. They are independent of `!N` and operate within one voice.
 |------|-------|
 | `lens.crux` | Windows with `p` and `.count` (the lens of Crux 11): a scale as overlapping three-note groups, up and back down |
 
+## Phrase elision
+
+| File | Topic |
+|------|-------|
+| `elision-bwv846.crux` | `A <4> B`: the tail of the subject of BWV 846 also starts its sequence, and the four shared notes play once |
+
 ## Running
 
 ```javascript

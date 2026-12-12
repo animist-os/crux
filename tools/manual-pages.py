@@ -20,7 +20,10 @@ Usage (from crux/):
 
 DIR holds Georgia.ttf, Georgia Bold.ttf, Arial Bold.ttf and Courier New
 Bold.ttf (default: /System/Library/Fonts/Supplemental). The bass clef of
-page 1 comes from /System/Library/Fonts/Apple Symbols.ttf.
+page 1 comes from Apple Symbols.ttf in the folder above DIR.
+
+An example program with a // #import line loads its libraries from
+LIBRARIES (by default, examples/libraries/ornaments.crux).
 """
 import json
 import os
@@ -47,12 +50,15 @@ NOTE_X = 249          # the note column of a code block
 RESULT_X = 262        # the result column of an example table
 ROLL_X = 458          # the piano roll column of an example table
 
+# The libraries that an example can load with // #import.
+LIBRARIES = {'ornaments.crux': os.path.join(HERE, '..', 'examples', 'libraries', 'ornaments.crux')}
+
 
 def register_fonts(font_dir):
     for name, file in [('Geo', 'Georgia.ttf'), ('GeoB', 'Georgia Bold.ttf'),
                        ('AriB', 'Arial Bold.ttf'), ('CouB', 'Courier New Bold.ttf')]:
         pdfmetrics.registerFont(TTFont(name, os.path.join(font_dir, file)))
-    pdfmetrics.registerFont(TTFont('Sym', '/System/Library/Fonts/Apple Symbols.ttf'))
+    pdfmetrics.registerFont(TTFont('Sym', os.path.join(font_dir, '..', 'Apple Symbols.ttf')))
 
 
 def wrap(text, font, size, width):
@@ -78,10 +84,13 @@ await import(pathToFileURL(process.argv[1]).href);
 const g = globalThis.golden;
 let input = '';
 for await (const chunk of process.stdin) input += chunk;
-console.log(JSON.stringify(JSON.parse(input).map(src => {
+const { programs, libraries } = JSON.parse(input);
+const libs = new Map(Object.entries(libraries));
+console.log(JSON.stringify(programs.map(src => {
   g.CRUX_SEED = 's1';
   try {
-    return { voices: g.crux_interp(src).sections.map(s => ({
+    const seedEnv = g.crux_has_imports(src) ? g.crux_imports(src, libs) : undefined;
+    return { voices: g.crux_interp(src, seedEnv).sections.map(s => ({
       text: String(s),
       pips: s.values.map(v => [v.step, v.timeScale, v.tag === 'r', v.diad ? v.diad.map(d => d.step ?? d) : null]),
     })) };
@@ -108,8 +117,10 @@ class Crux:
         if not self.todo:
             return
         src = os.path.join(HERE, '..', 'src', 'index.js')
+        libraries = {name: open(path).read() for name, path in LIBRARIES.items()}
         out = subprocess.run(['node', '--input-type=module', '-e', RUNNER, src],
-                             input=json.dumps(self.todo), capture_output=True, text=True, check=True)
+                             input=json.dumps({'programs': self.todo, 'libraries': libraries}),
+                             capture_output=True, text=True, check=True)
         for program, r in zip(self.todo, json.loads(out.stdout)):
             if 'error' in r:
                 raise SystemExit('example does not run: %r\n%s' % (program, r['error']))
@@ -464,6 +475,7 @@ def pips_ops(d):
                define='N = 3\nA = [0, 2, 4]\n', step=22)
 
     d.heading('Precedence', space=2)
+    d.mark('precedence')
     cols = [(LEFT, 'BINDING ORDER'), (146, 'CLASS'), (262, 'FORMS (EXAMPLES)'), (456, 'GROUPING')]
     d.labels(cols)
     for order, cls, forms, group in [
@@ -471,9 +483,10 @@ def pips_ops(d):
             ('2', 'Binary', ['*   .   ^   ~   p   k   @   >', '.^   .~   .j   .t   .,', 'calls: X name Y, X name'],
              'Left to right'),
             ('3', 'Zip', ['z'], 'One zip per chain'),
-            ('4', 'Concatenation', [','], 'Left to right'),
-            ('5', 'Assignment', ['=   ?=   %.duration ='], 'Name on left'),
-            ('6  Lowest', 'Voice separator', ['!   !N'], 'Alone on its line')]:
+            ('4', 'Elision', ['<>   <n>   <?>   <n?>   <Name>'], 'Left to right'),
+            ('5', 'Concatenation', [','], 'Left to right'),
+            ('6', 'Assignment', ['=   ?=   %.duration ='], 'Name on left'),
+            ('7  Lowest', 'Voice separator', ['!   !N'], 'Alone on its line')]:
         d.c.setFont('Geo', 10.5)
         d.c.drawString(LEFT, d.y, order)
         d.c.drawString(146, d.y, cls)
@@ -490,7 +503,8 @@ def pips_ops(d):
            'operand.' % d.ref('user_ops'), after=4)
     d.c.setFont('CouB', 10.5)
     for a, b in [('A * B ^ C', '(A * B) ^ C'), ('A * 2 z B * 3', '(A * 2) z (B * 3)'),
-                 ('A * B t', 'A * (B t)'), ('A * B nb', '(A * B) nb')]:
+                 ('A * B t', 'A * (B t)'), ('A * B nb', '(A * B) nb'),
+                 ('A z B <> C, D', '((A z B) <> C), D')]:
         d.c.setFont('CouB', 10.5)
         d.c.drawString(LEFT, d.y, a)
         d.c.setFont('Geo', 11)
@@ -568,6 +582,65 @@ def sequence_and_time(d):
            'stands alone on its line. Definitions are shared across voices.', after=6)
     d.code([('A = [0, 2, 4]', ''), ('A', 'Voice 1 enters at 0.'), ('!2', ''), ('A', 'Voice 2 enters at 2.')],
            after=0)
+
+
+def elision(d):
+    d.title('Elision')
+    d.mark('elision')
+    d.para('An elision joins two phrases on the note that ends the first and starts the second. That note '
+           'plays once (14.1).', after=8)
+    d.heading('One shared pip', space=2)
+    d.para('A <> B plays A, then B without its first pip. The last pip of A and the first pip of B must be '
+           'the same pip. If they differ, the run stops with an error at the operator. The error names the '
+           'first pair that differs, with indices from 0. Let A = [0...5].', after=6)
+    d.examples(['A <> A * [0 | -1]', 'A, A * [0 | -1]', '[0, 0, 1] <> [1, 2, 2]'],
+               define='A = [0...5]\n', step=24)
+
+    d.heading('A width, and the optional forms', space=2)
+    d.para('A <n> B shares n pips: the last n of A and the first n of B, in order. <1> is <>. A <?> B and '
+           'A <n?> B are the optional forms: when the pips differ, they play A, B. A width is one test, so '
+           '<2?> never tries one pip. A side with fewer than n pips is a miss.', after=6)
+    d.examples(['[0, 1, 2, 3] <3> [1, 2, 3, 4]', '[0, 1, 2] <?> [2, 3]', '[0, 1] <?> [3, 2]',
+                '[0, 1, 2] <2?> [2, 3]'], step=22)
+    d.para('The width is a whole number above 0, with no space, sign, point or leading zero: <3>, not < 3>, '
+           '<-1> or <1.5>. Spaces around the operator are free.', after=12)
+
+    d.heading('Named elision', space=2)
+    d.para('A <Tail> B shares the pips of the phrase Tail. The last pips of A and the first pips of B must '
+           'each be the pips of Tail, in order. So a phrase with the wrong pitches fails, also when the two '
+           'sides agree. Tail is a closed name for a nonempty mot, or a number, which is one pip. Digits are '
+           'always a width: <4> shares four pips, whatever 4 names.', after=6)
+    d.code([('T = [1, 2]', ''), ('[0, 1, 2] <T> [1, 2, 3]', None)], after=8)
+    d.para('The name runs once, after both sides, as a reference written there would. A ?= name draws again '
+           'and an = name does not, so give the phrase one = binding. <Tail?> and an expression in the '
+           'brackets, such as <T * 2>, are errors for now.', after=12)
+
+    d.heading('The same pip', space=2)
+    d.para('Two pips are the same when they have the same step, the same diad steps in order, the same tag, '
+           'a time of the same sign within the time tolerance, and the same key. Two rests of the same time '
+           'are the same pip. A rest and a note always differ. Keys compare by sound: [0] k [V] and '
+           '([-4] k [I]) * [4] are the same key. A pip with a key and a pip with none differ. The shared pip '
+           'is the pip of A.', after=6)
+    d.runs(['[0, 2 | 2] <?> [2, 1]', '[r | 2] <> [r | 2, 0]'],
+           notes={'[0, 2 | 2] <?> [2, 1]': '[0, 2 | 2, 2, 1]: the times differ.'}, after=12)
+
+    d.heading('Choices and the frame', space=2)
+    d.para('The run evaluates each side once, as for the comma. A miss of <?> plays the values that the run '
+           'already has. For a join that holds with a random choice, give both phrases one locked choice:',
+           after=6)
+    d.code([('Peak = {4, 5}', ''), ('A = [0...Peak]', ''), ('B = [Peak...0]', ''), ('A <> B', None)],
+           after=8)
+    d.need(16 * 2 + 14 * 4 + 6)
+    d.para('An elision cannot work on the frame: % <> X is an error, because voices could lose different '
+           'amounts of time. Join each voice with _ before it is placed:', after=6)
+    d.code([('[0, 1, 2]', ''), ('!', ''), ('[4, 3]', ''), ('_ <?> [3, 2]', None)], after=12)
+
+    d.heading('Precedence', space=2)
+    d.para('An elision binds below z and above the comma (p. %d). A chain folds from the left, and each join '
+           'compares against the result so far. A call stops at the operator: A nb <> B '
+           'is (A nb) <> B. Inside a mot a join stands in parentheses: [(A <> B), 0]. A user operator can hold one:'
+           % d.ref('precedence'), after=6)
+    d.code([('join = _ <> $', ''), ('[0, 1] join [1, 2]', None)], after=0)
 
 
 def voice_placeholder(d):
@@ -732,8 +805,58 @@ def user_operators_2(d):
 
     d.heading('More', space=2, keep=40)
     d.para('The appendix has examples (p. %d) and operators for a prelude (p. %d). A host passes a prelude '
-           'as seedEnv, and every program can then call its operators.'
-           % (d.ref('appendix'), d.ref('prelude')), after=0)
+           'as seedEnv, and every program can then call its operators. A score can also load operators '
+           'from a library (p. %d).' % (d.ref('appendix'), d.ref('prelude'), d.ref('libraries')), after=0)
+
+
+def libraries(d):
+    d.title('Libraries')
+    d.mark('libraries')
+    d.para('A library is a Crux file of definitions and comments (14.2). It can define operators, helpers, '
+           'phrases and rhythms. A score loads it with a directive line, // #import name. Then the score '
+           'can use its names as it uses its own.', after=6)
+    score = ['// #import ornaments.crux', 'theme = [0, 2, 4, 5]']
+    d.code([(score[0], ''), (score[1], ''), ('theme au', None)], after=0)
+    for line in ['[2] turn', '[0 | 2] trill']:
+        d.code([(line, CRUX.voices('\n'.join(score + [line]))[0]['text'])], after=0)
+    d.y -= 12
+
+    d.heading('ornaments.crux', space=2)
+    d.para('Golden and the Crux bundles include one library, ornaments.crux. For the Node tools it is the '
+           'file examples/libraries/ornaments.crux. Each ornament divides the time of the note that it '
+           'decorates, so a phrase keeps its length. [4] au decorates one note, and [0, 2, 4] au a whole '
+           'phrase.', after=4)
+    d.table([('au, al', 'Appoggiatura from above, from below. au and al are aliases of appoggiatura_upper '
+                        'and appoggiatura_lower.'),
+             ('mordent_upper', 'Up a step and back, then hold the note for half the time.'),
+             ('mordent_lower', 'Down a step and back, then hold the note for half the time.'),
+             ('turn, turn_inverted', 'Circle the note, starting above it or below it.'),
+             ('trill', 'Two alternations with the step above, then settle on the note.')],
+            x=190, step=17, size=10)
+    d.code([('turn = _ . [[1, 0, -1, 0]/]', 'The definition of turn.')], after=12)
+
+    d.heading('Rules', space=2)
+    d.para('Put each import on its own line. A library can import other libraries. Crux loads the imports '
+           'of a library first, and each library once in a run. A later library can redefine a name, and '
+           'the score has the last word:', after=6)
+    d.code([('// #import ornaments.crux', ''), ('au = _ * [0, 7]', ''), ('[0] au', None)], after=8)
+    d.para('Names in a library follow the same late lookup as local definitions. A library holds only '
+           'definitions and comments: a voice or a ! line in it is an error. Keep voices, ! lines and the '
+           'frame declaration in the score. Directives in a library have no effect. A missing library or a '
+           'circular import stops the run, with an error that gives the line of the import.', after=12)
+
+    d.heading('Hosts', space=2)
+    d.para('Golden and Cruxer: save a program of definitions in the program library, and put its exact name '
+           'after // #import. A name can contain spaces. Give each library a unique name. Execute reads the '
+           'saved programs again. A saved program named ornaments.crux takes precedence over the one that '
+           'is included.')
+    d.para('Node: tools/run.js and runCruxFile in src/files.js read the files. A relative path starts at the '
+           'file that imports it. Imports stay inside the folder of the score, unless the option root names '
+           'a wider one.')
+    d.para('Other hosts: Crux reads the directive as a comment. Resolve the imports before parsing with '
+           'golden.crux_imports(score, libraries), where libraries is a Map from name to text, or a function '
+           'that returns the text. Pass the bindings it gives as seedEnv to crux_interp, and to the trace, '
+           'the warnings and the section queries. See docs/user-libraries.md.', after=0)
 
 
 # The appendix. Each example mixes two or three ideas. The notes printed under
@@ -748,6 +871,10 @@ EXAMPLES = [
     ('Jam gives a range a long-short rhythm.', '[0...3] .j [| 2, | /2]'),
     ('Fill only the first leap with passing steps.', '[0, 4, 2] @ [@0...1 ...]'),
     ('Delay the last boundary: a suspension.', '[0, 1, 2, 3] @ [@2...3 d]'),
+    ('An elision: the top note of the rise starts the fall.', 'A = [0...4]\nA <> A * [0 | -1]'),
+    ('Join where the phrases meet, else play both.', '[0, 1, 2] <?> [2, 3], [5] <?> [3]'),
+    ('Ornaments from a library, on a phrase and on a long note.',
+     '// #import ornaments.crux\n[0, 2] turn, [4 | 2] trill'),
     ('Fill a time of 5. Each pass chooses again.', '[0, {2, 4}] : | 5'),
     ('A seeded choice: the same four notes in every run.', '[{0...7}?beef] : 4'),
     ('A pinned choice: one note for the run, four times.', '[{0...7}==] : 4'),
@@ -802,8 +929,9 @@ def appendix(d):
         if section:
             d.heading(section, space=6, keep=90)
             d.mark('prelude')
-            d.para('A host passes a prelude to Crux as seedEnv. Then every program can call its operators. '
-                   'Each name has two or more characters.', after=4)
+            d.para('A host passes a prelude to Crux as seedEnv, or a score loads it as a library (p. %d). '
+                   'Then the program can call its operators. Each name has two or more characters.'
+                   % d.ref('libraries'), after=4)
         for caption, program in items:
             voices = CRUX.voices(program)
             result = []
@@ -884,6 +1012,8 @@ def directives(d):
     ])
     d.heading('Other', space=8)
     d.table([
+        ('#import ornaments.crux', 'Load a library of definitions, one per line (p. %d). The Node tools read '
+                                   'it too.' % d.ref('libraries')),
         ('#seed beef', 'Run seed.'),
         ('#core A B / nug', 'Levels and core for the stats, Fold and Mot views.'),
         ('#theme subject', 'Definitions that the Fold view shows whole.'),
@@ -973,6 +1103,13 @@ def quick_reference(d):
     pairs([(('A ...', 'Fill each leap with steps of 1.'), ('A d n', 'Delay each boundary.')),
            (('A ..', 'The steps only, not the pips of A.'), ('A a n', 'Anticipate each boundary.'))])
 
+    d.heading('Elision and libraries', space=6)
+    pairs([(('A <> B', 'Share one pip. An error if they differ.'),
+            ('A <?> B', 'Share one pip if they match, else A, B.')),
+           (('A <n> B', 'Share n pips.'), ('A <n?> B', 'Share n pips if they match, else A, B.')),
+           (('A <Nm> B', 'Share the phrase Nm. See p. %d.' % d.ref('elision')),
+            ('// #import f', 'Load the library f. See p. %d.' % d.ref('libraries')))])
+
 
 def manual(c, refs):
     d = Doc(c, refs)
@@ -981,11 +1118,13 @@ def manual(c, refs):
     pips_ops(d)
     stochasticism(d)
     sequence_and_time(d)
+    elision(d)
     voice_placeholder(d)
     fill_and_frame(d)
     elaboration(d)
     user_operators(d)
     user_operators_2(d)
+    libraries(d)
     appendix(d)
     directives(d)
     quick_reference(d)

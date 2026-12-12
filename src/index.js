@@ -3347,6 +3347,11 @@ class FollowedBy {
 // <n?>) plays A, B when they differ. token is the operator as written; pos and
 // end are its place in the parsed text (ast.positionMap gives the source as
 // given), and where is "line L, col C" for errors.
+//
+// Each side is evaluated once, as for ",". Nothing is drawn again: a miss of
+// <?> plays the two values it has, and a miss of <> is an error. The result
+// carries the decision as its hidden field `elision` (see elisionRecord), so
+// that the trace can read it without evaluating either side again.
 class Elision {
   constructor(x, y, width, optional, token, pos, end, where) {
     this.x = x;
@@ -3359,9 +3364,123 @@ class Elision {
     this.where = where;
   }
 
-  eval(_env) {
-    throw new Error(`${this.where ? this.where[0].toUpperCase() + this.where.slice(1) + ': ' : ''}"${this.token}" (phrase elision) cannot be evaluated yet.`);
+  eval(env) {
+    const left = requireMot(this.x.eval(env));
+    const right = requireMot(this.y.eval(env));
+    // Voices in a frame can lose different amounts of time.
+    if (left.frameMark || right.frameMark) {
+      throw new Error(`${this.at()}"${this.token}" cannot work on the frame: voices could lose different amounts of time. Join each voice with _ before it is placed.`);
+    }
+    const a = left.values, b = right.values, n = this.width;
+    const mismatch = elisionMismatch(a, b, n, this);
+    const record = elisionRecord(this, a.length, b.length, mismatch);
+    if (mismatch && !this.optional) {
+      const e = new Error(this.at() + elisionMessage(this, a, b, mismatch));
+      Object.defineProperty(e, 'elision', { value: record });
+      throw e;
+    }
+    const out = new Mot(mismatch ? [...a, ...b] : [...a, ...b.slice(n)]);
+    Object.defineProperty(out, 'elision', { value: record });
+    return out;
   }
+
+  // "Line L, col C: ", or ''.
+  at() {
+    return this.where ? this.where[0].toUpperCase() + this.where.slice(1) + ': ' : '';
+  }
+}
+
+// The decision of one evaluation of an elision: the node (with its place,
+// token, width and mode), the counts of the two sides, the pips shared (0 on
+// a miss), joined or not, and the first mismatch or null.
+function elisionRecord(node, leftCount, rightCount, mismatch) {
+  return {
+    node, pos: node.pos, end: node.end, token: node.token, width: node.width, optional: node.optional,
+    leftCount, rightCount, shared: mismatch ? 0 : node.width, joined: !mismatch, mismatch,
+  };
+}
+
+// The first reason the last n pips of a differ from the first n of b, or
+// null when they are the same: { kind: 'short' } when a side has fewer than
+// n pips, else { kind, pair, left, right } with the zero-based indices of the
+// two pips. Only the n pairs are read, in order. A value that is not a pip
+// (a group) or an x marker cannot be compared: an error, whatever the mode.
+function elisionMismatch(a, b, n, node) {
+  if (a.length < n || b.length < n) return { kind: 'short' };
+  for (let i = 0; i < n; i++) {
+    const li = a.length - n + i;
+    for (const [p, side, k] of [[a[li], 'x', li], [b[i], 'y', i]]) {
+      if (!(p instanceof Pip) || Array.isArray(p.values) || p.tag === 'x' || typeof p.step !== 'number' || typeof p.timeScale !== 'number') {
+        throw new Error(`${node.at()}"${node.token}" cannot compare ${elisionSide(node, side)}[${k}]: it is ${p && p.tag === 'x' ? 'an x marker' : 'not a single pip'}.`);
+      }
+    }
+    const kind = pipDifference(a[li], b[i]);
+    if (kind) return { kind, pair: i, left: li, right: i };
+  }
+  return null;
+}
+
+// How two pips differ for an elision, or null when they are the same pip.
+// Two rests are the same when their times are: their steps are not heard.
+// Times must have the same sign (a later operator can reverse one) and agree
+// within TIME_EPSILON. Places and trace origins are not compared.
+function pipDifference(p, q) {
+  const rest = p.tag === 'r';
+  if (rest !== (q.tag === 'r')) return 'pitch';
+  if (!rest) {
+    if (p.step !== q.step || (p.tag ?? null) !== (q.tag ?? null)) return 'pitch';
+    const pd = p.diad || [], qd = q.diad || [];
+    if (pd.length !== qd.length || pd.some((s, i) => s !== qd[i])) return 'pitch';
+  }
+  if ((p.timeScale < 0) !== (q.timeScale < 0)) return 'sign';
+  if (!sameTime(p.timeScale, q.timeScale)) return 'time';
+  if (!sameKey(p, q)) return 'key';
+  return null;
+}
+
+const ELISION_COUNT_WORDS = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
+
+// The name of one side in a message: the name written there, else left or right.
+function elisionSide(node, side) {
+  const e = node[side];
+  if (e instanceof Ref) return e.name;
+  if (e instanceof GlobalPlaceholder) return '_';
+  return side === 'x' ? 'left' : 'right';
+}
+
+// The message of a strict miss, after "Line L, col C: ".
+function elisionMessage(node, a, b, m) {
+  const n = node.width;
+  const L = elisionSide(node, 'x'), R = elisionSide(node, 'y');
+  const pips = k => `${ELISION_COUNT_WORDS[k] ?? k} ${k === 1 ? 'pip' : 'pips'}`;
+  const needs = `${node.token} needs ${n === 1 ? 'one shared pip' : `${ELISION_COUNT_WORDS[n] ?? n} shared pips`}.`;
+  const fix = `\nUse ${node.token.slice(0, -1)}?> to keep both phrases when the boundary differs.`;
+  if (m.kind === 'short') return `${needs} ${L} has ${pips(a.length)} and ${R} has ${pips(b.length)}.${fix}`;
+  const p = a[m.left], q = b[m.right];
+  const l = `${L}[${m.left}]`, r = `${R}[${m.right}]`;
+  let why;
+  if (m.kind === 'pitch') why = n === 1 ? `${l} ends on ${soundText(p)} and ${r} starts on ${soundText(q)}.` : `${l} is ${soundText(p)} and ${r} is ${soundText(q)}.`;
+  else if (m.kind === 'time') why = `${l} and ${r} are both ${soundText(p)}, but their lengths differ: ${timeText(p.timeScale)} and ${timeText(q.timeScale)}.`;
+  else if (m.kind === 'sign') why = `${l} and ${r} are both ${soundText(p)}, but their times differ in sign: ${timeText(p.timeScale)} and ${timeText(q.timeScale)}.`;
+  else why = `${l} and ${r} are both ${soundText(p)}, but under different key contexts. Each evaluation of k makes its own: to share one, join before k, as in (A <> B) k K.`;
+  return `${needs} ${why}${fix}`;
+}
+
+// A pip as heard, with no time: 4, 4 & 7, r.
+function soundText(p) {
+  if (p.tag === 'r') return 'r';
+  const tag = p.tag ? ` (${p.tag})` : '';
+  return `${p.step}${(p.diad || []).map(s => ` & ${s}`).join('')}${tag}`;
+}
+
+// A timeScale as a short text: 2, 1/3, -1, 0.75.
+function timeText(ts) {
+  const sign = ts < 0 ? '-' : '';
+  const t = Math.abs(ts);
+  if (Number.isInteger(t)) return sign + t;
+  const inv = Math.round(1 / t);
+  if (inv && sameTime(t, 1 / inv)) return `${sign}1/${inv}`;
+  return sign + String(+t.toFixed(6));
 }
 
 class Mul {
@@ -6684,7 +6803,7 @@ golden.crux_env = function (input, seedEnv) {
 
 // The mark of the frame (14.0, see frameMarked) on every operator, on a mot,
 // on % and on a property read. Outside the frame ops each eval is as before.
-for (const C of [FramePlaceholder, FollowedBy, Mul, Expand, RepeatByCount, FillOp, Dot, LegacyJamOp, LegacyDotJam, DotJam,
+for (const C of [FramePlaceholder, FollowedBy, Elision, Mul, Expand, RepeatByCount, FillOp, Dot, LegacyJamOp, LegacyDotJam, DotJam,
   DotExpand, RotateOp, DotRotate, Steps, DotSteps, Lens, DotLens, DotZip, ZipInfix, FoldOp, PickOp, DisplaceOp,
   MotTimeScaleOp, KeyOp, Subdivide, TieOp, DotsPost, BoundaryShift, DotTie, AtIndexOp, Mot, NestedMot, NestedMotExpr,
   ArithOrMotExpr, DropTransform]) {

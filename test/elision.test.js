@@ -152,3 +152,266 @@ test('old programs keep their trees under the message grammar', () => {
     assert.equal(treeOf(g, src), treeOf(g13, src), src);
   }
 });
+
+// ---- PR 2: evaluation ----
+
+const values = (src, seed) => {
+  const old = golden.CRUX_SEED;
+  if (seed !== undefined) golden.CRUX_SEED = seed;
+  try {
+    return golden.crux_interp(src).sections.map(s => s.values);
+  } finally { golden.CRUX_SEED = old; }
+};
+const text = (src, seed) => values(src, seed).map(v => v.map(p => p.toString()).join(', '));
+const runErr = (src, seed) => { try { values(src, seed); } catch (e) { return e.message; } return null; };
+const duration = v => v.reduce((t, p) => t + Math.abs(p.timeScale), 0);
+
+test('a shared pip is played once', () => {
+  assert.deepEqual(text('A = [0...5]\nA <> A * |-1'), ['0, 1, 2, 3, 4, 5, 4, 3, 2, 1, 0']);
+  assert.deepEqual(text('A = [0...5]\nA, A * |-1'), ['0, 1, 2, 3, 4, 5, 5, 4, 3, 2, 1, 0']);
+  assert.deepEqual(text('[0, 0, 1] <> [1, 2, 2]'), ['0, 0, 1, 2, 2']);
+  assert.deepEqual(text('[0, 1] <1> [1, 2]'), ['0, 1, 2']);
+  // The count is left + right - n, the time is left plus the unshared right.
+  const [v] = values('[0 | 2, 1 | 3] <> [1 | 3, 2 | 1/2]');
+  assert.equal(v.length, 3);
+  assert.equal(duration(v), 5.5);
+});
+
+test('an exact width: n pips, in order', () => {
+  assert.deepEqual(text('[0, 1, 2, 3] <3> [1, 2, 3, 4]'), ['0, 1, 2, 3, 4']);
+  assert.deepEqual(text('[0, 1, 2] <2> [1, 2, 3, 4]'), ['0, 1, 2, 3, 4']);
+  assert.match(runErr('[0, 1, 2] <2> [2, 1, 3]'), /^Line 1, col 11: <2> needs two shared pips\. left\[1\] is 1 and right\[0\] is 2\./);
+  assert.match(runErr('[0, 1, 2] <2> [1, 3]'), /left\[2\] is 2 and right\[1\] is 3\./);
+});
+
+test('a complete overlap can take all of either side', () => {
+  assert.deepEqual(text('[0, 1] <2> [0, 1, 2]'), ['0, 1, 2']);
+  assert.deepEqual(text('[5, 0, 1] <2> [0, 1]'), ['5, 0, 1']);
+  assert.deepEqual(text('[0, 1] <2> [0, 1]'), ['0, 1']);
+  assert.deepEqual(text('[0] <> [0] <> [0]'), ['0']);
+});
+
+test('[0] <> [0] <> [0]: one pip from three uses, two joins', () => {
+  const [e] = golden.parse('[0] <> [0] <> [0]').sections[0];
+  const outer = e.eval(new Map());
+  const inner = e.x.eval(new Map());
+  assert.equal(outer.values.length, 1);
+  for (const r of [outer.elision, inner.elision]) {
+    assert.equal(r.joined, true);
+    assert.equal(r.shared, 1);
+    assert.equal(r.mismatch, null);
+  }
+  assert.deepEqual([inner.elision.leftCount, inner.elision.rightCount, outer.elision.leftCount, outer.elision.rightCount], [1, 1, 1, 1]);
+});
+
+test('optional: a miss plays both phrases, and one width is tried', () => {
+  assert.deepEqual(text('[0, 1, 2] <2?> [2, 3]'), ['0, 1, 2, 2, 3']);
+  assert.deepEqual(text('[0, 1, 2] <3?> [1, 2, 3]'), ['0, 1, 2, 1, 2, 3']);
+  assert.deepEqual(text('[0, 1] <?> [1, 2]'), ['0, 1, 2']);
+  assert.deepEqual(text('[0, 1] <?> [3, 2]'), ['0, 1, 3, 2']);
+  assert.deepEqual(text('[0, 1] <1?> [3, 2]'), ['0, 1, 3, 2']);
+  const [e] = golden.parse('[0, 1, 2] <2?> [2, 3]').sections[0];
+  const out = e.eval(new Map());
+  assert.equal(out.elision.joined, false);
+  assert.equal(out.elision.shared, 0);
+  assert.deepEqual(out.elision.mismatch, { kind: 'pitch', pair: 0, left: 1, right: 0 });
+  assert.deepEqual([out.elision.width, out.elision.optional, out.elision.token, out.elision.pos], [2, true, '<2?>', 10]);
+  // Only an overlap mismatch falls back: other errors still stop the run.
+  assert.match(runErr('[0] <?> Q'), /undeclared identifier: Q/);
+  assert.match(runErr('[0] <?> ([0] <> [1])'), /<> needs one shared pip/);
+});
+
+test('the message of a strict miss', () => {
+  assert.equal(runErr('A = [0...4]\nB = [5...0]\nA <> B'),
+    'Line 3, col 3: <> needs one shared pip. A[4] ends on 4 and B[0] starts on 5.\nUse <?> to keep both phrases when the boundary differs.');
+  assert.match(runErr('[0, 1] <3> [1, 2]'), /^Line 1, col 8: <3> needs three shared pips\. left has two pips and right has two pips\.\nUse <3\?> to keep/);
+  assert.match(runErr('[0 | 2] <> [0]'), /left\[0\] and right\[0\] are both 0, but their lengths differ: 2 and 1\.\nUse <\?>/);
+  assert.match(runErr('[0] <1> [0 | 1/3]'), /lengths differ: 1 and 1\/3\.\nUse <1\?>/);
+  assert.match(runErr('[0] <> [0 | -1]'), /their times differ in sign: 1 and -1\./);
+  // A message never suggests drawing again.
+  assert.doesNotMatch(runErr('A = [0...4]\nB = [5...0]\nA <> B'), /seed|again|retry/i);
+});
+
+test('short and empty sides', () => {
+  assert.match(runErr('[] <> []'), /<> needs one shared pip\. left has zero pips and right has zero pips\./);
+  assert.match(runErr('[0] <> []'), /left has one pip and right has zero pips/);
+  assert.match(runErr('[0, 1] <12> [1]'), /<12> needs 12 shared pips\. left has two pips and right has one pip\./);
+  assert.deepEqual(text('[] <?> []'), ['']);
+  assert.deepEqual(text('[0] <?> []'), ['0']);
+  assert.deepEqual(text('[] <?> [0]'), ['0']);
+  // A huge width is read against the counts first.
+  assert.deepEqual(text(`[0] <${Number.MAX_SAFE_INTEGER}?> [0]`), ['0, 0']);
+  // The decision of a join of two empty phrases is recorded.
+  const [e] = golden.parse('[] <?> []').sections[0];
+  const r = e.eval(new Map()).elision;
+  assert.deepEqual([r.joined, r.shared, r.leftCount, r.rightCount, r.mismatch.kind], [false, 0, 0, 0, 'short']);
+});
+
+test('rests compare by time; a rest and a note differ', () => {
+  assert.deepEqual(text('[0, r | 2] <> [r | 2, 3]'), ['0, r | 2, 3']);
+  // The step of a rest is not heard.
+  assert.deepEqual(text('([0, r] * [5]) <> [r, 3]'), ['5, r, 3']);
+  assert.match(runErr('[0, r] <> [r | 2]'), /lengths differ: 1 and 2/);
+  assert.match(runErr('[0, r] <> [0]'), /left\[1\] ends on r and right\[0\] starts on 0\./);
+  assert.match(runErr('[0] <> [r]'), /ends on 0 and right\[0\] starts on r\./);
+});
+
+test('diads compare every step, in order', () => {
+  assert.deepEqual(text('[1, 0 & 4 & 7] <> [0 & 4 & 7, 2]'), ['1, 0 & 4 & 7, 2']);
+  assert.match(runErr('[0 & 4] <> [0 & 5]'), /ends on 0 & 4 and right\[0\] starts on 0 & 5\./);
+  assert.match(runErr('[0 & 4 & 7] <> [0 & 7 & 4]'), /starts on 0 & 7 & 4/);
+  assert.match(runErr('[0 & 4] <> [0]'), /ends on 0 & 4 and right\[0\] starts on 0\./);
+  assert.match(runErr('[4 & 0] <> [0 & 4]'), /needs one shared pip/);
+});
+
+test('key contexts: the same context joins, another does not', () => {
+  // One evaluation of k: one context.
+  const v = values('X := [0, 1, 2] k [I]\nX p [0, 1] <> X p [1, 2]')[0];
+  assert.equal(v.length, 3);
+  assert.ok(v.every(p => p.key && p.key.ctx === v[0].key.ctx));
+  assert.deepEqual(text('A := [0...3] k [I]\nA <> A * |-1'), ['0, 1, 2, 3, 2, 1, 0']);
+  assert.deepEqual(text('([0, 1] <> [1, 2]) k [I]'), ['0, 1, 2']);
+  // Two evaluations of k make two contexts, even of the same key.
+  assert.match(runErr('([0, 1] k [I]) <> ([1, 2] k [V])'), /left\[1\] and right\[0\] are both 1, but under different key contexts/);
+  assert.match(runErr('A = [0...3] k [I]\nA <> A * |-1'), /different key contexts/);
+  assert.match(runErr('[0, 1] <> ([1, 2] k [I])'), /different key contexts/);
+  assert.deepEqual(text('([0, 1] k [I]) <?> ([1, 2] k [V])'), ['0, 1, 1, 2']);
+});
+
+test('fractional times agree within the tolerance; the left value is kept', () => {
+  assert.deepEqual(text('[0 | 1/3] <> [0 | 1/3, 1]'), ['0 | /3, 1']);
+  const [v] = values('[0 | 1/3] <> [0 | 0.3333333333]');
+  assert.equal(v.length, 1);
+  assert.equal(v[0].timeScale, 1 / 3);
+  assert.match(runErr('[0 | 1/3] <> [0 | 0.33]'), /lengths differ: 1\/3 and 0\.33/);
+  const [w] = values('[0, 1 | 1/2] <> [1 | 2/4, 0 | 1/2]');
+  assert.equal(duration(w), 2);
+});
+
+test('a group or an x marker at the join is an error in both modes', () => {
+  const lit = vals => ({ eval: () => new I.Mot(vals) });
+  const x = new I.Pip(0, 1, 'x');
+  const group = new I.NestedMot([new I.Pip(0), new I.Pip(1)]);
+  for (const optional of [false, true]) {
+    const tok = optional ? '<?>' : '<>';
+    assert.throws(() => new I.Elision(lit([new I.Pip(0), x]), lit([new I.Pip(0)]), 1, optional, tok, 0, 2, 'line 1, col 1').eval(new Map()),
+      new RegExp(`Line 1, col 1: "${tok.replace('?', '\\?')}" cannot compare left\\[1\\]: it is an x marker\\.`));
+    assert.throws(() => new I.Elision(lit([new I.Pip(0)]), lit([group]), 1, optional, tok, 0, 2, 'line 1, col 1').eval(new Map()),
+      /cannot compare right\[0\]: it is not a single pip\./);
+  }
+  // Away from the join they are not read.
+  const out = new I.Elision(lit([x, new I.Pip(0)]), lit([new I.Pip(0), group]), 1, false, '<>', 0, 2, '').eval(new Map());
+  assert.equal(out.values.length, 3);
+});
+
+test('a frame mark on either side is refused, through a helper too', () => {
+  const refused = /"<>" cannot work on the frame: voices could lose different amounts of time\. Join each voice with _ before it is placed\./;
+  assert.match(runErr('%.duration = 4\n[0, 1]\n!\n[2]\n% <> [0]'), refused);
+  assert.match(runErr('%.duration = 4\n[0, 1]\n[0] <> %'), refused);
+  assert.match(runErr('hh = _ * [0]\n%.duration = 4\n[0, 1]\n% hh <> [0]'), refused);
+  assert.match(runErr('jj = _ <> [0]\n%.duration = 4\n[0, 1]\n% jj'), refused);
+  assert.match(runErr('%.duration = 4\n[0, 1]\n(% * [0]) <?> [0]'), /"<\?>" cannot work on the frame/);
+  // A join inside a frame op that does not read % is an ordinary mot.
+  assert.deepEqual(text('%.duration = 4\n[0, 1]\n% * ([0] <> [0, 1])'), ['0, 1, r | 2, 1, 2, r | 2']);
+  // Each voice joined with _ before placement.
+  assert.deepEqual(text('[0, 1]\n!\n[2, 1]\n_ <?> [1, 0]'), ['0, 1, 0', '2, 1, 0']);
+});
+
+test('a user operator: join = _ <> $', () => {
+  assert.deepEqual(text('join = _ <> $\n[0, 1] join [1, 2]'), ['0, 1, 2']);
+  assert.deepEqual(text('join = _ <> $\nA = [0...5]\nA join (A * |-1)'), ['0, 1, 2, 3, 4, 5, 4, 3, 2, 1, 0']);
+  assert.equal(runErr('join = _ <> $\n[0, 1] join [2]'),
+    'Line 1, col 10: <> needs one shared pip. _[1] ends on 1 and $[0] starts on 2.\nUse <?> to keep both phrases when the boundary differs.\nIn the body of "join" (defined at line 1, col 1), called at line 2, col 8.');
+});
+
+test('the inputs are unchanged after a join', () => {
+  assert.deepEqual(text('A := [0, 0, 1]\nB := [1, 2, 2]\nA <> B\n!\nA\n!\nB'), ['0, 0, 1, 2, 2', '0, 0, 1', '1, 2, 2']);
+  const env = golden.crux_env('A := [0, 0, 1]\nB := [1, 2, 2]');
+  const a = env.get('A'), b = env.get('B');
+  const before = [a.values.slice(), b.values.slice(), JSON.stringify(a.values), JSON.stringify(b.values)];
+  const out = golden.crux_interp('A <> B', env).sections[0].values;
+  assert.equal(out.length, 5);
+  assert.deepEqual([a.values, b.values, JSON.stringify(a.values), JSON.stringify(b.values)], before);
+  assert.equal(out[2], a.values[2]);
+});
+
+// ---- Acceptance scores ----
+
+const BACH = `hold = _ @ [@-1 .j $]
+R = [0, 1, 4, 3]
+T = R ...
+F = (T * |-1) ~ -1
+Leap = F p [0, 1]
+Tail = F p [2...5] * 1
+H = [|2 : 3, |3]
+Flick = [|/2 : 2]
+Body = (T, Leap * [2, 1]) .j (H, Flick, H)
+Subject = Body, Tail
+ThreeFourths = Tail * [0, -2, -4] hold |2
+`;
+
+test('Bach, BWV 846: the subject and the sequence share the tail', () => {
+  const [joined] = values(BACH + 'Subject <4> ThreeFourths');
+  const [control] = values(BACH + 'Body, ThreeFourths');
+  assert.equal(joined.length, 22);
+  assert.equal(duration(joined), 32);
+  assert.deepEqual(joined.map(p => p.toString()), control.map(p => p.toString()));
+  const [subject] = values(BACH + 'Subject');
+  const [three] = values(BACH + 'ThreeFourths');
+  // Output pips 10 to 13 are the last four of the subject and the first four of the sequence.
+  assert.equal(subject.length, 14);
+  for (let i = 0; i < 4; i++) {
+    assert.equal(joined[10 + i].toString(), subject[10 + i].toString());
+    assert.equal(joined[10 + i].toString(), three[i].toString());
+  }
+});
+
+// The source of the join and of its comma control have the same length, so
+// that every choice keeps its place in the text.
+const PEAK = 'A = [0...{5,4}]\nB = [5...0]\n';
+const LATER = '\n!\n[{0...999}, {0...999}]';
+const seedsFor = (src, want) => {
+  const found = {};
+  for (let i = 0; i < 400 && want.some(k => !(k in found)); i++) {
+    const seed = `el${i}`;
+    const last = values(src, seed)[0];
+    found[last.length === 12 ? 'five' : 'four'] ??= seed;
+  }
+  return found;
+};
+
+test('one sound, two analyses: <?> against a comma control', () => {
+  const seeds = seedsFor(PEAK + 'A  ,  B' + LATER, ['five', 'four']);
+  assert.ok(seeds.five && seeds.four, JSON.stringify(seeds));
+  for (const [outcome, seed] of Object.entries(seeds)) {
+    const [joined, laterJ] = text(PEAK + 'A <?> B' + LATER, seed);
+    const [control, laterC] = text(PEAK + 'A  ,  B' + LATER, seed);
+    // The later draw is the same: the join drew nothing more.
+    assert.equal(laterJ, laterC, outcome);
+    if (outcome === 'five') {
+      assert.equal(control, '0, 1, 2, 3, 4, 5, 5, 4, 3, 2, 1, 0');
+      assert.equal(joined, '0, 1, 2, 3, 4, 5, 4, 3, 2, 1, 0');
+    } else {
+      assert.equal(control, '0, 1, 2, 3, 4, 5, 4, 3, 2, 1, 0');
+      assert.equal(joined, control);
+    }
+    // Strict: the draw of 4 fails at the join, and nothing is drawn again.
+    const strict = PEAK + 'A <>  B' + LATER;
+    if (outcome === 'five') {
+      assert.deepEqual(text(strict, seed), [joined, laterC]);
+    } else {
+      assert.equal(runErr(strict, seed), 'Line 3, col 3: <> needs one shared pip. A[4] ends on 4 and B[0] starts on 5.\nUse <?> to keep both phrases when the boundary differs.');
+    }
+  }
+});
+
+test('a locked choice shared by both phrases always joins', () => {
+  for (let i = 0; i < 24; i++) {
+    const seed = `lk${i}`;
+    const [v] = values('Peak = {4,5}\nA = [0...Peak]\nB = [Peak...0]\nA <> B', seed);
+    const peak = Math.max(...v.map(p => p.step));
+    assert.equal(v.length, 2 * peak + 1, seed);
+    const [w] = values('A = [0...{5,4}]\nA <> A * |-1', seed);
+    assert.equal(w.length, 2 * Math.max(...w.map(p => p.step)) + 1, seed);
+  }
+});

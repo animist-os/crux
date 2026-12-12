@@ -10,6 +10,13 @@ A tiny language for algorithmic music. Build phrases ("mots") from relative pitc
 - Parallel voices with `!`, chords with `&`
 - A shared frame of time for all voices: `%.duration = 16`, and frame ops such as `% * [3, 0]`
 
+## User libraries
+
+Use `// #import ornaments.crux` to share operators between scores.
+Try the [ornament study](examples/libraries/ornament-study.crux) in Golden or run
+`node tools/run.js examples/libraries/ornament-study.crux`.
+See [User libraries](docs/user-libraries.md) for file paths, saved programs and the host API.
+
 ## Directives
 
 A line `// #name value` is a comment to Crux. Directives are a convention of

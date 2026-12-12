@@ -22,9 +22,8 @@
 //
 // A `// #keyLane [...]` directive is part of the program, so its bits are added
 // to the program's bits and its entries to the pip count.
-import fs from 'node:fs';
+import { readCruxFile } from '../src/files.js';
 import { parseArgs } from 'node:util';
-import '../src/index.js';
 import { tokenize, programBits, integerBits } from '../src/refactor/cost.js';
 import { pipText } from '../src/score/to-crux.js';
 
@@ -59,8 +58,8 @@ export function literalOnBestGrid(voices) {
   return { literalBits, gridFactor, literalBitsAsWritten };
 }
 
-export function reductionScore(code) {
-  const sections = globalThis.golden.crux_interp(code).sections;
+export function reductionScore(code, seedEnv) {
+  const sections = globalThis.golden.crux_interp(code, seedEnv).sections;
   const notes = sections.reduce((n, s) => n + s.values.filter(p => p.tag !== 'r').length, 0);
   const tokens = tokenize(code);
   const defined = new Set();
@@ -69,7 +68,7 @@ export function reductionScore(code) {
     if (t.type === 'id' && atStart && next?.text === '=') defined.add(t.text);
   });
   let { pips, refs } = countPips(tokens, defined);
-  let bits = programBits(code).bits;
+  let bits = programBits(code, { external: seedEnv }).bits;
   const lane = code.match(/^\s*\/\/\s*#keyLane\s+(.+?)\s*$/im);
   if (lane && lane[1].trim().startsWith('[')) {
     bits += programBits(lane[1]).bits;
@@ -95,7 +94,10 @@ export function reductionScore(code) {
 if (import.meta.url === `file://${process.argv[1]}`) {
   const { values, positionals } = parseArgs({ allowPositionals: true, options: { json: { type: 'boolean' } } });
   if (!positionals.length) throw new Error('Usage: node tools/reduction-score.js program.crux [more.crux ...] [--json]');
-  const rows = positionals.map(file => ({ file, ...reductionScore(fs.readFileSync(file, 'utf8')) }));
+  const rows = positionals.map(file => {
+    const { source, seedEnv } = readCruxFile(file);
+    return { file, ...reductionScore(source, seedEnv) };
+  });
   if (values.json) console.log(JSON.stringify(rows, null, 1));
   else for (const r of rows) {
     console.log(`${r.file}\n  saving ${(100 * r.saving).toFixed(1)}%  (${r.bits} bits, literal ${r.literalBits} on its best grid, lengths x ${Number(r.gridFactor.toFixed(4))})` +

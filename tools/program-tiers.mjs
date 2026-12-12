@@ -15,6 +15,7 @@
 //     it earns 0 and its notes leave the denominator.
 //   - bits = surprise of the form's interval run under a first-order Markov model of the piece.
 import fs from 'fs';
+import { readCruxFile } from '../src/files.js';
 import path from 'path';
 import { fileURLToPath } from 'url';
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -36,8 +37,8 @@ function makeBits(seqs) { // same model as root-first.mjs makeModel
 }
 function chain(origin) { const out = []; let f = origin; while (f) { out.push(f); if (!f.next && f.from) { f = f.from.origin; continue; } f = f.next; } return out.reverse(); }
 
-export function scoreProgram(src) {
-  const r = golden.crux_trace(src);
+export function scoreProgram(src, seedEnv) {
+  const r = golden.crux_trace(src, { seedEnv });
   const bits = makeBits(r.sections.map(s => s.values.filter(p => p.tag !== 'r').map(p => p.step)));
   const inst = new Map(); let N = 0;
   r.sections.forEach((s, vi) => { let t = 0; for (const p of s.values) {
@@ -87,7 +88,7 @@ export function scoreProgram(src) {
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const args = process.argv.slice(2); const ji = args.indexOf('--json'); const out = ji >= 0 ? args.splice(ji, 2)[1] : null; const rows = [];
   for (const f of args) {
-    try { const s = scoreProgram(fs.readFileSync(f, 'utf8')); rows.push({ file: f, ...s });
+    try { const { source, seedEnv } = readCruxFile(f); const s = scoreProgram(source, seedEnv); rows.push({ file: f, ...s });
       console.log(`${path.basename(f).padEnd(44)} score ${s.score.toFixed(2)}  coverage ${(100 * s.coverage).toFixed(0)}%  roots ${s.roots.length}  forms ${s.forms} (${s.eliteForms} top tier)  edited notes ${s.edited}  repeat notes ${s.repeatNotes}`);
     } catch (e) { console.log(`${path.basename(f)}: ERROR ${e.message.split('\n')[0]}`); }
   }

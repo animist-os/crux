@@ -33,3 +33,5 @@
 2026-12-12T14:57:58Z	codex	gpt-6-astra, medium, independent review of docs/Crux Reference Manual.pdf (14.0.0) against GRAMMAR.md and src/
 2026-12-12T16:43:47Z codex exec: independent correctness review of elision branch (ac876bf..HEAD) against docs/plans/phrase-elision.md | failed: gpt-6.3-astra not available on this account; retried with gpt-6-astra | gpt-6-astra hit the ChatGPT usage limit before any finding; gating review goes to a fresh-context Opus subagent
 2026-12-12T17:05:56Z	opus-sub	fresh-context gating review of elision branch (ac876bf..f8d7d11) while Codex was out of quota: no must-fix; 4 minor (Fold dictionary split, rest keys, infinite times, empty-join record), all reproduced and fixed by the builder in 38c63ab
+2026-12-12T21:04:13Z codex Review user library loader and Golden integration for correctness and API risks.
+2026-12-12T21:06:59Z local-review Fresh-context agent reviewed the loader and host integration after CLI startup was blocked. Addressed directive filtering, seeded imports, overlapping runs and section separators.

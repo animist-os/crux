@@ -1,0 +1,8 @@
+// #import ornaments.crux
+// #quanta 4n
+
+// Hear the phrase plain, then with a different ornament on each beat.
+theme = [0,2,4,3,2,1,0|2]
+opening = [0] al, [2] au, [4] mordent_upper, [3] mordent_lower
+cadence = [2] turn, [1] turn_inverted, [0|2] trill
+theme, opening, cadence

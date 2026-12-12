@@ -17,9 +17,8 @@
 // `#core`, a tiers line gives the shares that Golden's strip and mot view
 // give (src/fold/tiers.js): the levels as written, none derived. See
 // docs/crux-agent-guide.md.
-import fs from 'node:fs';
+import { readCruxFile } from '../src/files.js';
 import { parseArgs } from 'node:util';
-import '../src/index.js';
 import { foldModel } from '../src/fold/model.js';
 import { programTiers } from '../src/fold/tiers.js';
 import { reductionMetrics } from '../src/fold/metrics.js';
@@ -36,8 +35,8 @@ function directive(code, name) {
   return value;
 }
 
-export function foldReport(code, { treeDepth = 3, minLength } = {}) {
-  const trace = globalThis.golden.crux_trace(code);
+export function foldReport(code, { treeDepth = 3, minLength, seedEnv } = {}) {
+  const trace = globalThis.golden.crux_trace(code, { seedEnv });
   const theme = directive(code, 'theme');
   const core = directive(code, 'core');
   const m = foldModel(trace, {
@@ -66,7 +65,7 @@ export function foldReport(code, { treeDepth = 3, minLength } = {}) {
       }
     }
   }
-  const tiers = programTiers(code, { core });
+  const tiers = programTiers(code, { core, seedEnv });
   if (tiers) {
     const pc = k => Math.round(100 * k / Math.max(1, tiers.notes));
     const lv = tiers.core.levels.flat();
@@ -166,8 +165,8 @@ export function foldReport(code, { treeDepth = 3, minLength } = {}) {
     if (lits) lines.push(`${'  '.repeat(depth + 1)}(literal runs: ${lits})`);
   };
   m.instances.forEach(root => walk(root, 0));
-  const r = reductionScore(code);
-  const rm = reductionMetrics(trace, code, { core: core ?? undefined });
+  const r = reductionScore(code, seedEnv);
+  const rm = reductionMetrics(trace, code, { seedEnv, core: core ?? undefined });
   const pc = k => Math.round(100 * k / Math.max(1, rm.notes));
   lines.push('', `reduction score: saving ${(100 * r.saving).toFixed(1)}%, leverage ${r.leverage.toFixed(2)} (${r.pips} pips, operator arguments included)`);
   const fidText = rm.struct ? `${Math.round(100 * rm.fidelity)}%` : '-';
@@ -188,7 +187,8 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const { values, positionals } = parseArgs({ allowPositionals: true, options: { json: { type: 'boolean' }, 'tree-depth': { type: 'string' }, 'min-length': { type: 'string' } } });
   if (positionals.length !== 1) throw new Error('Usage: node tools/fold-report.js program.crux [--tree-depth N] [--min-length N] [--json]');
   const minLength = values['min-length'] != null ? Number(values['min-length']) : undefined;
-  const out = foldReport(fs.readFileSync(positionals[0], 'utf8'), { treeDepth: Number(values['tree-depth'] ?? 3), minLength });
+  const { source, seedEnv } = readCruxFile(positionals[0]);
+  const out = foldReport(source, { seedEnv, treeDepth: Number(values['tree-depth'] ?? 3), minLength });
   if (values.json) console.log(JSON.stringify({ counts: out.model.counts, dictionary: out.model.dictionary, thematic: out.model.thematic, score: out.score, tiers: out.tiers, metrics: out.metrics }, null, 1));
   else console.log(`${positionals[0]}\n${out.text}`);
 }

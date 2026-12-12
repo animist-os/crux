@@ -91,7 +91,7 @@ function evaluateDefs(source, run) {
   // The replay leaves out the declaration line, so the program's declared
   // frame duration goes in as the run option, ahead of the host's (12.0).
   try {
-    const declared = golden.parse(source).frameDeclared;
+    const declared = golden.parse(source, run && run.seedEnv).frameDeclared;
     if (declared != null) run = { ...run, frameDuration: declared };
   } catch (e) { /* the source does not parse: the replay fails the same way */ }
   try {
@@ -105,7 +105,7 @@ function evaluateDefs(source, run) {
   } catch (e) { /* fall back to per-definition evaluation */ }
   for (let k = 0; k < defs.length; k++) {
     try {
-      const r = golden.crux_interp(lines.slice(0, k + 1).join('\n') + '\n' + defs[k].name, undefined, run);
+      const r = golden.crux_interp(lines.slice(0, k + 1).join('\n') + '\n' + defs[k].name, run && run.seedEnv, run);
       defs[k].value = r.sections[0].values.map(p => ({ s: p.tag === 'r' || p.tag === 'x' ? null : p.step, d: p.timeScale }));
     } catch (e) {
       defs[k].value = [];

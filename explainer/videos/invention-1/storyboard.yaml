@@ -21,7 +21,7 @@ program: |
   T = A, B \ -1
   up = (A \ 1) ^ 2
   ped = (A \ 2) ^ 0 * P
-  C = (up z ped) * [P + 1] @ [@-1 j | /2]
+  C = (up z ped) * [P + 1] @ [@-1 .j |/2]
   S = T, C * |2
   S2 = (S \ 1) * 4
 
@@ -121,8 +121,8 @@ beats:
   - do: apply
     copy: C
     expr: "C"
-    code: "C = (up z ped) * [P + 1] @ [@-1 j | /2]"
-    caption: "@-1 j | /2 jams a time scale of 1/2 onto the last pip. It becomes half as long."
+    code: "C = (up z ped) * [P + 1] @ [@-1 .j |/2]"
+    caption: "@-1 selects the last pip. .j |/2 sets its duration to half a sixteenth."
     dur: 1.4
     hold: 1.6
 

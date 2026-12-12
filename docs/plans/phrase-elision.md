@@ -251,3 +251,53 @@ This deserves a separate design for systems of composition. A single locked moti
 - Can Fold explain which musical relationships ruled out a choice?
 
 Start with finite pitch sets, one shared peak and a second constraint on the same choice. Compare feasible assignments and their weights by enumeration. Leave solver syntax and algorithms open. Preserve the evaluation rules of existing scores.
+
+## Follow-up · Hearing Wiggle inside the arch
+
+**A later passage can change what we hear in an earlier one.** A reducer should be able to return to that earlier passage with the vocabulary it has since acquired. Keep a place for two convincing readings of the same music.
+
+```crux
+A = [0...5]
+B = A \ 1
+Wiggle = [0, 1, 0]
+
+Arch = A <> (A * |-1)
+Ornamented = (B <> (B * |-1)) @ [@4 * Wiggle]
+Linked = B <> (Wiggle * 4) <> (B * |-1)
+```
+
+All three yield `0 1 2 3 4 5 4 3 2 1 0` in eleven equal attacks.
+
+| Reading | What do we hear in the middle? |
+|---|---|
+| Arch | The ascent arrives on 5. Only as the line descends do we hear that 5 also began the return. |
+| Ornamented | Imagine the shorter arch turning on 4. Its single shared 4 flowers into 4 5 4. |
+| Linked | The first 4 ends the ascent and begins Wiggle. The second 4 ends Wiggle and begins the descent. The 5 now belongs to Wiggle alone. |
+
+**Listening study.** Play Arch plainly. Give `Wiggle * [0, 2, 4]` a distinctive timbre. Play Linked with that color on its middle three notes, keeping both shared attacks single. Replay the exact opening recording. Can the listener still hear Wiggle? Try the same experiment with articulation or bowing. The final replay lets the listener supply the phrasing.
+
+**Trace check.** On the three central attacks, the current Crux trace gives 1, 2, 1 origin paths for Arch and 2, 1, 2 for Linked. Ornamented gives 1, 1, 1 after replacement. Its shared 4 belongs to an earlier stage of the derivation. Keep that stage when explaining an ornament. Counting paths on the final notes alone will miss it.
+
+### First test · Hold the passage fixed and change its surroundings
+
+Set aside the eleven target attacks. Look for the central three-note interval pattern (+1, −1) elsewhere in the piece. In these controls all durations are equal. Search the realized notes without access to their names or derivations.
+
+| Other material | Matches elsewhere | Matches outside copies of Arch |
+|---|---:|---:|
+| Silence | 0 | 0 |
+| `Arch * [-4, -2, 0]` | 3 | 0 |
+| `Wiggle * [0, 2, 4]` | 3 | 3 |
+
+Both populated controls contain the very same turns, at the same transpositions. In the second row, repeating the whole arch already explains every turn. The third row gives a reason to hear Wiggle as a unit. Those three calls form one sequence, so report that relationship too. Three occurrences in a single sequence carry different evidence from three entrances in distinct voices and contexts.
+
+Offer Arch in all three cases. In the last case also surface the Wiggle readings and show where the supporting calls occur. To distinguish Ornamented from Linked, look for shorter unornamented arches elsewhere, or for Wiggle acting as a link between other phrases. The calls alone leave that question open.
+
+### How to begin in the existing reducer
+
+1. **Collect occurrences before choosing a segmentation.** Start with one voice, exact rhythm, and transposition. Index short spans by successive intervals and durations. Keep the voice, source attack indices, onset and end time of every occurrence. Compare the intervals entering and leaving each match. A figure that survives a change of surroundings is a candidate for independent use. Revisit earlier spans when another voice or a later section adds evidence.
+2. **Keep a few distinct readings.** Start beside `reparse` in `src/refactor/grammar.js` with a fixed dictionary. Use its matches before the cheapest continuation wins. Try ordinary succession and a join where the left end and right start identify the very same source attack. Each successor must add music. Never collapse two attacks merely because pitch and duration agree. For ornaments, also try contracting a known return figure to its anchor and testing the resulting simpler phrase. Expand it again to verify the reading.
+3. **Surface an elision.** Given `P, (X <> Y), Q`, consider `(P, X) <> (Y, Q)`. Prefer the highest level at which both complete phrases have independent support. Stop when the next grouping would merely absorb unrelated neighbors. Give the event both memberships and count its time once.
+4. **Keep the reasons visible.** Preserve the shortest exact reading and report alternatives that change grouping or derivation. Show description length, other occurrences, their transformations, and which larger repetitions already explain them. Extend `src/refactor/report.js` with the evidence for each reading. Keep these measures separate while learning which distinctions musicians find persuasive.
+5. **Verify and widen the search.** Run each proposal through Crux. Check pitches, onsets, lengths, rests, attacks and shared roles. Check the rendered key lane where applicable. Then revisit `evaluateGroup`, which currently skips overlapping windows, so discovery can recover phrases lost before reparsing. Add inversion, augmentation, other voices and wider overlaps one at a time.
+
+**First score test.** In BWV 846, ask whether the soprano arch can be heard from the subject's final 6 at m. 22 beat 2 through the 6 opening the next head at m. 23 beat 1. The bass offers an inverted arch one step short. In the alto at m. 15 beat 3, preserve the two separate attacks of `2|2`. A successful report should show why the soprano reading is plausible and why merging the alto attacks would change the score.

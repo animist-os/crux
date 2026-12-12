@@ -9,6 +9,12 @@ Bump the version for any change a host can notice: grammar, evaluation, the
 `golden.*` API, or directives. Patch for fixes, minor for additions, major for
 changes that can break existing programs or hosts.
 
+## 14.2.0 (unreleased)
+
+- Hosts can load [user libraries](docs/user-libraries.md) with `// #import`.
+  `golden.crux_imports` builds shared bindings for the parser and interpreter.
+- The bundles include `ornaments.crux`. The Node tools read local files.
+
 ## 14.1.0 (unreleased)
 
 Minor: phrase elision, an addition. A note can end one phrase and start the

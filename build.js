@@ -62,7 +62,7 @@ const version = pkg.version || '0.0.0';
 // from different source, so a copy that is out of date shows up even when
 // nobody bumped the version.
 const HASHED_SOURCES = [
-  'src/grammar.js', 'src/index.js', 'src/decompose.js',
+  'src/grammar.js', 'src/index.js', 'src/decompose.js', 'examples/libraries/ornaments.crux',
   'src/fold/trace.js', 'src/fold/thematic.js', 'src/fold/model.js', 'src/fold/tiers.js', 'src/fold/metrics.js',
 ];
 const sourceHash = (() => {
@@ -122,6 +122,8 @@ const foldContent = ['trace.js', 'thematic.js', 'model.js', 'tiers.js', 'metrics
 
 // For now, just note that ohm-js needs to be available
 // In your actual environment, you'll load ohm-js separately or inline it
+const ornamentsPath = path.join(__dirname, 'examples/libraries/ornaments.crux');
+const ornaments = fs.readFileSync(ornamentsPath, 'utf8').replace(/\r\n/g, '\n');
 const generatedAt = new Date().toISOString();
 
 const bundle = `// Crux - Musical Motif DSL
@@ -144,6 +146,7 @@ ${grammarContent}
 ${indexContent}
 
 // === Version (stamped by crux/build.js from crux/package.json) ===
+golden.cruxExampleLibraries = new Map([['ornaments.crux', ${JSON.stringify(ornaments)}]]);
 golden.cruxVersion = ${JSON.stringify(version)};
 golden.cruxBuiltAt = ${JSON.stringify(generatedAt)};
 golden.cruxSourceHash = ${JSON.stringify(sourceHash)};
@@ -203,6 +206,7 @@ ${grammarContent}
 ${indexContentForDoh}
 
 // === Version (stamped by crux/build.js from crux/package.json) ===
+golden.cruxExampleLibraries = new Map([['ornaments.crux', ${JSON.stringify(ornaments)}]]);
 golden.cruxVersion = ${JSON.stringify(version)};
 golden.cruxBuiltAt = ${JSON.stringify(generatedAt)};
 golden.cruxSourceHash = ${JSON.stringify(sourceHash)};
@@ -286,6 +290,7 @@ if (watchMode) {
   };
   fs.watch(path.join(__dirname, 'src'), { recursive: true }, onChange);
   fs.watch(pkgPath, onChange);
+  fs.watch(ornamentsPath, onChange);
   console.log('\n👀 Watching crux/src and package.json. Ctrl+C to stop.');
 } else {
   console.log(`\n💡 Usage:`);

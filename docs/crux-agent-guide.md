@@ -448,6 +448,8 @@ same ranges without a run. These are new in 11.0.0.
 
 In ES modules: `import './src/index.js'` then `globalThis.golden.crux_interp`.
 
+For `// #import` and the Node file loader, see [User libraries](user-libraries.md).
+
 To share definitions between programs, a host can pass bindings in:
 
 ```js

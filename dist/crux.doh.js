@@ -16,8 +16,8 @@
 // the result back here. See docs/crux-rebuild.md in the disrupterbox repo.
 //
 // Source:    crux/src/{grammar,index,decompose}.js, crux/src/fold/{trace,thematic,model}.js
-// Version:   14.1.0 (source b09753b6bf1c)
-// Generated: 2026-12-12T17:14:58.394Z
+// Version:   14.2.0 (source 970c10322c9c)
+// Generated: 2026-12-12T21:10:15.910Z
 // =============================================================================
 Doh.Module('crux', [
   'ohm',
@@ -7654,9 +7654,22 @@ golden.crux_interp = function (input, seedEnv, options) {
 // is copied and layered under the source's own bindings. Throws on a bad
 // reference. Hosts use this to share definitions between programs.
 golden.crux_env = function (input, seedEnv) {
+  return bindingsFor(input, seedEnv);
+};
+
+function bindingsFor(input, seedEnv, library) {
   const { parseSeed, runSeed } = splitSeed(seedEnv);
   const prog = parse(input, parseSeed);
   const env = runSeed ? new Map(runSeed) : new Map();
+  if (library) {
+    if (prog.sections.length > 1) throw new Error('A library cannot have a section separator.');
+    for (const stmt of prog.sections[0] || []) {
+      if (!(stmt instanceof MacroAssign || stmt instanceof EvalAssign)) {
+        throw new Error('A library can contain only definitions and comments.');
+      }
+      if (stmt.where) stmt.where = library + ', ' + stmt.where;
+    }
+  }
   // A declared frame duration is known while the source runs (12.0). It is
   // not a binding, so it is not in the map returned.
   env.delete(FRAME_KEY);
@@ -7669,6 +7682,48 @@ golden.crux_env = function (input, seedEnv) {
   } finally {
     env.delete(FRAME_KEY);
   }
+  return env;
+}
+
+// Host helpers. Keep file names out of the grammar and library positions
+// out of the score. A host resolves all imports before parsing the score.
+const IMPORT_LINE = /^[ \t]*\/\/[ \t]*#import\b(.*)$/m;
+golden.crux_has_imports = source => IMPORT_LINE.test(source);
+
+// libraries: Map(name -> text) or resolve(name, importer) -> text or
+// { id, source }. Equal ids refer to one library for this run only.
+golden.crux_imports = function (source, libraries, { id, seedEnv } = {}) {
+  const active = new Set(id ? [id] : []);
+  const loaded = new Set();
+  let env = seedEnv;
+  function visit(text, parent) {
+    if (!golden.crux_has_imports(text)) return;
+    const lines = text.split(/\r\n?|\n/);
+    for (let i = 0; i < lines.length; i++) {
+      const match = IMPORT_LINE.exec(lines[i]);
+      if (!match) continue;
+      const name = match[1].split('//', 1)[0].trim();
+      try {
+        if (!name || !/^\s/.test(match[1])) throw new Error('Write // #import ornaments.crux on its own line.');
+        const entry = typeof libraries === 'function' ? libraries(name, parent) : libraries?.get(name);
+        const key = typeof entry === 'string' ? name : entry?.id;
+        const body = typeof entry === 'string' ? entry : entry?.source;
+        if (!key || typeof body !== 'string') throw new Error('Library not found.');
+        if (loaded.has(key)) continue;
+        if (active.has(key)) throw new Error('Circular import: ' + [...active, key].join(' -> '));
+        active.add(key);
+        visit(body, key);
+        active.delete(key);
+        env = bindingsFor(body, env, key);
+        loaded.add(key);
+      } catch (cause) {
+        const error = new Error(`#import ${name} (line ${i + 1}): ${cause.message}`, { cause });
+        error.importLine = i + 1;
+        throw error;
+      }
+    }
+  }
+  visit(source, id);
   return env;
 };
 
@@ -7889,9 +7944,10 @@ golden.findAllPipsWithPositions = function(source) {
 
 
 // === Version (stamped by crux/build.js from crux/package.json) ===
-golden.cruxVersion = "14.1.0";
-golden.cruxBuiltAt = "2026-12-12T17:14:58.394Z";
-golden.cruxSourceHash = "b09753b6bf1c";
+golden.cruxExampleLibraries = new Map([['ornaments.crux', "// Each ornament divides the time of the note it decorates.\n// Use [4] au for one note, or [0,2,4] au for a whole phrase.\nappoggiatura_upper = _ . [[1,0]/]\nappoggiatura_lower = _ . [[-1,0]/]\nau = appoggiatura_upper\nal = appoggiatura_lower\n\n// Return to the main note and hold it for half the time.\nmordent_upper = _ . [[0,1,0|2]/]\nmordent_lower = _ . [[0,-1,0|2]/]\n\n// Circle the main note, starting above or below it.\nturn = _ . [[1,0,-1,0]/]\nturn_inverted = _ . [[-1,0,1,0]/]\n\n// Two alternations, then settle on the main note.\ntrill = _ . [[0,1,0,1,0|2]/]\n"]]);
+golden.cruxVersion = "14.2.0";
+golden.cruxBuiltAt = "2026-12-12T21:10:15.910Z";
+golden.cruxSourceHash = "970c10322c9c";
 
 // === Decomposition Engine ===
 // Crux Decomposition Engine
@@ -11745,7 +11801,7 @@ function evaluateDefs(source, run) {
   // The replay leaves out the declaration line, so the program's declared
   // frame duration goes in as the run option, ahead of the host's (12.0).
   try {
-    const declared = golden.parse(source).frameDeclared;
+    const declared = golden.parse(source, run && run.seedEnv).frameDeclared;
     if (declared != null) run = { ...run, frameDuration: declared };
   } catch (e) { /* the source does not parse: the replay fails the same way */ }
   try {
@@ -11759,7 +11815,7 @@ function evaluateDefs(source, run) {
   } catch (e) { /* fall back to per-definition evaluation */ }
   for (let k = 0; k < defs.length; k++) {
     try {
-      const r = golden.crux_interp(lines.slice(0, k + 1).join('\n') + '\n' + defs[k].name, undefined, run);
+      const r = golden.crux_interp(lines.slice(0, k + 1).join('\n') + '\n' + defs[k].name, run && run.seedEnv, run);
       defs[k].value = r.sections[0].values.map(p => ({ s: p.tag === 'r' || p.tag === 'x' ? null : p.step, d: p.timeScale }));
     } catch (e) {
       defs[k].value = [];

@@ -1,0 +1,17 @@
+// Each ornament divides the time of the note it decorates.
+// Use [4] au for one note, or [0,2,4] au for a whole phrase.
+appoggiatura_upper = _ . [[1,0]/]
+appoggiatura_lower = _ . [[-1,0]/]
+au = appoggiatura_upper
+al = appoggiatura_lower
+
+// Return to the main note and hold it for half the time.
+mordent_upper = _ . [[0,1,0|2]/]
+mordent_lower = _ . [[0,-1,0|2]/]
+
+// Circle the main note, starting above or below it.
+turn = _ . [[1,0,-1,0]/]
+turn_inverted = _ . [[-1,0,1,0]/]
+
+// Two alternations, then settle on the main note.
+trill = _ . [[0,1,0,1,0|2]/]

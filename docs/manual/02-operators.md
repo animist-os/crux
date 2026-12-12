@@ -38,9 +38,7 @@ The right mot supplies a cyclic pattern of transpositions, timescale factors, or
 | `^` | `.^` | Multiply | Multiply displacements. Multiply timescales. |
 | `~` | `.~` | Rotate | Rotate left by k. Cog reads k positions ahead. |
 | | `.j` | Jam | Set each timescale to the timescale of k. No fan form. |
-| `t` | `.t` | Tie | Join neighbours with the same step. Cog: where k is not 0. |
 | `p` | | Pick | Take pips from left at indices in right. |
-| `k` | | Key | Give the left mot the key k. The steps stay. |
 
 ## Mot operator examples
 
@@ -57,11 +55,10 @@ A p [-1, 0]
 
 ## Tie and key
 
-`A t` joins neighbouring pips with the same step into one pip, and their timescales add. `t` is a postfix. `A .t K` joins a pip to the next one where the pip of `K`, read in turn, is not 0.
+`A t` joins neighbouring pips with the same step into one pip, and their timescales add. `t` is a postfix.
 
 ```crux
 [0, 0, 1] t                // =>
-[0, 0, 0, 0] .t [0, 1]     // =>
 ```
 
 `X k K` gives the notes of `X` a key. The steps do not change: the host turns the key into accidentals. `K` is a mot of degrees such as `[0]` or `[0 | 4, 3 | 4]`, a path of Roman numerals such as `[I | 4, V | 2, vi~]`, or `c`, in which steps are half steps. The innermost key wins. In Golden, `#keyLane` is the outermost.
@@ -88,7 +85,7 @@ A = [0, 2, 4]
 | Binding order | Class | Forms (examples) | Grouping |
 |---|---|---|---|
 | 1 (highest) | Postfix | `/` `t` `:N` `:\|T` `:%` `\N` `...` `..` `d n` `a n` | Left operand |
-| 2 | Binary | `*` `.` `^` `~` `p` `k` `@` `>` `.^` `.~` `.j` `.t` `.,` and calls: `X name Y`, `X name` | Left to right |
+| 2 | Binary | `*` `.` `^` `~` `p` `k` `@` `>` `.^` `.~` `.j` `.,` and calls: `X name Y`, `X name` | Left to right |
 | 3 | Zip | `z` | One zip per chain |
 | 4 | Elision | `<>` `<n>` `<?>` `<n?>` `<Name>` | Left to right |
 | 5 | Concatenation | `,` | Left to right |

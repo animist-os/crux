@@ -350,9 +350,8 @@ test('tie postfix merges equal steps by adding timeScale', () => {
   assert.equal(evalToString('[0, 0 | /2, 0 | /2, 1] t'), '[0 | 2, 1]');
 });
 
-test('tie tile uses mask to allow merging forward', () => {
-  // mask nonzero allows merge at those boundaries
-  assert.equal(evalToString('[0 | /2, 0 | /2, 0 | /2, 1] .t [1]'), '[0 | 1.5, 1]');
+test('.t (cog tie) was removed in 15.0: it parses only to give an error', () => {
+  assert.throws(() => evalToString('[0 | /2, 0 | /2, 0 | /2, 1] .t [1]'), /"\.t" \(cog tie\) was removed in Crux 15\.0/);
 });
 
 test('11.1 jam (legacy reading): spread replaces values with RHS, one block per RHS value', () => {

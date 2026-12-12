@@ -8,9 +8,7 @@
 | `^` | `.^` | Multiply | Multiply displacements. Multiply timescales. |
 | `~` | `.~` | Rotate | Rotate left by k. Cog reads k positions ahead. |
 | | `.j` | Jam | Set timescales from the timescales of k. Steps stay. |
-| `A t` | `.t` | Tie | Join neighbours with the same step. Cog: where k is not 0. |
 | `p` | | Pick | Take pips from left at indices in right. |
-| `k` | | Key | Give the left mot the key k. Steps stay. See Tie and key. |
 | `@` | | At-index | Apply `[@i op k]`, or replace with `[@i v]`. `@i...j` is a span. |
 
 ## Arrangers

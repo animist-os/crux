@@ -63,7 +63,7 @@ Changes in 14.0:
 - Steps: `A * [0...k]` — A transposed by 0 to k, concatenated. k is a distance, not a target. Per pip: `A . [[0...k]]` makes each pip a run.
 - Inversion: `^ [-1]` turns a mot upside down about 0. About k: `X ^ [-1] * [2k]`. (`m` and `.m`, mirror, were removed in 7.0.)
 - Windows: `N p ([0...k - 1] * [0...N.count - k])` plays each window of k pips of the name N in turn. With the user operator `win` below, write `N win k`. `(N, N) p ([0...k - 1] * N.indexes)` takes one window from each pip, wrapping.
-- Tie: `t` (postfix unary), `.t` (cog) — `t` merges adjacent equal-step pips; `.t` uses mask.
+- Tie: `t` (postfix unary) merges adjacent equal-step pips. (`.t`, the cog tie, was removed in 15.0.)
 - Fold: `A * [0, k | -1]` — the mot followed by its reverse, k steps up.
 - Passing steps: postfix `...` fills each leap between neighbouring pips with steps of 1, and `..` gives only those steps: `[0, 4, 1] ...` is `[0, 1, 2, 3, 4, 3, 2, 1]`, `[0, 4, 1] ..` is `[1, 2, 3, 3, 2]`. Each new pip copies the duration of the pip on its left. (Since 13.0; postfix `s` of 12.1 is now an error.)
 - Removed in 12.0: steps `s` and `.s`, fold `f`, lens `l` and `.l`. Each is an error that gives the form to write. `tools/migrate-steps-fold-lens.js` rewrites old programs.
@@ -126,7 +126,6 @@ Pips:
 | One timeScale for all `.j` | `[0,1,2] .j [\|2]` | `[0\|2, 1\|2, 2\|2]` |
 | Scale durations `*` | `[0\|2, 1] * [\|3]` | `[0\|6, 1\|3]` |
 | Tie (postfix) `t` | `[0, 0\|/2, 0\|/2, 1] t` | `[0\|2, 1]` |
-| Tie (cog) `.t` | `[0\|/2, 0\|/2, 0\|/2, 1] .t [1]` | `[0\|1.5, 1]` |
 | Fold `* [0, k \| -1]` | `[0,1,2] * [0, 0\|-1]` | `[0, 1, 2, 2, 1, 0]` |
 | Pick `p` | `[5, 6, 7, 8] p [3, 0, -2]` | `[8, 5, 7]` |
 | At-index `@` | `[0...5] @ [@2 * -7]` | `[0, 1, -5, 3, 4, 5]` |

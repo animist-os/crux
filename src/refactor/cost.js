@@ -45,7 +45,7 @@ export const integerBits = n => (n === 0 ? 1 : 1 + gamma(Math.abs(n)));
 
 // `...` and `..` (13.0) are one operator symbol each: a range ([0...3],
 // [@1...3 * 2]) or the postfix form (X ..., X ..). `...` is matched first.
-const MULTI = ['.s', '...', '..', '.*', '.^', '.d', '.j', '.l', '.t', '.c', '.,', '.g', '.r', '.~', '->', '||', ':='];
+const MULTI = ['.s', '...', '..', '.*', '.^', '.d', '.j', '.l', '.c', '.,', '.g', '.r', '.~', '->', '||', ':='];
 // A seed after a curly: ==name or ?name (14.0; $name before), the name
 // touching the sigil, or the bare pin ==.
 const SEED = /^(==|[$?])([A-Za-z0-9_]*)/;

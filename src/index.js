@@ -389,7 +389,7 @@ const FRAME_OP_RESTS = 'it moves notes by the pad rests of each voice';
 const FRAME_OP_REFUSED = {
   MulExpr_dot: ['.', FRAME_OP_LENGTHS], MulExpr_dotStar: ['.*', FRAME_OP_LENGTHS], MulExpr_dotExpand: ['.^', FRAME_OP_LENGTHS],
   MulExpr_dotSteps: ['.s', FRAME_OP_LENGTHS], MulExpr_dotJam: ['.j', FRAME_OP_LENGTHS], MulExpr_dotLens: ['.l', FRAME_OP_LENGTHS],
-  MulExpr_dotTie: ['.t', FRAME_OP_LENGTHS], MulExpr_dotZip: ['.,', FRAME_OP_LENGTHS], MulExpr_lens: ['l', FRAME_OP_LENGTHS],
+  MulExpr_dotZip: ['.,', FRAME_OP_LENGTHS], MulExpr_lens: ['l', FRAME_OP_LENGTHS],
   MulExpr_pick: ['p', FRAME_OP_LENGTHS], MulExpr_atIndex: ['@', FRAME_OP_LENGTHS],
   PostfixExpr_drop: ['\\', FRAME_OP_LENGTHS], PostfixExpr_dropRand: ['\\', FRAME_OP_LENGTHS],
   PostfixExpr_stepsBare: ['s', FRAME_OP_LENGTHS], PostfixExpr_stepsArg: ['s', FRAME_OP_LENGTHS],
@@ -627,8 +627,8 @@ const BIN = {
     if (!_legacyStepsFoldLens) throw stepsFoldLensError(op, '.l');
     return new DotLens(left(), y.parse());
   },
-  dotTie(left, _dott, y) {
-    return new DotTie(left(), y.parse());
+  dotTie(_left, op, _y) {
+    throw dotTieRemovedError(op);
   },
   dotZip(left, _dotcomma, y) {
     return new DotZip(left(), y.parse());
@@ -1400,8 +1400,9 @@ const s = g.createSemantics().addOperation('parse', withFrameRefusals({
   MulExpr_dotLens(x, op, y) {
     return BIN.dotLens(() => x.parse(), op, y);
   },
-  MulExpr_dotTie(x, _dott, y) {
-    return BIN.dotTie(() => x.parse(), _dott, y);
+  // .t (cog tie) was removed in 15.0. It still parses, to give this error.
+  MulExpr_dotTie(x, op, y) {
+    return BIN.dotTie(() => x.parse(), op, y);
   },
 
   
@@ -4724,41 +4725,6 @@ class BoundaryShift {
   }
 }
 
-class DotTie {
-  constructor(x, y) {
-    this.x = x;
-    this.y = y;
-  }
-
-  eval(env) {
-    const left = requireMot(this.x.eval(env));
-    const right = requireMot(this.y.eval(env));
-    const values = left.values;
-    if (values.length === 0) return new Mot([]);
-    if (!right.values.length) throw emptyCogError('.t');
-    const out = [];
-    let i = 0;
-    while (i < values.length) {
-      let acc = values[i];
-      let j = i;
-      // attempt to merge forward while mask allows and steps/tags equal
-      while (j + 1 < values.length) {
-        const mask = right.values[j % right.values.length];
-        const next = values[j + 1];
-        if (mask.step !== 0 && acc.step === next.step && acc.tag === next.tag && sameKey(acc, next)) {
-          acc = carryKey(new Pip(acc.step, acc.timeScale + next.timeScale, acc.tag), acc);
-          j++;
-        } else {
-          break;
-        }
-      }
-      out.push(acc);
-      i = j + 1;
-    }
-    return new Mot(out);
-  }
-}
-
 function requireMot(value) {
   if (!(value instanceof Mot) && !(value instanceof NestedMot) && !(value instanceof NestedMotExpr)) {
     throw new Error('Mot required!');
@@ -5650,6 +5616,10 @@ function curlyRangeProblem(a, b, isBetween, text = null) {
   return null;
 }
 
+function dotTieRemovedError(node) {
+  return atEntryError(node, '".t" (cog tie) was removed in Crux 15.0. "X t" still joins neighbouring pips with the same step.');
+}
+
 function mirrorRemovedError(node, was) {
   const now = was === 'm' ? 'X ^ [-1] * [2c]' : 'X ^ [-1] . [2c]';
   return atEntryError(node, `"${was}" (mirror) was removed in Crux 7.0. To mirror X about c, write ${now}. About 0 that is X ^ [-1]. tools/migrate-mirror.js rewrites old programs.`);
@@ -6165,7 +6135,7 @@ function stringToSeed(str) {
 
 const BINARY_TRANSFORMS = new Set([
   Mul, Expand, Dot, DotExpand, Steps, DotSteps,
-  Lens, DotLens, DotTie, DotJam,
+  Lens, DotLens, DotJam,
   RotateOp, DotRotate, DotZip,
   DisplaceOp, MotTimeScaleOp,
 ]);
@@ -6990,7 +6960,7 @@ golden.crux_imports = function (source, libraries, { id, seedEnv } = {}) {
 // on % and on a property read. Outside the frame ops each eval is as before.
 for (const C of [FramePlaceholder, FollowedBy, Elision, Mul, Expand, RepeatByCount, FillOp, Dot, LegacyJamOp, LegacyDotJam, DotJam,
   DotExpand, RotateOp, DotRotate, Steps, DotSteps, Lens, DotLens, DotZip, ZipInfix, FoldOp, PickOp, DisplaceOp,
-  MotTimeScaleOp, KeyOp, Subdivide, TieOp, DotsPost, BoundaryShift, DotTie, AtIndexOp, Mot, NestedMot, NestedMotExpr,
+  MotTimeScaleOp, KeyOp, Subdivide, TieOp, DotsPost, BoundaryShift, AtIndexOp, Mot, NestedMot, NestedMotExpr,
   ArithOrMotExpr, DropTransform]) {
   C.prototype.eval = markEval(C.prototype.eval);
 }
@@ -7006,7 +6976,7 @@ golden._cruxInternals = {
   // Time (12.0): the time of a pip or a mot, and the tolerance for equal times.
   TIME_EPSILON, sameTime, pipTime, motTime, cutAtTime, MAX_FILL_PIPS,
   FrameDecl, FRAME_KEY, FRAME_VOICE_KEY, FramePlaceholder, FrameOpStmt,
-  TieOp, DotTie, AtIndexOp, DropTransform, KeyOp, DotsPost, BoundaryShift,
+  TieOp, AtIndexOp, DropTransform, KeyOp, DotsPost, BoundaryShift,
   // Number of at-index entries being evaluated: inside one, the trace adds no frames.
   atEntryDepth: () => _atTargets.length,
   // tools/migrate-jam.js: parse and run j, .j, d and .d as in Crux 11.1.

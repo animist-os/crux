@@ -225,7 +225,7 @@ b1 z b1 * -2          -> [0, -2, 1, -1, 2, 0]
 ```
    - Time is not divided. Each new pip copies the timeScale and key context of the pip on its left, so the mot gets longer. This is the one difference from a range in a mot, whose pips have timeScale 1.
    - A rest or a nested pip on either side of a pair: that leap is not filled. The step of a diad is its first step; new pips have no diad.
-   - Postfix dots stand after a name, a mot literal, a parenthesised expression, a bare range or an `@` target, and before further operators: `A ... ^ 2`, `@2...3 ... * 7`, `A ...t`, `A .. .t B`. Inside a mot they need parentheses, as any operator does: `[(A ...), 3]`. Inside a mot, dots after a value are always a range, so `[P..., 3]` is an error (no end).
+   - Postfix dots stand after a name, a mot literal, a parenthesised expression, a bare range or an `@` target, and before further operators: `A ... ^ 2`, `@2...3 ... * 7`, `A ...t`, `A .. .^ B`. Inside a mot they need parentheses, as any operator does: `[(A ...), 3]`. Inside a mot, dots after a value are always a range, so `[P..., 3]` is an error (no end).
    - Range or postfix: dots with a range end after them (a number, a curly, a parenthesised arithmetic expression, a property) are a range. Dots with anything else after them (an operator, `,`, `)`, `]`, the end of the line) are postfix. So `A ... 5` is an error: postfix dots take no value. The dots are one token, longest first: `A ....* B` is `(A ...) .* B`.
    - A step size is a compound form: `(X ^ 1/k) ... ^ k`. For a mot of whole-number steps it gives the notes of the 12.2 `X s k`. The steps are not always exact in floating point (`([0, 7] ^ 1/3) ... ^ 3` has a step 6.999999999999999), but a step is rounded to the nearest scale step, so the note is the same. For a mot with fractional steps it can differ. Put the compound form in parentheses before a following postfix operator: `((X ^ 1/k) ... ^ k) : 2`.
    - Postfix dots cannot work on the frame (`% ...`): they would give voices of different lengths.
@@ -326,9 +326,8 @@ n = 3
    - Jam before 12.0: `.j` set steps from the right side too (a right timeScale of 1 kept the left duration, a `|` entry kept the left step), dropped diads and took the key from the right; `j` was its fan form. 11.1 called the 12.0 jam `.d` and `d`. `tools/migrate-jam.js` rewrites old programs and keeps a rewrite only when the pips stay the same.
    - `m` and `.m` (mirror) were removed in 7.0.0. They still parse, to give an error. Write `X ^ [-1] * [2k]` for `X m [k]`, and `X ^ [-1] . [2k]` for `X .m [k]`. `tools/migrate-mirror.js` rewrites old programs.
    - Steps (`X s [k]`, `.s`), fold (`f`) and lens (`l`, `.l`) were removed in 12.0.0. (In 12.1.0 `s` came back as a postfix that fills leaps; since 13.0 that is postfix `...`: see *Postfix dots*.) Each was a short form of the core operators; see *Steps, fold and windows* below. They still parse, to give an error that gives the form to write. `tools/migrate-steps-fold-lens.js` rewrites old programs.
-   - `t` tie (postfix, unary) / `.t` (cog):
-     - Postfix `t` merges adjacent equal-step pips by adding timeScales.
-     - Cog `.t` uses RHS mask to allow merges forward.
+   - `t` tie (postfix, unary): merges adjacent equal-step pips by adding timeScales.
+   - `.t` (cog tie) was removed in 15.0.0. It still parses, to give an error.
    - `~` rotate (fan) / `.~` (cog):
      - Fan: For each value k in the right mot, rotate the left mot left by k (negative k rotates right), appending results in order.
      - Cog: Apply rotation per-position using RHS values cyclically.
@@ -894,7 +893,7 @@ What works on `%` on the left of an operator:
 
 - Binary operators: `*`, `^`, `>`, `k` and `,`. So steps (`% * [0...k]`) and fold (`% * [0, k | -1]`) work on `%`.
 - Postfix operators: `:`, `: |`, `: %`, `/` and `t`.
-- The cog operators (`.`, `.*`, `.^`, `.j`, `.t`, `.,`), `\`, postfix `...` and `..`, `p` and `@` would give voices of different lengths. They are errors.
+- The cog operators (`.`, `.*`, `.^`, `.j`, `.,`), `\`, postfix `...` and `..`, `p` and `@` would give voices of different lengths. They are errors.
 - `~`, `.~` and `z` keep the length, but they move notes by the pad rests. They are errors.
 - The deprecated `||` is an error on `%`. `j`, `d` and `.d` are errors anywhere.
 - Each error names `_`, which has none of these limits.
@@ -965,7 +964,7 @@ The run gives a `frame-random` warning when three things hold. The frame is in u
 
 From highest to lowest binding:
 1. Postfix operators: drop (`\`), subdivide (`/`), tie (`t`), postfix dots (`...`, `..`), delay (`d`), anticipation (`a`), repeat (`:`), fill (`: |`, `: %`). A range (`a...b`, `a..b`) is a value, not an operator: it binds tighter than all of these.
-2. Binary operators: `.*`, `.^`, `.j`, `.t`, `.,`, `.~`, `p`, `*`, `^`, `.`, `~`, `k`, `@`, `>`, and the deprecated `||` (all left-associative). A call of a user operator, binary or postfix, binds at this level, left to right (14.0)
+2. Binary operators: `.*`, `.^`, `.j`, `.,`, `.~`, `p`, `*`, `^`, `.`, `~`, `k`, `@`, `>`, and the deprecated `||` (all left-associative). A call of a user operator, binary or postfix, binds at this level, left to right (14.0)
 3. Binary zip: `z` (a chain `A z B z C` is one zip)
 4. Elision: `<>`, `<n>`, `<?>`, `<n?>`, `<Name>` (left-associative)
 5. Concatenation: `,` (left-associative)
@@ -1574,7 +1573,7 @@ CurlyPip
   anticOp = "a" ~(alnum | "_")
   dotDurOp = ".d" ~(alnum | "_")
   dotLensOp = ".l" ~(alnum | "_")
-  dotTieOp = ".t" ~(alnum | "_")
+  dotTieOp = ".t" ~(alnum | "_")   // removed in 15.0: parses only to give an error
   dotMirrorOp = ".m" ~(alnum | "_")
 
   ident = (letter | "_") (alnum | "_")+  -- withChars

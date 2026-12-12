@@ -9,6 +9,14 @@ Bump the version for any change a host can notice: grammar, evaluation, the
 `golden.*` API, or directives. Patch for fixes, minor for additions, major for
 changes that can break existing programs or hosts.
 
+## 15.0.0 (unreleased)
+
+Major: `.t` (cog tie) was removed. It still parses, to give an error. Postfix
+`t` is not changed. No program in the library used `.t`.
+
+- The manual's operator table and the quick reference no longer list `t` or
+  `k`. Both are still described under "Tie and key".
+
 ## 14.2.0 (unreleased)
 
 - Hosts can load [user libraries](docs/user-libraries.md) with `// #import`.

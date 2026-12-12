@@ -31,7 +31,7 @@ test('the error names the operator and the fix', () => {
 
 test('with a space, or before a bracket, the operators parse as before', () => {
   for (const src of ['x = [0]\nx p [0]', 'x = [0]\nx .j[1]', 'x = [0]\nx t',
-    'x = [0]\nx t, x', 'x = [0]\nx .j [1]', 'x = [0]\nx .t [1]']) {
+    'x = [0]\nx t, x', 'x = [0]\nx .j [1]']) {
     assert.equal(parseError(src), null, src);
   }
   withRemovedOps(() => {

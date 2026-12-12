@@ -85,7 +85,7 @@ const BASE = String.raw`
       | MulExpr dotDurOp PostfixExpr -- dotDur      // 11.1 name of .j: parses only to give an error
       | MulExpr dotMirrorOp PostfixExpr  -- dotMirror   // removed in 7.0: parses only to give an error
       | MulExpr dotLensOp PostfixExpr  -- dotLens
-      | MulExpr dotTieOp PostfixExpr  -- dotTie
+      | MulExpr dotTieOp PostfixExpr  -- dotTie      // removed in 15.0: parses only to give an error
       | MulExpr ".," PostfixExpr  -- dotZip
       | MulExpr stepsOp PostfixExpr  -- steps
       | MulExpr "->" PostfixExpr  -- oldSteps

@@ -3,7 +3,7 @@ const fs = require('fs'), path = require('path');
 require(path.resolve(process.argv[2]));
 const g = globalThis.golden;
 const names = ['A', 'B', 'x', 'r', 'rr', 'r_x', 'r2', 'rx', 'a_b', 'a2', 'd2x', 'dd', 'k_1', 'key', 'p_q', 'pick', 't_x', 'tie', 'z_9', 'zz', 's_x', 'f_x', 'j_x', 'jam', 'l_x', 'lens', 'm_x', 'mm', '_x', '__globalPlaceholder__', 'count', 'win', 'nb', 'I', 'c'];
-const bins = ['*', '^', '.', '.*', '.^', '~', '.~', '@', '>', 'p', 'z', '.,', '.t', '.j', '||', 'k', 'd', 'j', 'l', 's', 'f', 'm', '.s', '.l', '.d', '.m', '->', '.->'];
+const bins = ['*', '^', '.', '.*', '.^', '~', '.~', '@', '>', 'p', 'z', '.,', '.j', '||', 'k', 'd', 'j', 'l', 's', 'f', 'm', '.s', '.l', '.d', '.m', '->', '.->'];
 const posts = ['t', 'd', 'd 2', 'd 1/2', 'a', 'a 2', '/', '...', '..', ': 2', ': | 4', ': %', '\\ 1', 's', 's 2'];
 const T = [];
 for (const N of names) {

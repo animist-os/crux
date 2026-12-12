@@ -120,7 +120,7 @@ test('frame op: refused operators, each with its reason, from the run (14.0)', (
     '.': 'it would give voices of different lengths', '.*': 'it would give voices of different lengths',
     '.^': 'it would give voices of different lengths',
     '.j': 'it would give voices of different lengths',
-    '.t': 'it would give voices of different lengths', '.,': 'it would give voices of different lengths',
+    '.,': 'it would give voices of different lengths',
     p: 'it would give voices of different lengths',
     '@': 'it would give voices of different lengths',
     '~': 'it moves notes by the pad rests of each voice', '.~': 'it moves notes by the pad rests of each voice',
@@ -319,7 +319,7 @@ test('frame on the right: voices of the same time with different pips, for each 
   const v = '[0, 1]\n!\n[1, 0]\n';
   const cases = {
     '*': ['[7, 9, 8, 10]', '[8, 10, 7, 9]'], '^': ['[0, 0, 7, 9]', '[7, 9, 0, 0]'], '.': ['[7, 10]', '[8, 9]'],
-    '.*': ['[7, 10]', '[8, 9]'], '.^': ['[0, 9]', '[7, 0]'], '.t': ['[7, 9]', '[7, 9]'], '.,': ['[7, 0, 9, 1]', '[7, 1, 9, 0]'],
+    '.*': ['[7, 10]', '[8, 9]'], '.^': ['[0, 9]', '[7, 0]'], '.,': ['[7, 0, 9, 1]', '[7, 1, 9, 0]'],
     '.~': ['[7, 7]', '[9, 9]'], '.j': ['[7, 9]', '[7, 9]'], p: ['[7, 9]', '[9, 7]'], '~': ['[7, 9, 9, 7]', '[9, 7, 7, 9]'],
     z: ['[7, 0, 9, 1]', '[7, 1, 9, 0]'], ',': ['[7, 9, 0, 1]', '[7, 9, 1, 0]'], k: ['[7, 9]', '[7, 9]'],
   };
@@ -341,7 +341,7 @@ test('frame op: the guards', () => {
   assert.throws(() => run('[0]\n% * [0 | /0]'),
     { message: 'The frame op "% * [0 | /0]" made a voice whose time is not finite (Infinity). A frame op must keep a finite time.' });
   assert.throws(() => run('[0]\n% : 200000'), { message: 'The frame op "% : 200000" made more than 100000 pips (MAX_FILL_PIPS) for a voice.' });
-  for (const op of ['.^', '.~', '.t']) {
+  for (const op of ['.^', '.~']) {
     assert.throws(() => run(`[1] ${op} []`), { message: `The right side of "${op}" is empty. "${op}" needs at least one pip on its right, as in X ${op} [1].` });
     assert.throws(() => run(`[0]\n[1] ${op} (% : 0)`), { message: `The right side of "${op}" is empty. "${op}" needs at least one pip on its right, as in X ${op} [1].` });
   }

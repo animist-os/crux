@@ -266,7 +266,7 @@ test('diads compare every step, in order', () => {
   assert.match(runErr('[4 & 0] <> [0 & 4]'), /needs one shared pip/);
 });
 
-test('key contexts compare by value, not by the k that made them', () => {
+test('key contexts compare by sound, not by the k that made them', () => {
   const v = values('X := [0, 1, 2] k [I]\nX p [0, 1] <> X p [1, 2]')[0];
   assert.equal(v.length, 3);
   assert.deepEqual(text('A := [0...3] k [I]\nA <> A * |-1'), ['0, 1, 2, 3, 2, 1, 0']);
@@ -284,6 +284,30 @@ test('key contexts compare by value, not by the k that made them', () => {
   assert.match(runErr('([0, 1] k [I]) <> (([0, 1] k [I]) * [1])'), /different keys/);
   assert.match(runErr('[0, 1] <> ([1, 2] k [I])'), /different keys/);
   assert.deepEqual(text('([0, 1] k [I]) <?> ([1, 2] k [V])'), ['0, 1, 1, 2']);
+});
+
+test('keys compare by sound: the same pitches under every home scale', () => {
+  const joins = src => { try { golden.crux_interp(src); return true; } catch (e) { if (/different keys/.test(e.message)) return false; throw e; } };
+  // A numeral: its degree after transposition, alter, mode and ~.
+  assert.ok(joins('([0] k [V]) <> (([-4] k [I]) * [4])'));       // I moved up 4 is V
+  assert.ok(joins('([0] k [I]) <> (([-7] k [I]) * [7])'));       // an octave up
+  assert.ok(joins('([0] k [ii]) <> (([-1] k [i]) * [1])'));      // case only names the mode
+  assert.ok(!joins('([0] k [ii]) <> ([0] k [ii~])'));
+  assert.ok(!joins('([0] k [ii-]) <> ([0] k [ii])'));
+  assert.ok(!joins('([0] k [V]) <> ([0] k [bV])'));
+  // A degree (mot form): its degree after transposition, mod 7.
+  assert.ok(joins('([0] k [0]) <> ([0] k [7])'));
+  assert.ok(joins('([0] k [3]) <> (([-1] k [2]) * [1])'));
+  assert.ok(!joins('([0] k [3]) <> ([0] k [2])'));
+  // A degree and a numeral depend on the home scale: k [0] is k [I] only
+  // under Major, so they differ.
+  assert.ok(!joins('([0] k [I]) <> ([0] k [0])'));
+  // c: its anchor exactly.
+  assert.ok(joins('([0] k c) <> ([0] k c)'));
+  assert.ok(!joins('([0] k c) <> (([-7] k c) * [7])'));
+  // Keyed and unkeyed differ; rests ignore keys.
+  assert.ok(!joins('[0] <> ([0] k [0])'));
+  assert.ok(joins('(([0] k [V]) * [r]) <> ([r] k [I])'));
 });
 
 test('fractional times agree within the tolerance; the left value is kept', () => {

@@ -16,8 +16,8 @@
 // the result back here. See docs/crux-rebuild.md in the disrupterbox repo.
 //
 // Source:    crux/src/{grammar,index,decompose}.js, crux/src/fold/{trace,thematic,model}.js
-// Version:   14.0.0 (source 7021ed92bd64)
-// Generated: 2026-12-12T17:01:52.783Z
+// Version:   14.0.0 (source ad4edbff3d9f)
+// Generated: 2026-12-12T17:08:29.089Z
 // =============================================================================
 Doh.Module('crux', [
   'ohm',
@@ -4177,26 +4177,42 @@ function pipDifference(p, q) {
   return null;
 }
 
-// Two pips sound under the same key: neither has one, or both have the same
-// frame shift and an area with the same content (key, alter, dir, rule,
-// chromatic, name, and the steps of local). Unlike sameKey, which ties use,
-// the context of the k that made a key is not read: two evaluations of
-// A k [I] give the same key.
+// Two pips sound under the same key: neither has one, or both resolve to the
+// same key (soundKey). Unlike sameKey, which ties use, how and where the key
+// was written is not read: two evaluations of A k [I] give the same key.
 function sameKeyValue(p, q) {
   const x = p.key, y = q.key;
   if (!x || !y) return !x && !y;
-  if (x.base !== y.base) return false;
-  const a = x.area, b = y.area;
-  if (a === b) return true;
-  if (!a || !b) return false;
-  const fields = new Set([...Object.keys(a), ...Object.keys(b)]);
-  for (const f of fields) {
-    const u = a[f], v = b[f];
-    if (Array.isArray(u) && Array.isArray(v)) {
-      if (u.length !== v.length || u.some((s, i) => s !== v[i])) return false;
-    } else if (u !== v) return false;
-  }
-  return true;
+  return x === y || soundKey(x) === soundKey(y);
+}
+
+// What a key does to the pitches, as a string. The host gives the home scale
+// (pitch = home(step) + inflection, tools/key-lane.js), and the interpreter
+// does not know it, so two keys are the same when they give the same pitches
+// under every home scale:
+//   numeral  its degree (key + base, mod 7), alter, mode and ~. The name, the
+//            case and the octave are not read: [I] at base 7 is [I].
+//   degree   (the mot form, k [3]) its degree (key + base, mod 7). The mode
+//            comes from the home scale, by the same rule for both keys.
+//            Degree 0 is the home scale itself.
+//   c        its anchor, base, exactly.
+// A degree and a numeral are never the same: whether k [0] sounds as k [I]
+// depends on the home scale (it does under Major). An unknown form compares
+// its fields as written.
+const soundKeys = new WeakMap();
+function soundKey(k) {
+  let byBase = soundKeys.get(k.area);
+  if (!byBase) soundKeys.set(k.area, (byBase = new Map()));
+  if (byBase.has(k.base)) return byBase.get(k.base);
+  const a = k.area, deg = n => ((n % 7) + 7) % 7;
+  let out;
+  if (!a) out = 'none';
+  else if (a.chromatic) out = 'c:' + k.base;
+  else if (a.rule) out = 'degree:' + deg(a.key + k.base);
+  else if (Array.isArray(a.local)) out = ['numeral', deg(a.key + k.base), a.alter || 0, a.local.join(' '), a.dir ? '~' : ''].join(':');
+  else out = 'as written:' + k.base + ':' + JSON.stringify(a);
+  byBase.set(k.base, out);
+  return out;
 }
 
 const ELISION_COUNT_WORDS = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
@@ -7781,8 +7797,8 @@ golden.findAllPipsWithPositions = function(source) {
 
 // === Version (stamped by crux/build.js from crux/package.json) ===
 golden.cruxVersion = "14.0.0";
-golden.cruxBuiltAt = "2026-12-12T17:01:52.783Z";
-golden.cruxSourceHash = "7021ed92bd64";
+golden.cruxBuiltAt = "2026-12-12T17:08:29.089Z";
+golden.cruxSourceHash = "ad4edbff3d9f";
 
 // === Decomposition Engine ===
 // Crux Decomposition Engine

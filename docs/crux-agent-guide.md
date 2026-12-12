@@ -295,8 +295,13 @@ Facts worth remembering:
   error at the operator. It names the first pair that differs, with indices
   from 0. The optional forms (`<?>`, `<n?>`) play `A, B` then. Each side is
   evaluated once, so a miss never draws again. The same pip: step, diad
-  steps, tag, time (same sign, within the tolerance) and key, by value. Two
-  rests of the same time are the same pip, whatever their keys. A width is one exact test:
+  steps, tag, time (same sign, within the tolerance) and key, by sound: the
+  same pitches under every home scale. A numeral compares its degree after
+  transposition (mod 7), alter, mode and `~`. A degree (`k [3]`) compares its
+  degree after transposition (mod 7). `k c` compares its anchor. A degree and
+  a numeral always differ, because the home scale decides whether `k [0]`
+  sounds as `k [I]`. Two rests of the same time are the same pip, whatever
+  their keys. A width is one exact test:
   `[0, 1, 2] <2?> [2, 3]` is `[0, 1, 2, 2, 3]`. It refuses the frame. To
   make a random peak always join, give both phrases one locked name:
   `Peak = {4,5}`, `A = [0...Peak]`, `B = [Peak...0]`, `A <> B`.

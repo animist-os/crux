@@ -54,6 +54,8 @@ const z = x => (x === 0 ? 0 : x); // no -0 in the output
 // 'place': placement in the frame (12.0), which only cuts a pip at the end.
 // '%': the placed voice in a frame op, as '_' is the voice in a _ op.
 const TRANSPARENT = new Set([',', '_', ':', 'place', '%']);
+// An elision (A <> B) is a comma that shares pips: its frames place nothing.
+const transparent = f => TRANSPARENT.has(f.op) || !!f.elision;
 
 function framesOf(pip) {
   const out = [];
@@ -65,7 +67,7 @@ function framesOf(pip) {
 function apply(f, s, d, mode) {
   if (f.kind !== 'op' || !f.exact) return [s, d];
   // A fill (12.0) is a repeat, but the pip its cut shortened keeps that time.
-  if (TRANSPARENT.has(f.op)) return f.cut && mode.stretch ? [s, d * Math.abs(f.arg.ts)] : [s, d];
+  if (transparent(f)) return f.cut && mode.stretch ? [s, d * Math.abs(f.arg.ts)] : [s, d];
   const a = f.arg || { step: 0, ts: 1 };
   const ts = Math.abs(a.ts ?? 1);
   if (f.op === '*' || f.op === '.') {
@@ -538,7 +540,7 @@ export function foldModel(trace, options = {}) {
     const T = themeLevel.info.get(rec), TE = T.I.entry;
     rec.note = {
       id: notes.length, voice: rec.voice, index: rec.index, tag: rec.tag, diad: rec.diad,
-      step: rec.step, edited: rec.a.edited, owner: I.name, entry: E.id, instance: rec.instance,
+      step: rec.step, edited: rec.a.edited, owner: I.name, ownerUse: rec.a.owner ? rec.a.owner.use : null, entry: E.id, instance: rec.instance,
       theme: TE.id,
       litPos: rec.a.lit ? rec.a.lit.pos : null, refPos: I.ownerPos,
       pos: [null, p1, p2, p3, p4, p5],
@@ -645,6 +647,7 @@ export function foldModel(trace, options = {}) {
     voices,
     notes,
     instances: buildInstanceTrees(all, voices.length),
+    memberships: phraseMemberships(all),
     dictionary: entryList.map(E => ({
       id: E.id, name: E.name, count: E.count, pips: E.pips, residue: E.residue,
       litPos: E.litPos, refPos: E.refPos, slot: E.slot, instances: E.instances,
@@ -1049,7 +1052,7 @@ function buildInstanceTrees(all, nVoices) {
     let level = 0;
     for (let i = fr.length - 1; i >= 1; i--) {
       const f = fr[i];
-      if (f.kind === 'op' && (TRANSPARENT.has(f.op) || f.kept)) continue;
+      if (f.kind === 'op' && (transparent(f) || f.kept)) continue;
       const key = frameKey(f);
       let child = node._map && node._map.get(key);
       if (!child) {
@@ -1080,6 +1083,81 @@ function buildInstanceTrees(all, nVoices) {
   return roots.map(clean);
 }
 
+// Overlapping phrases (elision, in development). A note that two phrases
+// share is one sounding attack with one owner in the instance tree and the
+// counts (its left phrase), and one membership for each phrase it belongs
+// to. Returns { uses, joins, counts }, apart from the instance tree:
+//   uses   one entry per definition use: { use, name, pos, voice, notes },
+//          the notes of the use through every path, shared notes included
+//   joins  one entry per evaluation of an elision that made a pip: its
+//          decision (token, pos, end, width, optional, joined, shared,
+//          leftCount, rightCount, mismatch), its voice and its shared notes
+//   counts { attacks, memberships }: the shared notes, and their phrase
+//          memberships
+// A shared note also gets `uses`: one { owner, use, refs, joins } per path
+// (refs and joins outermost first; the first is its primary history).
+function phraseMemberships(all) {
+  const uses = new Map(), joins = new Map();
+  let attacks = 0, memberships = 0;
+  for (const rec of all) {
+    const fr = rec.a.frames;
+    const shared = fr.some(f => f.shared);
+    const paths = shared ? golden.crux_trace_paths(rec.pip) : [fr];
+    const id = rec.note ? rec.note.id : null;
+    for (const path of paths) {
+      for (const f of path) {
+        if (f.kind === 'ref' && id !== null) {
+          let u = uses.get(f.use);
+          if (!u) uses.set(f.use, (u = { use: f.use, name: f.name, pos: f.pos, voice: rec.voice, notes: [] }));
+          if (u.notes[u.notes.length - 1] !== id) u.notes.push(id);
+        }
+        if (f.elision && !joins.has(f.elision)) joins.set(f.elision, { ...f.elision, voice: rec.voice, notes: [] });
+        if (f.elision && f.shared && id !== null && f.copy === 0) {
+          const J = joins.get(f.elision);
+          if (!J.notes.includes(id)) J.notes.push(id);
+        }
+      }
+    }
+    if (paths.length < 2 || id === null) continue;
+    attacks++;
+    memberships += paths.length;
+    rec.note.uses = paths.map(path => {
+      const a = analyseFrames(path, rec.pip, null, null);
+      const out = path.slice().reverse();
+      return {
+        owner: a.owner ? a.owner.name : null, use: a.owner ? a.owner.use : null,
+        refs: out.filter(f => f.kind === 'ref').map(f => ({ name: f.name, use: f.use })),
+        joins: out.filter(f => f.elision).map(f => ({ token: f.elision.token, pos: f.elision.pos, side: f.copy, index: f.index })),
+      };
+    });
+  }
+  for (const u of uses.values()) u.notes.sort((x, y) => x - y);
+  return { uses: [...uses.values()].sort((x, y) => x.use - y.use), joins: [...joins.values()], counts: { attacks, memberships } };
+}
+
+// Selection over phrase memberships. sel is { note: id } or { use }. Returns
+// { uses, notes, shared }: the definition uses selected (for a note, every
+// phrase it belongs to; for a use, that use), the notes of those uses, and
+// the notes among them that more than one phrase shares, each with its uses.
+export function foldSelect(model, sel) {
+  const byUse = new Map(model.memberships.uses.map(u => [u.use, u]));
+  let picked;
+  if (sel && sel.note != null) {
+    const n = model.notes[sel.note];
+    if (!n) return { uses: [], notes: [], shared: [] };
+    picked = n.uses ? n.uses.map(u => u.use) : [n.ownerUse];
+  } else picked = [sel && sel.use];
+  picked = [...new Set(picked)].filter(u => byUse.has(u));
+  const notes = new Set();
+  for (const u of picked) for (const id of byUse.get(u).notes) notes.add(id);
+  const ids = [...notes].sort((x, y) => x - y);
+  return {
+    uses: picked.map(u => ({ use: u, name: byUse.get(u).name })),
+    notes: ids,
+    shared: ids.filter(id => model.notes[id].uses).map(id => ({ note: id, uses: model.notes[id].uses.map(u => ({ use: u.use, name: u.owner })) })),
+  };
+}
+
 function touch(n, rec) {
   n.t0 = Math.min(n.t0, rec.t);
   n.t1 = Math.max(n.t1, rec.t + rec.d);
@@ -1089,6 +1167,7 @@ function touch(n, rec) {
 }
 
 golden.crux_fold_model = foldModel;
+golden.crux_fold_select = foldSelect;
 
 // The run options of crux_trace, from the options of a fold entry point:
 // frameDuration (12.0) and seedEnv, the host's bindings (14.0).

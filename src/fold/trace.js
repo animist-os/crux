@@ -487,12 +487,13 @@ golden.crux_trace_frames = function (pip) {
 // side at each join), and each branch adds the paths below it. Two uses of one
 // definition are two paths, even when their frames below the use are the same
 // objects. A frame met again on the same path ends that path (no cycle);
-// options.limit (default 10000) caps the number of paths.
+// options.limit (default 10000) caps the number of paths, and a result cut
+// there has `truncated: true`.
 golden.crux_trace_paths = function (pip, options = {}) {
   const limit = options.limit ?? 10000;
   const paths = [];
   const walk = (frame, above, onPath) => {
-    if (paths.length >= limit) return;
+    if (paths.length >= limit) { paths.truncated = true; return; }
     const chain = above.slice();
     const seen = new Set(onPath);
     const forks = [];

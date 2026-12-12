@@ -9,6 +9,9 @@ import { fileURLToPath } from 'node:url';
 import { g, g13, gNoCalls, gNoCalls14 } from '../src/grammar.js';
 import '../src/index.js';
 import '../src/fold/trace.js';
+import { foldSelect } from '../src/fold/model.js';
+import '../src/fold/metrics.js';
+import '../src/fold/tiers.js';
 
 const golden = globalThis.golden;
 const I = golden._cruxInternals;
@@ -559,4 +562,116 @@ test('trace: the Bach tail belongs to both phrases', () => {
     const owners = golden.crux_trace_paths(p).map(path => path.filter(f => f.kind === 'ref').pop().name);
     assert.deepEqual(owners, k >= 10 && k <= 13 ? ['Subject', 'ThreeFourths'] : [k < 10 ? 'Subject' : 'ThreeFourths'], `pip ${k}`);
   });
+});
+
+test('trace paths: a cut at the limit is marked', () => {
+  const [v] = traced('[0] <> [0] <> [0] <> [0]');
+  assert.equal(golden.crux_trace_paths(v[0]).length, 4);
+  assert.equal(golden.crux_trace_paths(v[0]).truncated, undefined);
+  const cut = golden.crux_trace_paths(v[0], { limit: 2 });
+  assert.equal(cut.length, 2);
+  assert.equal(cut.truncated, true);
+});
+
+// ---- PR 5: Fold ----
+
+const fold = (src, seed) => {
+  const old = golden.CRUX_SEED;
+  if (seed !== undefined) golden.CRUX_SEED = seed;
+  try { return golden.crux_fold(src); } finally { golden.CRUX_SEED = old; }
+};
+const useNames = sel => sel.uses.map(u => u.name);
+
+test('fold: a shared note is one attack with two memberships', () => {
+  const m = fold('A = [0...3]\nB = [3...0]\nA <> B');
+  assert.equal(m.counts.notes, 7);
+  assert.deepEqual(m.memberships.counts, { attacks: 1, memberships: 2 });
+  assert.deepEqual(m.memberships.uses.map(u => [u.name, u.notes]), [['A', [0, 1, 2, 3]], ['B', [3, 4, 5, 6]]]);
+  const [J] = m.memberships.joins;
+  assert.deepEqual([J.token, J.joined, J.shared, J.pos, J.notes], ['<>', true, 1, 26, [3]]);
+  // The shared note has its left phrase as owner, and both uses beside it.
+  assert.equal(m.notes[3].owner, 'A');
+  assert.deepEqual(m.notes[3].uses.map(u => [u.owner, u.joins.map(j => j.side)]), [['A', [0]], ['B', [1]]]);
+  assert.ok(m.notes.every((n, k) => k === 3 ? n.uses : !n.uses));
+  // The instance tree keeps one owner per note.
+  assert.deepEqual(m.instances[0].children.map(c => [c.name, c.first, c.last]), [['A', 0, 3], ['B', 4, 6]]);
+});
+
+test('fold: selection from either phrase or the shared note shows both uses', () => {
+  const m = fold('A = [0...3]\nB = [3...0]\nA <> B');
+  const shared = [{ note: 3, uses: [{ use: 1, name: 'A' }, { use: 2, name: 'B' }] }];
+  assert.deepEqual(foldSelect(m, { note: 3 }), { uses: [{ use: 1, name: 'A' }, { use: 2, name: 'B' }], notes: [0, 1, 2, 3, 4, 5, 6], shared });
+  assert.deepEqual(foldSelect(m, { note: 1 }), { uses: [{ use: 1, name: 'A' }], notes: [0, 1, 2, 3], shared });
+  assert.deepEqual(foldSelect(m, { note: 5 }), { uses: [{ use: 2, name: 'B' }], notes: [3, 4, 5, 6], shared });
+  assert.deepEqual(foldSelect(m, { use: 2 }).notes, [3, 4, 5, 6]);
+  assert.equal(golden.crux_fold_select, foldSelect);
+});
+
+test('fold: metrics and tiers count a shared note once', () => {
+  const join = 'A = [0...3]\nB = [3...0]\nA <> B';
+  const comma = 'A = [0...3]\nB = [2...0]\nA, B';
+  assert.deepEqual(golden.crux_program_metrics(join), golden.crux_program_metrics(comma));
+  assert.equal(golden.crux_program_metrics(join).notes, 7);
+  const ta = golden.crux_program_tiers(join, { core: 'A' }), tb = golden.crux_program_tiers(join, { core: 'B' });
+  assert.deepEqual([ta.notes, ta.via, tb.notes, tb.via], [7, 4, 7, 3]);
+  // The fold's counts are those of seven notes.
+  const m = fold(join), c = fold(comma);
+  assert.equal(m.counts.notes, c.counts.notes);
+});
+
+test('fold: [0] <> [0] <> [0] is one note in three phrases', () => {
+  const m = fold('[0] <> [0] <> [0]');
+  assert.equal(m.counts.notes, 1);
+  assert.equal(m.notes[0].uses.length, 3);
+  assert.deepEqual(m.memberships.counts, { attacks: 1, memberships: 3 });
+  assert.equal(m.memberships.joins.length, 2);
+  assert.ok(m.memberships.joins.every(j => j.joined && j.notes.length === 1));
+});
+
+test('fold: Bach, the tail notes belong to the subject and the sequence', () => {
+  const m = fold(BACH + 'Subject <4> ThreeFourths');
+  assert.equal(m.counts.notes, 22);
+  assert.deepEqual(m.memberships.counts, { attacks: 4, memberships: 8 });
+  for (let k = 0; k < 22; k++) {
+    const sel = foldSelect(m, { note: k });
+    const outer = m.notes[k].uses ? m.notes[k].uses.map(u => u.refs[0].name) : null;
+    if (k >= 10 && k <= 13) {
+      assert.deepEqual(outer, ['Subject', 'ThreeFourths'], `note ${k}`);
+      assert.equal(sel.uses.length, 2, `note ${k}`);
+      assert.ok(sel.shared.some(x => x.note === k), `note ${k}`);
+    } else assert.equal(outer, null, `note ${k}`);
+  }
+  const subject = m.memberships.uses.find(u => u.name === 'Subject');
+  const three = m.memberships.uses.find(u => u.name === 'ThreeFourths');
+  assert.deepEqual(subject.notes, [...Array(14).keys()]);
+  assert.deepEqual(three.notes, [...Array(12).keys()].map(i => i + 10));
+  // Selecting either phrase shows the four shared notes with both uses.
+  for (const u of [subject, three]) {
+    const sel = foldSelect(m, { use: u.use });
+    assert.deepEqual(sel.shared.map(x => x.note), [10, 11, 12, 13], u.name);
+    assert.ok(sel.shared.every(x => x.uses.length === 2), u.name);
+  }
+});
+
+test('fold: one sound, two analyses', () => {
+  const seeds = seedsFor(PEAK + 'A  ,  B' + LATER, ['five', 'four']);
+  for (const [outcome, seed] of Object.entries(seeds)) {
+    const m = fold(PEAK + 'A <?> B' + LATER, seed);
+    const peak = m.notes.find(n => n.voice === 0 && n.step === 5);
+    const sel = foldSelect(m, { note: peak.id });
+    const [J] = m.memberships.joins;
+    if (outcome === 'five') {
+      assert.deepEqual(useNames(sel), ['A', 'B']);
+      assert.deepEqual([J.joined, J.notes], [true, [peak.id]]);
+      assert.deepEqual(m.memberships.counts, { attacks: 1, memberships: 2 });
+    } else {
+      // Two independent histories: the peak is B's alone.
+      assert.deepEqual(useNames(sel), ['B']);
+      assert.equal(peak.owner, 'B');
+      assert.deepEqual([J.joined, J.notes, J.mismatch.kind], [false, [], 'pitch']);
+      assert.deepEqual(m.memberships.counts, { attacks: 0, memberships: 0 });
+      assert.ok(m.notes.every(n => !n.uses));
+    }
+    assert.equal(m.counts.notes, 11 + 2);
+  }
 });

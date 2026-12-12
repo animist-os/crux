@@ -315,7 +315,7 @@ export function reductionMetrics(trace, source, options = {}) {
     for (let i = startIdx + 1; i < frames.length; i++) {
       const f = frames[i];
       if (f.kind === 'op') {
-        if (f.op === ',' || f.op === '_' || f.op === ':' || f.op === 'place' || f.op === '%') continue;
+        if (f.op === ',' || f.elision || f.op === '_' || f.op === ':' || f.op === 'place' || f.op === '%') continue;
         if (f.op === '@') {
           if (!isFaithfulAt(f.app)) {
             // Unfaithful overwrite: reset lineage at this hop.

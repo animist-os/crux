@@ -285,7 +285,7 @@ parentheses.
 | `a` anticipation | `[0, 1, 2, 3] @ [@0...1 a 2]` | `[0 \| /4, 1 \| 7/4, 2, 3]` |
 | `/` subdivide | `[[0, 1, 2]]/` | three pips of 1/3 |
 
-Also available, see `GRAMMAR.md`: `.^`, `.,`, `.t`,
+Also available, see `GRAMMAR.md`: `.^`, `.,`,
 `.~`, `z` (zip, `A z B z C`; it binds looser than the other binary operators,
 so `A * 2 z B * 3` needs no parentheses. Postfix `(A, B)z` was removed in 10.0).
 
@@ -993,10 +993,14 @@ and reused. Inflection is applied afterwards, like the tonic.
   the panel's instrument target. Voice N > 1 plays a Sampler of its own,
   claimed or spawned. `// #voice N TARGET [PRESET] [name value]...` changes
   that: TARGET is a species (`Sampler`, `FM`, `PolySynth`, `Chaos`, `Mini`,
-  ...; claimed or spawned) or the name of a target (`FM-1`; two voices can
-  share one). An unknown name is an error on the line and the voice is
-  silent. `// #instrument SPECIES [PRESET]` sets what the voices with no
-  `#voice` line get.
+  ...; claimed or spawned), the name of a target (`FM-1`; two voices can
+  share one), or `target` (the panel's picked target). N can be `*`, a range
+  (`2-4`) or a list (`1,3`); a line for one voice wins over a range, and a
+  range wins over `*`. `// #voice * target` puts every voice on the panel's
+  target. A name `<Species>-<n>` that is not live is made with that name.
+  Any other unknown name is an error on the line and the voice is silent.
+  `// #instrument SPECIES [PRESET]` (or `// #instrument target`) sets what
+  the voices with no `#voice` line get.
 - Each panel also has a default instrument for those voices: a species and
   a preset, chosen from the small square beside its target chip and saved
   with the panel. The order is: `#instrument` in the program, the panel's

@@ -22,7 +22,8 @@ A directive is a comment line `// #name value`, on a line of its own. Crux reads
 | Directive | Meaning |
 |---|---|
 | `#voice 2 FM Bell` | Voice 2 plays an FM synth (a species or a target name) with the preset Bell. Settings can follow: `volume 0.5`, `octave -1`. |
-| `#instrument FM Bell` | Species and preset for the voices with no `#voice` line, from voice 2 on. |
+| `#voice * target` | Every voice plays the panel's picked target. N can be `*`, a range (`2-4`) or a list (`1,3`); a line for one voice wins. A name such as `Sampler-3` that does not exist yet is made. |
+| `#instrument FM Bell` | Species and preset for the voices with no `#voice` line, from voice 2 on. `#instrument target` puts them on the panel's target. |
 | `#preset Marimba` | Preset of the voice of the section that holds the line. |
 | `#octave -1` | Octave offset of that voice. `#transposition` is in semitones. |
 | `#volume 0.7` | Instrument level of that voice. |

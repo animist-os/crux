@@ -1,0 +1,289 @@
+// J. S. Bach · The Musical Offering · BWV 1079 · Ricercar a 6
+// Crux reduction of Jürgen Knuth’s score · WIMA / IMSLP 221151 · CC BY-NC-SA 3.0
+// #useDefaults
+// #tonic 0
+// #tonicMidi 60
+// #pitchRegime Minor
+// #meter 4/2
+// #quanta 4n
+// #bpm 120
+// #keyLane 1 i~, 2:3 b5, 3 #3, 3:4 b2, 5:2 n7, 6 vii~, 6:2:5 n2, 6:4 #3, 7 v~, 7 #7, 7:4 n6, 8 b5, 9 i~, 9:3 n7, 10:3 #6, 10:3 b5, 11 #3, 11:3 #6, 11:3:7 #3, 11:4 b2, 13 VII, 13:3:5 b5, 13:3:5 n6, 13:4 #7, 14 b5, 14:1:7 b5, 14:3 #3, 14:3 b2, 14:3:5 b5, 14:4 #3, 14:4:5 b5, 15 #7, 15:1:7 b5, 15:4 b5, 15:4 n6, 16 b5, 16:1:5 b5, 16:2:5 #3, 16:2:7 b5, 16:4:5 b5, 17:2 #3, 17:4 i~, 20:2:5 #6, 20:2:7 n7, 20:3 b5, 21 #3, 21:4 b2, 22:3:5 n7, 22:3:7 b5, 22:4 iv+, 23:3:2 i~, 25 VII, 26 b5, 26:1:5 #3, 26:1:7 b5, 26:2:7 b5, 26:3 #3, 26:3 b2, 26:3:5 b5, 26:4:5 b5, 26:4:7 #3, 27 b5, 27 #7, 27:1:5 #7, 27:1:7 b5, 27:3:5 b5, 27:4 b5, 27:4 n6, 28 b5, 28:2:7 b5, 28:4:5 b5, 29:3:5 #3, 30:1:5 b5, 30:3:5 b2, 30:4 n6, 31:2:5 n6, 31:3:5 #7, 32:2 i-, 32:3:5 #7, 33:2 #7, 34:1:5 #6, 34:3:5 #7, 35:4:5 b2, 37:4:7 b2, 40:2 b2, 40:4 #7, 41:2 b2, 41:3:7 b5, 41:4 #7, 42:2 b5, 42:4 iv, 43:1:5 #6, 43:4 vii~, 44:1:5 n2, 44:3:2 i-, 44:4 #6, 46:4:7 b2, 47:1:7 #7, 48:3 #6, 49 v+, 49 b5, 49:3 b2, 49:4 b5, 49:4:7 b5, 50 #7, 50:1:7 b5, 50:2:3 b5, 50:2:5 b2, 50:3 b2, 50:4 v, 50:4 n6, 51 b5, 51:1:7 b5, 51:4 b5, 52:2 i~, 52:3 b5, 53 iv~, 53:3 #7, 54 vii~, 54:3 #3, 55 iii~, 55:3 #6, 56 VI, 56:2 #7, 56:2:5 #7, 56:3 n2, 56:3:5 #7, 57:2:2 iv~, 57:3 #7, 59:3 #7, 60 #6, 60:3:5 b2, 60:3:7 n3, 60:4 b5, 62 i-, 63 b2, 63:2:2 bII, 64 vii+, 65 VI, 67 i-, 67:3 #6, 67:3:3 b5, 68 bII, 68 n5, 68:1:3 #3, 68:3 #7, 68:3:5 #7, 68:3:7 n5, 68:4 #3, 68:4:5 #7, 69 i-, 69:1:3 #7, 70 b2, 70:2 vii~, 70:3 n6, 70:3 #7, 71:4:5 n6, 71:4:7 n2, 73:1:5 n6, 73:2:5 #3, 73:3:5 n2, 74:3 #3, 75 i~, 75:2 iv, 75:4 vii~, 75:4 #7, 76:3 b5, 77 iv~, 77:1:5 n3, 77:3:5 b2, 77:3:7 n3, 79:3:3 n2, 79:4 n3, 80:4 VI, 81:2:7 b5, 82:2 #7, 82:2:5 n2, 82:3 #7, 84 iv~, 84:1:5 n2, 84:3 i~, 85:3:5 #3, 86:1:5 #7, 86:1:7 #6, 86:4 v~, 87 b5, 87:3 V, 87:3 b2, 87:3:3 n7, 87:4 b5, 87:4:5 b5, 88:1:7 b5, 88:2 v~, 88:4 n6, 88:4:3 b5, 89 b5, 89:1:5 b5, 89:2:7 b5, 89:4:5 b5, 90:3 i~, 90:3 b5, 91 #3, 91:3 I, 91:4 n7, 92:2 n6, 92:4 VII, 93:4 n6, 94 VI, 94:3 n2, 95 iv, 95:4 VII, 96:3 b5, 96:3:5 #7, 96:4 iv+, 96:4:5 b2, 97:2:5 b2, 98 i~, 98:2:5 n6, 98:2:7 #3, 98:2:7 n7, 100:3 #6, 100:3 b5, 101 #3, 101:1:5 b2, 101:1:5 n7, 101:3 #6, 101:4 b2, 103 #3
+
+Dotted = [|3/2, |/2]
+Pickup = [|/2, |/2, |]
+Division = [|, |/2, |/2]
+LongShort = [|/2, |/4, |/4]
+Suspension = [|2, |, |]
+Cadence = [|, |, |2]
+Head = [0, 2, 4, 5, -1] * |2
+TonalHead = [0, 2, 3, 5, 0] * |2
+Descent = [r, 4], [4...2] * |2, [2|3, 1, 1, 0]
+CadentialTurn = [-3, 0, 3, 2|2, 1|2]
+RoyalTheme = Head, Descent, [-1], CadentialTurn
+Answer = TonalHead, Descent, [0], CadentialTurn
+Lowered = [r, 4], [3, 3, 2] * |2, [2|3, 1]
+FlatSide = Lowered, [0, 0, -1], CadentialTurn
+FinalEntry = Head, Descent, [-1, -3, 0, -4], [-3|2]:2
+Turn1 = [7...5, 6, 7] * |/2
+Arch1 = [10...13, 11] * |/2
+Fall1 = [12, 11] .j Dotted, [10, 9]/
+Arch2 = [10, 8, 11], [7...9] .j Division
+Figure1 = [13, 12]/, [11|3, 12|/2]
+Phrase1 = [4, 1, r], [4...1] * |/2, [0, r, 2], [1, 0] .j Dotted
+Turn2 = [6, 9, 5, 6|/2]
+Turn3 = [7|3, 8, 9, 6], [9, 8] * |2, [8|3, 7|/2]
+Arch3 = [6...8] .j Pickup, [7|/2]
+Arch4 = [8, 9...6, 7] * |/2
+Fall2 = [10...6] * |/2, [5]
+Arch5 = [1...3, 5...3] * |/2
+Arch6 = [7, 10|2], [9, 8]/, [9|3, 8, 5]
+Arch7 = [6|/2, 7|3], [6, 5]/
+Rise1 = [4...6] .j Division, [7|2]
+Turn4 = [6...4] .j Division, [5, 6]/
+Figure3 = [10, 9]/, [8, 9] * |2
+Figure4 = [9|2], [8, 7]/, [8|3]
+Figure5 = [7|3], [6, 7]/, [8|2]
+Turn5 = [-6|5/2, -6|/2], [-7, -6]/
+Figure6 = [8, 7, 8] .j Division, [9|3]
+Fall3 = [13|2], [12...10] .j Pickup
+Arch8 = [13|2], [14...12] .j Pickup
+Fall4 = [9, 8|3] * [0, -1]
+Rise2 = [4|3], [5...7] .j Pickup
+Rise3 = [5...7] * |/2, [8|4]
+Fall5 = [9|2], [8, 7]/, [6|2]
+Arch9 = [12, 14] .j Dotted, [13...10] * |/2
+Figure7 = [7, 5, 3, 5|2, r|3, 6], [4, 2, 4] .j Cadence
+Fall6 = [8|5, 8, 7|4, 6, 5]
+Fall7 = [13|3, 12] * [0, -1]
+Turn6 = [10...12, 10, 8, 12...10] * |/2
+Fall8 = [8|5/2], [7...5] * |/2
+Figure8 = [6|2], [5, 4, 5] .j Pickup
+Figure9 = [5...3] .j LongShort, [4, 7]
+Leap1 = [-1...-3, 4, 0, 1]
+
+FluteMiddle23 = [7|3], Arch3, [8|/2], [9...7], Arch4, [6, 8]/, [11|2]
+FluteMiddle24 = [10, 9]/, [8|6, 7|4, 6|4, 5|3], [4, 4]/, [4...6] .j Division, [7|5], [8...6] .j Pickup, [5, 6|2, 7|3]
+FluteMiddle29 = [6, 11|4, 10, 9], Fall6, [4|3], [5, 6]/
+FluteMiddle32 = [7], Arch3, [8|/2], [9, 10] * |4, [9|6, 8|4, 7, 6]
+FluteMiddle35 = [5|2, 12|4, 11|4, 10, 9], Figure6, [10, 11]/, [12|4, 11|2]
+FluteMiddle38 = [14|4, 10], Fall3, [11, 12|3, 11, r|12], Fall7, [11|2, 10|3, 13]
+FluteMiddle43 = [9...12] * |2, [13|6, 12|2, 13, 10, 13|3, 12|2], [13, 12]/
+FluteMiddle46 = [11|2, r|11, 11, 14|3], Arch8, [12, 11, 12] .j Suspension, Figure1, [11|/2, 11, 12]
+FluteMiddle50 = [8|3], [8, 8]/, Rise2 * 5, [11, 11]/, [11|4, 11|2]
+FluteMiddle52 = [11|2]:3, [10|3], [9, 8]/, [9, 11]/, Fall1, [10, 11]
+FluteMiddle54 = [7], [10...8] * |/2, Turn1, [8|2, 7]
+FluteMiddle55 = [3, r|9, 9|2, 10|3, 11], [12, 9, 14] .j Cadence, [13|2, 13|3], Fall1, [10|4]
+FluteMiddle59 = [r|3], Fall1, [10, 11, 7|5], Arch4 * -2
+FluteMiddle61 = [4|2, r, 11|2, 10|2, 9], [10, 10, 8, 6, r, 9, 7, 5] * |2, [r|16]
+
+FluteClose70 = [9, 11, 13, 9, 12, 10, 8], [9...11] .j Pickup, [9, 7|5/2], [9...7] * |/2, [6|3], [9, 8]/
+FluteClose72 = [7], Turn4, [7...9, 7] * |/2, Arch4, [8, 6]/
+FluteClose73 = [7|3, 6], [7, 11...9] * |/2, [8|5/2], [9...7, 8, 6] * |/2, Fall1 * -2, [6|4, r|/2]
+FluteClose75 = [9...11, 7, 9...7] * |/2, [6, 5, 6] .j Cadence, [r|29/2], [8, 9]/, Arch1
+FluteClose79 = Fall6 * 4, [8|6], [7, 10, 11] * |2, [12|6, 11|2]
+FluteClose83 = [12, r|4, 11|2], Figure3, Turn6
+FluteClose85 = Fall8 * 1, [7...4] * |/2, [5, 4] * |2, [r|3], Fall1 * -5
+FluteClose87 = Fall8, [4, r|23/2], [9...4, 4] * |/2, [4, 11|2, 11]
+FluteClose90 = [11, r|16], Arch2, [10|3], [9, 10, 6] .j Pickup, [7...9] .j Pickup, [10...8] * |/4
+FluteClose93 = [9|/4, 10], [11...9, 10]/, [11, r|10], Fall3 * -5, [10|2, 8], Turn2
+FluteClose96 = [7|/2, 8], [8, 7] * |2, Figure8, [10], Turn2 * 2, Arch7 * 3
+FluteClose99 = [9], [6, 7, r] .j Cadence, [9, 7, 10] .j Cadence, [11, 10]/, [9|3], Fall4, [7, 6, 7]
+FluteClose102 = [8, 6, 7|4, 6|2, 7|8]
+
+ViolinOneMiddle9 = [4], Figure9, [6, 9], Arch6, [6]
+ViolinOneMiddle11 = Phrase1 * 3, [2...-1] * |/2, [0, 7]
+ViolinOneMiddle12 = [3|3, 2, r, 6, 9], [8...6] .j Pickup, [7, 8|3], [9, 10]/, [9, 11, 11, 12]
+ViolinOneMiddle15 = [8|3], [9, 8]/, [7|5, 4, 4, 5], [6, 5]/, [4|2, 4]
+ViolinOneMiddle17 = [4|2, r|3, 3, 10|3], Figure4, [9, 8]/, [7|2], [r, 7]/, [6...4] .j Pickup, [7, 8] * |2
+ViolinOneMiddle20 = [11|/2], Fall2, [6|/2], Arch7 * 1, [7|5/2, 6|/2, 5|2, 3]
+ViolinOneMiddle22 = [4, r|2, 7|/2], Arch7, [4], Arch3 * -3, [5|/2, 6|4]
+ViolinOneMiddle24 = [5|4], [4, 6] .j Dotted, [7|4, 6|5], [5, 4]/, [5|3], [4, 4]/, [4|3], [4, 2]/
+ViolinOneMiddle27 = [4, 1, 4|3], [5, 4]/, [4, 4, 5|5/2, 4, 4|/2], [4, 5] * |2
+ViolinOneMiddle29 = [1|2], [r, 7, 6] * |4, [5, 4, 3|6], [2...4] .j Division, [3|2, 6|3, 6, 7|2]
+ViolinOneMiddle33 = [8|6, 7|4, 6, 5, 4|5, 3], [10|4, 9, 8], [7, 6] * |4
+ViolinOneMiddle37 = [7|3], [8, 9]/, [10|2, 9|3], [10, 11]/, [10...8] .j Cadence, [9|4, 8|2, 9|2, r|8], Fall7 * -4
+ViolinOneMiddle41 = [6|2, 6|3], Fall5, Figure5, [7...9] .j Division
+ViolinOneMiddle44 = Figure5 * 3, [10|5], [9, 8]/, [7, r, 7, 9] * |2, [11, 8, 11|3], Arch8 * -3
+ViolinOneMiddle47 = Arch8 * -4, Fall1 * -1, [7, 10, 6], Arch8 * -6, [4, 9|2, r]
+ViolinOneMiddle49 = [5|2], [4, 4]/, [4, r|6, 5, 6, 4|/2], Rise3, [4], Fall8 * 1, [7]
+ViolinOneMiddle52 = [8], Arch9 * -8, [3, 4]/, [5|2, 4]
+ViolinOneMiddle54 = [3, r|10, 6], Turn3, [8, 9, 11] * |/2, Fall1
+ViolinOneMiddle57 = [10, 11, 7] .j Cadence, [r|3, 7|2], [6...4, 5] * |/2, [6, 11] .j Dotted, [10, 9]/, Figure3 ^ -1 * 20, [10|3/2]
+ViolinOneMiddle60 = [9...7] * |/2, [8|4, 7|5], [8, 7] * |2, Figure7, [2|4, r]
+ViolinOneMiddle64 = [7, 3] .j Dotted, [4|/2], Arch1 * -5, [9|9/2], [5, 6]/, Arch1 * -3
+ViolinOneMiddle66 = [6, 7] .j Dotted, [8...6] .j Pickup, [5], [9, 8, 9] .j Pickup, Arch9, [9...7] * |/2
+ViolinOneMiddle67 = [11...6, 7...9] * |/2, [9...5, 6, 6, 8, 6] * |/2
+ViolinOneMiddle68 = [6|/2], Turn1 * -2, [6, 6...1] * |/2, [2, 9|2], [8, 7]/
+ViolinOneMiddle70 = [8|3], [7, 6]/, [6|3], [6, 5]/, [6|3, 5, 10|3, 5, 4|3, 9|2], [7, 3|3, 10|2, 9, 9, 8]
+ViolinOneMiddle73 = [8|2, 7|5/2], [7...5] * |/2, [6|2], [r, 7] .j Dotted, [3|5/2], Turn4 ^ -1 * 8, [3|/2, 4|2]
+ViolinOneMiddle76 = Turn5 * 9, Arch4 * -4, [4, 2]/
+ViolinOneMiddle77 = [3, r|7/2, 0|/2], Arch5, [7|4, r|9/2], Rise3 * 2, [9, 8]
+ViolinOneMiddle80 = [7|5, 7, 6|4, 5|2, 8|4, 9|3], [8, 9|5], Fall3 * -4, [r|19]
+
+ViolinOneClose90 = [4], Arch2 * -2, [8|2], Rise1, [6|2]:2
+ViolinOneClose92 = [5|2], [5, 4, 4] .j Cadence, Rise1 * -1, [3, 7] * |2, [r, 6|2], [5, 6]/, Figure6 ^ -1 * 15
+ViolinOneClose94 = [3, 2], Fall3 * -6, [7], Rise1 * -1, [r|3, 1|2], [4, 5]/
+ViolinOneClose97 = [6], [5, 4] * |2, Arch8 * -6, [7, r], [5, 6]/, [7|5/2], [8...6] * |/2
+ViolinOneClose99 = [7, 3, 4, r|4, 5, 4], Figure4 * -1, [10]
+ViolinOneClose101 = [11, 6|2], [6, 5, 5] .j Cadence, [5, 4|3, 5], [4|2]:2, [4|8]
+
+ViolinTwoMiddle5 = [0], Figure9 * -3, [2, 5], Arch6 * -3, [4]
+ViolinTwoMiddle7 = Phrase1, Leap1
+ViolinTwoMiddle9 = [2|2, r, 2, 1, 4], [2, 5, 4] * [0, -5], [-2, 1] * |2
+ViolinTwoMiddle11 = [-3, 4|/2], Fall2 * -5, [1, 2]/, [3|3, -1, 0, -2], [-3...-1] .j Suspension
+ViolinTwoMiddle13 = [0, 7], [3...1] .j Pickup, [4, 4, 4] .j Cadence, [5, 4, 4] .j Division, [4|3], [5, 6, 5] .j Cadence, [4, 4]/, [4|3]
+ViolinTwoMiddle15 = [5, 4]/, [4, 4, 5] .j Cadence, [1], [2, 4, 4...1] * |/2, [2...0] .j Division
+ViolinTwoMiddle17 = [-1, -3], Figure5 * -3, [4|3], [3, 2]/, [3|3], [4, 3]/
+ViolinTwoMiddle19 = [2], [3...1] .j LongShort, [0, r|2], Fall3 * -9, [-1, 4, r|4], [4|2]:2, [3...5] * |/2
+ViolinTwoMiddle21 = [4|/2, 3|2, 5], [1...-1] .j Division, [0|2], [4, 4] .j Dotted, [4|2, 0|4, -1|2, r|4], [3, 2] .j Dotted, [1|2, 4|3, 1]
+ViolinTwoMiddle25 = [4...2] .j Cadence, [r|11, 1|2], [0, 1]/, [2|4, 1|3, 0, 1], Arch3 * -6, [0|/2]
+ViolinTwoMiddle29 = [4|2, 6|4, 5|4, 4, 3, 2|6], [1, 0] * |4, [3|2], [4, 3] .j Dotted, [2...4] .j Division
+ViolinTwoMiddle33 = [5|2, 4|5], [5, 4]/, [3|6, 2|4, 1|2, 6|6], [5...3] .j Cadence, [4, 3, 4] .j Division
+ViolinTwoMiddle37 = [5|4, r, 6|2], [7, 8]/, [7|4, 6|10, r|2], [3|3, 6] * [0, -1]
+ViolinTwoMiddle41 = [4...2] .j Division, [3, 4], [2...4] .j Division, [3...1] .j Cadence, [2|2, 3|3], [2, 3]/
+ViolinTwoMiddle43 = [4, 3, 4] .j Division, [5, 6] * |2, [r|3, 6|2, 7|/2], Arch7 * 2
+ViolinTwoMiddle45 = [8|2, r|7, 4], [7, 6] * |2, [7, 6]/, [5, 4] .j Dotted, [5], [6...4] .j Pickup, [r|20]
+ViolinTwoMiddle50 = [1], Rise2, [8, 9]/, [8|3, 9, 8], Rise1
+ViolinTwoMiddle52 = [6, r|10, 0], Turn3 * -6, [0, 1, 3] * |/2, Fall1 * -8
+ViolinTwoMiddle55 = [2, 3, -1, 9|/2], [8, 6]/, Turn1 * -1, [6|2, 6, 5, r|7]
+
+ViolinTwoClose62 = [3|2, r|3], Figure7 * -4, [r|13/2], [2...7] * |/2
+ViolinTwoClose65 = [5|/2, 3|4, 2, 4, 6, 8], [9, 5, r|165/2, 7|/2], Turn1 * -1, [4|/2, 5|2, r|5/2]
+ViolinTwoClose78 = [7...2, 4] * |/2, [0, r|11/2], [9...7] * |/2, Fall6 * -2
+ViolinTwoClose81 = [2|3], [3, 4]/, Rise1 * -1, [7, 6], [5, 6] .j Dotted, [6, 8|2], [7, 6]/
+ViolinTwoClose83 = [7], Fall3 * -6, Fall5 * -3, [4|2], [0, 7, 6] .j Cadence
+ViolinTwoClose85 = [7...4] * |/2, [3, 5, 4|5/2], [4, 3]/, Fall2 * -8, [1, 0, 2]
+ViolinTwoClose86 = [4, r|2, 1, 4|5/2], [6...4] * |/2, [5|3], [4, 4]/, Fall1 * -8, [2, 0, r|6, 8]
+ViolinTwoClose89 = [9...7] .j Division, [6, r], [4, 4...2] * |2, [r, 2], Turn2 * -5, [2|/2]
+ViolinTwoClose92 = [3, 0], [1, 0, 1] .j Pickup, [-3, -2, 3] .j Suspension, [3|2, r|3, 5, 3, 6]
+ViolinTwoClose94 = [2], Figure1 ^ -1 * 16, Arch7 * -3, [3, r|6], Arch2 * -7, [3]
+ViolinTwoClose96 = [2...4] .j Pickup, [0, 3|2], [2...4] .j Division, [3|2, 4|3, 3|/2], Arch7 * -2
+ViolinTwoClose99 = [4, 1, 0, r|16], [2, 0, 3] .j Cadence, [2], [1...3] .j Suspension, [2, 1] * |2, [0|8]
+
+ViolaMiddle17 = [-3, 0|2, -1] * [0, 1], [-1...1] .j Division, [0|3], [-1, -2]/, [-1|2]
+ViolaMiddle19 = [0], [1...-1] .j LongShort, [0|3, 2], Arch6 * -7, [-1]
+ViolaMiddle21 = [0, -3], Rise2 * -4, [-2, -3|3, -4, -3, 0], [1...3] .j Division
+ViolaMiddle23 = Figure6 * -6, [2, 3]/, [4, 3] .j Dotted, [2, 0]/, [-1, 0]/, [1|2, -3|9], [-2...0] .j Pickup, [2]
+ViolaMiddle26 = [1|4, 2], Figure8 * -4, [-1, -3|3, -3, r|5], [-2, -3] * |2, [-3]
+ViolaMiddle29 = [-3], Fall4 ^ -1 * 3, [-3, -3|3], Fall4 ^ -1 * 6, [-1, 0, -1]
+ViolaMiddle32 = [-2|2, -1, -2] * [0, -1], Figure6 * -12, Fall4 ^ -1 * 6, Fall4 ^ -1 * 8
+ViolaMiddle35 = [1, 2|3, 2, 3|4, 2, 1], [0, -1] * |4, [-2|6, -3, -2]
+ViolaMiddle39 = [-1|4, r|2], Fall7 * -11, [-1|2, -1|3, 2, -2|3, -4]
+ViolaMiddle42 = [-1|5, 0, 1|2, 0|3], Figure3 * -9, [-1, 0] * |4, [-1|2, r|3, 0, 3|3], Figure4 * -7
+ViolaMiddle46 = [2, 1]/, [0, -1] .j Dotted, [0...2], [r|3, -1|2, 1|2, 2, r|2, -3]
+ViolaMiddle49 = [1, -2, -1|4, -2], [-3, -3]/, [-3|5/2, -3|/2], [-3, -1]/, [-5|2, r|3, -2, -6], [-3, -2] .j Dotted, [-1, -3]/
+ViolaMiddle51 = [1|2, r|3, -3], Turn3 * -9, [-3, -2, 0] * |/2, Fall1 * -11
+ViolaMiddle54 = [-1, 0|2], [-1...-3] * |/2, Turn1 * -11, [-3|2, -4]
+ViolaMiddle56 = [-5|7, -6, -7, -5, -2, r|4], [0, -1] .j Dotted, [0, 1...-2] * |/2, Arch7 * -9
+ViolaMiddle59 = [0|3], [-4...-2] .j Pickup, [r|5/2], [-3...-1] * |/2, [0, 3] * |2, [-1, r|3, 4, 5, 4, 0|3/2], [-1, -2] * |/4
+ViolaMiddle61 = [-1|3, -2, r|29/2], [-3, -2]/, Arch1 * -11, [1|5], [0...-2] .j Pickup, [r|61]
+
+ViolaClose77 = [-1|2, 0|5, -1], [-2...-4] .j Division, [-3|3, -4|2, -5, -4, -7], Turn5, [-5|5/2], [-5, -6]/
+ViolaClose80 = [-5|/2], Turn5 * 2, Turn5 * 3, [-2|4], [-3...-1] .j Division
+ViolaClose82 = [-5, -9] * |2, [-5|6], [r, -5, -3] * |2, Turn6 * -11, [0, 3|2], [2, 1]/
+ViolaClose85 = [0, -1] .j Dotted, [-2, 3, 0|5/2, 2|/2], Turn1 * -6, Arch1 * -8, [4, r|19/2]
+ViolaClose87 = [4, 4]/, Fall2 * -8, [-1, 0|5/2, -3|/2], [-3, -2]/
+ViolaClose89 = [-1...-3], [-2, -1, r] .j Cadence, [1, 1, r] .j Cadence, [-1], Turn4 ^ -1 * 6, [1|2, 0, r|5]
+ViolaClose91 = [-3, -2|2, -1|2, 0|3], [-1, 0]/, Rise1 * -8, [-2|2]:2
+ViolaClose94 = [-3, r|8], Arch2 * -10, [0|2], Rise2 * -5, [1, r, -1] .j Cadence, [3, r]
+ViolaClose97 = [1, 0|2, r, 1|2], [0, -1]/, [0|4, r|5, 2, 1, 4|2, 3]
+ViolaClose100 = [4, r|4, 0, 1], [-2, -1, -3] .j Cadence, [0, -4, -2] .j Cadence, [-5]
+ViolaClose102 = [-3...-6], [-5, -4]/, [-3|3, -3|8]
+
+CelloOneMiddle13 = [-7], Figure9 * -10, [-5, -2], Arch6 * -10, [-3]
+CelloOneMiddle15 = Phrase1 * -7, Leap1 * -7
+CelloOneMiddle17 = [-5|2]:2, [-4|3], [-5, -6]/, [-3|8, -2|3], Figure3 * -13
+CelloOneMiddle20 = [-3|2, 0], [-2, 1, -6|2] * [0, -1], [-6, -5]/, [-4|5], [-5, -6]/, [-5, -2, -3], [-1, -2]/
+CelloOneMiddle22 = [-1...-4] * |4, [-5...-7] .j Division, [-6|4, -5|2, -3|2, -6], [-5, -3]/, [-3|3], [-3, -3]/, [-2|2]
+CelloOneMiddle27 = Figure5 ^ -1 * 1, [r|3, -6|2, -5, -6], [-5, -6]/, [-7|2]
+CelloOneMiddle29 = [-6, r, -8] .j Suspension, [-7...-4] * |4, [-3|3, -7], [-4, -5] * |4
+CelloOneMiddle33 = [-6|3, -7|/2, -6|/2] * [0...3]
+CelloOneMiddle35 = [-2|3], [-3, -2]/, Figure5 * -8, [-4|2, -1|4, -2|3, -3], Figure6 * -12, [-7, -4|4, -5|2]
+CelloOneMiddle39 = [-4|4, -5|2, r|24, -1|3, -2], [-2, -3, -3] * |2, [-4|4, -5], [-6, -5]/, [-4|4], [r, -4, -2] * |2
+CelloOneMiddle46 = Fall1 * -12, [-2], [-3, -4] .j Dotted, Fall5 ^ -1 * 4, [-4], [-3, r] * |2
+
+CelloOneClose52 = [-3|2, r|16, -4|2], Turn3 * -10, [-4, -3, -1] * |/2, [-1, -1] .j Dotted, [-2, -3]/
+CelloOneClose56 = [-2, -1, -5, -2|/2], [-1, -2]/, Turn1 * -10, [-2|2, -3]
+CelloOneClose58 = [-4|2, r|7], Arch3 ^ -1 * 5, [-3...-5] * |/2, [-4|2], [0, 1] .j Dotted, [0, -1, 0] .j Pickup, [-2...0] .j Division
+CelloOneClose60 = [1, 2, 1] .j Pickup, [-1, 0|5, -4, -3, 0|2, r|7/2], [-7, -6]/, Arch1 * -15
+CelloOneClose63 = [-3, r|7/2], [-8, -7]/, Arch1 * -16, [-4|6, -3|3, -5|2], Arch9 ^ -1 * 10
+CelloOneClose65 = [1, -1]/, [-3, -5, r|50], [-4, -2] * |2, [-1...-3] .j Cadence, [-2, -4...1, -1] * |/2
+CelloOneClose74 = [3, 0], [3...-1, 0...-2] * |/2, [-1, 0|2, -4], [-1...-3] .j Cadence, [r, -1]
+CelloOneClose76 = [0, r|4], [-1, -2] * |2, [-3, -4]/, [-3, -4] * |4, [-5, r|8, -9], Turn5 * -2
+CelloOneClose80 = Turn5 * -1, Turn5, [-5, -6] * |4, [-7|2, -8|3], [-8, -9]/, [-8|2]
+CelloOneClose83 = [-9, -7, -5] * |2, [r|3], Figure8 * -7, [-4, -3|2], [-2, -3]/, Figure8 * -10, [-5, -4]
+CelloOneClose85 = Fall1 * -9, [1], [r, -3] * |2, [-2, -1]/, [-2|2, -6, r|15/2], [-4...-6] * |/2, [-7, -6] .j Dotted, [-5|2]
+CelloOneClose89 = [-6, -3, -3, r|4], [-2, -1, r] .j Cadence, [-3, -2|2, -1|2, 0], [-7...-5, -7] * |/2, [-2|2], [-3, -4]/
+CelloOneClose91 = [-5, -7, -4, r], [-4, -5] * |2, [-5...-7] .j Suspension, [-6, -8], Turn4 ^ -1 * -1, [-6]
+CelloOneClose94 = [-5|3], Arch2 * -12, [-2...-4, -2], [-1...1] .j Division, [0, -2]
+CelloOneClose96 = [-4], Arch3 * -9, [-1|/2, 0, -2, -2], [-1, -2]/
+CelloOneClose97 = [-3, -2], [-4, -1, -3] .j Cadence, [r, -2, -3] .j Cadence, [r|7, -2, -3, 0|2, -1, 0|2]
+CelloOneClose100 = [r, -1, 0, -3, -2|3, 1], [-3, -1, 0], [-3, -2, -4] .j Cadence, [-2]
+CelloOneClose102 = [-6|2, -7|4], [-6...-4] .j Pickup, [-5|8]
+
+CelloTwoMiddle29 = [-10...-6] * |4, [-5|6, -6|4, -7|4, -8|2], [-7...-5] * |4
+CelloTwoMiddle35 = [-4, -3] * |4, [-2|6, -3|4], [-4...-6] .j Cadence, [-5|2, -9|4, -8|8, -12|2, r|28], Fall7 * -17, [-6, -7] * |2
+CelloTwoMiddle44 = [-4, -8, -6, -4] * |2, [r|14], [-7, -5] * |2, [-3|5, -4, -5|2, -6|11], [-5, -6]/, [-6|2, -7|4, -8, -7, -6|4]
+CelloTwoMiddle52 = [-10|2, r|40, -7|2, -6|3, -5, -4|9/2], [-5...-7] * |/2, [-8], Fall1 * -13, [-5, -4, -6|3, -5]
+CelloTwoMiddle60 = [-4, -3] .j Dotted, [-2, -4, -1|9/2], [-3, 0...-5, -4...-7] * |/2, [-8, -7]
+CelloTwoMiddle62 = Turn1 ^ -1 * 3, Rise3 ^ -1, [r, -2...-5] * |/2, Rise3 ^ -1 * -1
+CelloTwoMiddle64 = [-9, -7, -9, -11] * [0...2], [-6|9/2], [-5...-9] * |/2
+CelloTwoMiddle66 = [-10|/2], Turn1 ^ -1 * -1, [-9...-11, -9, -8, -8...-4] * |/2, [-3, -7] .j Dotted
+CelloTwoMiddle67 = Turn1 ^ -1 * 1, [-4|/2, -8], Turn1 ^ -1, [-5|/2, -9], [-2, -3]/, [-2, -1]
+CelloTwoMiddle69 = [-1|9/2, -5|/2], Arch5 * -5, Turn1 * -10, [-1...-5] * |/2
+CelloTwoMiddle70 = Arch5 * -7, Turn1 * -12, [-3...-8, -7] * |/2
+CelloTwoMiddle71 = [-6...-4, -6, -5...-7] * |/2, Arch1 * -16, [-4|14, r, -4, -3|3, -2]
+CelloTwoMiddle75 = [-1...-4], [-5|2, -5|3], [-4, -5]/, [-6...-8] .j Cadence, [-7|2]
+CelloTwoMiddle77 = [-6, -5|2, -5], [-4...-6] .j Cadence, [-7|3, -8], [-9, -10] * |2, [-11, -10] * |4
+CelloTwoMiddle80 = [-9, -8] * |4, [-7|6, -8|2], [-9...-11] .j Cadence, [-12|4, -9|2, r|23], Fall1 * -15, [-5...-8] * |/2
+CelloTwoMiddle86 = [-7|5/2], [-5, -6]/, Fall2 * -17, [-5, -3, -6]
+CelloTwoMiddle88 = [-3|2], Fall5 ^ -1 * -1, [-8, -7]/, [-6|2], Fall8 * -13, [-7, -6]
+CelloTwoMiddle90 = [-3, r|33], [-5, -6] * |2 * [0, -1, 1, 0], [-3, -3, -4] * |2
+CelloTwoMiddle97 = [-5], Arch2 * -14, [-4|3, -5, -2|3], [-3, -4]/, [0|2]
+
+CelloTwoClose = [-7|8]
+
+FluteMiddleA = FluteMiddle23, FluteMiddle24, FluteMiddle29, FluteMiddle32, FluteMiddle35, FluteMiddle38, FluteMiddle43, FluteMiddle46, FluteMiddle50, FluteMiddle52
+FluteMiddleB = FluteMiddle54, FluteMiddle55, FluteMiddle59, FluteMiddle61
+FluteMiddle = FluteMiddleA, FluteMiddleB
+FluteCloseA = FluteClose70, FluteClose72, FluteClose73, FluteClose75, FluteClose79, FluteClose83, FluteClose85, FluteClose87, FluteClose90, FluteClose93
+FluteCloseB = FluteClose96, FluteClose99, FluteClose102
+FluteClose = FluteCloseA, FluteCloseB
+ViolinOneMiddleA = ViolinOneMiddle9, ViolinOneMiddle11, ViolinOneMiddle12, ViolinOneMiddle15, ViolinOneMiddle17, ViolinOneMiddle20, ViolinOneMiddle22, ViolinOneMiddle24, ViolinOneMiddle27, ViolinOneMiddle29
+ViolinOneMiddleB = ViolinOneMiddle33, ViolinOneMiddle37, ViolinOneMiddle41, ViolinOneMiddle44, ViolinOneMiddle47, ViolinOneMiddle49, ViolinOneMiddle52, ViolinOneMiddle54, ViolinOneMiddle57, ViolinOneMiddle60
+ViolinOneMiddleC = ViolinOneMiddle64, ViolinOneMiddle66, ViolinOneMiddle67, ViolinOneMiddle68, ViolinOneMiddle70, ViolinOneMiddle73, ViolinOneMiddle76, ViolinOneMiddle77, ViolinOneMiddle80
+ViolinOneMiddle = ViolinOneMiddleA, ViolinOneMiddleB, ViolinOneMiddleC
+ViolinOneClose = ViolinOneClose90, ViolinOneClose92, ViolinOneClose94, ViolinOneClose97, ViolinOneClose99, ViolinOneClose101
+ViolinTwoMiddleA = ViolinTwoMiddle5, ViolinTwoMiddle7, ViolinTwoMiddle9, ViolinTwoMiddle11, ViolinTwoMiddle13, ViolinTwoMiddle15, ViolinTwoMiddle17, ViolinTwoMiddle19, ViolinTwoMiddle21, ViolinTwoMiddle25
+ViolinTwoMiddleB = ViolinTwoMiddle29, ViolinTwoMiddle33, ViolinTwoMiddle37, ViolinTwoMiddle41, ViolinTwoMiddle43, ViolinTwoMiddle45, ViolinTwoMiddle50, ViolinTwoMiddle52, ViolinTwoMiddle55
+ViolinTwoMiddle = ViolinTwoMiddleA, ViolinTwoMiddleB
+ViolinTwoCloseA = ViolinTwoClose62, ViolinTwoClose65, ViolinTwoClose78, ViolinTwoClose81, ViolinTwoClose83, ViolinTwoClose85, ViolinTwoClose86, ViolinTwoClose89, ViolinTwoClose92, ViolinTwoClose94
+ViolinTwoCloseB = ViolinTwoClose96, ViolinTwoClose99
+ViolinTwoClose = ViolinTwoCloseA, ViolinTwoCloseB
+ViolaMiddleA = ViolaMiddle17, ViolaMiddle19, ViolaMiddle21, ViolaMiddle23, ViolaMiddle26, ViolaMiddle29, ViolaMiddle32, ViolaMiddle35, ViolaMiddle39, ViolaMiddle42
+ViolaMiddleB = ViolaMiddle46, ViolaMiddle49, ViolaMiddle51, ViolaMiddle54, ViolaMiddle56, ViolaMiddle59, ViolaMiddle61
+ViolaMiddle = ViolaMiddleA, ViolaMiddleB
+ViolaCloseA = ViolaClose77, ViolaClose80, ViolaClose82, ViolaClose85, ViolaClose87, ViolaClose89, ViolaClose91, ViolaClose94, ViolaClose97, ViolaClose100
+ViolaCloseB = ViolaClose102
+ViolaClose = ViolaCloseA, ViolaCloseB
+CelloOneMiddleA = CelloOneMiddle13, CelloOneMiddle15, CelloOneMiddle17, CelloOneMiddle20, CelloOneMiddle22, CelloOneMiddle27, CelloOneMiddle29, CelloOneMiddle33, CelloOneMiddle35, CelloOneMiddle39
+CelloOneMiddleB = CelloOneMiddle46
+CelloOneMiddle = CelloOneMiddleA, CelloOneMiddleB
+CelloOneCloseA = CelloOneClose52, CelloOneClose56, CelloOneClose58, CelloOneClose60, CelloOneClose63, CelloOneClose65, CelloOneClose74, CelloOneClose76, CelloOneClose80, CelloOneClose83
+CelloOneCloseB = CelloOneClose85, CelloOneClose89, CelloOneClose91, CelloOneClose94, CelloOneClose96, CelloOneClose97, CelloOneClose100, CelloOneClose102
+CelloOneClose = CelloOneCloseA, CelloOneCloseB
+CelloTwoMiddleA = CelloTwoMiddle29, CelloTwoMiddle35, CelloTwoMiddle44, CelloTwoMiddle52, CelloTwoMiddle60, CelloTwoMiddle62, CelloTwoMiddle64, CelloTwoMiddle66, CelloTwoMiddle67, CelloTwoMiddle69
+CelloTwoMiddleB = CelloTwoMiddle70, CelloTwoMiddle71, CelloTwoMiddle75, CelloTwoMiddle77, CelloTwoMiddle80, CelloTwoMiddle86, CelloTwoMiddle88, CelloTwoMiddle90, CelloTwoMiddle97
+CelloTwoMiddle = CelloTwoMiddleA, CelloTwoMiddleB
+
+[r|144], RoyalTheme * 7, FluteMiddle, ([0, 2, 3, 5, -1] * |2, FlatSide) * 9, FluteClose
+!
+[r|32], Answer * 4, ViolinOneMiddle, Answer * 4, ViolinOneClose
+!
+RoyalTheme, ViolinTwoMiddle, (Head, Lowered, [1...-1], CadentialTurn) * 3, ViolinTwoClose
+!
+[r|96], Answer * -3, ViolaMiddle, (Head, FlatSide) * -1, ViolaClose
+!
+[r|64], RoyalTheme * -7, CelloOneMiddle, Answer * -3, CelloOneClose
+!
+[r|192], Answer * -10, CelloTwoMiddle, FinalEntry * -7, CelloTwoClose

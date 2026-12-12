@@ -1,0 +1,33 @@
+// J. S. Bach · The Musical Offering · BWV 1079 · Canon a 2 per motum contrarium
+// Crux reduction of Jürgen Knuth’s score · WIMA / IMSLP 221151 · CC BY-NC-SA 3.0
+// #useDefaults
+// #tonic 0
+// #tonicMidi 60
+// #pitchRegime Minor
+// #meter 4/4
+// #quanta 4n
+// #bpm 60
+// #keyLane 1 i~, 2:3 b5, 2:3 #6, 2:3:2 #6, 2:4:4 n6, 3 #3, 3 n7, 3:1:2 n7, 3:4 b2, 4 #7, 4:1:3 #6, 4:2:3 #3, 4:2:3 n7, 4:3 #3, 6:3 b5, 6:3 #6, 6:3:2 #6, 6:4:4 n6, 7 #3, 7 n7, 7:1:2 n7, 7:4 b2, 8 #7, 8:1:3 #6, 8:2:3 #3, 8:2:3 n7, 8:3 #3, 10:3 b5, 10:3 #6, 10:3:2 #6, 10:4:4 n6, 11 #3, 11 n7, 11:1:2 n7, 11:4 b2, 12 #7, 12:1:3 #6, 12:2:3 #3, 12:2:3 n7, 12:3 #3, 14:3 b5, 14:3 #6, 14:3:2 #6, 14:4:4 n6, 15 #3, 15 n7, 15:1:2 n7, 15:4 b2, 16 I, 16:2 n3
+
+Dotted = [|3/2, |/2]
+Snap = [|3/4, |/4]
+Pickup = [|/2, |/2, |]
+ShortLong = [|/4, |/4, |/2]
+LongShort = [|/2, |/4, |/4]
+
+Theme1 = [7, 9, 11, 12, 6], [r, 11]/, [11, 10]
+Theme3 = [9], [9, 8] .j Dotted, [8, 7]/, [6...4] .j LongShort, [7, 10]/, [9, 9, 8] .j Pickup
+Dux1 = [7...-1] * |/4, [0...2] .j ShortLong
+Dux1b = [0, r]/, [4, 7, 8] .j LongShort, [7...5, -2]/, [-3...-1] .j ShortLong
+Dux2 = [4, -3] .j Snap, [-2...2, 1] * |/4, [0...2, -2] * |/2
+Dux4 = [-3, 1...-1]/, [r, 3...1]/, [0, -1] .j Dotted, [2|/4]
+
+Theme = Theme1, Theme3
+Dux = Dux1, Dux1b, Dux2, Dux4
+Inversion = Dux ^ -1 * 4
+
+Theme : | 62, [9]
+!
+[r|/4], Dux : | 247/4, [0]
+!
+[r|9/4], Inversion : | 237/4, [-1|/2, 0]

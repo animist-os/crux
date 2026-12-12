@@ -1,0 +1,29 @@
+// J. S. Bach · The Musical Offering · BWV 1079 · Canon a 2 cancrizans
+// Crux reduction of Jürgen Knuth’s score · WIMA / IMSLP 221151 · CC BY-NC-SA 3.0
+// #useDefaults
+// #tonic 0
+// #tonicMidi 60
+// #pitchRegime Minor
+// #meter 4/4
+// #quanta 4n
+// #bpm 160
+// #keyLane 1 i~, 3 i+, 4:2 b5, 5 VI, 5:2 #3, 6:2 n2, 7 i~, 8:3 #7, 8:3:3 #6, 13:2 b2, 13:2:3 n6, 14 iv, 15 i~, 15:2 b5
+
+Triad = [0...2] ^ 2
+Head = (Triad, [5, -1]) * |2
+Descent = [4, 4...2, 2] * |2, [1, 1...-1]
+RoyalTheme = Head, [r], Descent, [-3, 0, 3], ([2, 1], Triad \ 1) * |2
+Turn = [4, 3, 4, 7, 4, 2, 1, 2]
+Scale = [3...7, 2...4]
+Wave = [5, 1...4...1, 2...6...3]
+Arch = [4...8, 6...4]
+Arches = Arch * [0, 1]
+Peak = (Arch \ 2) * 2, [4, 8]
+Return = [7...10...6]
+Passage = (Turn, Scale, Wave, Arches, Peak, Return) * |/2
+Cadence = (Triad, [7]) * | -1
+Line = RoyalTheme, Passage, Cadence
+
+Line
+!
+Line * | -1

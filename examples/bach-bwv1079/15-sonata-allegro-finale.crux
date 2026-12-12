@@ -1,0 +1,218 @@
+// J. S. Bach · The Musical Offering · BWV 1079 · Sonata IV Allegro
+// Crux reduction of Jürgen Knuth’s MIDI · WIMA / IMSLP 221474 · CC BY-NC-SA 3.0
+// #useDefaults
+// #tonic 0
+// #tonicMidi 60
+// #pitchRegime 12Tone
+// #meter 6/8
+// #quanta 4n
+// #bpm 120
+
+Dotted = [|3/2, |/2]
+Snap = [|3/4, |/4]
+Pickup = [|/2, |/2, |]
+Division = [|, |/2, |/2]
+ShortLong = [|/4, |/4, |/2]
+LongShort = [|/2, |/4, |/4]
+TurnBeat = [|/4, |/8, |/8]
+TwoIntoShort = [|/8, |/8, |/4]
+Trill1 = [17, 16, 17, 16, 17] * |/8
+Trill2 = [17, 15, 17, 15, 17] * |/8
+Phrase1 = [18|/2, r, 17|/2, 17, 16|/2, 15|2], [14|/2, 13] * [0, -2], [9, 7, 12] .j Pickup
+Fall1 = [13, 12, 10, 8, 7] * |/4
+Fall2 = [14, 12, 10, 9, 7] * |/4
+Rise1 = [5, 7, 8, 10, 12] * |/4
+Rise2 = [12, 14]/, [15, 17]/
+Arch1 = [7, 9, 11, 12, 11] * |/4
+Fall3 = [20, 19]/, [17, 15]/
+Trill3 = [11, 12, 11] .j TurnBeat, [12|/8]
+Figure1 = [5, 7, 8, 7, 8] * |/4
+Figure2 = ([17, 15] * |/8):2, [14|2], [16, 18, 19] .j Pickup
+Leap1 = [2, 5, 10, 12, 14, 10, 5] * |/4
+Arch2 = [9, 11, 12, 14, 11] * |/4
+Fall4 = [-14, -15, -17, -19, -21] * |/4
+Figure3 = [12, 11|/2, r, 19|/2]
+Leap2 = [19, 16]/, [9, 10, 12] .j ShortLong, [21, 18|/2]
+Leap3 = [8|/2, 17], [14, 15, 3, 15, 13] * |/2
+Rise3 = [14, 16, 17, 19, 20] * |/4
+Fall5 = [15, 14, 12, 11, 9] * |/4
+Phrase2 = [5, 17]/, [16|/2, 17|2], [19, 17, 15, 14]/, [15, 12, 14] * |/2
+Rise4 = [16, 17, 19, 20]/, [22]
+Arch3 = [14, 15, 17] .j ShortLong, [14, 10]/
+Arch4 = [13|7/2], [15, 13, 12, 10]/
+Phrase3 = ([-9, -10] * |/8):2, [-9, -11|/2, -12], [-14, -15]/, [-3, -5]/
+Figure4 = [-14, -10, -7, -10, -7] * |/2
+Arch5 = [18|/2, 19], [18, 16] * |/4
+Figure5 = [23, 21, 19, 17]/, [15, 17]/
+Arch6 = [19, 20]/, [17, 14]/
+Figure6 = [17, 12, 16, 17, 19] * |/4
+Turn1 = [14, 12, 11] .j LongShort, [12, 14, 15, 12, 14] * |/4
+Leap4 = [-5, -10]/, [-14|/2, -17, -14|/2, -12|3/2, r, -12|/2]
+Leap5 = [-5, -12]/, [-10, -9]/, [-16, -20|/2, -19]
+Leap6 = [-3, 3]/, [0, -6]/, [-10, -5]/
+
+Subject1 = Rise2, Arch6, Figure3
+Subject4 = [19], Phrase1, [17|/2]
+Subject8 = [15|/2], Fall3, [14|/2]
+
+Flute9 = [12|/2], Fall3 * -5, [9, 7]/, [18, 19, r] .j Pickup, [15, 14] .j Snap, [12|/4], Fall5 * -5
+Flute11 = [2|/2, 22], Leap2, [19, 7]/, [19, 17]/
+Flute14 = Trill3 * 5, Trill1 ^ -1 * 33, [17...15] .j TwoIntoShort, Trill2, [15|/8]
+Flute14b = Figure2, [10|/2, 9, 18|/2]
+Flute17 = [19, r] .j Dotted, [22, 19]/, [16, 12, 10] .j Pickup, [8, 7]/, [5, 12|/2, 20|5/2], [24, 17]/, [27, 26]/
+Flute21 = [27|2], [15, 14, 12, 11]/, [12|2], [8, 5, 2, 12, 11] * |/2, [12|2], [14, 15]/, [17|7/4], [15, 17, 19] * |/4
+Flute25 = [20, 17, 11] * |/4, Arch2, [12|2], [14, 12, 11, 9]/
+Flute27 = [11, 19, 10] .j Pickup, [9, 7]/, Phrase2
+Flute30 = [7, 15, 12] * |/2, Fall3 * -12, [5, 7, 5, 17, 14] * |/2
+Flute32 = [15, 18, 19] .j Pickup, Figure5 * -5, [14, 12]/, [24|3/2], [22, 21, 19, 17]/, [15|/2, 20|3/2]
+Flute35 = [19, 17, 15, 14]/, [12|2], [10, 8, 7, 5]/, [3|2], [8, 5] * |/4, [7, 8] .j Snap, [5, 7, 5] .j TurnBeat, [7|/8]
+Flute37 = [5|/8, 3|/4, 3|5/2, r], Rise2 ^ -1 * 29, [11, 12, 24] * |/2, Rise2 ^ -1 * 34
+Flute41 = Rise4, [20|/2, r], Rise2 ^ -1 * 27, [9|/2]
+Flute43 = [10, 22]/, Rise2 ^ -1 * 32, Rise4 * -2, [19|/2, r|3], [24, 22] .j Snap, [20, 19, 17] * |/4
+Flute46 = [15|/4], [14, 12, 10] .j ShortLong, [19, 15|/2], [12, 5, 7] .j LongShort, Leap3
+Flute49 = [12|/4], Trill2 * -3, Trill2 ^ -1 * 29, Trill3, [11, 12, 11] * |/8
+Flute49b = ([12, 11] * |/8):2, [10|2], [12, 14]/, [15, 7|/2, 5, 14|/2]
+Flute52 = [15, r|4, 10|/2], Rise2, [19, 15, 12] * |/2, Figure3 * -2
+Flute56 = [r], Phrase1 * -2, [15|/2]
+Flute60 = [14, 19]/, Rise2 ^ -1 * 29, [10, r|3/2], [10, 5] .j Snap, Leap1, [10|/4]
+Flute62 = Arch3, [3|/4], Rise1
+Flute64 = Arch4, [12|2], [10, 8, 7, 5]/, [10|7/4], Fall1, [8, 12] * |/4
+Flute67 = [10, 8, 7, 5]/, [13, 12, 12] .j Division, [11, 12]/, [12|7/2, 14|/2], [16, 17]/, [19, 17, 16, 17]/
+Flute71 = [19|7/4], Arch2 * 8, [20|/2], Leap2 * -2, [12, 5]/, [17, 15]/
+Flute74 = Trill3 * 3, Trill1 ^ -1 * 31, [15...13] .j TwoIntoShort, Trill2 * -2, [13|/8]
+Flute74b = Figure2 * -2, [8|/2, 7, 16|/2]
+Flute77 = [17, 12, 8] * |/2, Rise1, [14|/4], Arch4 * 2, [14, 22]/, [10, 5] .j Snap
+Flute80 = Leap1, [10|/4], Arch3, [3, r|/2]
+Flute82 = [20|7/2], Trill3, [11, 12, 11] * |/8, [12, 7, 12, 14]/, [15|/2]
+Flute84 = [5|2], [10, 12, 13] .j ShortLong, [3, r|3/4], Rise3
+Flute86 = [22, 25] * |/4, Arch1 ^ -1 * 31, Figure6
+Flute87 = [20|/4], Fall2 * 10, [19, 15, 12, 14, 15, 17] * |/4
+Flute88 = [19|/4], Rise1 ^ -1 * 27, [17|7/4], Fall1 * 7, [15|/2]
+
+FluteClose96 = [17|7/4], Fall1 * 7, [15|/4], Rise1 ^ -1 * 22
+FluteClose98 = [9, 7] * |/4, Figure1 * 4, Fall5
+FluteClose99 = [7, 5] * |/4, Figure1 * 2, Fall1
+FluteClose100 = [5, 4] * |/4, Figure1, Rise1 ^ -1 * 15
+FluteClose101 = [2, r, 8|/4], Trill2 * -7, [8|/8], [7, 17, 15, 14, 20] * |/2, [19, 18|/2, 21, 24|/2]
+FluteClose103 = [23, 24]/, Figure5, Turn1, [12, 14] * |/4
+FluteClose105 = [15, 17, 14, 15]/, Fall1 * 7, [12, 14, 11] * |/2
+FluteClose107 = [12], [r, 14] .j Dotted, [15, 17, 19] .j Pickup, Rise3 ^ -1 * 31, [12|/4], Arch5 * -4, [11, 9] * |/4
+FluteClose110 = [7|2], [5, 8]/, [11, 14, 17] .j Pickup, [15, 14, 15, 12]/, [20, 11]/, [12, 14] .j Snap, Trill3, [11|/8, 12|/4, 12|5/2]
+
+Violin17 = [7, 2|/2, 10|5/2], [13, 7]/, [17, 16]/, [17, r] .j Dotted, [20, 17]/
+Violin20 = [14, 10, 8] .j Pickup, [7, 5]/, [7, 10|/2, 19|2], [15, 12]/, [17|2], Arch1 ^ -1 * 26, [14, 15] * |/4
+Violin23 = [17, 19, 15] * |/4, [12|2], [14, 12, 11, 12]/, [14|7/4], Arch2 * 3
+Violin26 = [15|/2], Leap2 * -7, [7, 0]/, [12, 10]/
+Violin28 = Trill3 * -2, Trill1 ^ -1 * 26, [10...8] .j TwoIntoShort, Trill2 * -7, [8|/8]
+Violin28b = Figure2 * -7, [3|/2, 2, 11|/2]
+Violin31 = [12|/2], Arch5 * -4, [10, 8, 7] .j ShortLong, [9, 10, 9, 21, 18] * |/2
+Violin33 = [19|/2], Arch5 * 3, [17, 15, 14] .j ShortLong, [19|3/2], [17, 15, 14, 12]/
+Violin35 = [10|2], [8, 7, 5, 3]/, [2, 5, 10] .j Pickup, [7, 3]/, [0, 2]/, [3, 5] .j Snap, Trill3 * -9
+Violin37 = [2|/8, 3|/4, 3|2, 19|/2], Rise2 ^ -1 * 29, Rise4 * -5, [16|/2, r], [10, 8]/
+Violin41 = [7, 5, 4, 5, 17] * |/2, Rise2 ^ -1 * 27, Rise4 * -7, [14|/2, r], [20, 18]/
+Violin44 = [17, 15]/, [14, 15]/, [3, 5]/, Fall3 ^ -1 * 27, [8, 5]/
+Violin46 = Figure3 * -9, [10], Phrase1 * -9
+Violin50 = [8, 7]/, [12, 10]/, Fall3 * -12, [15|/2], Fall3 * -7
+Violin53 = [7, 19, 17] * |/2, Fall3 * -5, [21, 22, r] .j Pickup, [19, 17] .j Snap, [15|/4], Fall2
+Violin55 = [5|/2, 26, 22|/2], [19, 12, 14] .j LongShort, Leap3 * 7
+Violin58 = Trill3 * 8, Trill1 ^ -1 * 36, [20...18] .j TwoIntoShort, Trill2 * 3, [18|/8]
+Violin58b = Figure2 * 3, [14|/2, 12, 21|/2]
+Violin61 = [22, 17]/, [14|/2, 10|/4], Rise1 * 7, Arch4 * 7, [19, 10]/, [3, -2] .j Snap
+Violin64 = Leap1 * -7, [3|/4], Arch3 * -7, [-4, 20|/2]
+Violin66 = [19, 17], [15, 13, 12, 10]/, [16, 17]/, [19|/2, 12|2, 10|/2, 8], [7, 5]/
+Violin69 = [5, 4]/, Rise2 * -7, [12|3/2, r], [10, 8] .j Snap, [10, 12, 13, 10]/, [4, 2, 4, 5]/
+Violin71 = [7, 4] * |/4, [5|2], [7, 5, 4, 2]/, [4, 12, 3] .j Pickup, [2, 0]/
+Violin74 = Phrase2 * -7
+Violin76 = [0, 8, 5, 1, 0, -2, -2, -4] * |/2, [r|3/2], [5, 0] .j Snap, Leap1 * -5
+Violin78 = [5|/4], Arch3 * -5, [-2|/4], Rise1 * -5
+Violin80 = Arch4 * -5, [7|/4], Fall2 * 5
+Violin82 = [11, 7, 2, 7]/, [11, 12, 14, 11]/, [5, 11, 14, 15]/
+Violin83 = [17, 20] * |/4, Arch1 ^ -1 * 26, Figure6 * -5
+Violin84 = [15|/4], Fall2 * 5, [14|/4], Figure6 * -7
+Violin85 = [13|/4], Fall2 * 3, [12|37/4], Fall5
+Violin89 = [11, 12]/, [14|/2, 7|/4], Rise3 ^ -1 * 31, [12|7/4], Rise1 ^ -1 * 27
+Violin91 = [14, 20] * |/4, Arch1 ^ -1 * 26, Rise1 ^ -1 * 22
+Violin92 = [9, 7] * |/4, Figure1 * 4, Fall5
+Violin93 = [7, 5] * |/4, Figure1 * 2, Fall1
+Violin94 = [5, 4] * |/4, Figure1, Rise1 ^ -1 * 15
+Violin95 = [2, r], Rise2, Arch6, Figure3
+Violin98 = [19], Phrase1, [17|/2]
+Violin102 = [15|/2], Fall3, Turn1, Arch2 * 3
+Violin104 = [15|/4], Fall1 * 7, [12, 11]/, [19, 18|/2, 21], [24, 23]/
+Violin106 = [24|/2], Figure5, [14, 12]/, Arch5 * -4, [11, 9] * |/4
+Violin108 = Fall2 * -7, [-2|/4, -4|/2, 20|3/2], [19, 17, 15, 14]/, [12, 14, 15] .j LongShort, [17], [15, 14] * |/4
+Violin110 = [12, 10] * |/4, [8|2], [7, 5, 3, 2]/, [0|2], [5, 2] * |/4, [3, 5] .j Snap, Trill3 * -9, [2|/8, 0|/4, 0|5/2]
+
+Bass1 = [0, -5]/, [-9|/2, -12|2], [-10, -9]/, [-7|2, -5|/2], Rise2 ^ -1 * 5
+Bass4 = [-10, -3]/, Fall3 * -20, [-12, -5]/, Fall3 * -22
+Bass6 = [-14, -9|/2, -16, -4|/2, -10], [-7|/2, -9] * [0, -3], [-9|/2, -7, -5|/2]
+Bass9 = [-12, -9|/2, -7], [-18, -17]/, [-15, -14]/, [-12|/4], Trill2 * -27, Trill2 ^ -1 * 5
+Bass11 = [-10, -22|/2, -10|/4], Trill1 * -26, Trill1 ^ -1 * 7
+Bass12 = Trill3 * -19, Trill1 ^ -1 * 9, [-7, -8, -6] .j TwoIntoShort, Trill1 * -22, [-6|/8]
+Bass12b = ([-5, -6] * |/8):2, [-5], [-7|/2, -9] * [0, -3], [-24|/2, -12|5/2, 0|/2, -2, -3|/2]
+Bass16 = [-5, -2|/2, 2, -10|/2], Leap4
+Bass19 = Leap4 * -2, [-9, -14]/, [-17|/2, -21, -17|/2]
+Bass22 = [-16, r|/2, -22, r|/2, -17], [r, -24]/, Rise2 * -24, Arch6 * -24
+Bass25 = Figure3 * -24, [-5], Phrase1 * -24
+Bass29 = [-7|/2, -9, -4|/2, -7, -5|/2, -12], [-14|/2, -16, -14|/2, -9, -10|/2, -12], [-10|/2]
+Bass33 = [-5, -7|/2, -9, -7|/2], Fall4, [-22, -12] * |/4, Rise1 ^ -1 * -9
+Bass35 = [-10|/4], Fall2 * -26, Fall4 * 5, [-17|/4]
+Bass36 = [-7|/4], Fall4 * 5, Fall2 * -19, [-14|/4]
+Bass37 = [-4, -7, 0, -4, -2, -14, -9] * |/2, [-14, -16, -17, -19]/, [-21], [r, -6] .j Dotted, [-5, -17|/2]
+Bass40 = [-12], [r, -1] .j Dotted, [0, -12|/2, -7], [r, -8] .j Dotted, [-7, -19|/2, -14], [r, -3] .j Dotted
+Bass44 = [-2, -14|/2, -9|2], [-7, -5]/, [-4|2, -7|/2, -2|3/4], Fall1 * -17
+Bass47 = [-12|/4], Trill2 * -27, Trill2 ^ -1 * 5, Trill3 * -21, [-10, -9, -10] * |/8
+Bass47b = Phrase3, [-4|5/2, -16|/2, -17, -19|/2]
+Bass51 = [-21, -17|/2, -16, -14|/2, -12, -17|/2], [-16, -14|/2] * [0, -5, -1]
+Bass54 = [-14, -12]/, [-10|/2, -9|2, -12|/2, -7|3/4], Fall1 * -22
+Bass56 = Trill3 * -28, Trill1 ^ -1, [-16, -17, -15] .j TwoIntoShort, Trill1 * -31, [-15|/8]
+Bass56b = Phrase3 * -5, [-9|2], [-14, -15, -10, -9, -7] * |/2
+Bass60 = [-5, -3]/, [-2|/2, -9, -7|/2, -14|3/2, r|2], Figure4
+Bass63 = [-2, -14, -10] * |/2, [-9, r] .j Dotted, Figure4 * 5, [3, -9]/, Fall3 ^ -1 * 15
+Bass66 = Rise2 * -22, [-4, -2, -12] * |/2, Rise2 * -22, [-4|/2]
+Bass68 = [-14, -12|/2, -11|3/2, -12, r], Rise2 * -31, Arch6 * -31
+Bass71 = Figure3 * -31, [-12], Phrase1 * -31
+Bass75 = [-14|/2], [-16, -11|/2, -14, -12|/2, -19|3/2, r|2], Figure4 * -5
+Bass79 = [-7, -19]/, [-15|/2, -14, r], Figure4, [-2, -14]/, [-10, -9]/, [-4, -5, -7, -9]/
+Bass82 = [-10, -7, -10] * |/2 * [0, -3], [-17, -5, -12] .j Division, [-9, -12]/
+Bass84 = [-16, -19, -16, -14, -10, -14, -17, -21, -17, -16, -17, -19] * |/2
+Bass86 = [-20, -24]/, [-20|/2, -19, r], [-7, -4]/, [0, r, -7|/2], Rise2 * -24
+Bass89 = [-5, -3]/, [-1|/2, 0|7/4, 2|/4], Fall2 * -14, ([-5, -7] * |/8):4
+Bass90 = [-5, -7] * |/8, [-5, -17, -5, -12, -2, -3, 2, -10, -3, -10, -4, -5] * |/2
+Bass93 = [0, -12]/, Leap5, [-22, -17, -4] .j LongShort, Arch1 ^ -1 * 2, [-7|/4]
+Bass95 = [-9|/4], Figure1 ^ -1 * -5, Figure1 * -17, Arch2 * -21
+Bass97 = [-5], [-17, -12, -2, -3, -10, 2, -3, -10, -4, -5] * |/2
+Bass99 = [-12, 0]/, Leap5, [-10, -5, -4] .j LongShort, Arch1 ^ -1 * 2, [-7|/4]
+Bass101 = [-9, -10, -12, -13]/, [-12, -12] .j Dotted, [0, -2]/, Leap6
+Bass104 = [-12, -10] .j Snap, [-9, -7] * |/4, [-5, -17|/2], Leap6 * -12
+Bass106 = [-24, -22] .j Snap, [-21, -19, -17] .j ShortLong, [-19, -17]/, [-16...-14] .j Division, [-13, -17]/
+Bass108 = [-12, -20|/2, -19], [-18, -17, -7] .j LongShort, Fall1 * -22, Fall2 * -19
+Bass110 = [-13, -4] * |/4, Fall2 * -19, Rise1 ^ -1 * 3
+Bass111 = [-10|/4], Fall4 * 14, [-9, 2, 0, -2, -4, -5] * |/4
+Bass112 = [-7|/4], Fall1 * -17, [-12, -7, -5] .j ShortLong, [-17|/2, -24|5/2]
+
+Subject = Subject1, Subject4, Subject8
+FluteA = Flute9, Flute11, Flute14, Flute14b, Flute17, Flute21, Flute25, Flute27, Flute30, Flute32
+FluteB = Flute35, Flute37, Flute41, Flute43, Flute46, Flute49, Flute49b, Flute52, Flute56, Flute60
+FluteC = Flute62, Flute64, Flute67, Flute71, Flute74, Flute74b, Flute77, Flute80, Flute82, Flute84
+FluteD = Flute86, Flute87, Flute88
+Flute = FluteA, FluteB, FluteC, FluteD
+FluteClose = FluteClose96, FluteClose98, FluteClose99, FluteClose100, FluteClose101, FluteClose103, FluteClose105, FluteClose107, FluteClose110
+ViolinA = Violin17, Violin20, Violin23, Violin26, Violin28, Violin28b, Violin31, Violin33, Violin35, Violin37
+ViolinB = Violin41, Violin44, Violin46, Violin50, Violin53, Violin55, Violin58, Violin58b, Violin61, Violin64
+ViolinC = Violin66, Violin69, Violin71, Violin74, Violin76, Violin78, Violin80, Violin82, Violin83, Violin84
+ViolinD = Violin85, Violin89, Violin91, Violin92, Violin93, Violin94, Violin95, Violin98, Violin102, Violin104
+ViolinE = Violin106, Violin108, Violin110
+Violin = ViolinA, ViolinB, ViolinC, ViolinD, ViolinE
+BassA = Bass1, Bass4, Bass6, Bass9, Bass11, Bass12, Bass12b, Bass16, Bass19, Bass22
+BassB = Bass25, Bass29, Bass33, Bass35, Bass36, Bass37, Bass40, Bass44, Bass47, Bass47b
+BassC = Bass51, Bass54, Bass56, Bass56b, Bass60, Bass63, Bass66, Bass68, Bass71, Bass75
+BassD = Bass79, Bass82, Bass84, Bass86, Bass89, Bass90, Bass93, Bass95, Bass97, Bass99
+BassE = Bass101, Bass104, Bass106, Bass108, Bass110, Bass111, Bass112
+Bass = BassA, BassB, BassC, BassD, BassE
+
+[r|2], Subject, Flute, Subject : | 41/2, FluteClose
+!
+[r|26], Subject * -5, Violin
+!
+Bass

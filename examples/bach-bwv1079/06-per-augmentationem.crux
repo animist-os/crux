@@ -1,0 +1,39 @@
+// J. S. Bach · The Musical Offering · BWV 1079 · Canon a 2 per augmentationem contrario motu
+// Crux reduction of Jürgen Knuth’s score · WIMA / IMSLP 221151 · CC BY-NC-SA 3.0
+// #useDefaults
+// #tonic 0
+// #tonicMidi 60
+// #pitchRegime Minor
+// #meter 4/4
+// #quanta 4n
+// #bpm 56
+// #keyLane 1 i~, 2:3:4 #3, 3:4:4 #6, 4 b5, 4:2:4 #3, 5 #3, 6:2:2 iv, 6:4 i+, 7:3 i~, 7:3:4 #3, 8:2 n6, 10:3:4 #3, 11:4:4 #6, 12 b5, 12:2:4 #3, 13 #3, 13:1:3 #3, 14:2:4 b2, 14:2:4 #3, 14:3 b2, 14:4 i+, 15:1:3 n6, 15:3 iv~, 15:4 i~, 18:3:4 #3, 19:4:4 #6, 20 b5, 20:2:4 #3, 21 #3, 22:2:2 iv, 22:4 i+, 23:3 i~, 23:3:4 #3, 24:2 n6, 26:3:4 #3, 27:4:4 #6, 28 b5, 28:2:4 #3, 29 #3, 29:1:3 #3, 30:2:4 b2, 30:2:4 #3, 30:3 b2, 30:4 i+, 31:1:3 n6, 31:3 iv~, 31:4 i~, 34:3:4 #3, 35:4 I, 36 b5, 36:3:4 n3
+
+Dotted = [|3/2, |/2]
+Snap = [|3/4, |/4]
+DottedRun = [|5/4, |/4, |/4, |/4]
+DottedPair = [|3/4, |/4, |3/4, |/4]
+SkipBeat = [|/4, |3/4, |/4, |3/4]
+
+Dux1 = [0, 1] * |/8, [2, 3] .j Snap, [4|3/2], [r, 3...1] * |/8
+Dux2 = [0...-3] .j DottedPair, [-4|5/8], [-7...-5] * |/8, [-4, -2] .j Snap
+Dux3 = [-3, r|7/4], [2...0, 1] .j SkipBeat, [-2...0, -1] .j SkipBeat, [-3|/4, -2|3/4]
+Dux4 = [-1|/4], [0, -3] .j Snap, [0...-2, -5] .j DottedPair, [-2, -3] .j Snap
+Dux6 = [-4|3/2], [r, -3...-5] * |/8, [-4|3/4, -3|/8, -2|/8] * [0, -2]
+Dux7 = [-3|25/16], [-2...4] * |/16, [5|5/8], [4...2] * |/8
+Dux7b = [3, -1] .j Snap, [0|5/8], [-7...-5] * |/8, [-4, -6...-4] .j DottedRun, [-3, -2...-4]/, [-5|3/4]
+Theme1 = [0, -1...1] .j DottedRun, [2, 3] .j Dotted, [4, 2...4] .j DottedRun, [5|3/2, r|/4]
+Theme2 = [0|/4], [-1, -3, -1, 1] .j DottedRun, [4|3/2], [r, 5] * |/4
+Theme4 = [4|3/2, r|/4, 2|/4, 3|3/2], [r, 4] * |/4, [2|3/2, r|/4, 1|/4, 2|5/2, 1|/2, 1|3/4]
+Theme6 = [1, 1, 0, 0] .j SkipBeat, [-1|/4, -1|3/2, -2|/4, -3|/4, 0|3/2], [r, 3] * |/4
+Theme8 = [2...0, 1] .j DottedRun, [1, 0] .j Dotted
+
+Dux = Dux1, Dux2, Dux3, Dux4, Dux6, Dux7, Dux7b
+Theme = Theme1, Theme2, Theme4, Theme6, Theme8
+Augmentation = Dux ^ -1 * 4 | 2
+
+[r|5/2], Augmentation : | 289/2
+!
+Theme : | 144, [2|3]
+!
+[r|3/4], Dux : | 573/4, [0|3]

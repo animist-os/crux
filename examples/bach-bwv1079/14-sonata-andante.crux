@@ -1,0 +1,116 @@
+// J. S. Bach · The Musical Offering · BWV 1079 · Sonata III Andante
+// Crux reduction of Jürgen Knuth’s MIDI · WIMA / IMSLP 221473 · CC BY-NC-SA 3.0
+// #useDefaults
+// #tonic 0
+// #tonicMidi 60
+// #pitchRegime 12Tone
+// #meter 4/4
+// #quanta 4n
+// #bpm 42
+
+Dotted = [|3/2, |/2]
+Snap = [|3/4, |/4]
+Pickup = [|/2, |/2, |]
+Division = [|, |/2, |/2]
+ShortLong = [|/4, |/4, |/2]
+LongShort = [|/2, |/4, |/4]
+DottedRun = [|5/4, |/4, |/4, |/4]
+Leap1 = [10, 9, r, 21, 21, 22] * |/4
+Arch1 = [10, 12]/, [13, 12|/4]
+Arch2 = [14, 15, 17] .j Pickup, [15, 8, 8] * |/4
+Leap2 = [-18, -6, -6, -18] * |/2 * [0, -1]
+Figure1 = [17, 15, 13, 12, 10, 9, 12] * |/8
+Arch3 = [12, 13, r, 10, 10] * |/4
+Turn1 = [10, 10, 12, r, 9, 9, 10] * |/4
+Phrase1 = [17|/2, 17|/4, 18], [17, 17, 16, 16]/, [17], [15, 15, 14, 14]/
+Phrase2 = [18|/2], [17, 16, 16, 15] .j DottedRun, [15, 14, 14, 15] .j DottedRun, [17, 10] * |/4, [15]
+Fall1 = [-4, -4, -5, r, -7, -7, -9] * |/4
+Fall2 = [10, 10, 8, r, 7] * |/4
+Leap3 = [8, r, 20, 20, 19] * |/4
+Phrase3 = [12, 15]/, [17, 18, 9] .j ShortLong, [r, 25, 25, 24, r, 24] * |/4
+Rise1 = [9, 9, 10, r, 10] * |/4
+Arch4 = [13, 15]/, [17, 15|/4]
+Arch5 = [12, r, 15, 15, 14] * |/4
+Leap4 = [0, 1, 3] .j Pickup, [1, 0, 0, 1]/, [-7|/2]
+Turn2 = [-21|/2, -9, r, -21], [r, -21]/
+Turn3 = [-14, r, -2, r|/2], [-2, -14]/
+
+Flute1 = [r|/2], Arch1, Fall2, [7, 5] * |/4, Arch2
+Flute2 = [7, r, 2, 2, 3] * |/4, [r, 7] * |3/2, [r, 10, 10, 8]/, [r, 18] * |3/2, [r, 15] * |/4
+Flute5 = [15, 13, r, 10]/, Leap1, [r, 13, 13, 12, r, 21] * |/4
+Flute6 = [21, 22, r] * |/4, Rise1, [10|/8, 18], Figure1
+Flute7 = [5, 13, r] * |/4, Turn1, Arch4, [13, 13, 12, r]/
+Flute8 = [10, 10, 8] * |/4, Arch1 * 7, [24, 24, 22, r, 10, 10] * |/4, Leap3
+Flute9 = [r, 17, 17] .j ShortLong, [2, 3, 5] * |/2, [7, 12, 11, 12]/, [20, 19, 12, 11]/
+Flute11 = [12], [r, 17] .j Dotted, [15|/8, 13|3/8], [12, 10, 20] .j ShortLong, Arch1 * 7, [13, 13, 12, r, 10] * |/4
+Flute13 = [10, 8] * |/4, Phrase3
+Flute14 = [24, 22] * |/4, Arch1, [6, 6, 5, r, 9] * |/4
+Flute15 = [9, 10] * |/4, Phrase1, [15|3/2], [13, 13, 12] * |/4
+Flute16 = [r, 15, 15, 14]/, [15], [13, 12, 12, 10] .j DottedRun, [r, 13] * |/4
+Flute18 = [13, 12] * |/4, Arch1 * 5, Fall2 * 5
+Flute19 = [12, 10] * |/4, Arch2 * 5, [12, r, 7] * |/4
+Flute20 = [7, 8] * |/4, [r, 12] * |3/2, [r, 24, 24, 22]/, [r, 23] * |3/2, [r, 14] * |/4
+Flute22 = [14, 15, r, 6]/, Leap1 * -4, [r, 6, 6, 5, r, 14] * |/4
+Flute23 = [14, 15] * |/4, [18|5/8], Figure1, [5|/4], Leap3 * 7, [r, 17] * |/4
+Flute24 = [17, 15, r, 15]/, [15, 17, r, 8]/, [8, 7, r, 12]/, [12, 14, r, 5]/
+Flute25 = [5, 3, r] * |/4, Turn1 * 10, [r, 19, 19, 17, r, 15] * |/4
+Flute26 = [15, 14] * |/4, [r], Phrase2, [14|/2]
+Flute28 = [15|/2], Arch2 * 5, Arch5, Arch1 * -5, [12|/4]:2
+Flute29 = [10, r, 8] * |/4, [8, 7, r] .j ShortLong
+
+Violin1 = [r|/2], Arch2 * -7, Arch5 * -12, Arch1 * -5, [12|/4]:2
+Violin2 = [10, r, 8, 8, 7] * |/4, [r, 16] * |3/2, [r, 7, 7, 5]/, [r, 9] * |3/2, [r, 21] * |/4
+Violin5 = [21, 22, r] * |/4, Rise1 ^ -1 * 22, Arch3, [9, r, 5] * |/4
+Violin6 = [5|/8, 13], Figure1 * -5, [0|/4], Leap3 * 2, [r, 0] * |/4
+Violin7 = [0, -2, r] * |/4, Turn1 * -9, [5, 6, 8] .j Pickup, [7, 17, 17, 15, r] * |/4
+Violin8 = [13, 13, 12] * |/4, Arch4 * -5, [8, 8, 7, r, 19, 19, 17, r, 12, 12, 11] * |/4
+Violin9 = [r, 12, 14] .j ShortLong, [11, 12]/, [14, 7] .j Snap, [5, 8, 3] .j ShortLong, [2|/8], ([3, 2] * |/16):3
+Violin11 = [0|/2], Phrase3 * -5
+Violin12 = [19, 17] * |/4, Arch4 * -5, [22, 22, 20, r, 4] * |/4
+Violin13 = [4, 5] * |/4, [r|2], [10, 6]/, [5, 3, 13] .j ShortLong, Arch4 * -12, [15, 15, 13, r, 3] * |/4
+Violin15 = [3, 1] * |/4, [r], Phrase2 * -5, [8|5/4], [7|/4]:2
+Violin17 = Arch5 * -7, [8, 7, 8] .j Division, Arch2 * -2, [5, r, 8] * |/4
+Violin19 = [8, 7] * |/4, Arch1, [17, 17, 15, r, 13] * |/4
+Violin20 = [13, 12] * |/4, [r, 21] * |3/2, [r, 3, 3, 1]/, [r, 14] * |3/2, [r, 20] * |/4
+Violin22 = [20, 18, r, 15, 15, 14, r, 2, 2] * |/4, Leap3 * -5, [r, 5] * |/4
+Violin23 = [5, 6, r] * |/4, Rise1 * -7, [3|/8, 11], Figure1 * -7
+Violin24 = [-2, 7, r, 7]/, Arch3 * -5, [3, r, 3, 3, 5, r, 2] * |/4
+Violin25 = [2, 0, r, 12]/, Arch3, [12, r] * |/4, Fall2
+Violin26 = [7, 5] * |/4, Phrase1 * -7, [8|5/4], [6, 5]/, [10|/4]
+Violin27 = [8|/4, 7|/2], Arch1, Fall2
+Violin29 = [7, 5] * |/4, Arch2, [7, r, 2] * |/4, [2, 3, r] .j ShortLong
+
+Bass1 = [-9, r, -21, r|/2], Turn2, [-9|/2], Arch1 * -12, [-2, -2, 0] * |/4
+Bass3 = [-8, -19]/, Leap4, Leap2
+Bass6 = Leap2 * -2, [-23, -18]/, [-21, -19]/, [-14, r]
+Bass8 = [-21, -9]/, [-7, -5]/, [-16, r], [-24, -12, -10, -8, -19, -7, -5, -4] * |/2
+Bass10 = [-12|/8, -13|3/8, r|/4], Fall1, [-4, -7] * |/4, [-5, -17]/
+Bass11 = [-12|/2, r|/4], Fall1 * 5, [-11, -14, -12] * |/2
+Bass12 = [-19, r, -7, r|/2], [-19, -19]/, [r|/4], Fall1 * -2, [-18, -21, -19] * |/2
+Bass14 = Turn3, [r, -3] * |/4, Leap1 ^ -1 * 7, [r, -5, -5, -4]/
+Bass15 = [r, -16, -16, -17, r] * |/4, Rise1 * -16, [-14|/8, -15|3/8, -14|/2], [-21, -19]/
+Bass17 = [-14, -12] * |/2 * [0, -2, 5, 3], [-16, r, -4], [r, -4]/
+Bass19 = Turn3 * -2, Arch1 * -19, [-9|/4], [-9, -7, -15] .j ShortLong
+Bass21 = [-14|/2], Leap4 * -7, Leap2 * 5
+Bass23 = Leap2 * 3, [-17, -12, -16, -14, -21, -16, -19, -17] * |/2
+Bass25 = [-24, -7, -11, -9, -16, -14, -12, -16] * |/2, [-14, r, 2] .j LongShort, Leap1 ^ -1 * 12, [r|/4]
+Bass26 = [0|/4], Leap1 ^ -1 * 10, [r, -2] * |/4, Leap1 ^ -1 * 8, [r, -15, -15] * |/4
+Bass27 = [-14, r, -14] * |/4, [-21, r, -9, r|/2], Turn2 ^ -1 * -30, [-21]
+
+FluteA = Flute1, Flute2, Flute5, Flute6, Flute7, Flute8, Flute9, Flute11, Flute13, Flute14
+FluteB = Flute15, Flute16, Flute18, Flute19, Flute20, Flute22, Flute23, Flute24, Flute25, Flute26
+FluteC = Flute28, Flute29
+Flute = FluteA, FluteB, FluteC
+ViolinA = Violin1, Violin2, Violin5, Violin6, Violin7, Violin8, Violin9, Violin11, Violin12, Violin13
+ViolinB = Violin15, Violin17, Violin19, Violin20, Violin22, Violin23, Violin24, Violin25, Violin26, Violin27
+ViolinC = Violin29
+Violin = ViolinA, ViolinB, ViolinC
+BassA = Bass1, Bass3, Bass6, Bass8, Bass10, Bass11, Bass12, Bass14, Bass15, Bass17
+BassB = Bass19, Bass21, Bass23, Bass25, Bass26, Bass27
+Bass = BassA, BassB
+
+Flute
+!
+Violin
+!
+Bass

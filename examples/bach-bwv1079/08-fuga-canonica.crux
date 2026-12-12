@@ -1,0 +1,100 @@
+// J. S. Bach · The Musical Offering · BWV 1079 · Fuga canonica in epidiapente
+// Crux reduction of Jürgen Knuth’s score · WIMA / IMSLP 221151 · CC BY-NC-SA 3.0
+// #useDefaults
+// #tonic 0
+// #tonicMidi 60
+// #pitchRegime 12Tone
+// #meter 4/4
+// #quanta 4n
+// #bpm 160
+
+Dotted = [|3/2, |/2]
+Pickup = [|/2, |/2, |]
+Division = [|, |/2, |/2]
+Suspension = [|2, |, |]
+DottedRun = [|5/4, |/4, |/4, |/4]
+Cadence = [|, |, |2]
+Head = [0, 3, 7, 8, -1] * |2
+Descent = [r, 7], [6...4] * |2, [3|3, 2...-1]
+Turn = [-3, -5]/, [0, 5]
+Subject = Head, Descent, Turn
+RoyalTheme = Subject, [3, 2] * |2
+BassEntry = (Subject, [3], [2, 0]/, [2|2]) * -12
+Fall1 = [7, 5, 3, 2, 0] * |/2
+Arch1 = [7, 8]/, [10, 8]/, [7, 5]/
+Fall2 = [15, 14]/, [12, 11]/
+Rise1 = [0, 2, 3, 5, 7] * |/2
+Arch2 = [8, 7, 10, 8, 7] * |/2
+Phrase1 = [7, 12]/, [14, 15, 10, 8, 7, 5, 10, 14, 15, 17, 12] * |/2, [10, 8]/
+Arch3 = [10, 12]/, [10, 8]/
+Figure1 = [2, 0]/, ([2, 3] * |/2):2
+
+Episode9 = [0|/2], Phrase1
+Episode11 = [7, 10]/, [15, 17]/, [19|3], [7, 12] * |2, [10, 9]/, [10|3], [9, 7]/, [9, 8|2, 2, 7, 5]
+Episode16 = [4|/2], Figure1, [0|/2, 2|2, r|7, -2], [3|3, 0] * [0, 2], [7, 6]/, [7, 9]/
+Episode22 = [10, 9]/, Arch3, [7, 10, 8] * |/2, Arch1, [8|/2]
+Episode24 = [7, 5, 7] * |/2, Arch2, [5|2, 17|3], [16, 14]/, [16|2]
+Episode27 = [17, 12, 9, 7, 5, 10, 12, 14, 15, 10, 7, 5] * |/2, [3, 9]/, [10, 12]/
+Episode29 = [13|5/2], [12, 10]/, [13|/2, 12|5/2], [9, 10, 12, 5, 7, 9, 5] * |/2, [10|3], [9, 7]/, [9, 8|2], [7, 5, 7] .j Pickup
+Episode33 = [6], [5, 4...6, 5, 8, 7, 5] * |/2, [12, 0, r|14]
+
+Return47 = [5|/2], Phrase1 * -7
+Return49 = [0, 5]/, [8, 10]/, [12|5/2], Rise1, [8, 5]/
+Return51 = [7, 8]/, Fall1, [3, 2, 0] * |/2, [2, 7] .j Dotted, [5, 7]/
+Return53 = [0, -2]/, [0, 5] .j Dotted, [4, 5, -2] .j Pickup, [10, 4] .j Dotted, [5, 8]/, [7|5/2, 5|/2], [3, 2]/
+Return56 = [0, 12|2, 10|2, 8], [7, 19]/, [17, 15]/, [14, 17]/, Fall1 ^ -1 * 17, [14|/2]
+Return59 = [15, 7], [r, 12]/, [14, 15]/, [14, 17]/, Fall2, [12, 15]/
+Return61 = [14, 12]/, [14, 19]/, [7, 15|2], [14, 12]/, [14|3, 13, 12, 7]
+Return64 = [8|9/2], [7, 5]/, [7|/2, 3, 1|3/2], Fall1 ^ -1 * 7, [8, 10]/
+Return67 = [8, 7, 5, 7] .j DottedRun, [7|2]
+
+Close68 = [5, r, 3] .j Suspension, [2, 7]/, [10, 14]/, [19|3, 18, 19, 12|2, 6]
+Close71 = [7, 2, 7|5/2, 0|/2], ([2, 3, 5] * |/2):2, [-2, 7]/
+Close73 = [9|/2], Fall2 ^ -1 * 26, Fall1 * 7
+Close75 = [5], [17, 15] .j Dotted, [14, 15, 17] * |/2 * [0, -3], [7, -1]
+Close77 = [0, 12|2, 11, 12|4]
+
+BassOpening1 = [r|3, -12|/2], Arch2 ^ -1 * -2, [-7, -12]/, [-7, -4] .j Dotted, Fall1 * -12, [-14|/2]
+BassOpening4 = [-15|/2], Fall2 * -24, [-17, -15, -13, -12, -17] * |/2, Arch3 * -22, [-16, -17]/
+BassOpening6 = [-19, -12]/, [-7, -8]/, [-7|5/2], Arch1 * -17, [-13|/2]
+BassOpening8 = [-12, -16], [-19, -17, -24] .j Cadence, [r, -12, -10] .j Cadence, [r, -22, -21] .j Cadence, [r, -9]/, [-10, -12]/
+BassOpening12 = [-14|/2], Rise1 * -17, [-9, -12]/, [-10, -22], [r, -10]/, [-8, -7]/
+BassOpening14 = [-8, -5, -7, -8, -7, -12, -10] * |/2, Arch2 * -17, [-9, -14]/, [-12, -10]/
+BassOpening16 = [-12, -5]/, [0, -1]/, [0|5/2], Arch1 * -10, [-6|/2]
+BassOpening18 = Fall1 * -12, [-9, -10]/, [-12|/2, -14, -17, r, -5]
+BassOpening20 = [-3|2, r, -15, -14|2, r], Fall2 * -17, Arch3 * -15, [-9, -10]/
+BassOpening23 = [-12, -10, -13] * |2, [-12, 0, 2|/2], [0, 2]/, Fall2 * -12, [-3|/2]
+BassOpening26 = [-5, 0|2, -12, -7, -9], [-10...-12] * |2, [-14, -7]/, [-2, -4]/, [-5, -7]
+BassOpening30 = [-8, -10]/, [-8, -5]/, [-7, -9], [-10, -9]/, [-7, -9]/, [-10, -5]
+BassOpening32 = [-7, r, -14] .j Suspension, [-9, r, -21] .j Suspension, [-14, -2, -3] .j Division, [-2|3], ([-4, -5] * |/2):2, [-7, -9]/
+BassOpening36 = Figure1 * -12, [-7, -10]/, [-8, 0, -9, -12]
+BassOpening38 = [-10, -2, -11, -14, -7|/2], Arch1 * -15, [-7|/2]
+BassOpening40 = Fall2 ^ -1 * 7, [-2|5/2], Arch2 * -12, [-7, -9]/
+BassOpening42 = [-10, -17], [-12, -10]/, [-9, -12]/, [-7, -19], [-14, -12]/, [-11, -14]/
+BassOpening44 = [-9, -10]/, [-9, -15, -14|3/2], Arch1 * -12, [-8|/2]
+BassOpening46 = Rise1 * -7, [1, 0]/, [-2|/2, -4, -5, -7, -4]
+BassOpening48 = [-5, -7], [-9, -5, -16] .j Cadence, [r, -4]/, [-5, -7]/, [-9, -12, r|3, -5, 0|3], [-1, -3]/, [-5, -3]/, [-2|2, -3|/2]
+BassOpening53 = [-5, -7, -5] * |/2, [-4, -5] .j Dotted, [-7, -8]/, [-7|5/2], Arch1 * -17, [-13|/2]
+BassOpening56 = Fall1 * -19, [-21, -19]/, [-17|/2, -16|2], [r, -15] .j Dotted, [-14|2], [r, -13] .j Dotted
+
+BassClose67 = [-12], [0, -2] .j Dotted, [3|2, 2, 0, -6, -5, -7], [-9, -10, -12, -10, -9|3], Fall1 * -17, [-19|/2]
+BassClose72 = [-21, -12]/, [-10, -8]/, Arch3 * -17, [-10, -14]/, [-12, -10]/, [-9, -5]
+BassClose74 = [-12, -17, -21], [-24, -22, -10] .j Cadence, [-12, -13, -9] .j Cadence, [-10, -12, -16, -19, -17, -24|4]
+
+Episode = Episode9, Episode11, Episode16, Episode22, Episode24, Episode27, Episode29, Episode33
+Return = Return47, Return49, Return51, Return53, Return56, Return59, Return61, Return64, Return67
+Close = Close68, Close71, Close73, Close75, Close77
+BassOpeningA = BassOpening1, BassOpening4, BassOpening6, BassOpening8, BassOpening12, BassOpening14, BassOpening16, BassOpening18, BassOpening20, BassOpening23
+BassOpeningB = BassOpening26, BassOpening30, BassOpening32, BassOpening36, BassOpening38, BassOpening40, BassOpening42, BassOpening44, BassOpening46, BassOpening48
+BassOpeningC = BassOpening53, BassOpening56
+BassOpening = BassOpeningA, BassOpeningB, BassOpeningC
+BassClose = BassClose67, BassClose72, BassClose74
+Leader = RoyalTheme, Episode, RoyalTheme * 5, Return
+Follower = Leader * 7
+FreeBass = BassOpening, BassEntry, BassClose
+
+[r|40], Follower, [12|4]
+!
+Leader, Close
+!
+FreeBass

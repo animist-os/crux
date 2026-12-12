@@ -1,0 +1,33 @@
+// J. S. Bach · The Musical Offering · BWV 1079 · Canon perpetuus super Thema Regium
+// Crux reduction of Jürgen Knuth’s score · WIMA / IMSLP 221151 · CC BY-NC-SA 3.0
+// #useDefaults
+// #tonic 0
+// #tonicMidi 60
+// #pitchRegime Minor
+// #meter 4/4
+// #quanta 4n
+// #bpm 72
+// #keyLane 1 i~, 3 #6, 3 b5, 3:3 #3, 4 I, 4:2 b2, 4:2:3 b5, 5:2 i~, 5:2:3 b5, 8 #6, 8 b5, 8:3 #3, 9 I, 9:2 b2, 9:2:3 b5, 10:2 i~, 10:2:3 b5, 13 #6, 13 b5, 13:3 #3, 14 I, 14:2 b2, 14:2:3 b5, 15:2 i~, 15:2:3 b5, 18 #6, 18 b5, 18:3 #3, 19 I, 19:2 b2, 19:2:3 b5
+
+Dotted = [|3/2, |/2]
+Division = [|, |/2, |/2]
+LongShort = [|/2, |/4, |/4]
+Cadence = [|, |, |2]
+SkipBeat = [|/4, |3/4, |/4, |3/4]
+
+Counterpoint1 = [12...9] .j SkipBeat, [8|/4, 7|3/4], [6, 7] * |/8
+Counterpoint2 = [8, 9...6, 4...7, 6...8] * |/4
+Counterpoint2b = [9, 7...9]/, [5, r, 8] .j Division, [4...6] .j LongShort, [7|3/2, 8|/4]
+Counterpoint4 = [9|/4], [10, 11]/, [11|3/2, 12|/4, 13|/4, 14|5/2], [13, r]/, [10|5/4]
+Theme1 = [0, 2, 4], [5, -1, r] .j Cadence, [4, 4...2], [2, 1] .j Dotted
+Theme4 = [1, 0]/, [-1, -2] * |/8, [-3], [-1, 0, 3] * |/4
+Theme5 = [2, 2|13/8], [1, 0, 1] * |/8, [1]
+
+Counterpoint = Counterpoint1, Counterpoint2, Counterpoint2b, Counterpoint4
+Theme = Theme1, Theme4, Theme5
+
+[r|3/4], Counterpoint : | 301/4, [14|2]
+!
+Theme : | 76, [2|2]
+!
+[r|19/4], (Counterpoint : | 281/4) * -14, [-7|3]

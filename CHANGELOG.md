@@ -9,6 +9,12 @@ Bump the version for any change a host can notice: grammar, evaluation, the
 `golden.*` API, or directives. Patch for fixes, minor for additions, major for
 changes that can break existing programs or hosts.
 
+## 15.1.0 (unreleased)
+
+- The bundles include [minimalist.crux](examples/libraries/minimalist.crux).
+  Use `cell lens 3` for sliding windows and `cell lens_wrap 3` for circular windows.
+  The [study](examples/libraries/minimalist-study.crux) combines them with step phasing and gradual changes in density.
+
 ## 15.0.0 (unreleased)
 
 Major: `.t` (cog tie) was removed. It still parses, to give an error. Postfix

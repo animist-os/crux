@@ -1,0 +1,33 @@
+// Sliding windows. ABCD lens 2 plays AB BC CD. A negative width
+// visits the same windows from the other end, CD BC AB.
+// Count the pips between zero and the requested width.
+// Start with one pip even at zero, then clip to the length of the cell.
+lens_span = [0, 0..($)]
+lens_offsets = _.indexes p lens_span.indexes
+lens_last = [_.count - lens_offsets.count]
+
+// The first step toward $ is 1 or -1. At zero use 1.
+// Pick index 1 for the first window or -1 for the last.
+lens_direction = [0...($), 1] p [1]
+lens_start = [0, 0, lens_last] p lens_direction
+lens = _ p (lens_offsets * [lens_start...lens_last - lens_start] .j $)
+
+// Start a window at every pip. ABCD lens_wrap 2 plays AB BC CD DA.
+lens_wrap = (_, _) p (lens_offsets * _.indexes .j $)
+
+// Step phasing. Repeat each rotation $ times before moving left one pip.
+phase = _ ~ ([0] : $ * _.indexes)
+
+// Change the length of the cell. Picks past the end drop out.
+// ABC shed plays ABC BC C. ABC grow plays A AB ABC.
+shed = _ p ([_.indexes] * _.indexes)
+grow = (_ * [|-1] shed) * [|-1]
+
+// Keep the length of the cell. Reveal or mute one position per pass.
+// ABC build plays A-- AB- ABC. ABC thin plays ABC AB- A--.
+cycle_mask = ([0] : _.count, [r] : _.count)
+build = _ : _.count . (cycle_mask p ([_.indexes] * (_.indexes * [|-1])))
+thin = _ : _.count . (cycle_mask p ([_.indexes] * _.indexes))
+
+// Go out and back without doubling either end when the cell repeats.
+pendulum = _, (_ p [_.count - 1..0])

@@ -25,7 +25,7 @@
 //   --no-install  do not write modules/golden/crux.js
 //   --check       write nothing; exit 1 if dist/ or the installed copy does
 //                 not match the current source (timestamps are ignored)
-//   --watch       build, then rebuild each time src/ or package.json changes
+//   --watch       build, then rebuild when src/, a library or package.json changes
 //   --version     print the version and source hash this checkout would build
 //
 // A build whose output differs from the file on disk only in its timestamp
@@ -62,7 +62,8 @@ const version = pkg.version || '0.0.0';
 // from different source, so a copy that is out of date shows up even when
 // nobody bumped the version.
 const HASHED_SOURCES = [
-  'src/grammar.js', 'src/index.js', 'src/decompose.js', 'examples/libraries/ornaments.crux',
+  'src/grammar.js', 'src/index.js', 'src/decompose.js',
+  'examples/libraries/ornaments.crux', 'examples/libraries/minimalist.crux',
   'src/fold/trace.js', 'src/fold/thematic.js', 'src/fold/model.js', 'src/fold/tiers.js', 'src/fold/metrics.js',
 ];
 const sourceHash = (() => {
@@ -120,10 +121,11 @@ const foldContent = ['trace.js', 'thematic.js', 'model.js', 'tiers.js', 'metrics
   return `// --- src/fold/${file} ---\n(function () {\n${body}\n})();\n`;
 }).join('\n');
 
-// For now, just note that ohm-js needs to be available
-// In your actual environment, you'll load ohm-js separately or inline it
-const ornamentsPath = path.join(__dirname, 'examples/libraries/ornaments.crux');
-const ornaments = fs.readFileSync(ornamentsPath, 'utf8').replace(/\r\n/g, '\n');
+// Only bundle the libraries listed above. The studies are playable scores.
+const libraryFiles = HASHED_SOURCES.filter(rel => rel.endsWith('.crux'));
+const libraries = libraryFiles.map(rel => [
+  path.basename(rel), fs.readFileSync(path.join(__dirname, rel), 'utf8').replace(/\r\n/g, '\n'),
+]);
 const generatedAt = new Date().toISOString();
 
 const bundle = `// Crux - Musical Motif DSL
@@ -146,7 +148,7 @@ ${grammarContent}
 ${indexContent}
 
 // === Version (stamped by crux/build.js from crux/package.json) ===
-golden.cruxExampleLibraries = new Map([['ornaments.crux', ${JSON.stringify(ornaments)}]]);
+golden.cruxExampleLibraries = new Map(${JSON.stringify(libraries)});
 golden.cruxVersion = ${JSON.stringify(version)};
 golden.cruxBuiltAt = ${JSON.stringify(generatedAt)};
 golden.cruxSourceHash = ${JSON.stringify(sourceHash)};
@@ -206,7 +208,7 @@ ${grammarContent}
 ${indexContentForDoh}
 
 // === Version (stamped by crux/build.js from crux/package.json) ===
-golden.cruxExampleLibraries = new Map([['ornaments.crux', ${JSON.stringify(ornaments)}]]);
+golden.cruxExampleLibraries = new Map(${JSON.stringify(libraries)});
 golden.cruxVersion = ${JSON.stringify(version)};
 golden.cruxBuiltAt = ${JSON.stringify(generatedAt)};
 golden.cruxSourceHash = ${JSON.stringify(sourceHash)};
@@ -290,8 +292,8 @@ if (watchMode) {
   };
   fs.watch(path.join(__dirname, 'src'), { recursive: true }, onChange);
   fs.watch(pkgPath, onChange);
-  fs.watch(ornamentsPath, onChange);
-  console.log('\n👀 Watching crux/src and package.json. Ctrl+C to stop.');
+  for (const rel of libraryFiles) fs.watch(path.join(__dirname, rel), onChange);
+  console.log('\n👀 Watching crux/src, bundled libraries and package.json. Ctrl+C to stop.');
 } else {
   console.log(`\n💡 Usage:`);
   console.log(`   const golden = require('./dist/crux.cjs');`);

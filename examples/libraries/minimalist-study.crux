@@ -1,0 +1,17 @@
+// #import minimalist.crux
+// #bpm 120
+// #quanta 8n
+// #meter 4/4
+// #pitchRegime Major
+
+// Twelve bars. Fill the rests, slip one eighth every bar,
+// then walk the windows in both directions and thin out.
+cell = [0,4,2,5]
+arc = [0,2,4,5] pendulum
+windows = arc lens 3, arc lens -3, cell lens_wrap 2
+cell build, cell phase 2, windows, cell thin
+!
+// Hold the original cell steady while the upper voice shifts.
+pedal = cell ~ 1 * [-14 | 4]
+steady = cell * [-7]
+pedal, steady : 8, pedal : 3

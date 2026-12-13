@@ -276,7 +276,7 @@ test('the range-or-postfix table, each parse', () => {
   assert.equal(ev('P = 1\n[P... -3]'), '[1, 0, -1, -2, -3]');
   assert.equal(ev('N = [0, 0, 0]\n0...N.count'), '[0, 1, 2, 3]');
   assert.equal(ev('A = [0, 2, 2]\nA ...t'), '[0, 1, 2 | 2]');
-  assert.equal(ev('A = [0, 3]\nB = [0, 0, 10]\nA .. .t B'), '[1, 2]');
+  assert.equal(ev('A = [0, 3]\nB = [0, 0, 10]\nA .. .j B'), '[1, 2]');
   assert.equal(ev('A = [0, 1, 4, 3]\nA @ [@2...3 ...]'), '[0, 1, 4, 3]');
   assert.equal(ev('[0, 1, 4, 0] @ [@2...3 ... * 7]'), '[0, 1, 11, 10, 9, 8, 7]');
   assert.equal(ev('[0, 1, 4, 0] @ [@2...3 7]'), '[0, 1, 7]');
@@ -314,7 +314,7 @@ test('no leading-dot decimals; the other dot forms do not change', () => {
   assert.equal(ev(A + 'A .* B'), '[10, 21]');
   assert.equal(ev(A + 'A .^ B'), '[0, 20]');
   assert.equal(ev(A + 'A .j B'), '[0, 1]');
-  assert.equal(ev(A + 'A .t B'), '[0, 1]');
+  assert.throws(() => ev(A + 'A .t B'), /"\.t" \(cog tie\) was removed in Crux 15\.0/);
   assert.equal(ev(A + 'A ., B'), '[0, 10, 1, 20]');
   assert.equal(ev(A + 'A .~ B'), '[0, 1]');
   assert.equal(ev(A + 'A . 5'), '[5, 6]');

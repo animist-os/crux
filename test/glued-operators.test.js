@@ -50,7 +50,7 @@ test('migrateGluedOps puts the space where the old grammar read the operator', (
     ['x = [0]\nam = [7]\n[2] .jam', 'x = [0]\nam = [7]\n[2] .j am'],
     ['x = [0]\nx l3 .j2; x f1', 'x = [0]\nx l 3 .j 2; x f 1'],
     ['x = [0, 1]\nx .j3', 'x = [0, 1]\nx .j 3'],
-    ['x = [0, 1]\nx .t2 .l3', 'x = [0, 1]\nx .t 2 .l 3'],
+    ['x = [0, 1]\nx .j2 .l3', 'x = [0, 1]\nx .j 2 .l 3'],
   ];
   for (const [before, after] of cases) withRemovedOps(() => {
     const r = migrateGluedOps(before);

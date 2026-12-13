@@ -15,7 +15,8 @@ Major: `.t` (cog tie) was removed. It still parses, to give an error. Postfix
 `t` is not changed. No program in the library used `.t`.
 
 - The manual's operator table and the quick reference no longer list `t` or
-  `k`. Both are still described under "Tie and key".
+  `k`. Neither is changed: both are described under "Tie and key", and `k`
+  also in `docs/crux-key-lane.md`.
 
 ## 14.2.0 (unreleased)
 

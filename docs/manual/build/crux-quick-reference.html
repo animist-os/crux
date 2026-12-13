@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="crux-version" content="14.2.0">
-<title>Crux Quick Reference 14.2.0</title>
+<meta name="crux-version" content="15.0.0">
+<title>Crux Quick Reference 15.0.0</title>
 <style>
 :root {
   --ink: #202324; --rule: #a9aca9; --stamp: #737573; --bg: #fdfdfb; --hover: #f1f0e8;
@@ -158,14 +158,14 @@ table.pairs td code { white-space: nowrap; }
 </style>
 </head>
 <body class="card">
-<header class="top"><span class="crux">CRUX</span> <span class="what">QUICK REFERENCE</span> <span class="ver">VERSION 14.2.0</span></header>
+<header class="top"><span class="crux">CRUX</span> <span class="what">QUICK REFERENCE</span> <span class="ver">VERSION 15.0.0</span></header>
 <div class="layout">
 
 <main>
 <section class="chapter" id="ch-quick-reference">
 <h1 id="quick-reference" class="new-page">Quick reference</h1>
 <h2 id="operators-2">Operators</h2>
-<table class="ref short"><thead><tr><th>Fan</th><th>Cog</th><th>Operation</th><th>Effect</th></tr></thead><tbody><tr><td><code>*</code></td><td><code>.</code> or <code>.*</code></td><td>Displace</td><td>Add displacements. Multiply timescales.</td></tr><tr><td><code>^</code></td><td><code>.^</code></td><td>Multiply</td><td>Multiply displacements. Multiply timescales.</td></tr><tr><td><code>~</code></td><td><code>.~</code></td><td>Rotate</td><td>Rotate left by k. Cog reads k positions ahead.</td></tr><tr><td></td><td><code>.j</code></td><td>Jam</td><td>Set timescales from the timescales of k. Steps stay.</td></tr><tr><td><code>A t</code></td><td><code>.t</code></td><td>Tie</td><td>Join neighbours with the same step. Cog: where k is not 0.</td></tr><tr><td><code>p</code></td><td></td><td>Pick</td><td>Take pips from left at indices in right.</td></tr><tr><td><code>k</code></td><td></td><td>Key</td><td>Give the left mot the key k. Steps stay. See Tie and key.</td></tr><tr><td><code>@</code></td><td></td><td>At-index</td><td>Apply <code>[@i op k]</code>, or replace with <code>[@i v]</code>. <code>@i...j</code> is a span.</td></tr></tbody></table>
+<table class="ref short"><thead><tr><th>Fan</th><th>Cog</th><th>Operation</th><th>Effect</th></tr></thead><tbody><tr><td><code>*</code></td><td><code>.</code> or <code>.*</code></td><td>Displace</td><td>Add displacements. Multiply timescales.</td></tr><tr><td><code>^</code></td><td><code>.^</code></td><td>Multiply</td><td>Multiply displacements. Multiply timescales.</td></tr><tr><td><code>~</code></td><td><code>.~</code></td><td>Rotate</td><td>Rotate left by k. Cog reads k positions ahead.</td></tr><tr><td></td><td><code>.j</code></td><td>Jam</td><td>Set timescales from the timescales of k. Steps stay.</td></tr><tr><td><code>p</code></td><td></td><td>Pick</td><td>Take pips from left at indices in right.</td></tr><tr><td><code>@</code></td><td></td><td>At-index</td><td>Apply <code>[@i op k]</code>, or replace with <code>[@i v]</code>. <code>@i...j</code> is a span.</td></tr></tbody></table>
 <h2 id="arrangers">Arrangers</h2>
 <table class="ref pairs short"><tbody><tr><td><code>A, B</code></td><td>Concatenate.</td><td><code>A &gt; [k]</code></td><td>Delay by k units. Negative k trims.</td></tr><tr><td><code>A ., B</code></td><td>Interleave, cycling B.</td><td><code>A \ N</code></td><td>Drop N end pips. Negative N drops first.</td></tr><tr><td><code>A z B</code></td><td>Alternate pips from A and B, then the rest of the longer.</td><td><code>A * [| k]</code></td><td>Multiply durations by k.</td></tr><tr><td><code>A : N</code></td><td>Repeat N times. N can be a name.</td><td><code>A/</code></td><td>Scale the total time to one unit.</td></tr><tr><td><code>A : | T</code></td><td>Repeat to fill the time T.</td><td><code>!</code></td><td>Start a voice at time 0.</td></tr><tr><td><code>A : %</code></td><td>Fill to <code>%.duration</code>. See Fill and the frame.</td><td><code>!N</code></td><td>Start a voice at time N.</td></tr></tbody></table>
 <h2 id="stochasticism-2">Stochasticism</h2>

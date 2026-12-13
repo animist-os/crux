@@ -1,6 +1,6 @@
 # Crux Reference Manual
 
-Version 14.2.0. Built from docs/manual/ by tools/manual/build.mjs. The outputs (// =>, // ->) are what Crux gives with the run seed s1.
+Version 15.0.0. Built from docs/manual/ by tools/manual/build.mjs. The outputs (// =>, // ->) are what Crux gives with the run seed s1.
 
 # Pips and mots
 
@@ -87,9 +87,7 @@ The right mot supplies a cyclic pattern of transpositions, timescale factors, or
 | `^` | `.^` | Multiply | Multiply displacements. Multiply timescales. |
 | `~` | `.~` | Rotate | Rotate left by k. Cog reads k positions ahead. |
 |  | `.j` | Jam | Set each timescale to the timescale of k. No fan form. |
-| `t` | `.t` | Tie | Join neighbours with the same step. Cog: where k is not 0. |
 | `p` |  | Pick | Take pips from left at indices in right. |
-| `k` |  | Key | Give the left mot the key k. The steps stay. |
 
 ## Mot operator examples
 
@@ -108,11 +106,10 @@ A = [0, 2, 3]
 
 ## Tie and key
 
-`A t` joins neighbouring pips with the same step into one pip, and their timescales add. `t` is a postfix. `A .t K` joins a pip to the next one where the pip of `K`, read in turn, is not 0.
+`A t` joins neighbouring pips with the same step into one pip, and their timescales add. `t` is a postfix.
 
 ```crux
 [0, 0, 1] t  // => [0 | 2, 1]
-[0, 0, 0, 0] .t [0, 1]  // => [0, 0 | 2, 0]
 ```
 
 `X k K` gives the notes of `X` a key. The steps do not change: the host turns the key into accidentals. `K` is a mot of degrees such as `[0]` or `[0 | 4, 3 | 4]`, a path of Roman numerals such as `[I | 4, V | 2, vi~]`, or `c`, in which steps are half steps. The innermost key wins. In Golden, `#keyLane` is the outermost.
@@ -141,7 +138,7 @@ A = [0, 2, 4]
 | Binding order | Class | Forms (examples) | Grouping |
 |---|---|---|---|
 | 1 (highest) | Postfix | `/` `t` `:N` `:\|T` `:%` `\N` `...` `..` `d n` `a n` | Left operand |
-| 2 | Binary | `*` `.` `^` `~` `p` `k` `@` `>` `.^` `.~` `.j` `.t` `.,` and calls: `X name Y`, `X name` | Left to right |
+| 2 | Binary | `*` `.` `^` `~` `p` `k` `@` `>` `.^` `.~` `.j` `.,` and calls: `X name Y`, `X name` | Left to right |
 | 3 | Zip | `z` | One zip per chain |
 | 4 | Elision | `<>` `<n>` `<?>` `<n?>` `<Name>` | Left to right |
 | 5 | Concatenation | `,` | Left to right |
@@ -1014,7 +1011,8 @@ A directive is a comment line `// #name value`, on a line of its own. Crux reads
 | Directive | Meaning |
 |---|---|
 | `#voice 2 FM Bell` | Voice 2 plays an FM synth (a species or a target name) with the preset Bell. Settings can follow: `volume 0.5`, `octave -1`. |
-| `#instrument FM Bell` | Species and preset for the voices with no `#voice` line, from voice 2 on. |
+| `#voice * target` | Every voice plays the panel's picked target. N can be `*`, a range (`2-4`) or a list (`1,3`); a line for one voice wins. A name such as `Sampler-3` that does not exist yet is made. |
+| `#instrument FM Bell` | Species and preset for the voices with no `#voice` line, from voice 2 on. `#instrument target` puts them on the panel's target. |
 | `#preset Marimba` | Preset of the voice of the section that holds the line. |
 | `#octave -1` | Octave offset of that voice. `#transposition` is in semitones. |
 | `#volume 0.7` | Instrument level of that voice. |
@@ -1065,9 +1063,7 @@ A directive is a comment line `// #name value`, on a line of its own. Crux reads
 | `^` | `.^` | Multiply | Multiply displacements. Multiply timescales. |
 | `~` | `.~` | Rotate | Rotate left by k. Cog reads k positions ahead. |
 |  | `.j` | Jam | Set timescales from the timescales of k. Steps stay. |
-| `A t` | `.t` | Tie | Join neighbours with the same step. Cog: where k is not 0. |
 | `p` |  | Pick | Take pips from left at indices in right. |
-| `k` |  | Key | Give the left mot the key k. Steps stay. See Tie and key. |
 | `@` |  | At-index | Apply `[@i op k]`, or replace with `[@i v]`. `@i...j` is a span. |
 
 ## Arrangers

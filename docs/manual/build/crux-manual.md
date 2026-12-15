@@ -541,7 +541,7 @@ theme au  // => [1 | /2, 0 | /2, 3 | /2, 2 | /2, 5 | /2, 4 | /2, 6 | /2, 5 | /2]
 
 ## ornaments.crux
 
-Golden and the Crux bundles include two libraries, `ornaments.crux` and [minimalist.crux](#minimalist-crux). For the Node tools they are the files in `examples/libraries/`. Each ornament divides the time of the note that it decorates, so a phrase keeps its length. `[4] au` decorates one note, and `[0, 2, 4] au` a whole phrase.
+Golden and the Crux bundles include two libraries, `ornaments.crux` and `minimalist.crux`. For the Node tools they are the files in `examples/libraries/`. Each ornament divides the time of the note that it decorates, so a phrase keeps its length. `[4] au` decorates one note, and `[0, 2, 4] au` a whole phrase.
 
 | Name | Ornament |
 |---|---|
@@ -895,7 +895,7 @@ A : | (A.duration * 2)
 
 A host passes a prelude to Crux as `seedEnv`, or a score loads it as a [library](#libraries). Then the program can call its operators. Each name has two or more characters. The first line of each program is the definition.
 
-Windows of `$` pips. `run win 3` is the old lens, `run l [3]`. The library [minimalist.crux](#minimalist-crux) has it as `lens`, with windows from either end.
+Windows of `$` pips. `run win 3` is the old lens, `run l [3]`. The library `minimalist.crux` has it as `lens`, with windows from either end.
 
 ```crux
 win = _ p ([0...$ - 1] * [0..._.count - $])

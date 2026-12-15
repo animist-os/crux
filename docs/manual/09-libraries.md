@@ -12,7 +12,7 @@ theme au           // =>
 
 ## ornaments.crux
 
-Golden and the Crux bundles include two libraries, `ornaments.crux` and [minimalist.crux](#minimalist-crux). For the Node tools they are the files in `examples/libraries/`. Each ornament divides the time of the note that it decorates, so a phrase keeps its length. `[4] au` decorates one note, and `[0, 2, 4] au` a whole phrase.
+Golden and the Crux bundles include two libraries, `ornaments.crux` and `minimalist.crux`. For the Node tools they are the files in `examples/libraries/`. Each ornament divides the time of the note that it decorates, so a phrase keeps its length. `[4] au` decorates one note, and `[0, 2, 4] au` a whole phrase.
 
 | Name | Ornament |
 |---|---|

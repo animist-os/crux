@@ -31,14 +31,3 @@ A nested mot expands in place. Postfix `/` scales the total time of a mot to one
 [0, [2, 4], 1]
 [0, [2, 4]/, 1]
 ```
-
-## Ranges
-
-Within a mot, `a...b` counts by ones from `a`, and gives `b` when the count lands on it. `a..b` leaves the ends out. Every pip of a range has timescale 1. A range takes no `|`: to give its pips another duration, write `[0...3] * [0 | /2]`.
-
-```crux rows
-[0...3]
-[0..3]
-[0...3...-2]
-[0...3] * [0 | /2]
-```

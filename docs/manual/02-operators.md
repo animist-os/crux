@@ -1,4 +1,4 @@
-# Operators
+# Operators {.new-page}
 
 ## Fan and Cog
 
@@ -68,25 +68,23 @@ A = [0, 2, 4]
 
 ## Precedence {#precedence}
 
-| Binding order | Class | Forms (examples) | Grouping |
-|---|---|---|---|
-| 1 (highest) | Postfix | `/` `t` `:N` `:\|T` `:%` `\N` `...` `..` `d n` `a n` | Left operand |
-| 2 | Binary | `*` `.` `^` `~` `p` `@` `>` `.^` `.~` `.j` `.,` and calls: `X name Y`, `X name` | Left to right |
-| 3 | Zip | `z` | One zip per chain |
-| 4 | Elision | `<>` `<n>` `<?>` `<n?>` `<Name>` | Left to right |
-| 5 | Concatenation | `,` | Left to right |
-| 6 | Assignment | `=` `?=` `%.duration =` | Name on left |
-| 7 (lowest) | Voice separator | `!` `!N` | Alone on its line |
-
-A call of a [user operator](#user-operators) binds at the binary level, also when it takes no right operand.
+From tightest to loosest: postfix operators, binary operators and calls of [user operators](#user-operators), zip (`z`), elision (`<>`), then the comma. Binary operators group from the left.
 
 | Written | Groups as |
 |---|---|
-| `A * B ^ C` | `(A * B) ^ C` |
-| `A * 2 z B * 3` | `(A * 2) z (B * 3)` |
-| `A * B t` | `A * (B t)` |
-| `A * B nb` | `(A * B) nb` |
-| `A z B <> C, D` | `((A z B) <> C), D` |
+| `A * B ^ C t` | `(A * B) ^ (C t)` |
+| `A * B nb z C <> D, E` | `((((A * B) nb) z C) <> D), E` |
+
+## Ranges
+
+Within a mot, `a...b` counts by ones from `a`, and gives `b` when the count lands on it. `a..b` leaves the ends out. Every pip of a range has timescale 1. A range takes no `|`: to give its pips another duration, write `[0...3] * [0 | /2]`.
+
+```crux rows
+[0...3]
+[0..3]
+[0...3...-2]
+[0...3] * [0 | /2]
+```
 
 ## Nested right operand
 

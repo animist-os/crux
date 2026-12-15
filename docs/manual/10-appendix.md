@@ -79,6 +79,13 @@ Ornaments from a library, on a phrase and on a long note.
 [0, 2] turn, [4 | 2] trill
 ```
 
+Step phasing from a library: each rotation twice.
+
+```crux
+// #import minimalist.crux
+[0, 2, 4] phase 2
+```
+
 Fill a time of 5. Each pass chooses again.
 
 ```crux
@@ -219,7 +226,7 @@ A : | (A.duration * 2)
 
 A host passes a prelude to Crux as `seedEnv`, or a score loads it as a [library](#libraries). Then the program can call its operators. Each name has two or more characters. The first line of each program is the definition.
 
-Windows of `$` pips. `run win 3` is the old lens, `run l [3]`.
+Windows of `$` pips. `run win 3` is the old lens, `run l [3]`. The library [minimalist.crux](#minimalist-crux) has it as `lens`, with windows from either end.
 
 ```crux
 win = _ p ([0...$ - 1] * [0..._.count - $])

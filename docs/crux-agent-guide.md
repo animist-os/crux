@@ -15,7 +15,8 @@ examples for Crux 12.0 (fill, the frame, `.count` and `.duration`) were run on
 2026-12-10, and the examples for Crux 13.0 (ranges with `...` and `..`,
 postfix dots, `.indexes`) on 2026-12-11. The examples for Crux 14.0 (user
 operators, `%` in any operand position, the pin `==`) were run on
-2026-12-11, against the source in the working tree.
+2026-12-11, against the source in the working tree. The examples for elision
+(14.1) and libraries (14.2, 15.1) were run on 2026-12-15, with Crux 15.1.
 
 ## 1. The language
 
@@ -34,6 +35,7 @@ operators, `%` in any operand position, the pin `==`) were run on
 | **hole** | `_` (left), `$` (right) or `%` (the frame) in a definition. A hole that nothing in the expression fills is free (14.0). |
 | **open name** | A name whose definition has a free hole. The 10.2 word was "deferred" (14.0). |
 | **user operator** | An open name with a free `_`, called after its left operand: `run win 3` (14.0). |
+| **library** | A Crux file of definitions that a program loads with `// #import name` (14.2). |
 
 A step is a relative pitch position, usually a scale degree. Crux does not know
 what key or scale it is in. A timeScale is relative too: 1 is whatever unit
@@ -232,6 +234,33 @@ Breaks in 14.0, each with a rewrite that keeps the notes:
 - `tools/migrate-user-operators.js` rewrites 13.0 programs and checks the
   pips under four seeds against the 13.0 bundle.
 
+Libraries (14.2). A library is a Crux file of definitions and comments. A
+program loads it with `// #import name`, alone on its line, and then uses
+its names as its own. Full rules: `docs/user-libraries.md`.
+
+```
+// #import ornaments.crux
+theme = [0, 2, 4, 5]
+theme au               -> [1 | /2, 0 | /2, 3 | /2, 2 | /2, 5 | /2, 4 | /2, 6 | /2, 5 | /2]
+```
+
+- The bundles include two libraries. `ornaments.crux` has `au`, `al`,
+  `mordent_upper`, `mordent_lower`, `turn`, `turn_inverted` and `trill`.
+  `minimalist.crux` (15.1) has `lens`, `lens_wrap`, `phase`, `pendulum`,
+  `grow`, `shed`, `build` and `thin`. `cell lens 2` plays the windows of 2
+  pips, `cell lens -2` plays them from the other end, and `cell phase 2`
+  plays each rotation twice.
+- A library holds only definitions and comments. A voice, a `!` line or a
+  frame declaration in it is an error. A library can import other
+  libraries. A later library can redefine a name, and the program has the
+  last word.
+- The grammar reads the line as a comment, so `crux_interp` alone does not
+  know the names of the library: a call such as `theme au` is then a parse
+  error. A host resolves the imports first (1.7):
+  `golden.crux_imports(source, libraries)` gives the `seedEnv`. From Node,
+  `node tools/run.js file.crux` does it. Golden and Cruxer read the
+  libraries from the program library, by name.
+
 ### 1.5 Operators
 
 Postfix operators bind tightest, then binary operators (all left-associative),
@@ -383,6 +412,8 @@ Facts worth remembering:
   defaults to 1; 0 changes nothing. In `@` the target must be a range, since
   the operator sees only its target: `@0...1 d` delays pip 1 (`@1 d` is an
   error that says so). `X d [..]` is still the 11.1 jam error.
+- `t` (tie) is a postfix: `X t` joins neighbouring pips with the same step.
+  `.t`, the cog tie, was removed in 15.0 and is an error.
 - `.j` (jam) sets timeScales: each left pip takes the timeScale of the right
   pip at its position, the right side cycling. The right steps are not read,
   so `melody .j figure` gives the melody the rhythm of the figure. A rest on
@@ -408,6 +439,8 @@ Facts worth remembering:
 ### 1.6 Directives
 
 A line `// #name value` is a comment to Crux. The language does not read it.
+The one exception is `// #import name` (14.2): `golden.crux_imports` and the
+Node tools read it, to load a library (1.4).
 
 Directives are a convention of the hosts. They are not part of Crux. The hosts
 today are Golden and Wad, and the convention is still changing. The current
@@ -448,7 +481,18 @@ same ranges without a run. These are new in 11.0.0.
 
 In ES modules: `import './src/index.js'` then `globalThis.golden.crux_interp`.
 
-For `// #import` and the Node file loader, see [User libraries](user-libraries.md).
+For `// #import`, resolve the imports before the run and pass the bindings
+to every function that parses the program:
+
+```js
+const libraries = golden.cruxExampleLibraries;       // in a bundle: ornaments.crux, minimalist.crux
+const seedEnv = golden.crux_has_imports(source) ? golden.crux_imports(source, libraries) : undefined;
+const result = golden.crux_interp(source, seedEnv);
+```
+
+`libraries` is a Map from name to text, or a function that returns the text.
+For files, `runCruxFile` in `src/files.js` does this. See
+[User libraries](user-libraries.md).
 
 To share definitions between programs, a host can pass bindings in:
 

@@ -14,6 +14,9 @@ changes that can break existing programs or hosts.
 - The bundles include [minimalist.crux](examples/libraries/minimalist.crux).
   Use `cell lens 3` for sliding windows and `cell lens_wrap 3` for circular windows.
   The [study](examples/libraries/minimalist-study.crux) combines them with step phasing and gradual changes in density.
+- Docs (2026-12-15): the manual has a section for `minimalist.crux`. `GRAMMAR.md`, `HELP.md` and the agent guide
+  describe libraries. The grammar copy in `GRAMMAR.md` matches `src/grammar.js` again, with the elision rules in
+  their own block. `ARCHITECTURE.md` and `dist/README.md` describe the current source.
 
 ## 15.0.0 (unreleased)
 

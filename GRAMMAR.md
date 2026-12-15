@@ -21,6 +21,7 @@ Cog (elementwise): Pair positions; RHS cycles as needed to cover LHS.  Length wi
 - **Unlocked Assignment**: `Name ?= Expr` — as `=`, but every use makes its random choices again, each curly by its flavor. This was the meaning of `=` before 3.0.0.
 - **Evaluating Assignment**: `Name := Expr` — deprecated; write `Name = Expr`. Evaluates the expression immediately and stores the resulting Mot. The stored value is flattened and deterministic.
 - **Reference**: use a previously assigned `Name` in an expression.
+- **Library** (14.2): a file of definitions that a program loads with a `// #import name` line. See *Libraries*.
 - **User operator** (14.0): a definition with holes, `_` on the left and `$` on the right, called between two operands or after one: `win = _ p ([0...$ - 1] * [0..._.count - $])`, then `run win 3`. See *User operators*.
 
 #### Assignment Examples
@@ -344,7 +345,7 @@ n = 3
      - Steps: `X * [0...k]` plays X transposed by 0, 1, and so on up to k. k is a distance: `[2] * [0...3] -> [2, 3, 4, 5]`. Several runs: `X * [0...a, 0...b]`.
      - Steps per pip: `X . [[0...k]]` makes each pip a run: `[0, 3] . [[0...4]] -> [0, 1, 2, 3, 4, 3, 4, 5, 6, 7]`.
      - Fold: `X * [0, k | -1]` plays X, then X backwards k steps up: `[0, 1, 2] * [0, 0 | -1] -> [0, 1, 2, 2, 1, 0]`. Several folds: `X * [0, a | -1, b | -1]`. The cost model prices the fold form as the old `f [k]`.
-     - Windows: with a name N, `N p ([0...k - 1] * [0...N.count - k])` plays each window of k pips in turn; `[N.count - k...0]` as the starts gives the windows in reverse order. `(N, N) p ([0...k - 1] * N.indexes)` gives one window from each pip, wrapping past the end. See `examples/lens.crux`:
+     - Windows: with a name N, `N p ([0...k - 1] * [0...N.count - k])` plays each window of k pips in turn; `[N.count - k...0]` as the starts gives the windows in reverse order. `(N, N) p ([0...k - 1] * N.indexes)` gives one window from each pip, wrapping past the end. See `examples/lens.crux`. The library `minimalist.crux` (15.1) has both as user operators, `N lens k` and `N lens_wrap k` (see *Libraries*):
 ```text
 run = [0...5]
 run p ([0...2] * [0...run.count - 3])    -> [0, 1, 2, 1, 2, 3, 2, 3, 4, 3, 4, 5]
@@ -533,7 +534,7 @@ A, A * |-1                   -> [0, 1, 2, 3, 4, 5, 5, 4, 3, 2, 1, 0]
 ([0, 1] ^ [2]) * [0] -> [0, 2]
 ```
 
-7) **Voice placeholder** (`_`):
+8) **Voice placeholder** (`_`):
    - Before 12.0 this was the "global placeholder", and a `_` statement was a "global op". It was never global: it works on each voice alone. The new name says so.
    - `_` is a placeholder for each voice's content.
    - Any expression statement with a free `_` is a **`_` op**: a `_` written in it, or a name whose definition has a free `_` (14.0, see *User operators*). A `_` that a call fills is not free. A `_` op adds nothing to its own voice. It runs on every voice after all voices are evaluated. The offset of `!N` is added after the `_` ops, so `_` never sees the leading rest.
@@ -999,9 +1000,26 @@ From highest to lowest binding:
 - Elision: `<Name>` needs a closed name for a nonempty mot or a number. `<Name?>` and an expression in the brackets are errors. A width is a whole number above 0 with no space, sign, point or leading zero, and at most 9007199254740991. A strict miss (`<>`, `<n>`) is an error at the operator that names the first pair that differs. An elision cannot work on the frame. A group or an `x` marker at a compared pair is an error.
 - An at-index entry needs an operator or a value (`@3 * -3` or `@3 7`). A `..` entry that selects no pip is skipped with an `empty-between-selection` warning. Its errors give the line and column, as parse errors do.
 
+### Libraries
+
+A library is a Crux file of definitions and comments (since 14.2). A program loads it with a line `// #import name`, alone on its line. Then the program can use the names of the library as its own. Full description: `docs/user-libraries.md`.
+
+```text
+// #import ornaments.crux
+theme = [0, 2, 4, 5]
+theme au                          -> [1 | /2, 0 | /2, 3 | /2, 2 | /2, 5 | /2, 4 | /2, 6 | /2, 5 | /2]
+```
+
+- The grammar reads the line as a comment. `golden.crux_imports(source, libraries)` reads the import lines and gives the bindings. A host passes them as `seedEnv` to every function that parses the program, as for a prelude of user operators. `tools/run.js` and `runCruxFile` in `src/files.js` do this for files.
+- A library can import other libraries. Each library loads once in a run, after its own imports. A later library can redefine a name, and the program has the last word. Names follow the late lookup of local definitions.
+- A library holds only definitions and comments. A voice, a `!` line or a frame declaration in it is an error. A missing library or a circular import stops the run, with the line of the import.
+- The bundles include two libraries, in `examples/libraries/`. A bundle holds them as `golden.cruxExampleLibraries`, a Map from name to text.
+  - `ornaments.crux` (14.2): `au`, `al`, `mordent_upper`, `mordent_lower`, `turn`, `turn_inverted`, `trill`. Each divides the time of the note that it decorates.
+  - `minimalist.crux` (15.1): `lens`, `lens_wrap`, `phase`, `pendulum`, `grow`, `shed`, `build`, `thin`. `X lens k` plays the windows of k pips of X, and `X lens -k` plays them from the other end. It is the old `X l [k]`.
+
 ### Directives
 
-A line `// #name value` is a comment to the language. Crux does not read it.
+A line `// #name value` is a comment to the language. Crux does not read it. The one exception is `// #import` (see *Libraries*), which `golden.crux_imports` and the Node tools read.
 
 Directives are a convention of the hosts. They are not part of Crux. The hosts
 today are Golden and Wad, and the convention is still changing. The current
@@ -1097,7 +1115,7 @@ A                            -> two-voice canon, second voice enters at t=4
 
 ### Ohm-JS grammar (reference)
 
-This is the 13.0 grammar text in `src/grammar.js` (`BASE`), copied as it is. The 14.0 grammar is this text with the rules under *14.0 rules* below applied to it. Those rules are written in Ohm's forms for a grammar that extends another: `+=` tries a new alternative first, `:=` replaces a rule, and `=` adds one. `src/grammar.js` applies them to the 13.0 text, so that the 14.0 grammar is one flat grammar: Ohm matches a grammar that extends another 10 to 25% slower. The rule and case names stay those of 13.0, so a program that parses under 13.0 gives the same tree. The 13.0 grammar stays available as `g13` for the migrate tools.
+This is the 13.0 grammar text in `src/grammar.js` (`BASE`), copied as it is. The grammar that Crux runs (`g`) is this text with the rules under *Rules since 14.0* below applied to it: the pin, elision and user operators. Those rules are written in Ohm's forms for a grammar that extends another: `+=` tries a new alternative first, `:=` replaces a rule, and `=` adds one. `src/grammar.js` applies them to the 13.0 text, so that the result is one flat grammar: Ohm matches a grammar that extends another 10 to 25% slower. The rule and case names stay those of 13.0, so a program that parses under 13.0 gives the same tree. The 13.0 grammar stays available as `g13` for the migrate tools. `gNoCalls` is the grammar with no user operators: it gives the message of a program that does not parse, so that the message does not list the call forms.
 
 ```text
 Crux {
@@ -1163,25 +1181,9 @@ Crux {
 Expr
     = FollowedByExpr
 
-// Elision: its own level between "," and z. The two comma cases keep the
-// tree of 13.0 for a program with no elision. A call tail does not read "<".
 FollowedByExpr
-    = FollowedByExpr "," Elided  -- fbyElided
-    | FollowedByExpr "," ZipExpr  -- fby
-    | Elided
+    = FollowedByExpr "," ZipExpr   -- fby
     | ZipExpr
-
-Elided
-    = ZipExpr (elisionOp ZipExpr)+
-
-// <>, <3>, <?>, <3?>, and <Tail> (14.1). Other text in angle brackets
-// parses only to give an error.
-elisionOp
-    = "<" digit* "?"? ">"                                 -- numeric
-    | "<" ident ">"                                       -- named (14.1)
-    | "<" ident "?" ">"                                   -- namedOptional (an error)
-    | "<" (hspace | digit | sign | "." | "?" | "/")* ">"  -- malformed
-    | "<" (~(">" | nl) any)+ ">"                          -- expression (an error)
 
 // Binary zip: below the other binary operators, above ",". So
 // A * 2 z B * 3 is (A * 2) z (B * 3), and A z B, C is (A z B), C.
@@ -1199,7 +1201,7 @@ MulExpr
     | MulExpr dotDurOp PostfixExpr -- dotDur      // 11.1 name of .j: parses only to give an error
     | MulExpr dotMirrorOp PostfixExpr  -- dotMirror   // removed in 7.0: parses only to give an error
     | MulExpr dotLensOp PostfixExpr  -- dotLens
-    | MulExpr dotTieOp PostfixExpr  -- dotTie
+    | MulExpr dotTieOp PostfixExpr  -- dotTie      // removed in 15.0: parses only to give an error
     | MulExpr ".," PostfixExpr  -- dotZip
     | MulExpr stepsOp PostfixExpr  -- steps
     | MulExpr "->" PostfixExpr  -- oldSteps
@@ -1573,7 +1575,7 @@ CurlyPip
   anticOp = "a" ~(alnum | "_")
   dotDurOp = ".d" ~(alnum | "_")
   dotLensOp = ".l" ~(alnum | "_")
-  dotTieOp = ".t" ~(alnum | "_")   // removed in 15.0: parses only to give an error
+  dotTieOp = ".t" ~(alnum | "_")
   dotMirrorOp = ".m" ~(alnum | "_")
 
   ident = (letter | "_") (alnum | "_")+  -- withChars
@@ -1623,7 +1625,7 @@ CurlyPip
 }
 ```
 
-#### 14.0 rules
+#### Rules since 14.0
 
 The pin of a curly (`PIN_RULES`):
 
@@ -1639,6 +1641,31 @@ seedSuffix
   | "=="             -- frozen
   | "?" seedChar+    -- seeded
   | "$" seedChar*    -- oldPin
+```
+
+Elision (`ELISION_RULES`, 14.1). Its own level between `,` and `z`. The two comma cases keep the tree of 13.0 for a program with no elision. A call tail does not read `<`.
+
+```text
+FollowedByExpr
+    := FollowedByExpr "," Elided  -- fbyElided
+    | FollowedByExpr "," ZipExpr  -- fby
+    | Elided
+    | ZipExpr
+
+Elided
+    = ZipExpr (elisionOp ZipExpr)+
+
+// A width is digits with no space inside the brackets: <>, <3>, <?>, <3?>.
+// A name is the phrase both sides share: <Tail> (14.1). Any other text of
+// digits, signs, points, spaces and ? in angle brackets parses only to give
+// an error: < 3>, <-1>, <1.5>, <3 ?>. So do <Tail?> and an expression in
+// the brackets (<Tail * 2>), which are not supported yet.
+elisionOp
+    = "<" digit* "?"? ">"                            -- numeric
+    | "<" ident ">"                                  -- named
+    | "<" ident "?" ">"                              -- namedOptional
+    | "<" (hspace | digit | sign | "." | "?" | "/")* ">"  -- malformed
+    | "<" (~(">" | nl) any)+ ">"                     -- expression
 ```
 
 User operators (`CALL_RULES`). The new alternative of `MulExpr` reads a call word after a complete `MulExpr`, and a flat tail after it. The parse action of the call groups the tail by the free holes of each name (`resolveCall` in `src/index.js`), because the grammar cannot know which names take a right operand.

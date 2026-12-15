@@ -9,10 +9,23 @@ A tiny language for algorithmic music. Build phrases ("mots") from relative pitc
 - Fill to a time (`X : | 8`) and cut at a time
 - Parallel voices with `!`, chords with `&`
 - A shared frame of time for all voices: `%.duration = 16`, and frame ops such as `% * [3, 0]`
+- User operators: a definition with holes, `nb = _ * [0, 1, 0]`, called as `[0, 2] nb`
+- Phrase elision: `A <> B` plays the note that ends A and starts B once
+
+## Documentation
+
+- [Crux Reference Manual](docs/Crux%20Reference%20Manual.pdf) and the one-page [Quick Reference](docs/Crux%20Quick%20Reference.pdf). The source is Markdown in [docs/manual](docs/manual/README.md); `npm run manual` builds a page with live examples.
+- [GRAMMAR.md](GRAMMAR.md): the full description of the language, with the Ohm grammar.
+- [HELP.md](HELP.md): a short reference.
+- [docs/crux-agent-guide.md](docs/crux-agent-guide.md): the language, the hosts and the API, for agents.
+- [CHANGELOG.md](CHANGELOG.md): what changed in each version.
 
 ## User libraries
 
 Use `// #import ornaments.crux` to share operators between scores.
+Crux includes two libraries: [ornaments.crux](examples/libraries/ornaments.crux)
+and [minimalist.crux](examples/libraries/minimalist.crux) (windows, step phasing,
+cells that grow and thin out).
 Try the [ornament study](examples/libraries/ornament-study.crux) in Golden or run
 `node tools/run.js examples/libraries/ornament-study.crux`.
 See [User libraries](docs/user-libraries.md) for file paths, saved programs and the host API.
@@ -21,7 +34,7 @@ See [User libraries](docs/user-libraries.md) for file paths, saved programs and 
 
 A line `// #name value` is a comment to Crux. Directives are a convention of
 the hosts, Golden and Wad. They are not part of the language, and they are
-still changing. The current forms and examples are in the disrupterbox repo:
+still changing. (`// #import` is the exception: the Crux tools read it.) The current forms and examples are in the disrupterbox repo:
 `modules/golden/crux_directives.js` and `modules/golden/crux_directives.test.js`.
 Ask Andy about anything not covered there.
 

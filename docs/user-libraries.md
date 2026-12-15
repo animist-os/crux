@@ -87,4 +87,6 @@ golden.crux_interp(score, seedEnv);
 golden.crux_trace(score, { seedEnv });
 ```
 
+A bundle (`dist/crux.cjs`, `dist/crux.doh.js`) holds the included libraries as `golden.cruxExampleLibraries`, a Map from name to text. `golden.crux_has_imports(score)` says whether a score has an import line.
+
 A host can also pass a synchronous function in place of the map. It takes the requested name and the importing file ID. Return the source text or `{ id, source }` with a stable ID. Pass `{ id, seedEnv }` as the third argument to supply the score ID and initial bindings.

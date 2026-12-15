@@ -8,6 +8,7 @@
 - **The frame**: `%.duration = N` declares the frame duration. `%` is each voice after it is placed in the frame. A statement with `%` in it is a frame op, such as `% * [3, 0]` (12.0). Since 14.0 `%` can stand where any operand can, also on the right: `%, % * 2`, `[0, 7] * %`. See "The frame" in `GRAMMAR.md`.
 - **Properties**: `A.count` is the number of pips in A, and `A.duration` its time. `_.count`, `_.duration` and `%.duration` read the voice and the frame. `.length` is the old name of `.count` and warns (12.0).
 - **User operators**: a name defined with `_` (and `$`) is called after its left operand: `run win 3` (14.0). See below.
+- **Libraries**: `// #import ornaments.crux`, alone on its line, loads a file of definitions (14.2). The program can then use its names: `theme au`, `[2] turn`. The bundles include `ornaments.crux` and `minimalist.crux` (15.1: `lens`, `lens_wrap`, `phase`, `pendulum`, `grow`, `shed`, `build`, `thin`). See `docs/user-libraries.md`.
 - **Directives**: a line `// #name value` is a comment to Crux. Directives are a convention of the hosts (Golden, Wad), not part of the language, and they are still changing. The current forms and examples are in the disrupterbox repo, `modules/golden/crux_directives.js` and its tests. Ask Andy about anything not covered there.
 
 ### User operators (14.0)
@@ -62,7 +63,7 @@ Changes in 14.0:
 - Before 12.0, `.j` also set steps and `j` was its fan form; 11.1 called the new jam `.d` and `d`. `j`, `d` and `.d` are now errors. Write `@i value` to replace a pip.
 - Steps: `A * [0...k]` — A transposed by 0 to k, concatenated. k is a distance, not a target. Per pip: `A . [[0...k]]` makes each pip a run.
 - Inversion: `^ [-1]` turns a mot upside down about 0. About k: `X ^ [-1] * [2k]`. (`m` and `.m`, mirror, were removed in 7.0.)
-- Windows: `N p ([0...k - 1] * [0...N.count - k])` plays each window of k pips of the name N in turn. With the user operator `win` below, write `N win k`. `(N, N) p ([0...k - 1] * N.indexes)` takes one window from each pip, wrapping.
+- Windows: `N p ([0...k - 1] * [0...N.count - k])` plays each window of k pips of the name N in turn. With the user operator `win` above, write `N win k`. With `// #import minimalist.crux`, write `N lens k`, or `N lens -k` for the windows from the other end, and `N lens_wrap k` for the windows that wrap. `(N, N) p ([0...k - 1] * N.indexes)` takes one window from each pip, wrapping.
 - Tie: `t` (postfix unary) merges adjacent equal-step pips. (`.t`, the cog tie, was removed in 15.0.)
 - Fold: `A * [0, k | -1]` — the mot followed by its reverse, k steps up.
 - Passing steps: postfix `...` fills each leap between neighbouring pips with steps of 1, and `..` gives only those steps: `[0, 4, 1] ...` is `[0, 1, 2, 3, 4, 3, 2, 1]`, `[0, 4, 1] ..` is `[1, 2, 3, 3, 2]`. Each new pip copies the duration of the pip on its left. (Since 13.0; postfix `s` of 12.1 is now an error.)

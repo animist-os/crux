@@ -1,6 +1,6 @@
 # Crux Reference Manual
 
-Version 15.0.0. Built from docs/manual/ by tools/manual/build.mjs. The outputs (// =>, // ->) are what Crux gives with the run seed s1.
+Version 15.1.0. Built from docs/manual/ by tools/manual/build.mjs. The outputs (// =>, // ->) are what Crux gives with the run seed s1.
 
 # Pips and mots
 
@@ -572,7 +572,7 @@ theme au  // => [1 | /2, 0 | /2, 3 | /2, 2 | /2, 5 | /2, 4 | /2, 6 | /2, 5 | /2]
 
 ## ornaments.crux
 
-Golden and the Crux bundles include one library, `ornaments.crux`. For the Node tools it is the file `examples/libraries/ornaments.crux`. Each ornament divides the time of the note that it decorates, so a phrase keeps its length. `[4] au` decorates one note, and `[0, 2, 4] au` a whole phrase.
+Golden and the Crux bundles include two libraries, `ornaments.crux` and [minimalist.crux](#minimalist-crux). For the Node tools they are the files in `examples/libraries/`. Each ornament divides the time of the note that it decorates, so a phrase keeps its length. `[4] au` decorates one note, and `[0, 2, 4] au` a whole phrase.
 
 | Name | Ornament |
 |---|---|
@@ -587,6 +587,40 @@ The definition of `turn`:
 ```crux
 turn = _ . [[1, 0, -1, 0]/]
 ```
+
+## minimalist.crux {#minimalist-crux}
+
+`minimalist.crux` holds operators for pattern music (15.1): windows, step phasing, and cells that grow or thin out. Each works on any cell, and a rest in the cell is one position.
+
+```crux
+// #import minimalist.crux
+cell = [0, 4, 2, 5]
+```
+
+| Crux | Resulting pips |
+|---|---|
+| `cell lens 2` | [0, 4, 4, 2, 2, 5] |
+| `cell lens -2` | [2, 5, 4, 2, 0, 4] |
+| `cell lens_wrap 2` | [0, 4, 4, 2, 2, 5, 5, 0] |
+| `cell phase 1` | [0, 4, 2, 5, 4, 2, 5, 0, 2, 5, 0, 4, 5, 0, 4, 2] |
+| `cell pendulum` | [0, 4, 2, 5, 2, 4] |
+| `cell grow` | [0, 0, 4, 0, 4, 2, 0, 4, 2, 5] |
+| `cell shed` | [0, 4, 2, 5, 4, 2, 5, 2, 5, 5] |
+| `cell build` | [0, r, r, r, 0, 4, r, r, 0, 4, 2, r, 0, 4, 2, 5] |
+| `cell thin` | [0, 4, 2, 5, 0, 4, 2, r, 0, 4, r, r, 0, r, r, r] |
+
+| Name | Pattern, for the cell A B C D |
+|---|---|
+| `lens n` | The windows of `n` pips: AB BC CD. A negative `n` gives them from the other end: CD BC AB. |
+| `lens_wrap n` | A window from each pip, past the end to the start: AB BC CD DA. |
+| `phase n` | Each rotation `n` times, then one pip to the left. `phase 1` is ABCD BCDA CDAB DABC. |
+| `pendulum` | Out and back, with each end once: ABCDCB. |
+| `grow`, `shed` | A longer cell at each pass (A AB ABC ABCD), or a shorter one (ABCD BCD CD D). |
+| `build`, `thin` | The cell keeps its length. Each pass shows one more position, or one less. The others are rests. |
+
+`cell lens 2` is the old lens, `cell l [2]`. A width of 0 is 1, and a width above the count of the cell is the count. Both lenses keep diads and rests. The time of the width multiplies the durations: `cell lens [3 | 1/2]` plays the windows twice as fast. For two widths, write two calls: `cell lens 2, cell lens 3`.
+
+The study `examples/libraries/minimalist-study.crux` has two voices of twelve bars: one changes while the other holds the cell.
 
 ## Rules
 
@@ -608,7 +642,7 @@ Names in a library follow the same late lookup as local definitions. A library h
 
 ## Hosts
 
-**Golden and Cruxer.** Save a program of definitions in the program library, and put its exact name after `// #import`. A name can contain spaces. Give each library a unique name. Execute reads the saved programs again. A saved program named `ornaments.crux` takes precedence over the one that is included.
+**Golden and Cruxer.** Save a program of definitions in the program library, and put its exact name after `// #import`. A name can contain spaces. Give each library a unique name. Execute reads the saved programs again. A saved program with the name of an included library takes precedence over it. Show libraries, in the menu of the Crux panel, opens an editor for each library that the program imports.
 
 **Node.** `tools/run.js` and `runCruxFile` in `src/files.js` read the files. A relative path starts at the file that imports it. Imports stay inside the folder of the score, unless the option `root` names a wider one.
 
@@ -617,7 +651,7 @@ import { runCruxFile } from './src/files.js';
 const result = runCruxFile('examples/libraries/ornament-study.crux');
 ```
 
-**Other hosts.** Crux reads the directive as a comment. Resolve the imports before parsing with `golden.crux_imports(score, libraries)`, where `libraries` is a `Map` from name to text, or a function that returns the text. Pass the bindings it gives as `seedEnv` to `crux_interp`, and to the trace, the warnings and the section queries. See `docs/user-libraries.md`.
+**Other hosts.** Crux reads the directive as a comment. Resolve the imports before parsing with `golden.crux_imports(score, libraries)`, where `libraries` is a `Map` from name to text, or a function that returns the text. Pass the bindings it gives as `seedEnv` to `crux_interp`, and to the trace, the warnings and the section queries. The bundles hold the included libraries as `golden.cruxExampleLibraries`, a `Map` from name to text. See `docs/user-libraries.md`.
 
 ```js
 const libraries = new Map([['steps.crux', 'up = _ * [1]']]);
@@ -718,6 +752,14 @@ Ornaments from a library, on a phrase and on a long note.
 // #import ornaments.crux
 [0, 2] turn, [4 | 2] trill
 // -> [1 | /4, 0 | /4, -1 | /4, 0 | /4, 3 | /4, 2 | /4, 1 | /4, 2 | /4, 4 | /3, 5 | /3, 4 | /3, 5 | /3, 4 | 2/3]
+```
+
+Step phasing from a library: each rotation twice.
+
+```crux
+// #import minimalist.crux
+[0, 2, 4] phase 2
+// -> [0, 2, 4, 0, 2, 4, 2, 4, 0, 2, 4, 0, 4, 0, 2, 4, 0, 2]
 ```
 
 Fill a time of 5. Each pass chooses again.
@@ -884,7 +926,7 @@ A : | (A.duration * 2)
 
 A host passes a prelude to Crux as `seedEnv`, or a score loads it as a [library](#libraries). Then the program can call its operators. Each name has two or more characters. The first line of each program is the definition.
 
-Windows of `$` pips. `run win 3` is the old lens, `run l [3]`.
+Windows of `$` pips. `run win 3` is the old lens, `run l [3]`. The library [minimalist.crux](#minimalist-crux) has it as `lens`, with windows from either end.
 
 ```crux
 win = _ p ([0...$ - 1] * [0..._.count - $])

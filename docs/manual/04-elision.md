@@ -1,4 +1,4 @@
-# Elision
+# Elision {.new-page}
 
 An elision joins two phrases on the note that ends the first and starts the second. That note plays once (14.1).
 

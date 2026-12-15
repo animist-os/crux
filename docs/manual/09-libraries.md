@@ -1,4 +1,4 @@
-# Libraries
+# Libraries {.new-page}
 
 A library is a Crux file of definitions and comments (14.2). It can define operators, helpers, phrases and rhythms. A score loads it with a directive line, `// #import name`. Then the score can use its names as it uses its own.
 

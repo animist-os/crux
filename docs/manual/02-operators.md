@@ -95,7 +95,7 @@ A nested right mot can expand one left pip into several. Subdivision preserves t
 [0, 2, 4] . [0, [1, 0]/, 0]
 ```
 
-## Stochasticism
+## Stochasticism {.new-page}
 
 `{a, b, c}` chooses a list element. `{a...b}` chooses a whole number from `a` through `b`, and `{a..b}` one strictly between them; the ends of a range in curlies are whole numbers. A run is one call to the interpreter. A repeat can evaluate the same expression several times.
 

@@ -1,4 +1,4 @@
-# Elaboration
+# Elaboration {.new-page}
 
 Four postfix operators elaborate a line the way a Schenkerian reading does: the dots fill leaps with passing steps, and `d` and `a` move the boundary between two notes. With `@` and a range, each acts on one place only.
 

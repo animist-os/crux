@@ -233,7 +233,7 @@ win = _ p ([0...$ - 1] * [0..._.count - $])
 [0...4] win 3
 ```
 
-Windows of `size`, each played `reps` times. `size` and `reps` are helpers.
+Windows of `size`, each played `reps` times. `size` and `reps` are helpers: each reads `$` for the operator that uses it, so one right operand carries two values.
 
 ```crux
 size = $ p [0]

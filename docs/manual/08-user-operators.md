@@ -1,86 +1,81 @@
-# User operators
+# User operators {.new-page}
 
-A definition can leave holes (14.0). `_` is the left hole and `$` the right hole. A name whose definition has a free hole is open. An open name of two or more characters can stand where an operator goes: `X name Y` puts `X` in `_` and `Y` in `$`. This is a call.
-
-```crux
-win = _ p ([0...$ - 1] * [0..._.count - $])
-run = [0...5]
-run win 3          // =>
-```
-
-The left side of a call is any expression: `(B * A) win 2`.
-
-## Free holes
-
-The free holes of an expression are the holes that nothing in it fills. A hole written in it is free. A name adds the free holes of its definition. A call fills the `_` and `$` of the name that it calls. So a name made from a call can have fewer holes than the name it calls.
-
-```crux quiet
-win = _ p ([0...$ - 1] * [0..._.count - $])    // Free _ and $: binary.
-win3 = _ win 3                                 // Free _: postfix.
-size = $ p [0]                                 // Free $: a helper.
-```
-
-## Binary and postfix
-
-A name with a free `_` and a free `$` takes a right operand. A name with a free `_` and no free `$` takes none. A call binds as the binary operators do, left to right: `A nb win 3` is `(A nb) win 3`. Write a space before the name. Inside a mot a call stands in parentheses: `[(A win 2), 9]`.
+You can define your own operators. In a definition, `_` stands for what is written on the left of the operator, and `$` for what is written on its right.
 
 ```crux
-nb = _ * [0, 1, 0]
-[0, 2] nb                  // =>
-[0, 1, 4, 3] @ [@1 nb]     // The target is _. // =>
-```
-
-## Helper names and the operands
-
-A name with `$` and no `_` is a helper. It cannot be called, but a definition can use it, and it reads the holes of the call. So one right operand can carry two values. `$.count`, `$.duration` and `$.indexes` measure the right operand, as `_.count` and the others measure the left.
-
-```crux
-size = $ p [0]
-reps = $ p [1]
-winr = _ p (([0...size - 1] : reps) * [0..._.count - size])
-run = [0...5]
-run winr [3, 2]      // Each window of 3, twice. // =>
+nb = _ * [0, 1, 0]       // A neighbour figure: up a step and back.
+[0, 2] nb                // =>
 ```
 
 ```crux
-fit = _ : | $.duration
-[0] fit [3 | 2, 4]   // =>
+tr = _, _ * $            // Play it, then again $ steps higher.
+[0, 1, 2] tr 4           // =>
 ```
 
-## Statements
+The name of an operator has two or more characters, with a space before it. An operator with no `$` in its definition, such as `nb`, takes nothing on its right.
 
-A statement with a free `_` is a `_` op. `_ win 3` works on every voice, and so does an open name alone on its line. A statement with a free `%` is a frame op: `% echo2` with `echo2 = _, _` plays every placed voice twice, and `echo` alone, with `echo = %, %`, does the same. `% win 2` is an error at the `p` in the body of `win`.
+## Examples
+
+```crux
+rev = _ * [0 | -1]       // Backward.
+[0, 2, 4] rev            // =>
+```
+
+```crux
+pal = _, _ * [0 | -1]    // A palindrome.
+[0, 1, 2] pal            // =>
+```
+
+```crux
+seq = _ * [0...$ - 1]    // A sequence on $ steps, each one step higher.
+[0, 2] seq 3             // =>
+```
+
+```crux
+fit = _ : | $.duration   // Repeat the left to the time of the right.
+[0, 1] fit [3 | 2, 2]    // =>
+```
+
+```crux
+win = _ p ([0...$ - 1] * [0..._.count - $])    // Windows of $ pips.
+[0...4] win 3            // =>
+```
+
+`_.count`, `_.duration` and `_.indexes` measure the left side, and `$.count`, `$.duration` and `$.indexes` the right side.
+
+## Where an operator can go
+
+An operator of your own goes where a built-in operator goes. It groups as the binary operators do, from the left.
 
 ```crux
 nb = _ * [0, 1, 0]
-[2]
-nb          // =>
+tr = _, _ * $
+[0, 2] nb tr 7                // First nb, then tr. // =>
+[0, 1, 4, 3] @ [@1 nb]        // On one pip. // =>
+[(([0] nb) tr 2), 9]          // In a mot, in parentheses. // =>
 ```
 
-## Choices
-
-With `=` every call replays the choices of the body. With `?=` every call chooses again. An operand makes its choices once for its call, even when the body uses it twice:
+With `_` on its left it works on every voice:
 
 ```crux
-twice ?= _, _
-[{0...9}] twice, [{0...9}] twice    // =>
+nb = _ * [0, 1, 0]
+[0, 2]
+!
+[4]
+_ nb
 ```
 
-## Calls in @ entries
+## Random choices
 
-An open name in an `@` entry is a call, and the target is its `_`. With `keep = _`, write `@1 [keep]` for the voice in the place of the pip.
+With `=` every use of the operator makes the same choices. With `?=` every use chooses again.
 
-## Redefinition
-
-A call keeps the shape that its name had where the call is written. A later definition gives the body, and a definition of another shape is an error at the call:
-
-```crux error
-op = _
-wrap = _ op
-op = _, $
-[1] wrap
+```crux
+same = _ * [{0...9}]
+new ?= _ * [{0...9}]
+[0] same, [0] same       // =>
+[0] new, [0] new         // =>
 ```
 
 ## More
 
-The appendix has [examples](#appendix-examples) and [operators for a prelude](#operators-for-a-prelude). A host passes a prelude as `seedEnv`, and every program can then call its operators. A score can also load operators from a [library](#libraries).
+The appendix has more [examples](#appendix-examples) and a set of [operators for a prelude](#operators-for-a-prelude). A score can load operators from a [library](#libraries).

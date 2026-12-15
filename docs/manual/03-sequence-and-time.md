@@ -1,4 +1,4 @@
-# Sequence and time
+# Sequence and time {.new-page}
 
 ## Concatenation and interleaving
 
@@ -11,7 +11,7 @@ A ., B
 A z B
 ```
 
-Cog-concatenation (`.,`) cycles `B` until `A` ends. Zip (`z`) consumes each pip once. To join two phrases on a shared note, see [Elision](#elision).
+Cog-concatenation (`.,`) cycles `B` until `A` ends. Zip (`z`) consumes each pip once. To share a note between phrases, see [Elision](#elision).
 
 ## Repetition, shift, and truncation
 
@@ -21,14 +21,13 @@ A = [0, 1, 2]
 A : 2
 [0, 1:2, 2]
 A > [2]
-A > [-2]
 A \ 2
 A * [| 2]
 ```
 
 Shift (`>`) measures time units. Drop (`\`) counts pips from the end, or from the front if the value is negative. A leading rest occupies the empty units at the start of the roll.
 
-Tie (`t`, a postfix) joins neighbouring pips with the same step into one pip, and their timescales add: `[0, 0, 1] t` is `[0 | 2, 1]`.
+Tie (`t`, a postfix) joins neighbouring pips with the same step: `[0, 0, 1] t` is `[0 | 2, 1]`.
 
 ## Voices
 

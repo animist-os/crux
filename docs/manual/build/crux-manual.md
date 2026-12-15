@@ -222,11 +222,13 @@ A        // Voice 2 enters at 2.
 
 # Elision
 
-An elision joins two phrases on the note that ends the first and starts the second. That note plays once (14.1).
+An elision happens when the ending of one phrase is identical to the beginning of the next phrase.  In this case, the repetion is elimanated, the remaining material serves both purposes at once.  Most often an elision is only a single pip, but it can be a longer sequence.
 
 ## One shared pip
 
-`A <> B` plays `A`, then `B` without its first pip. The last pip of `A` and the first pip of `B` must be the same pip.
+Assuming the last pip of mot A is the same as the first pip of mot B, then
+
+`A <> B` plays `A`, then `B` without its first pip.
 
 ```crux
 A = [0...5]
@@ -237,15 +239,6 @@ A = [0...5]
 | `A <> A * [0 \| -1]` | [0, 1, 2, 3, 4, 5, 4, 3, 2, 1, 0] |
 | `A, A * [0 \| -1]` | [0, 1, 2, 3, 4, 5, 5, 4, 3, 2, 1, 0] |
 | `[0, 0, 1] <> [1, 2, 2]` | [0, 0, 1, 2, 2] |
-
-If they differ, the run stops with an error at the operator. The error names the first pair that differs, with indices from 0:
-
-```crux
-A = [0...4]
-A <> [5, 4]
-// error: Line 2, col 3: <> needs one shared pip. A[4] ends on 4 and right[0] starts on 5.
-// error: Use <?> to keep both phrases when the boundary differs.
-```
 
 ## A width, and the optional forms
 
@@ -258,71 +251,13 @@ A <> [5, 4]
 | `[0, 1] <?> [3, 2]` | [0, 1, 3, 2] |
 | `[0, 1, 2] <2?> [2, 3]` | [0, 1, 2, 2, 3] |
 
-The width is a whole number above 0, with no space, sign, point or leading zero: `<3>`, not `< 3>`, `<-1>` or `<1.5>`. Spaces around the operator are free.
-
 ## Named elision
 
-`A <Tail> B` shares the pips of the phrase `Tail`. The last pips of `A` and the first pips of `B` must each be the pips of `Tail`, in order. So a phrase with the wrong pitches fails, also when the two sides agree. `Tail` is a closed name for a nonempty mot, or a number, which is one pip. Digits are always a width: `<4>` shares four pips, whatever `4` names.
+`A <Tail> B` shares the pips of the phrase `Tail`. The last pips of `A` and the first pips of `B` must each be the pips of `Tail`, in order.
 
 ```crux
 T = [1, 2]
 [0, 1, 2] <T> [1, 2, 3]  // => [0, 1, 2, 3]
-```
-
-```crux
-T = [1, 3]
-[0, 1, 2] <T> [1, 2, 3]
-// error: Line 2, col 11: <T> needs the two pips of T at the end of left and the start of right. left[2] is 2 and T[1] is 3.
-```
-
-The name runs once, after both sides, as a reference written there would. A `?=` name draws again and an `=` name does not, so give the phrase one `=` binding. `<Tail?>` and an expression in the brackets, such as `<T * 2>`, are errors for now.
-
-## The same pip
-
-Two pips are the same when they have the same step, the same diad steps in order, the same tag and a time of the same sign within the time tolerance. Two rests of the same time are the same pip. A rest and a note always differ. The shared pip is the pip of `A`.
-
-```crux
-[0, 2 | 2] <?> [2, 1]     // The times differ: no join.  // => [0, 2 | 2, 2, 1]
-[r | 2] <> [r | 2, 0]     // Two rests of one time: a join.  // => [r | 2, 0]
-```
-
-## Choices and the frame
-
-The run evaluates each side once, as for the comma. A miss of `<?>` plays the values that the run already has. For a join that holds with a random choice, give both phrases one locked choice:
-
-```crux
-Peak = {4, 5}
-A = [0...Peak]
-B = [Peak...0]
-A <> B  // => [0, 1, 2, 3, 4, 5, 4, 3, 2, 1, 0]
-```
-
-An elision cannot work on the frame, because voices could lose different amounts of time:
-
-```crux
-[0, 1]
-% <> [1]
-// error: Line 2, col 3: "<>" cannot work on the frame: voices could lose different amounts of time. Join each voice with _ before it is placed.
-```
-
-Join each voice with `_` before it is placed:
-
-```crux
-[0, 1, 2]
-!
-[4, 3]
-_ <?> [3, 2]
-// -> voice 1: [0, 1, 2, 3, 2]
-// -> voice 2: [4, 3, 2]
-```
-
-## Precedence {#elision-precedence}
-
-An elision binds below `z` and above the comma (see [Precedence](#precedence)). A chain folds from the left, and each join compares against the result so far. A call stops at the operator: `A nb <> B` is `(A nb) <> B`. Inside a mot a join stands in parentheses: `[(A <> B), 0]`. A user operator can hold one:
-
-```crux
-join = _ <> $
-[0, 1] join [1, 2]  // => [0, 1, 2]
 ```
 
 # The voice placeholder and names
@@ -380,21 +315,25 @@ A voice plays the value of its last statement that is not a `_` op, a frame op, 
 
 `A.count` is the number of pips in `A`. `A.duration` is its time, the sum of the absolute values of its timescales. `A.indexes` is the mot of the indices of `A`, `[0...A.count - 1]`.
 
-```crux
-A = [0 | 2, 1 | -3]
-[A.count, A.duration]  // => [2, 5]
-A.indexes  // => [0, 1]
-```
-
 ## The frame
 
 The frame is one span of time that all voices share. `%.duration = N` declares its length, above the first expression. Without it, a host can pass a length (Golden passes a fixed loop), or else the longest voice sets it. `%.duration` reads it, and `A : %` fills `A` to it. A voice or a `_` op can read it only when the program declares it or the host passes it: the longest voice is known too late.
 
-When the program declares the frame or has a frame op, Crux places every voice in it. The offset becomes a leading rest, a short voice gets a rest at its end, and a long voice is cut, with a warning.
-
 ## Frame ops
 
-A statement with a free `%` is a frame op: a `%` written in it, or in an open name that it uses. `%.duration` and `A : %` read a number, and are not holes. A frame op runs on each placed voice, after the `_` ops. Since 14.0, `%` can stand where any operand can, also on the right. On the left of an operator, these work on `%`: the binary `*` `^` `>` and the comma, and the postfix `: N`, `: | T`, `: %`, `/` and `t`. So all voices keep one length. The rest of the op makes its random choices once for all voices.
+`%` is a placeholder, like `_`. It has no value of its own. When Crux runs a statement that contains `%`, it runs it once per voice, and each time `%` becomes that voice as a single, flattened mot.
+
+A statement with `%` is a frame op. It adds no voice. It waits until every voice is evaluated, the `_` ops have run, and each voice has been placed in the frame. By then every random choice is made, so `%` is a fixed list of pips.
+
+Placed means that each voice is made exactly as long as the frame: its `!N` offset becomes a leading rest, a short voice gets a rest at the end, and a long voice is cut, with a warning. So every `%` has the same duration. Crux places the voices only when the program declares the frame or has a frame op.
+
+Frame ops are for operations on the whole piece that must keep the voices lined up:
+
+| Crux | Effect |
+|---|---|
+| `% * [3, 0]` | The whole piece 3 steps up, then as written. |
+| `% : 2` | The whole piece twice. |
+| `% * [0 \| -1]` | The whole piece backward. |
 
 ```crux
 [0, 1, 2, 3]     // Voice 1.
@@ -406,7 +345,9 @@ A statement with a free `%` is a frame op: a `%` written in it, or in an open na
 // -> voice 2: [r | 8, 7, 8, r | 8, 4, 5]
 ```
 
-The frame is 10, the end of voice 2. Voice 2 enters at 8 and again at 18. The output lasts 20. With `_ * [3, 0]` the program runs as before 12.0, and nothing is padded.
+The frame is 10, the end of voice 2. Voice 2 enters at 8 and again at 18. The output lasts 20. The right side of a frame op makes its random choices once, for all voices.
+
+`%.duration` is a number, the length of the frame, and `A : %` fills `A` to that length. Neither one is the placeholder.
 
 # Elaboration
 
@@ -1103,7 +1044,7 @@ A directive is a comment line `// #name value`, on a line of its own. Crux reads
 |---|---|---|---|
 | `A.count` | The number of pips of A. | `A.indexes` | The mot `[0...A.count - 1]`. |
 | `A.duration` | The time of A. | `%.duration = N` | Declare the frame. |
-| `_` | Each voice's content. See The voice placeholder. | `%` | Each placed voice. See Fill and the frame. |
+| `_` | Each voice's content. See The voice placeholder. | `%` | Stands for each voice in turn, padded to the frame's length. `% * [3, 0]` plays the whole piece 3 steps up, then as written. |
 
 ## User operators
 

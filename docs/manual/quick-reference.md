@@ -37,7 +37,7 @@
 |---|---|---|---|
 | `A.count` | The number of pips of A. | `A.indexes` | The mot `[0...A.count - 1]`. |
 | `A.duration` | The time of A. | `%.duration = N` | Declare the frame. |
-| `_` | Each voice's content. See The voice placeholder. | `%` | Each placed voice. See Fill and the frame. |
+| `_` | Each voice's content. See The voice placeholder. | `%` | Stands for each voice in turn, padded to the frame's length. `% * [3, 0]` plays the whole piece 3 steps up, then as written. |
 
 ## User operators
 

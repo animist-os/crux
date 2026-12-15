@@ -28,6 +28,8 @@ A * [| 2]
 
 Shift (`>`) measures time units. Drop (`\`) counts pips from the end, or from the front if the value is negative. A leading rest occupies the empty units at the start of the roll.
 
+Tie (`t`, a postfix) joins neighbouring pips with the same step into one pip, and their timescales add: `[0, 0, 1] t` is `[0 | 2, 1]`.
+
 ## Voices
 
 `!` or `!N` begins a simultaneous voice. `!N` gives its onset in host units from the start. Each stands alone on its line. Definitions are shared across voices.

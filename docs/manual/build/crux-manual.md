@@ -104,20 +104,6 @@ A = [0, 2, 3]
 | `A .j [\| 2, \|]` | [0 \| 2, 2, 3 \| 2] |
 | `A p [-1, 0]` | [3, 0] |
 
-## Tie and key
-
-`A t` joins neighbouring pips with the same step into one pip, and their timescales add. `t` is a postfix.
-
-```crux
-[0, 0, 1] t  // => [0 | 2, 1]
-```
-
-`X k K` gives the notes of `X` a key. The steps do not change: the host turns the key into accidentals. `K` is a mot of degrees such as `[0]` or `[0 | 4, 3 | 4]`, a path of Roman numerals such as `[I | 4, V | 2, vi~]`, or `c`, in which steps are half steps. The innermost key wins. In Golden, `#keyLane` is the outermost.
-
-```crux
-[0, 3, 6] k [V]    // F becomes F-sharp: G major on the 0.
-```
-
 ## Operators for pips
 
 Within a mot, `+`, `-`, `*`, and `/` operate on numerical values. `N` supplies a number in a pip expression. `A.count` counts the pips in mot `A`.
@@ -138,7 +124,7 @@ A = [0, 2, 4]
 | Binding order | Class | Forms (examples) | Grouping |
 |---|---|---|---|
 | 1 (highest) | Postfix | `/` `t` `:N` `:\|T` `:%` `\N` `...` `..` `d n` `a n` | Left operand |
-| 2 | Binary | `*` `.` `^` `~` `p` `k` `@` `>` `.^` `.~` `.j` `.,` and calls: `X name Y`, `X name` | Left to right |
+| 2 | Binary | `*` `.` `^` `~` `p` `@` `>` `.^` `.~` `.j` `.,` and calls: `X name Y`, `X name` | Left to right |
 | 3 | Zip | `z` | One zip per chain |
 | 4 | Elision | `<>` `<n>` `<?>` `<n?>` `<Name>` | Left to right |
 | 5 | Concatenation | `,` | Left to right |
@@ -233,6 +219,8 @@ A = [0, 1, 2]
 
 Shift (`>`) measures time units. Drop (`\`) counts pips from the end, or from the front if the value is negative. A leading rest occupies the empty units at the start of the roll.
 
+Tie (`t`, a postfix) joins neighbouring pips with the same step into one pip, and their timescales add: `[0, 0, 1] t` is `[0 | 2, 1]`.
+
 ## Voices
 
 `!` or `!N` begins a simultaneous voice. `!N` gives its onset in host units from the start. Each stands alone on its line. Definitions are shared across voices.
@@ -305,7 +293,7 @@ The name runs once, after both sides, as a reference written there would. A `?=`
 
 ## The same pip
 
-Two pips are the same when they have the same step, the same diad steps in order, the same tag, a time of the same sign within the time tolerance, and the same key. Two rests of the same time are the same pip. A rest and a note always differ. Keys compare by sound: `[0] k [V]` and `([-4] k [I]) * [4]` are the same key. A pip with a key and a pip with none differ. The shared pip is the pip of `A`.
+Two pips are the same when they have the same step, the same diad steps in order, the same tag and a time of the same sign within the time tolerance. Two rests of the same time are the same pip. A rest and a note always differ. The shared pip is the pip of `A`.
 
 ```crux
 [0, 2 | 2] <?> [2, 1]     // The times differ: no join.  // => [0, 2 | 2, 2, 1]
@@ -389,7 +377,7 @@ A voice plays the value of its last statement that is not a `_` op, a frame op, 
 
 ## Names and operator letters
 
-`r` is the rest. `a d k p t z` are operators; `f j l m s` were, and each gives an error that names its new form. An operator letter must not touch a letter, digit, or `_` after it: `B p 3`, not `B p3`. After a dot, `count`, `duration` and `indexes` are properties. An assignment to `r`, to one of these letters, or to a property name runs, with a warning.
+`r` is the rest. `a d p t z` are operators; `f j l m s` were, and each gives an error that names its new form. An operator letter must not touch a letter, digit, or `_` after it: `B p 3`, not `B p3`. After a dot, `count`, `duration` and `indexes` are properties. An assignment to `r`, to one of these letters, or to a property name runs, with a warning.
 
 # Fill and the frame
 
@@ -420,7 +408,7 @@ When the program declares the frame or has a frame op, Crux places every voice i
 
 ## Frame ops
 
-A statement with a free `%` is a frame op: a `%` written in it, or in an open name that it uses. `%.duration` and `A : %` read a number, and are not holes. A frame op runs on each placed voice, after the `_` ops. Since 14.0, `%` can stand where any operand can, also on the right. On the left of an operator, these work on `%`: the binary `*` `^` `>` `k` and the comma, and the postfix `: N`, `: | T`, `: %`, `/` and `t`. So all voices keep one length. The rest of the op makes its random choices once for all voices.
+A statement with a free `%` is a frame op: a `%` written in it, or in an open name that it uses. `%.duration` and `A : %` read a number, and are not holes. A frame op runs on each placed voice, after the `_` ops. Since 14.0, `%` can stand where any operand can, also on the right. On the left of an operator, these work on `%`: the binary `*` `^` `>` and the comma, and the postfix `: N`, `: | T`, `: %`, `/` and `t`. So all voices keep one length. The rest of the op makes its random choices once for all voices.
 
 ```crux
 [0, 1, 2, 3]     // Voice 1.

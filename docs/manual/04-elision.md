@@ -52,7 +52,7 @@ The name runs once, after both sides, as a reference written there would. A `?=`
 
 ## The same pip
 
-Two pips are the same when they have the same step, the same diad steps in order, the same tag, a time of the same sign within the time tolerance, and the same key. Two rests of the same time are the same pip. A rest and a note always differ. Keys compare by sound: `[0] k [V]` and `([-4] k [I]) * [4]` are the same key. A pip with a key and a pip with none differ. The shared pip is the pip of `A`.
+Two pips are the same when they have the same step, the same diad steps in order, the same tag and a time of the same sign within the time tolerance. Two rests of the same time are the same pip. A rest and a note always differ. The shared pip is the pip of `A`.
 
 ```crux
 [0, 2 | 2] <?> [2, 1]     // The times differ: no join. // =>

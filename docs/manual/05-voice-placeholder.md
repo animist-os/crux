@@ -32,4 +32,4 @@ A voice plays the value of its last statement that is not a `_` op, a frame op, 
 
 ## Names and operator letters
 
-`r` is the rest. `a d k p t z` are operators; `f j l m s` were, and each gives an error that names its new form. An operator letter must not touch a letter, digit, or `_` after it: `B p 3`, not `B p3`. After a dot, `count`, `duration` and `indexes` are properties. An assignment to `r`, to one of these letters, or to a property name runs, with a warning.
+`r` is the rest. `a d p t z` are operators; `f j l m s` were, and each gives an error that names its new form. An operator letter must not touch a letter, digit, or `_` after it: `B p 3`, not `B p3`. After a dot, `count`, `duration` and `indexes` are properties. An assignment to `r`, to one of these letters, or to a property name runs, with a warning.

@@ -53,20 +53,6 @@ A .j [| 2, |]
 A p [-1, 0]
 ```
 
-## Tie and key
-
-`A t` joins neighbouring pips with the same step into one pip, and their timescales add. `t` is a postfix.
-
-```crux
-[0, 0, 1] t                // =>
-```
-
-`X k K` gives the notes of `X` a key. The steps do not change: the host turns the key into accidentals. `K` is a mot of degrees such as `[0]` or `[0 | 4, 3 | 4]`, a path of Roman numerals such as `[I | 4, V | 2, vi~]`, or `c`, in which steps are half steps. The innermost key wins. In Golden, `#keyLane` is the outermost.
-
-```crux quiet
-[0, 3, 6] k [V]    // F becomes F-sharp: G major on the 0.
-```
-
 ## Operators for pips
 
 Within a mot, `+`, `-`, `*`, and `/` operate on numerical values. `N` supplies a number in a pip expression. `A.count` counts the pips in mot `A`.
@@ -85,7 +71,7 @@ A = [0, 2, 4]
 | Binding order | Class | Forms (examples) | Grouping |
 |---|---|---|---|
 | 1 (highest) | Postfix | `/` `t` `:N` `:\|T` `:%` `\N` `...` `..` `d n` `a n` | Left operand |
-| 2 | Binary | `*` `.` `^` `~` `p` `k` `@` `>` `.^` `.~` `.j` `.,` and calls: `X name Y`, `X name` | Left to right |
+| 2 | Binary | `*` `.` `^` `~` `p` `@` `>` `.^` `.~` `.j` `.,` and calls: `X name Y`, `X name` | Left to right |
 | 3 | Zip | `z` | One zip per chain |
 | 4 | Elision | `<>` `<n>` `<?>` `<n?>` `<Name>` | Left to right |
 | 5 | Concatenation | `,` | Left to right |

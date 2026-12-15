@@ -27,7 +27,7 @@ When the program declares the frame or has a frame op, Crux places every voice i
 
 ## Frame ops
 
-A statement with a free `%` is a frame op: a `%` written in it, or in an open name that it uses. `%.duration` and `A : %` read a number, and are not holes. A frame op runs on each placed voice, after the `_` ops. Since 14.0, `%` can stand where any operand can, also on the right. On the left of an operator, these work on `%`: the binary `*` `^` `>` `k` and the comma, and the postfix `: N`, `: | T`, `: %`, `/` and `t`. So all voices keep one length. The rest of the op makes its random choices once for all voices.
+A statement with a free `%` is a frame op: a `%` written in it, or in an open name that it uses. `%.duration` and `A : %` read a number, and are not holes. A frame op runs on each placed voice, after the `_` ops. Since 14.0, `%` can stand where any operand can, also on the right. On the left of an operator, these work on `%`: the binary `*` `^` `>` and the comma, and the postfix `: N`, `: | T`, `: %`, `/` and `t`. So all voices keep one length. The rest of the op makes its random choices once for all voices.
 
 ```crux
 [0, 1, 2, 3]     // Voice 1.

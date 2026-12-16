@@ -418,6 +418,26 @@ An `@` entry hands its operators only the target, so the target of `d` or `a` is
 
 A name right after `d` or `a` is its `n`. To call a user operator after them, use parentheses: `(A d) nb`, not `A d nb`.
 
+## Nesting
+
+A nested mot on the right of `.` elaborates a note in place: the note becomes a figure. With `/`, the figure takes the time of the note, so the line keeps its length.
+
+```crux
+[0, 2, 4] . [[0, 1, 0]/]          // A neighbour figure on every note.  // => [0 | /3, 1 | /3, 0 | /3, 2 | /3, 3 | /3, 2 | /3, 4 | /3, 5 | /3, 4 | /3]
+[0, 2, 4] . [0, [1, 0]/, 0]       // An appoggiatura on the second note only.  // => [0, 3 | /2, 2 | /2, 4]
+[0, 2, 4] @ [@1 * [0, 1, 0]/]     // The same idea, by index.  // => [0, 2 | /3, 3 | /3, 2 | /3, 4]
+```
+
+An elaboration can be elaborated again. Each level is one line, and each level keeps the time of the level before it:
+
+```crux
+line = [4 | 2, 2 | 2, 0 | 4]      // The background: a descent.
+mid = line . [[1, 0]/]            // Each note takes an appoggiatura.
+mid . [0, [0, -1, 0 | 2]/]        // Each resolution takes a lower mordent.  // => [5, 4 | /4, 3 | /4, 4 | /2, 3, 2 | /4, 1 | /4, 2 | /2, 1 | 2, 0 | /2, -1 | /2, 0]
+```
+
+The ornaments of `ornaments.crux` are defined this way: `turn = _ . [[1, 0, -1, 0]/]`.
+
 # User operators
 
 You can define your own operators. In a definition, `_` stands for what is written on the left of the operator, and `$` for what is written on its right.

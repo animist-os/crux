@@ -31,3 +31,23 @@ An `@` entry hands its operators only the target, so the target of `d` or `a` is
 ```
 
 A name right after `d` or `a` is its `n`. To call a user operator after them, use parentheses: `(A d) nb`, not `A d nb`.
+
+## Nesting {.new-page}
+
+A nested mot on the right of `.` elaborates a note in place: the note becomes a figure. With `/`, the figure takes the time of the note, so the line keeps its length.
+
+```crux
+[0, 2, 4] . [[0, 1, 0]/]          // A neighbour figure on every note. // =>
+[0, 2, 4] . [0, [1, 0]/, 0]       // An appoggiatura on the second note only. // =>
+[0, 2, 4] @ [@1 * [0, 1, 0]/]     // The same idea, by index. // =>
+```
+
+An elaboration can be elaborated again. Each level is one line, and each level keeps the time of the level before it:
+
+```crux
+line = [4 | 2, 2 | 2, 0 | 4]      // The background: a descent.
+mid = line . [[1, 0]/]            // Each note takes an appoggiatura.
+mid . [0, [0, -1, 0 | 2]/]        // Each resolution takes a lower mordent. // =>
+```
+
+The ornaments of `ornaments.crux` are defined this way: `turn = _ . [[1, 0, -1, 0]/]`.

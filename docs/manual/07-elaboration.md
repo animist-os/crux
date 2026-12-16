@@ -1,16 +1,15 @@
 # Elaboration {.new-page}
 
-Four postfix operators elaborate a line the way a Schenkerian reading does: the dots fill leaps with passing steps, and `d` and `a` move the boundary between two notes. With `@` and a range, each acts on one place only.
+Three postfix operators elaborate a line the way a Schenkerian reading does: the dots fill leaps with passing steps, and `d` and `a` move the boundary between two notes. With `@` and a range, each acts on one place only.
 
 ## Passing steps
 
-`A ...` fills each leap between neighbouring pips with steps of 1 toward the next pip. `A ..` gives only those steps, without the pips of `A`. Time is not divided: each new pip lasts as long as the pip before it, so the mot gets longer. Rests are not filled across. These are the range forms `a...b` and `a..b`, on a mot that exists.
+`A ...` is a postfix operator that operates on the mot preceding it, filling each leap between neighbouring pips with steps of 1 toward the next pip. Time is not divided: each new pip lasts as long as the pip before it, so the mot gets longer. Rests are not filled across.
 
 ```crux
-[0, 1, 4, 3] ...                 // =>
-[0, 4, 1] ..                     // =>
-[0 | 2, 3] ...                   // =>
-[0, 1, 4, 3] @ [@1...2 ...]      // Only the leap from pip 1 to pip 2. // =>
+[0, 1, 4, 3] ... // =>
+[0 | 2, 3] ... // =>
+[0, 1, 4, 1] @ [@1...2 ...]      // Only the leap from pip 1 to pip 2. // =>
 ```
 
 ## Delay and anticipation

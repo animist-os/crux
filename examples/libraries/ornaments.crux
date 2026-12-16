@@ -15,3 +15,26 @@ turn_inverted = _ . [[-1,0,1,0]/]
 
 // Two alternations, then settle on the main note.
 trill = _ . [[0,1,0,1,0|2]/]
+
+// Short names for the mordents, as au and al.
+mu = mordent_upper
+ml = mordent_lower
+
+// A grace note: a quick note from above or below, then the main note.
+grace_upper = _ . [[1,0|3]/]
+grace_lower = _ . [[-1,0|3]/]
+
+// Slide up into the main note from a third below.
+slide = _ . [[-2,-1,0|2]/]
+
+// Hold the main note for half the time, then turn.
+turn_after = _ . [[0|4,1,0,-1,0]/]
+
+// Start the trill on the step above.
+trill_upper = _ . [[1,0,1,0]/]
+
+// A trill that ends with a turn below, into the next note.
+trill_turn = _ . [[0,1,0,1,0,-1,0|2]/]
+
+// A trill of $ alternations, then the main note. [0|2] trills 2 is [0|2] trill.
+trills = _ . [(([0,1] : $, [0|2])/)]

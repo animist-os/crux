@@ -8,57 +8,56 @@
 | `^` | `.^` | Multiply | Multiply displacements. Multiply timescales. |
 | `~` | `.~` | Rotate | Rotate left by k. Cog reads k positions ahead. |
 | | `.j` | Jam | Set timescales from the timescales of k. Steps stay. |
-| `p` | | Pick | Take pips from left at indices in right. |
-| `@` | | At-index | Apply `[@i op k]`, or replace with `[@i v]`. `@i...j` is a span. |
 
 ## Arrangers
 
 | | | | |
 |---|---|---|---|
-| `A, B` | Concatenate. | `A > [k]` | Delay by k units. Negative k trims. |
-| `A ., B` | Interleave, cycling B. | `A \ N` | Drop N end pips. Negative N drops first. |
-| `A z B` | Alternate pips from A and B, then the rest of the longer. | `A * [\| k]` | Multiply durations by k. |
+| `A, B` | Concatenate. | `A > [k]` | Delay by k units. -k trims. |
+| `A ., B` | Interleave, cycling B. | `A \ N` | Drop N end pips. -N drops first. |
+| `A z B` | Alternate pips from A and B. | `A * [\| f]` | Multiply durations by f. |
 | `A : N` | Repeat N times. N can be a name. | `A/` | Scale the total time to one unit. |
 | `A : \| T` | Repeat to fill the time T. | `!` | Start a voice at time 0. |
-| `A : %` | Fill to `%.duration`. See Fill and the frame. | `!N` | Start a voice at time N. |
+| `A : %` | Fill to `%.duration`. | `!N` | Start a voice at time N. |
+| `A p I` | Pick: take the pips of A at the indices in I. | `A @ [@m op k]` | At-index: apply `op k` to pip m, or replace it with `[@m v]`. `@m...n` is a span. |
+| `A <> B` | Concatenate sharing one pip. | `A <?> B` | Concatenate sharing one pip if they match, else `A, B`. |
+| `A <n> B` | Concatenate sharing n pips. | `A <n?> B` | Concatenate sharing n pips if they match, else `A, B`. |
+| `A <Nm> B` | Concatenate sharing the phrase Nm. | `%.duration = N` | Declare the frame. |
+| `%` | Stands for each voice in turn, padded to the frame's length. `% * [3, 0]` plays the whole piece 3 steps up, then as written. | | |
+
 
 ## Stochasticism
 
 | | | | |
 |---|---|---|---|
-| `{a, b, c}` | Choose an element at each evaluation. | `{a, b}?seed` | Each evaluation. The seed reproduces the sequence. |
+| `{a, b, c}` | Choose at each evaluation. | `{a, b}?seed` | Choose at each evaluation, seeded |
 | `{a...b}` | Choose a whole number, a through b. | `{a, b}==` | Choose once per run. |
-| `{a..b}` | Choose one strictly between a and b. | `{a, b}==seed` | Choose once. The seed reproduces the choice. |
-| `A = e` | Replay the choices of e at each reference. | `A ?= e` | Evaluate e again at each reference. |
+| `{a..b}` | Choose one strictly between a and b. | `{a, b}==seed` | Choose one, seeded. |
+| `A = e` | New choice of e at each reference. | `A ?= e` | Evaluate e again at each reference. |
 
-## Properties and the frame
+## Elaboration
+
+Some require `// #import ornaments.crux`
 
 | | | | |
 |---|---|---|---|
-| `A.count` | The number of pips of A. | `A.indexes` | The mot `[0...A.count - 1]`. |
-| `A.duration` | The time of A. | `%.duration = N` | Declare the frame. |
-| `_` | Each voice's content. See The voice placeholder. | `%` | Stands for each voice in turn, padded to the frame's length. `% * [3, 0]` plays the whole piece 3 steps up, then as written. |
+| `A ...` | Fill each leap with steps of 1. | `A d n` | Delay each boundary. |
+| `A a n` | Anticipate each boundary. | `A au` | Appoggiatura from above. |
+| `A turn` | Turn around each note. | `A trill` | Trill each note with the step above. |
+
 
 ## User operators
 
 | | | | |
 |---|---|---|---|
-| `nm = _ ... $` | An operator: `_` and `$` are its holes. | `X nm Y` | A binary call. |
-| `nm = $ ...` | A helper: not called, reads the holes of the call. | `X nm` | A postfix call. |
-| `_ nm` | A `_` op: on every voice. So is `nm` alone. | `% nm` | A frame op: on every placed voice. |
-| `$.count` | Measures the right operand. | `[(X nm), 9]` | A call in a mot. |
+| `nm = _ ... $` | Define an operator | `X nm Y` | A binary call. |
+| `X nm` | A postfix call. | `$.count` | Measures the right operand. |
 
-## Elaboration
 
-| | | | |
-|---|---|---|---|
-| `A ...` | Fill each leap with steps of 1. | `A d n` | Delay each boundary. |
-| `A ..` | The steps only, not the pips of A. | `A a n` | Anticipate each boundary. |
-
-## Elision and libraries
+## Directives (comment lines: `// #name value`)
 
 | | | | |
 |---|---|---|---|
-| `A <> B` | Share one pip. An error if they differ. | `A <?> B` | Share one pip if they match, else `A, B`. |
-| `A <n> B` | Share n pips. | `A <n?> B` | Share n pips if they match, else `A, B`. |
-| `A <Nm> B` | Share the phrase Nm. See Elision. | `// #import f` | Load the library f. See Libraries. |
+| `#loop auto` | loop size is longest voice duration. | `#quanta 8n` | The length of a timescale of 1. |
+| `#seed beef` | Every run makes the same choices. | `#bpm 120` | Tempo, in beats per minute. |
+| `#import f` | Load the library f. See Libraries. | `#pitchRegime S` | The scale that steps count in. |

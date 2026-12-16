@@ -18,7 +18,8 @@ test('ornaments decorate each step and keep the length of the phrase', () => {
   assert.deepEqual(notes(run), [0,2,4,3,2,1,0, -1,0, 3,2, 4,5,4, 3,2,3, 3,2,1,2, 0,1,2,1, 0,1,0,1,0]);
   assert.ok(Math.abs(run.duration - 16) < 1e-9);
   for (const name of seedEnv.keys()) {
-    const r = golden.crux_interp('[0|2,2|3] ' + name, seedEnv);
+    // trills takes a count on its right. Every other ornament is a postfix.
+    const r = golden.crux_interp('[0|2,2|3] ' + name + (name === 'trills' ? ' 3' : ''), seedEnv);
     assert.ok(Math.abs(r.duration - 5) < 1e-9, name);
   }
   assert.deepEqual(notes(golden.crux_trace(source, { seedEnv })), notes(run));
@@ -81,4 +82,24 @@ test('Node rereads nested files relative to their importer and checks real paths
   write('piece/shared.crux', '// #import link.crux');
   assert.throws(run, /inside the library root/);
   assert.deepEqual(notes(runCruxFile(file('piece/score.crux'), { root: dir })), [0]);
+});
+
+test('ornaments 15.2: graces, slide, the turn after, trill variants and short mordent names', () => {
+  const { seedEnv } = readCruxFile(study);
+  const pips = code => golden.crux_interp(code, seedEnv).sections[0].values.map(p => [p.step, p.timeScale]);
+  assert.deepEqual(pips('[4|2] mu'), pips('[4|2] mordent_upper'));
+  assert.deepEqual(pips('[4] ml'), pips('[4] mordent_lower'));
+  assert.deepEqual(pips('[4] grace_upper'), [[5, 0.25], [4, 0.75]]);
+  assert.deepEqual(pips('[4] grace_lower'), [[3, 0.25], [4, 0.75]]);
+  assert.deepEqual(pips('[4] slide'), [[2, 0.25], [3, 0.25], [4, 0.5]]);
+  assert.deepEqual(pips('[4|2] turn_after'), [[4, 1], [5, 0.25], [4, 0.25], [3, 0.25], [4, 0.25]]);
+  assert.deepEqual(pips('[4] trill_upper'), [[5, 0.25], [4, 0.25], [5, 0.25], [4, 0.25]]);
+  assert.deepEqual(pips('[4|2] trill_turn').map(p => p[0]), [4, 5, 4, 5, 4, 3, 4]);
+  assert.deepEqual(pips('[4|2] trills 2'), pips('[4|2] trill'));
+  assert.deepEqual(pips('[4|2] trills 4').map(p => p[0]), [4, 5, 4, 5, 4, 5, 4, 5, 4]);
+  assert.deepEqual(pips('[4] trills 0'), [[4, 1]]);
+  // Each pip of a phrase is decorated, and the phrase keeps its time.
+  const run = golden.crux_interp('[0, 2|2] trills 3', seedEnv);
+  assert.equal(run.sections[0].values.length, 14);
+  assert.ok(Math.abs(run.duration - 3) < 1e-9);
 });

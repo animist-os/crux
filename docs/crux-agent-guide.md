@@ -245,7 +245,9 @@ theme au               -> [1 | /2, 0 | /2, 3 | /2, 2 | /2, 5 | /2, 4 | /2, 6 | /
 ```
 
 - The bundles include two libraries. `ornaments.crux` has `au`, `al`,
-  `mordent_upper`, `mordent_lower`, `turn`, `turn_inverted` and `trill`.
+  `mordent_upper`, `mordent_lower`, `turn`, `turn_inverted` and `trill`, and
+  since 15.2 `mu`, `ml`, `grace_upper`, `grace_lower`, `slide`, `turn_after`,
+  `trill_upper`, `trill_turn` and `trills` (with a count: `X trills 4`).
   `minimalist.crux` (15.1) has `lens`, `lens_wrap`, `phase`, `pendulum`,
   `grow`, `shed`, `build` and `thin`. `cell lens 2` plays the windows of 2
   pips, `cell lens -2` plays them from the other end, and `cell phase 2`

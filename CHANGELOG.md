@@ -9,6 +9,18 @@ Bump the version for any change a host can notice: grammar, evaluation, the
 `golden.*` API, or directives. Patch for fixes, minor for additions, major for
 changes that can break existing programs or hosts.
 
+## 15.2.0 (unreleased)
+
+Minor: more ornaments in [ornaments.crux](examples/libraries/ornaments.crux). No name that was there has changed.
+
+- `mu` and `ml` are short names for `mordent_upper` and `mordent_lower`, as `au` and `al` are for the appoggiaturas.
+- `grace_upper` and `grace_lower`: a quick note from above or below, then the main note for three quarters of the time.
+- `slide`: up into the main note from a third below.
+- `turn_after`: hold the main note for half the time, then turn.
+- `trill_upper` starts on the step above. `trill_turn` ends with a turn below.
+- `trills` takes a count: `[0 | 2] trills 4` plays four alternations, then the main note. `X trills 2` is `X trill`.
+- A score that imports `ornaments.crux` and defines one of these names itself keeps its own definition.
+
 ## 15.1.0 (unreleased)
 
 - The bundles include [minimalist.crux](examples/libraries/minimalist.crux).

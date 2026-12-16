@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="crux-version" content="15.1.0">
-<title>Crux Quick Reference 15.1.0</title>
+<meta name="crux-version" content="15.2.0">
+<title>Crux Quick Reference 15.2.0</title>
 <style>
 :root {
   --ink: #202324; --rule: #a9aca9; --stamp: #737573; --bg: #fdfdfb; --hover: #f1f0e8;
@@ -130,7 +130,7 @@ table.pairs td code { white-space: nowrap; }
   main { padding: 0; max-width: none; }
   section.chapter:first-child h1 { margin-top: 0; }
   h1 { font-size: 24pt; margin: 26pt 0 12pt; break-after: avoid; }
-  h1.new-page, h2.new-page { break-before: page; margin-top: 0; }
+  h1.new-page, h2.new-page, p.new-page { break-before: page; margin-top: 0; }
   h2 { font-size: 14pt; margin: 14pt 0 6pt; break-after: avoid; }
   h3 { font-size: 12pt; margin: 12pt 0 5pt; break-after: avoid; }
   p { max-width: none; orphans: 3; widows: 3; margin-bottom: 8pt; }
@@ -158,26 +158,25 @@ table.pairs td code { white-space: nowrap; }
 </style>
 </head>
 <body class="card">
-<header class="top"><span class="crux">CRUX</span> <span class="what">QUICK REFERENCE</span> <span class="ver">VERSION 15.1.0</span></header>
+<header class="top"><span class="crux">CRUX</span> <span class="what">QUICK REFERENCE</span> <span class="ver">VERSION 15.2.0</span></header>
 <div class="layout">
 
 <main>
 <section class="chapter" id="ch-quick-reference">
 <h1 id="quick-reference" class="new-page">Quick reference</h1>
 <h2 id="operators-2">Operators</h2>
-<table class="ref short"><thead><tr><th>Fan</th><th>Cog</th><th>Operation</th><th>Effect</th></tr></thead><tbody><tr><td><code>*</code></td><td><code>.</code> or <code>.*</code></td><td>Displace</td><td>Add displacements. Multiply timescales.</td></tr><tr><td><code>^</code></td><td><code>.^</code></td><td>Multiply</td><td>Multiply displacements. Multiply timescales.</td></tr><tr><td><code>~</code></td><td><code>.~</code></td><td>Rotate</td><td>Rotate left by k. Cog reads k positions ahead.</td></tr><tr><td></td><td><code>.j</code></td><td>Jam</td><td>Set timescales from the timescales of k. Steps stay.</td></tr><tr><td><code>p</code></td><td></td><td>Pick</td><td>Take pips from left at indices in right.</td></tr><tr><td><code>@</code></td><td></td><td>At-index</td><td>Apply <code>[@i op k]</code>, or replace with <code>[@i v]</code>. <code>@i...j</code> is a span.</td></tr></tbody></table>
+<table class="ref short"><thead><tr><th>Fan</th><th>Cog</th><th>Operation</th><th>Effect</th></tr></thead><tbody><tr><td><code>*</code></td><td><code>.</code> or <code>.*</code></td><td>Displace</td><td>Add displacements. Multiply timescales.</td></tr><tr><td><code>^</code></td><td><code>.^</code></td><td>Multiply</td><td>Multiply displacements. Multiply timescales.</td></tr><tr><td><code>~</code></td><td><code>.~</code></td><td>Rotate</td><td>Rotate left by k. Cog reads k positions ahead.</td></tr><tr><td></td><td><code>.j</code></td><td>Jam</td><td>Set timescales from the timescales of k. Steps stay.</td></tr></tbody></table>
 <h2 id="arrangers">Arrangers</h2>
-<table class="ref pairs short"><tbody><tr><td><code>A, B</code></td><td>Concatenate.</td><td><code>A &gt; [k]</code></td><td>Delay by k units. Negative k trims.</td></tr><tr><td><code>A ., B</code></td><td>Interleave, cycling B.</td><td><code>A \ N</code></td><td>Drop N end pips. Negative N drops first.</td></tr><tr><td><code>A z B</code></td><td>Alternate pips from A and B, then the rest of the longer.</td><td><code>A * [| k]</code></td><td>Multiply durations by k.</td></tr><tr><td><code>A : N</code></td><td>Repeat N times. N can be a name.</td><td><code>A/</code></td><td>Scale the total time to one unit.</td></tr><tr><td><code>A : | T</code></td><td>Repeat to fill the time T.</td><td><code>!</code></td><td>Start a voice at time 0.</td></tr><tr><td><code>A : %</code></td><td>Fill to <code>%.duration</code>. See Fill and the frame.</td><td><code>!N</code></td><td>Start a voice at time N.</td></tr></tbody></table>
+<table class="ref pairs"><tbody><tr><td><code>A, B</code></td><td>Concatenate.</td><td><code>A &gt; [k]</code></td><td>Delay by k units. -k trims.</td></tr><tr><td><code>A ., B</code></td><td>Interleave, cycling B.</td><td><code>A \ N</code></td><td>Drop N end pips. -N drops first.</td></tr><tr><td><code>A z B</code></td><td>Alternate pips from A and B.</td><td><code>A * [| f]</code></td><td>Multiply durations by f.</td></tr><tr><td><code>A : N</code></td><td>Repeat N times. N can be a name.</td><td><code>A/</code></td><td>Scale the total time to one unit.</td></tr><tr><td><code>A : | T</code></td><td>Repeat to fill the time T.</td><td><code>!</code></td><td>Start a voice at time 0.</td></tr><tr><td><code>A : %</code></td><td>Fill to <code>%.duration</code>.</td><td><code>!N</code></td><td>Start a voice at time N.</td></tr><tr><td><code>A p I</code></td><td>Pick: take the pips of A at the indices in I.</td><td><code>A @ [@m op k]</code></td><td>At-index: apply <code>op k</code> to pip m, or replace it with <code>[@m v]</code>. <code>@m...n</code> is a span.</td></tr><tr><td><code>A &lt;&gt; B</code></td><td>Concatenate sharing one pip.</td><td><code>A &lt;?&gt; B</code></td><td>Concatenate sharing one pip if they match, else <code>A, B</code>.</td></tr><tr><td><code>A &lt;n&gt; B</code></td><td>Concatenate sharing n pips.</td><td><code>A &lt;n?&gt; B</code></td><td>Concatenate sharing n pips if they match, else <code>A, B</code>.</td></tr><tr><td><code>A &lt;Nm&gt; B</code></td><td>Concatenate sharing the phrase Nm.</td><td><code>%.duration = N</code></td><td>Declare the frame.</td></tr><tr><td><code>%</code></td><td>Stands for each voice in turn, padded to the frame's length. <code>% * [3, 0]</code> plays the whole piece 3 steps up, then as written.</td><td></td><td></td></tr></tbody></table>
 <h2 id="stochasticism-2">Stochasticism</h2>
-<table class="ref pairs short"><tbody><tr><td><code>{a, b, c}</code></td><td>Choose an element at each evaluation.</td><td><code>{a, b}?seed</code></td><td>Each evaluation. The seed reproduces the sequence.</td></tr><tr><td><code>{a...b}</code></td><td>Choose a whole number, a through b.</td><td><code>{a, b}==</code></td><td>Choose once per run.</td></tr><tr><td><code>{a..b}</code></td><td>Choose one strictly between a and b.</td><td><code>{a, b}==seed</code></td><td>Choose once. The seed reproduces the choice.</td></tr><tr><td><code>A = e</code></td><td>Replay the choices of e at each reference.</td><td><code>A ?= e</code></td><td>Evaluate e again at each reference.</td></tr></tbody></table>
-<h2 id="properties-and-the-frame">Properties and the frame</h2>
-<table class="ref pairs short"><tbody><tr><td><code>A.count</code></td><td>The number of pips of A.</td><td><code>A.indexes</code></td><td>The mot <code>[0...A.count - 1]</code>.</td></tr><tr><td><code>A.duration</code></td><td>The time of A.</td><td><code>%.duration = N</code></td><td>Declare the frame.</td></tr><tr><td><code>_</code></td><td>Each voice's content. See The voice placeholder.</td><td><code>%</code></td><td>Stands for each voice in turn, padded to the frame's length. <code>% * [3, 0]</code> plays the whole piece 3 steps up, then as written.</td></tr></tbody></table>
-<h2 id="user-operators-2">User operators</h2>
-<table class="ref pairs short"><tbody><tr><td><code>nm = _ ... $</code></td><td>An operator: <code>_</code> and <code>$</code> are its holes.</td><td><code>X nm Y</code></td><td>A binary call.</td></tr><tr><td><code>nm = $ ...</code></td><td>A helper: not called, reads the holes of the call.</td><td><code>X nm</code></td><td>A postfix call.</td></tr><tr><td><code>_ nm</code></td><td>A <code>_</code> op: on every voice. So is <code>nm</code> alone.</td><td><code>% nm</code></td><td>A frame op: on every placed voice.</td></tr><tr><td><code>$.count</code></td><td>Measures the right operand.</td><td><code>[(X nm), 9]</code></td><td>A call in a mot.</td></tr></tbody></table>
+<table class="ref pairs short"><tbody><tr><td><code>{a, b, c}</code></td><td>Choose an element at each evaluation.</td><td><code>{a, b}?seed</code></td><td>Each evaluation. The seed reproduces the sequence.</td></tr><tr><td><code>{a...b}</code></td><td>Choose a whole number, a through b.</td><td><code>{a, b}==</code></td><td>Choose once per run.</td></tr><tr><td><code>{a..b}</code></td><td>Choose one strictly between a and b.</td><td><code>{a, b}==seed</code></td><td>Choose once. The seed reproduces the choice.</td></tr><tr><td><code>A = e</code></td><td>New choice of e at each reference.</td><td><code>A ?= e</code></td><td>Evaluate e again at each reference.</td></tr></tbody></table>
 <h2 id="elaboration-2">Elaboration</h2>
-<table class="ref pairs short"><tbody><tr><td><code>A ...</code></td><td>Fill each leap with steps of 1.</td><td><code>A d n</code></td><td>Delay each boundary.</td></tr><tr><td><code>A ..</code></td><td>The steps only, not the pips of A.</td><td><code>A a n</code></td><td>Anticipate each boundary.</td></tr></tbody></table>
-<h2 id="elision-and-libraries">Elision and libraries</h2>
-<table class="ref pairs short"><tbody><tr><td><code>A &lt;&gt; B</code></td><td>Share one pip. An error if they differ.</td><td><code>A &lt;?&gt; B</code></td><td>Share one pip if they match, else <code>A, B</code>.</td></tr><tr><td><code>A &lt;n&gt; B</code></td><td>Share n pips.</td><td><code>A &lt;n?&gt; B</code></td><td>Share n pips if they match, else <code>A, B</code>.</td></tr><tr><td><code>A &lt;Nm&gt; B</code></td><td>Share the phrase Nm. See Elision.</td><td><code>// #import f</code></td><td>Load the library f. See Libraries.</td></tr></tbody></table>
+<p>Some require <code>// #import ornaments.crux</code></p>
+<table class="ref pairs short"><tbody><tr><td><code>A ...</code></td><td>Fill each leap with steps of 1.</td><td><code>A d n</code></td><td>Delay each boundary.</td></tr><tr><td><code>A a n</code></td><td>Anticipate each boundary.</td><td><code>A au</code></td><td>Appoggiatura from above.</td></tr><tr><td><code>A turn</code></td><td>Turn around each note.</td><td><code>A trill</code></td><td>Trill each note with the step above.</td></tr></tbody></table>
+<h2 id="user-operators-2">User operators</h2>
+<table class="ref pairs short"><tbody><tr><td><code>nm = _ ... $</code></td><td>Define an operator</td><td><code>X nm Y</code></td><td>A binary call.</td></tr><tr><td><code>X nm</code></td><td>A postfix call.</td><td><code>$.count</code></td><td>Measures the right operand.</td></tr></tbody></table>
+<h2 id="directives-comment-lines-name-value">Directives (comment lines: <code>// #name value</code>)</h2>
+<table class="ref pairs short"><tbody><tr><td><code>#loop auto</code></td><td>auto means loop size is longest voice duration.</td><td><code>#quanta 8n</code></td><td>The length of a timescale of 1.</td></tr><tr><td><code>#seed beef</code></td><td>Every run makes the same choices.</td><td><code>#bpm 120</code></td><td>Tempo, in beats per minute.</td></tr><tr><td><code>#import f</code></td><td>Load the library f. See Libraries.</td><td><code>#pitchRegime S</code></td><td>The scale that steps count in.</td></tr></tbody></table>
 </section>
 </main>
 </div>

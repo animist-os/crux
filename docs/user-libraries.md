@@ -17,7 +17,22 @@ theme = [0,2,4,5]
 theme, theme au, theme al, [2] turn, [0|2] trill
 ```
 
-[ornaments.crux](../examples/libraries/ornaments.crux) also defines `mordent_upper`, `mordent_lower` and `turn_inverted`. Each ornament keeps the time of its note.
+[ornaments.crux](../examples/libraries/ornaments.crux) defines these ornaments. Each keeps the time of its note.
+
+| Name | Ornament |
+| --- | --- |
+| `au`, `al` | Appoggiatura from above, from below. Short for `appoggiatura_upper` and `appoggiatura_lower`. |
+| `grace_upper`, `grace_lower` | A quick note from above or below, then the note for three quarters of the time. |
+| `mu`, `ml` | Mordent: up or down a step and back, then hold. Short for `mordent_upper` and `mordent_lower`. |
+| `slide` | Up into the note from a third below. |
+| `turn`, `turn_inverted` | Circle the note, starting above it or below it. |
+| `turn_after` | Hold the note for half the time, then turn. |
+| `trill` | Two alternations with the step above, then the note. |
+| `trills n` | A trill of n alternations: `[0\|2] trills 4`. `trills 2` is `trill`. |
+| `trill_upper` | A trill that starts on the step above. |
+| `trill_turn` | A trill that ends with a turn below. |
+
+The graces, `slide`, `turn_after`, `mu`, `ml` and the three trill variants are new in 15.2.
 
 Put each import on its own line. Crux loads dependencies first, once per run. A later library can redefine a name. The score has the last word. Helpers follow the same late lookup rules as local definitions.
 

@@ -2,7 +2,7 @@
 
 ## The _ op {#voice-ops}
 
-`_` is the voice placeholder: it stands for the content of each voice. A statement with a free `_` is a `_` op (a global op before 12.0): a `_` written in it, or in an open name that it uses, that no call fills (see [User operators](#user-operators)). It adds no pips to its own voice. Crux applies it to each voice after all voices are evaluated, in the order written.
+`_` is the voice placeholder: it stands for the content of each voice. You can think of it as an iterator over a list of all the flattened single mots produced by each voice. A statement that contains `_` is a `_` op. It adds no voice of its own: Crux applies it to each voice after all voices are evaluated. Several `_` ops run in the order written.
 
 ```crux
 [0, 1, 2, 3]       // Voice 1.
@@ -32,4 +32,4 @@ A voice plays the value of its last statement that is not a `_` op, a frame op, 
 
 ## Names and operator letters
 
-`r` is the rest. `a d p t z` are operators; `f j l m s` were, and each gives an error that names its new form. An operator letter must not touch a letter, digit, or `_` after it: `B p 3`, not `B p3`. After a dot, `count`, `duration` and `indexes` are properties. An assignment to `r`, to one of these letters, or to a property name runs, with a warning.
+`r` is the rest. `a d p t z` are operators. These should not be used as names. An operator letter must not touch a letter, digit, or `_` after it: `B p 3`, not `B p3`. After a dot, `count`, `duration` and `indexes` are properties.

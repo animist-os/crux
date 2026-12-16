@@ -1014,7 +1014,7 @@ theme au                          -> [1 | /2, 0 | /2, 3 | /2, 2 | /2, 5 | /2, 4 
 - A library can import other libraries. Each library loads once in a run, after its own imports. A later library can redefine a name, and the program has the last word. Names follow the late lookup of local definitions.
 - A library holds only definitions and comments. A voice, a `!` line or a frame declaration in it is an error. A missing library or a circular import stops the run, with the line of the import.
 - The bundles include two libraries, in `examples/libraries/`. A bundle holds them as `golden.cruxExampleLibraries`, a Map from name to text.
-  - `ornaments.crux` (14.2): `au`, `al`, `mordent_upper`, `mordent_lower`, `turn`, `turn_inverted`, `trill`. Each divides the time of the note that it decorates.
+  - `ornaments.crux` (14.2): `au`, `al`, `mordent_upper`, `mordent_lower`, `turn`, `turn_inverted`, `trill`. Since 15.2 also `mu`, `ml`, `grace_upper`, `grace_lower`, `slide`, `turn_after`, `trill_upper`, `trill_turn`, and `trills`, which takes a count: `X trills 4`. Each divides the time of the note that it decorates.
   - `minimalist.crux` (15.1): `lens`, `lens_wrap`, `phase`, `pendulum`, `grow`, `shed`, `build`, `thin`. `X lens k` plays the windows of k pips of X, and `X lens -k` plays them from the other end. It is the old `X l [k]`.
 
 ### Directives

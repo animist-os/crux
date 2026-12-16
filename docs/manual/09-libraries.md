@@ -17,10 +17,14 @@ Golden and the Crux bundles include two libraries, `ornaments.crux` and `minimal
 | Name | Ornament |
 |---|---|
 | `au`, `al` | Appoggiatura from above, from below. Aliases of `appoggiatura_upper` and `appoggiatura_lower`. |
-| `mordent_upper` | Up a step and back, then hold the note for half the time. |
-| `mordent_lower` | Down a step and back, then hold the note for half the time. |
+| `grace_upper`, `grace_lower` | A quick note from above or below, then the note for three quarters of the time. |
+| `mordent_upper`, `mordent_lower` | Up or down a step and back, then hold the note for half the time. Short names: `mu`, `ml`. |
+| `slide` | Up into the note from a third below. |
 | `turn`, `turn_inverted` | Circle the note, starting above it or below it. |
+| `turn_after` | Hold the note for half the time, then turn. |
 | `trill` | Two alternations with the step above, then settle on the note. |
+| `trills n` | A trill of `n` alternations: `[0 \| 2] trills 4`. |
+| `trill_upper`, `trill_turn` | A trill that starts on the step above. A trill that ends with a turn below. |
 
 The definition of `turn`:
 

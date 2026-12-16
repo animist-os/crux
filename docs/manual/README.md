@@ -34,7 +34,7 @@ and `[links](#id)`. There is no italic, because `*` is a Crux operator. Put
 Crux in prose in backticks. In a table, write `|` as `\|`.
 
 A heading can end with `{#id}` to set its link target, and with `{.new-page}`
-to start a new page in print. Other headings get an id from their text:
+to start a new page in print. A paragraph can end with `{.new-page}` too. Other headings get an id from their text:
 `## Named elision` is `#named-elision`. Link only inside the manual (`#id`)
 or to a web address. The build fails on a link with no target.
 

@@ -15,7 +15,7 @@
 
 ## The frame
 
-The frame is one span of time that all voices share. `%.duration = N` declares its length, above the first expression. Without it, a host can pass a length (Golden passes a fixed loop), or else the longest voice sets it. `%.duration` reads it, and `A : %` fills `A` to it. A voice or a `_` op can read it only when the program declares it or the host passes it: the longest voice is known too late.
+`%` is a lazy placeholder for the whole piece (program). `%.duration = N` is a way to declare its length. When used this way, it should be placed above the first expression in the program. In the absence of that definition, the longest voice sets it. `%.duration` reads it, and `A : %` fills `A` to fit it by repeating `A` (truncating as needed). A voice or a `_` op can read it only when the program declares it.
 
 ## Frame ops
 
@@ -25,7 +25,8 @@ A statement with `%` is a frame op. It adds no voice. It waits until every voice
 
 Placed means that each voice is made exactly as long as the frame: its `!N` offset becomes a leading rest, a short voice gets a rest at the end, and a long voice is cut, with a warning. So every `%` has the same duration. Crux places the voices only when the program declares the frame or has a frame op.
 
-Frame ops are for operations on the whole piece that must keep the voices lined up:
+Frame ops are for operations on the whole piece that must keep the voices lined up: {.new-page}
+
 
 | Crux | Effect |
 |---|---|
@@ -34,6 +35,7 @@ Frame ops are for operations on the whole piece that must keep the voices lined 
 | `% * [0 \| -1]` | The whole piece backward. |
 
 ```crux
+// #loop auto
 [0, 1, 2, 3]     // Voice 1.
 !8
 [4, 5]           // Voice 2, at 8.
@@ -41,6 +43,4 @@ Frame ops are for operations on the whole piece that must keep the voices lined 
 % * [3, 0]       // Each voice 3 higher, then as written.
 ```
 
-The frame is 10, the end of voice 2. Voice 2 enters at 8 and again at 18. The output lasts 20. The right side of a frame op makes its random choices once, for all voices.
-
-`%.duration` is a number, the length of the frame, and `A : %` fills `A` to that length. Neither one is the placeholder.
+In the above, notice the use of `// #loop auto`. In Golden the duration of the frame can be set by the panel, which may prevent these frame ops from working as expected. `auto` means Golden just lets Crux do its normal business of setting `%.duration` from the longest voice.

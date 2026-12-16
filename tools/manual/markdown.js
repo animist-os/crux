@@ -6,7 +6,7 @@
 import { escapeHtml } from './shared.js';
 
 // Blocks: { type: 'heading', level, text, id, classes, line }
-//         { type: 'para', text, line }
+//         { type: 'para', text, classes, line }
 //         { type: 'list', ordered, items: [text], line }
 //         { type: 'table', head: [cell], rows: [[cell]], line }
 //         { type: 'fence', info, body, line }
@@ -65,7 +65,12 @@ export function parseBlocks(source, file = '') {
     }
     const para = [];
     while (i < lines.length && lines[i].trim() && !(para.length && isStart(lines[i]))) para.push(lines[i++].trim());
-    blocks.push({ type: 'para', text: para.join(' '), line: at });
+    // A paragraph can end with {.class}, as a heading can: {.new-page}.
+    let text = para.join(' ');
+    const classes = [];
+    let pm;
+    while ((pm = /\s*\{\.([\w-]+)\}$/.exec(text))) { classes.push(pm[1]); text = text.slice(0, pm.index).trim(); }
+    blocks.push({ type: 'para', text, classes, line: at });
   }
   return blocks;
 }

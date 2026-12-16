@@ -43,27 +43,6 @@ win = _ p ([0...$ - 1] * [0..._.count - $])    // Windows of $ pips.
 
 `_.count`, `_.duration` and `_.indexes` measure the left side, and `$.count`, `$.duration` and `$.indexes` the right side.
 
-## Where an operator can go
-
-An operator of your own goes where a built-in operator goes. It groups as the binary operators do, from the left.
-
-```crux
-nb = _ * [0, 1, 0]
-tr = _, _ * $
-[0, 2] nb tr 7                // First nb, then tr. // =>
-[0, 1, 4, 3] @ [@1 nb]        // On one pip. // =>
-[(([0] nb) tr 2), 9]          // In a mot, in parentheses. // =>
-```
-
-With `_` on its left it works on every voice:
-
-```crux
-nb = _ * [0, 1, 0]
-[0, 2]
-!
-[4]
-_ nb
-```
 
 ## Random choices
 

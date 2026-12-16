@@ -174,7 +174,8 @@ class Build {
         html.push(`<h${b.level} id="${hid}"${cls}>${inline(b.text, this.links)}</h${b.level}>`);
         md.push('#'.repeat(b.level) + ' ' + b.text + (b.id ? ` {#${b.id}}` : ''));
       } else if (b.type === 'para') {
-        html.push(`<p>${inline(b.text, this.links)}</p>`);
+        const pcls = b.classes && b.classes.length ? ` class="${b.classes.join(' ')}"` : '';
+        html.push(`<p${pcls}>${inline(b.text, this.links)}</p>`);
         md.push(b.text);
       } else if (b.type === 'list') {
         const tag = b.ordered ? 'ol' : 'ul';

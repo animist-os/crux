@@ -16,8 +16,8 @@ test('every manual example runs and every link has a target', () => {
 
 test('the resolved manual writes the outputs in', () => {
   const { md } = buildManual();
-  assert.match(md, /\[0, 1\] join \[1, 2\]\s+\/\/ => \[0, 1, 2\]/);
-  assert.match(md, /\/\/ error: .*needs one shared pip/);
+  assert.match(md, /\[0, 1, 2\] <T> \[1, 2, 3\]\s+\/\/ => \[0, 1, 2, 3\]/);
+  assert.match(md, /\/\/ error: .*Library not found/);
 });
 
 test('a | inside backticks does not split a table cell', () => {

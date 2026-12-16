@@ -15,15 +15,12 @@
 |---|---|---|---|
 | `A, B` | Concatenate. | `A > [k]` | Delay by k units. -k trims. |
 | `A ., B` | Interleave, cycling B. | `A \ N` | Drop N end pips. -N drops first. |
-| `A z B` | Alternate pips from A and B. | `A * [\| f]` | Multiply durations by f. |
-| `A : N` | Repeat N times. N can be a name. | `A/` | Scale the total time to one unit. |
+| `A z B` | Alternate pips from A and B. | `A/` | Scale the total time to one unit. |
+| `A : N` | Repeat N times. N can be a name. | `A <> B` | Concatenate sharing one pip. |
 | `A : \| T` | Repeat to fill the time T. | `!` | Start a voice at time 0. |
 | `A : %` | Fill to `%.duration`. | `!N` | Start a voice at time N. |
 | `A p I` | Pick: take the pips of A at the indices in I. | `A @ [@m op k]` | At-index: apply `op k` to pip m, or replace it with `[@m v]`. `@m...n` is a span. |
-| `A <> B` | Concatenate sharing one pip. | `A <?> B` | Concatenate sharing one pip if they match, else `A, B`. |
-| `A <n> B` | Concatenate sharing n pips. | `A <n?> B` | Concatenate sharing n pips if they match, else `A, B`. |
-| `A <Nm> B` | Concatenate sharing the phrase Nm. | `%.duration = N` | Declare the frame. |
-| `%` | Stands for each voice in turn, padded to the frame's length. `% * [3, 0]` plays the whole piece 3 steps up, then as written. | | |
+|  `%` | Stands for each voice in turn, padded to the frame's length. `% * [3, 0]` plays the whole piece 3 steps up, then as written. |`%.duration = N` | Set the frame's duration.  | | |
 
 
 ## Stochasticism

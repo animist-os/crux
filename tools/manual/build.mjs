@@ -333,11 +333,11 @@ async function printPdf(htmlFile, pdfFile, label, { card = false } = {}) {
     await p.pdf({
       path: pdfFile,
       format: 'Letter',
-      scale: card ? 0.86 : 1,
+      // The card prints as the last page of the manual does: same scale and margins.
+      scale: 1,
       printBackground: true,
       displayHeaderFooter: true,
-      margin: card ? { top: '0.7in', bottom: '0.4in', left: '0.6in', right: '0.6in' }
-        : { top: '0.85in', bottom: '0.7in', left: '0.6in', right: '0.6in' },
+      margin: { top: '0.85in', bottom: '0.7in', left: '0.6in', right: '0.6in' },
       headerTemplate: `<div style="box-sizing: border-box; width: 100%; padding: 0 0.6in; ${font}">` +
         '<div style="display: flex; justify-content: space-between; align-items: baseline; border-bottom: 0.5px solid #a9aca9; padding-bottom: 5px;">' +
         `<span><span style="font-size: 11px">CRUX</span>&nbsp;&nbsp;&nbsp;${label}&nbsp;&nbsp;&nbsp;<span style="color: #737573; font-size: 7px">VERSION ${VERSION}</span></span>` +

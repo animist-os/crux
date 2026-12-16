@@ -394,13 +394,12 @@ Three postfix operators elaborate a line the way a Schenkerian reading does: the
 
 ```crux
 [0, 1, 4, 3] ...  // => [0, 1, 2, 3, 4, 3]
-[0 | 2, 3] ...  // => [0 | 2, 1 | 2, 2 | 2, 3]
 [0, 1, 4, 1] @ [@1...2 ...]      // Only the leap from pip 1 to pip 2.  // => [0, 1, 2, 3, 4, 1]
 ```
 
 ## Delay and anticipation
 
-`A d n` delays: each boundary between two pips moves later, and the pip after it keeps 1/2^n of its time. `A a n` anticipates: each boundary moves earlier, and the pip before it keeps 1/2^n of its time. `n` is 1 if left off, 0 changes nothing, and the total time stays the same. `n` is a number, a fraction, a name, a curly, or arithmetic in parentheses. Every boundary is worked out from the durations before the operator.
+`A d n` delays: each boundary between two pips moves later, and the pip after it keeps 1/2^n of its time. `A a n` anticipates: each boundary moves earlier, and the pip before it keeps 1/2^n of its time. `n` is 1 if left off, 0 changes nothing, and the total time stays the same. `n` is a number, a fraction, a name, a curly, or arithmetic in parentheses.
 
 ```crux
 [0, 1, 2, 3] @ [@0...1 d]  // => [0 | 3/2, 1 | /2, 2, 3]
@@ -409,14 +408,6 @@ Three postfix operators elaborate a line the way a Schenkerian reading does: the
 [0, 1, 2, 3] @ [@0...1 a 2]  // => [0 | /4, 1 | 7/4, 2, 3]
 [0, 1, 2, 3] d  // => [0 | 3/2, 1, 2, 3 | /2]
 ```
-
-An `@` entry hands its operators only the target, so the target of `d` or `a` is a range of two pips: `@0...1 d` delays pip 1. `@1 d` is an error that names the range to write. A rest is a pip like any other. `% ...`, `% d` and `% a` are errors.
-
-```crux
-[r, 0] d  // => [r | 3/2, 0 | /2]
-```
-
-A name right after `d` or `a` is its `n`. To call a user operator after them, use parentheses: `(A d) nb`, not `A d nb`.
 
 ## Nesting
 

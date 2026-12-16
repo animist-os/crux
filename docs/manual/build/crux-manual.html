@@ -343,19 +343,15 @@ _ p back                    // Each voice in reverse order."><table class="prog"
 <h2 id="passing-steps">Passing steps</h2>
 <p><code>A ...</code> is a postfix operator that operates on the mot preceding it, filling each leap between neighbouring pips with steps of 1 toward the next pip. Time is not divided: each new pip lasts as long as the pip before it, so the mot gets longer. Rests are not filled across.</p>
 <figure class="crux" data-src="[0, 1, 4, 3] ...
-[0 | 2, 3] ...
-[0, 1, 4, 1] @ [@1...2 ...]      // Only the leap from pip 1 to pip 2."><table class="prog"><tr><td class="c">[0, 1, 4, 3] ...</td><td class="n"><span class="out">[0, 1, 2, 3, 4, 3]</span></td></tr><tr><td class="c">[0 | 2, 3] ...</td><td class="n"><span class="out">[0 | 2, 1 | 2, 2 | 2, 3]</span></td></tr><tr><td class="c">[0, 1, 4, 1] @ [@1...2 ...]</td><td class="n">Only the leap from pip 1 to pip 2.<span class="out">[0, 1, 2, 3, 4, 1]</span></td></tr></table></figure>
+[0, 1, 4, 1] @ [@1...2 ...]      // Only the leap from pip 1 to pip 2."><table class="prog"><tr><td class="c">[0, 1, 4, 3] ...</td><td class="n"><span class="out">[0, 1, 2, 3, 4, 3]</span></td></tr><tr><td class="c">[0, 1, 4, 1] @ [@1...2 ...]</td><td class="n">Only the leap from pip 1 to pip 2.<span class="out">[0, 1, 2, 3, 4, 1]</span></td></tr></table></figure>
 <h2 id="delay-and-anticipation">Delay and anticipation</h2>
-<p><code>A d n</code> delays: each boundary between two pips moves later, and the pip after it keeps 1/2^n of its time. <code>A a n</code> anticipates: each boundary moves earlier, and the pip before it keeps 1/2^n of its time. <code>n</code> is 1 if left off, 0 changes nothing, and the total time stays the same. <code>n</code> is a number, a fraction, a name, a curly, or arithmetic in parentheses. Every boundary is worked out from the durations before the operator.</p>
+<p><code>A d n</code> delays: each boundary between two pips moves later, and the pip after it keeps 1/2^n of its time. <code>A a n</code> anticipates: each boundary moves earlier, and the pip before it keeps 1/2^n of its time. <code>n</code> is 1 if left off, 0 changes nothing, and the total time stays the same. <code>n</code> is a number, a fraction, a name, a curly, or arithmetic in parentheses.</p>
 <figure class="crux" data-src="[0, 1, 2, 3] @ [@0...1 d]
 [0, 1, 2, 3] @ [@0...1 d 2]
 [0, 1, 2, 3] @ [@0...1 a]
 [0, 1, 2, 3] @ [@0...1 a 2]
 [0, 1, 2, 3] d"><table class="prog"><tr><td class="c">[0, 1, 2, 3] @ [@0...1 d]</td><td class="n"><span class="out">[0 | 3/2, 1 | /2, 2, 3]</span></td></tr><tr><td class="c">[0, 1, 2, 3] @ [@0...1 d 2]</td><td class="n"><span class="out">[0 | 7/4, 1 | /4, 2, 3]</span></td></tr><tr><td class="c">[0, 1, 2, 3] @ [@0...1 a]</td><td class="n"><span class="out">[0 | /2, 1 | 3/2, 2, 3]</span></td></tr><tr><td class="c">[0, 1, 2, 3] @ [@0...1 a 2]</td><td class="n"><span class="out">[0 | /4, 1 | 7/4, 2, 3]</span></td></tr><tr><td class="c">[0, 1, 2, 3] d</td><td class="n"><span class="out">[0 | 3/2, 1, 2, 3 | /2]</span></td></tr></table></figure>
-<p>An <code>@</code> entry hands its operators only the target, so the target of <code>d</code> or <code>a</code> is a range of two pips: <code>@0...1 d</code> delays pip 1. <code>@1 d</code> is an error that names the range to write. A rest is a pip like any other. <code>% ...</code>, <code>% d</code> and <code>% a</code> are errors.</p>
-<figure class="crux" data-src="[r, 0] d"><table class="prog"><tr><td class="c">[r, 0] d</td><td class="n"><span class="out">[r | 3/2, 0 | /2]</span></td></tr></table></figure>
-<p>A name right after <code>d</code> or <code>a</code> is its <code>n</code>. To call a user operator after them, use parentheses: <code>(A d) nb</code>, not <code>A d nb</code>.</p>
-<h2 id="nesting-2" class="new-page">Nesting</h2>
+<h2 id="nesting-2">Nesting</h2>
 <p>A nested mot on the right of <code>.</code> elaborates a note in place: the note becomes a figure. With <code>/</code>, the figure takes the time of the note, so the line keeps its length.</p>
 <figure class="crux" data-src="[0, 2, 4] . [[0, 1, 0]/]          // A neighbour figure on every note.
 [0, 2, 4] . [0, [1, 0]/, 0]       // An appoggiatura on the second note only.

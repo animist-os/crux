@@ -78,9 +78,7 @@ test('the host bindings reach CruxSectionRanges, CruxWarnings and crux_trace', (
   const src = '[0...5]\n!\nB = starts * [1]';
   assert.deepEqual(golden.CruxSectionRanges(src).map(r => r.voice), [1, 2]);
   assert.deepEqual(golden.CruxSectionRanges(src, env).map(r => r.voice), [1, null]);
-  const warned = '[0...5]\nB = starts * [1]';
-  assert.ok(golden.CruxWarnings(warned).some(w => w.kind === 'assignment-after-output'));
-  assert.ok(!golden.CruxWarnings(warned, env).some(w => w.kind === 'assignment-after-output'));
+  assert.deepEqual(golden.CruxWarnings('[0...5]\nB = starts * [1]', env), []);
   const r = golden.crux_trace('[0...5]\n_ p ([0...2] * starts)', { seedEnv: env });
   assert.deepEqual(steps(r), [[0, 1, 2, 1, 2, 3, 2, 3, 4, 3, 4, 5]]);
   assert.ok(r.sections[0].values.every(p => p.origin));

@@ -119,8 +119,8 @@ A                      voice 2  -> [r | 2, 0, 2]
   out per voice when a `_` op uses it: `starts = [0..._.count - 3]`, then
   `_ p starts`.
 - A voice is the value of its last line, and an assignment counts. Put
-  definitions above a voice's expression, not after it (warning
-  `assignment-after-output`).
+  definitions above a voice's expression, not after it. There is no warning
+  for this (15.2).
 
 The frame (12.0). `%` is the frame: each voice after it is placed in one
 span of time that all voices share. Full rules: "The frame" in `GRAMMAR.md`.
@@ -432,7 +432,7 @@ Facts worth remembering:
   `tools/migrate-steps-fold-lens.js` rewrites old programs and reports any
   change in the notes.
 - Since 13.0.0, `->` is deprecated: in a mot, a curly and a diad it reads as
-  `...`, with a `deprecated-operator` warning. Between mots it is an error.
+  `...`, with no warning (15.2). Between mots it is an error.
   Postfix `X s` and `X s k` (12.1, 12.2) are errors that name `X ...` and
   `(X ^ 1/k) ... ^ k`. `.5` is an error that names `0.5`.
   `tools/migrate-range.js` rewrites 12.2 programs and keeps a rewrite only
@@ -561,8 +561,6 @@ A warning never stops a run. The kinds:
 | Kind | When |
 |---|---|
 | `reserved-name` | an assignment to an operator letter, `r`, `count`, `duration`, `length` or `indexes` |
-| `assignment-after-output` | a definition after a voice's expression replaces it |
-| `deprecated-operator` | `->` (13.0). Write `...`. Also `\|\|` (11.1) |
 | `deprecated-property` | `.length` (12.0). Write `.count` |
 | `count-from-duration` | `X : A.duration`, a count read from a time (12.0). Write `X : \| A.duration` or `X : %` |
 | `voice-cut` | placement cut a voice at the frame duration, or a voice entered at or after it (12.0). It also has `voice` and `lost` |

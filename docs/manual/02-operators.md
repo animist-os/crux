@@ -40,25 +40,24 @@ The right mot supplies a cyclic pattern of transpositions, timescale factors, or
 
 ## Examples
 
+Read these expressions from left to right. Each operator acts on the result so far. Crux evaluates the part in parentheses first.
+
+Compare the last two rows. Without parentheses, `^ [-1]` inverts the whole phrase. With parentheses, it inverts only the offsets `[0, 3]`. The melody keeps its shape and repeats three steps lower.
+
 ```crux rows
 A = [0, 2, 3]
 ---
 A * [2]
 A ^ [2]
 A ~ [1]
-A .~ [0, 1]
-```
-
-Operators combine, from the left:
-
-```crux rows
-A = [0, 2, 3]
----
 A ^ [-1] * [3]
 A * [0, 4 | -1]
 A * [0, 1] ~ [2]
 A ^ [2] . [0, 1 | /2]
 A ~ [0, 1] * [0, -1] . [0 | 2, 0, 0]
+A * [0, 3 | /2, 0]
+A * [0, 3] ^ [-1]
+A * ([0, 3] ^ [-1])
 ```
 
 ## Operators for pips
@@ -87,7 +86,7 @@ From tightest to loosest: postfix operators, binary operators and calls of [user
 
 ## Ranges
 
-Within a mot, `a...b` counts by ones from `a`, and gives `b` when the count lands on it. `a..b` leaves the ends out. Every pip of a range has timescale 1. A range takes no `|`: to give its pips another duration, write `[0...3] * [0 | /2]`.
+Within a mot, `a...b` counts by ones from `a`, and gives `b` when the count lands on it. `a..b` leaves the ends out.
 
 ```crux rows
 [0...3]

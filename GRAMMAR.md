@@ -112,7 +112,7 @@ Returns `[[0, 2, 4, 1, 3, 5], [0, 2, 4, 2, 4, 6]]` (assignments persist across s
   - **Range ends**: a number, arithmetic on numbers and on names bound to one number (`[P...P + 2]`), a property such as `N.count`, or a curly (`[{0, 4}...2]`). Each written end is evaluated once, so a curly joint is one draw: `[0...{1, 3}..0]` is `[0, 1]` or `[0, 1, 2, 3, 2, 1]`. A sign belongs to a number literal: `[3...-2]` works. For a name write `[3...0 - P]`. All pips of a range have timeScale 1.
   - **No `|` on a range**: `|` may not touch a range, on any end, in either form (`[0...3|2]`, `[0|2...3]`, `[0..3|/2]`). The error gives the forms to write: `[0...3] * [0|2]` for every pip, `[0 | 2, 0..3, 3 | 2]` for the two ends only, `[0...3] @ [@3 3|2]` for only the last pip. The one exception is the duration of a diad: `[0 & 2...4 | 2]`.
   - **Outside a mot** a range with number or curly ends is a mot: `0...3 -> [0, 1, 2, 3]`, `0..3 -> [1, 2]`, `0...(1 + 2)`, `0...N.count`. With a name on the left it is an error (`A...5`): write it in a mot, `[A...5]`. Dots with no range end after them are postfix dots (see *Postfix dots*).
-  - **`->`** is the old spelling of `...`. In 13.0 it still reads as `...` in a mot, a curly, a RandNum and a diad, with a `deprecated-operator` warning that names `...`. It reads with the new meaning: `[1/2 -> 3]` now gives the 3, and `{0 -> 5/2}` is an error. Between mots `->` is an error; steps is a fan over a range: `[0, 1] * [0...-2] -> [0, 1, -1, 0, -2, -1]`.
+  - **`->`** is the old spelling of `...`. In 13.0 it still reads as `...` in a mot, a curly, a RandNum and a diad. There is no warning for it (15.2). It reads with the new meaning: `[1/2 -> 3]` now gives the 3, and `{0 -> 5/2}` is an error. Between mots `->` is an error; steps is a fan over a range: `[0, 1] * [0...-2] -> [0, 1, -1, 0, -2, -1]`.
   - **Curly**: `{a, b, c}` picks one option at evaluation time. Example: `[{0, 1, 2}] -> [0]` or `[1]` or `[2]`.
   - **Random Range**: `{a...b}` picks one whole number from a to b, inclusive. `{a..b}` picks one of the whole numbers strictly between. Examples: `[{-2...2}] -> [-2]` to `[2]`, `[{0..7}] -> [1]` to `[6]`.
     - The ends must be whole numbers: `{0...5/2}` is an error. A choice from nothing is an error: `{0..1}`. With names as ends (`{P..Q}`) these errors come at evaluation and depend on the values.
@@ -378,7 +378,7 @@ toon p [0, 9, 1]             -> [2, 1]                     // index 9 is skipped
 [0, 1, 2] > [-1]          -> [1, 2]                  // anticipation: first pip trimmed
 [0 | 2, 1] > [-1]         -> [0, 1]                  // partial trim of first pip
 ```
-   - `||` mot timeScale: deprecated in 11.1.0. It still runs, with a `deprecated-operator` warning. Write `X * [| k]` for `X || k`: `*` with one pip of step 0 multiplies every duration by its timeScale, and keeps diads. `tools/migrate-jam.js` rewrites old programs.
+   - `||` mot timeScale: deprecated in 11.1.0. It still runs, with no warning (15.2). Write `X * [| k]` for `X || k`: `*` with one pip of step 0 multiplies every duration by its timeScale, and keeps diads. `tools/migrate-jam.js` rewrites old programs.
      - `||` multiplies every timeScale by the first pip on the right: its step, or its timeScale when the step is 0 (`|| [| 2]`). Further pips on the right are ignored. A factor of 0 or 1 leaves the mot as it is. Diads are kept.
 ```text
 [0, 1, 2] * [| 2]         -> [0 | 2, 1 | 2, 2 | 2]        // double-time (was || 2)
@@ -544,7 +544,7 @@ A, A * |-1                   -> [0, 1, 2, 3, 4, 5, 5, 4, 3, 2, 1, 0]
    - `_` can stand in any section, beside regular statements.
    - `_.count` is the number of pips in the voice the `_` op works on, and `_.duration` is its time. They can be used wherever a number can, also inside a mot: `_ p [0..._.count - 1]`. `_.indexes` is the mot of the indices of the voice: `_ p _.indexes`. See *Properties*.
    - An assignment whose expression uses `_`, or a name defined that way, is **deferred**. Since 14.0 such a name is called **open** (see *User operators*). It is bound with no evaluation and adds nothing to its voice. It is worked out again for each voice when a `_` op uses it, or for each call. `:=` with `_` is deferred as `=` is. A statement that uses a name with a free `_` is a `_` op, so `w = _ * [0, 7]` then `w` alone transposes every voice. In 13.0 such a name alone was an error, and a statement that used it inside an `@` entry was a voice: with `nb = _`, the line `[9] @ [@9 * nb]` was a voice, and it is now a `_` op.
-   - A voice's output is the value of its last statement that is not a `_` op, a frame op, a frame declaration or a deferred assignment. An ordinary assignment counts. So a definition written after a voice's expression replaces it. This gives the warning `assignment-after-output`. Put definitions above the voice's expression.
+   - A voice's output is the value of its last statement that is not a `_` op, a frame op, a frame declaration or a deferred assignment. An ordinary assignment counts. So a definition written after a voice's expression replaces it. There is no warning for this (15.2). Put definitions above the voice's expression.
    - Write a space between `_` and a postfix letter (`_ t`, not `_t`). Else `_t` is a name.
    - `_` and `%` have different jobs. `_` works on a voice's content only: no offset, no padding, no shared time. See *The frame* for `%`.
    - Examples:
@@ -789,7 +789,7 @@ The frame is *in use* when the program declares it or has a frame op. Only then 
 
 #### Declaring the frame: `%.duration = N`
 
-`%.duration = N` sets the frame duration. It is a declaration, not a statement of a voice. It is never a voice's output, and it gives no `assignment-after-output` warning.
+`%.duration = N` sets the frame duration. It is a declaration, not a statement of a voice. It is never a voice's output.
 
 - It stands above the first expression of the program. Assignments can come before it.
 - One per program. A second one is an error.

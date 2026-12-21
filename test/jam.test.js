@@ -14,7 +14,7 @@ test('.j sets timeScales from the right side, and keeps the steps', () => {
   // The steps on the right are not read: the rhythm of any mot can be used.
   assert.equal(pips('[0, 2, 4, 5, 7] .j [3 | 2, 1 | /2, 0 | /2]'), '[0 | 2, 2 | /2, 4 | /2, 5 | 2, 7 | /2]');
   assert.equal(pips('F = [5 | 2, 9 | /2]\n[0, 1, 2] .j F'), '[0 | 2, 1 | /2, 2 | 2]');
-  assert.deepEqual(kinds('[0 -> 3] .j [|, | /2]'), ['deprecated-operator']); // 13.0: -> is deprecated
+  assert.deepEqual(kinds('[0 -> 3] .j [|, | /2]'), []); // -> is the old spelling of ...; no warning (15.2)
   assert.deepEqual(kinds('[0...3] .j [|, | /2]'), []);
 });
 
@@ -48,9 +48,9 @@ test('d is a name (an operator letter again since 12.2); jam and other names tha
   assert.equal(pips('dd = [1]\n[0, 1] . dd'), '[1, 2]');
 });
 
-test('|| still runs, with a warning that gives the new form', () => {
+test('|| still runs, with no warning (15.2)', () => {
   const r = run('[0, 1] || 2');
   assert.equal(String(r.sections[0]), '[0 | 2, 1 | 2]');
-  assert.deepEqual(r.warnings.map(w => [w.kind, w.name]), [['deprecated-operator', '||']]);
+  assert.deepEqual(r.warnings, []);
   assert.equal(pips('[0 | 2, 1, 2] * [| 2]'), pips('[0 | 2, 1, 2] || 2'));
 });

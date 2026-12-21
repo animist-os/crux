@@ -71,7 +71,7 @@ Changes in 14.0:
 - Pick: `p` — `X p I` takes the pips of X at the indices in I, in I's order. Negative counts from the end, out of range is skipped, a rest in I is a rest. (Since 8.1.)
 - At-index: `@`. Apply operators at given positions only: `X @ [@2 * -7, @-1 7, @1...3 ^ -1 * 4]`. Each entry is `@index`, `@first...last` (inclusive, negative from the end) or `@first..last` (the pips strictly between), then one or more operators with their arguments, or a value with no operator, which replaces the target: `@-1 7` (duration 1), `@2 [5, 4]`, `@4 []` removes the pip. (Replacement since 11.1.)
 - Displace: `>` — shift a mot forward in time by prepending rest; negative values trim from front (anticipation).
-- Scale durations: `X * [| k]` multiplies every duration by k. (`||` did this before 11.1; it runs with a warning.)
+- Scale durations: `X * [| k]` multiplies every duration by k. (`||` did this before 11.1; it still runs.)
 
 
 

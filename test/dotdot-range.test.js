@@ -1,6 +1,6 @@
 // Ranges with ... and .. (13.0): a...b is inclusive, a..b is only the notes
 // between. Postfix dots replace postfix s, @a..b selects the pips between, and
-// -> still reads as ..., with a warning. Plan: docs/plans/dotdot-range.md.
+// -> still reads as ..., with no warning (15.2). Plan: docs/plans/dotdot-range.md.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import '../src/index.js';
@@ -333,7 +333,7 @@ test('the no-progress error for a very large end; fractional chains', () => {
   assert.equal(ev('[1.5..0]'), '[0.5]');
 });
 
-test('-> in each old place gives the ... result and a warning', () => {
+test('-> in each old place gives the ... result, with no warning (15.2)', () => {
   const cases = [
     ['[0 -> 3]', '[0...3]'],
     ['[0 -> 2 -> 0]', '[0...2...0]'],
@@ -346,17 +346,10 @@ test('-> in each old place gives the ... result and a warning', () => {
   ];
   for (const [old, now] of cases) {
     assert.equal(ev(old), ev(now), old);
-    const r = run(old);
-    const w = r.warnings.filter(x => x.kind === 'deprecated-operator');
-    assert.equal(w.length, old.match(/->/g).length, old);
-    assert.equal(w[0].name, '->');
-    assert.match(w[0].message, /"->" is deprecated as a range\. Write "\.\.\."/);
+    assert.deepEqual(kinds(old), [], old);
     assert.deepEqual(kinds(now), [], now);
   }
-  // The warning keeps the spelling, not every old result.
+  // -> keeps the spelling, not every old result.
   assert.equal(ev('[1/2 -> 3]'), '[0.5, 1.5, 2.5]');
   assert.throws(() => ev('{0 -> 5/2}'), /must be whole numbers/);
-  // One warning for each ->, at its place.
-  const r = run('[0 -> 2, 5 -> 3]');
-  assert.deepEqual(r.warnings.map(w => w.column), [4, 12]);
 });

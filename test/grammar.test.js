@@ -2432,11 +2432,9 @@ test('time helpers: pipTime, motTime and sameTime', () => {
   assert.ok(!sameTime(1, 1 + 1e-6));
 });
 
-test('warning: an assignment after a voice expression becomes the voice', () => {
-  const w = golden.CruxWarnings('[5, 6]\nn = 3');
-  assert.equal(w.length, 1);
-  assert.equal(w[0].kind, 'assignment-after-output');
-  assert.equal(w[0].line, 2);
+test('an assignment after a voice expression becomes the voice, with no warning (15.2)', () => {
+  assert.deepEqual(golden.CruxWarnings('[5, 6]\nn = 3'), []);
+  assert.equal(golden.crux_interp('[5, 6]\nn = [3]').sections[0].toString(), '[3]');
   assert.deepEqual(golden.CruxWarnings('n = 3\n[5, 6]'), []);
   assert.deepEqual(golden.CruxWarnings('A = [1]'), []);
   assert.deepEqual(golden.CruxWarnings('[5, 6]\nn = _.count\n_ : n'), []);

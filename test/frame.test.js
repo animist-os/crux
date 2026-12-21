@@ -46,7 +46,7 @@ test('frame declaration: N above 0, one per program, above the first expression'
 });
 
 test('frame declaration: not a statement of a voice', () => {
-  // No voice of its own, no assignment-after-output warning, voice null.
+  // No voice of its own, no warning, voice null.
   const r = run('%.duration = 4\n!\n[0]');
   assert.deepEqual(r.sections.map(String), ['[0, r | 3]']);
   assert.deepEqual(r.section_ranges.map(x => x.voice), [null, 1]);

@@ -1,0 +1,53 @@
+// It's Beginning to Look a Lot Like Christmas — Meredith Willson
+// https://www.pianogroove.com/media/2023/12/Its-Beginning-To-Look-A-Lot-Like-Christmas.pdf
+// #pitchRegime Major
+// #tonic 0
+// #meter 4/4
+// #quanta 4n
+// #keyLane 1 I, 1:3 #4, 5:3:3 #6, 6:3:3 #5, 7 #6, 9:3 #4, 14:1:3 b6, 15 #5, 21:2:4 b5, 22:2 V, 23 I, 23:3 #4, 27:3:3 #6, 28:3:3 #5, 29 #6, 31:3 #4, 36:1:3 b6, 37 #5
+// C = 0. Lane time starts with the pickup, one beat before the score's bar 1.
+// The V area supplies both F-sharps in the rocking figure before the reprise.
+
+nug = [4,7,9]
+nugb = nug, 4
+nug_reply = (nug * 0 | -1)
+
+// Insert A after G in both statements. The title returns to G.
+// Bar 14 continues up to the G an octave higher.
+lift = nug z 5
+titleLift = (nugb z 5) .j [0 | 1/2, 0, 0, 0, 0 | 3]
+
+eighth = [| 1/2]
+turn = [0, 1, 0] * [| 1/3]
+pickup = [2, 3] * eighth
+title = (turn * [4]), [3 | 1/2], titleLift
+
+// E C G in retrograde order relative to nug. Repeat E, approach C
+// from above and raise the resting note one degree to A.
+reply = nug_reply . [[0 | 3/2, 0 | 1/2], [1 | 3/2, 0 | 1/2], 1 | 3]
+opening = pickup, title, reply, (pickup * [3]), (turn * [7])
+
+// Two pairs of repeated degrees climb chromatically from G to A-sharp.
+answer = (turn * [6]), ([4, 4] * eighth), [5 | 3/2, 5 | 1/2]
+arch = ([6...9], [8...5]) * eighth
+first = opening, ([5, 5] * eighth), [6 | 2], answer, arch, [8 | 2, r]
+
+// The second ending falls to A-flat, climbs to high G, then drops to G-sharp.
+fall = (pickup * [4]), [6], ([5, 5] * eighth)
+rise = (lift * eighth), [11], (pickup * [2])
+second = opening, fall, rise, [10 | 2, 6 | 2, 7 | 2]
+
+// The bridge places the title turn on four descending degrees.
+// Both the sequence and its answer return one degree lower.
+patter = turn * [9...6]
+wish = [9 | 3/4, 9 | 1/4], ([8...6] * [| 1/3]), [5]
+call = patter, wish
+bridgePickup = [r | 1/2], ([6...8] * eighth)
+
+rock = [4 | 3/4, 3 | 1/4]
+descent = [11 | 3/4, 11 | 1/4], (rock * [6, 4, 2])
+parents = [r | 1/2, 4 | 1/2], descent, (rock : 2), [4]
+bridge = bridgePickup, call, [r], (call * [-1]), parents
+
+refrain = first, second
+refrain, bridge, refrain

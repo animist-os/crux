@@ -20,6 +20,11 @@ Minor: more ornaments in [ornaments.crux](examples/libraries/ornaments.crux). No
 - `trill_upper` starts on the step above. `trill_turn` ends with a turn below.
 - `trills` takes a count: `[0 | 2] trills 4` plays four alternations, then the main note. `X trills 2` is `X trill`.
 - A score that imports `ornaments.crux` and defines one of these names itself keeps its own definition.
+- The warning `assignment-after-output` was removed. A definition after a voice's expression is still the
+  voice's output, as before; the parse no longer reports it. A host that reads `warnings` by `kind` does not
+  get this kind any more.
+- The `deprecated-operator` warnings were removed. `->` (reads as `...`) and `||` still run as before; the
+  parse no longer reports them. They stay deprecated: write `...` and `X * [| k]`.
 
 ## 15.1.0 (unreleased)
 

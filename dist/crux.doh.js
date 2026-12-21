@@ -16,8 +16,8 @@
 // the result back here. See docs/crux-rebuild.md in the disrupterbox repo.
 //
 // Source:    crux/src/{grammar,index,decompose}.js, crux/src/fold/{trace,thematic,model}.js
-// Version:   15.2.0 (source 6aebe6e3e363)
-// Generated: 2026-12-16T00:48:27.452Z
+// Version:   15.2.0 (source 44bcfcbee367)
+// Generated: 2026-12-21T15:06:13.803Z
 // =============================================================================
 Doh.Module('crux', [
   'ohm',
@@ -981,38 +981,6 @@ function parseNotingPlaceholder(expr, name) {
   return { parsed, usesPlaceholder: holes.size > 0, holes };
 }
 
-// A section's output is the value of its last statement that is not a global
-// op (an assignment counts). Warn when that statement is an assignment that
-// follows an expression in the same section: the expression was probably meant
-// to be the output. Deferred assignments (those using _) add nothing and are
-// skipped.
-function noteAssignmentAfterOutput(stmtNodes, stmts) {
-  let lastIdx = -1;
-  for (let i = stmts.length - 1; i >= 0; i--) {
-    const st = stmts[i];
-    if (st instanceof GlobalOpStmt || st instanceof FrameDecl || st instanceof FrameOpStmt) continue;
-    if (st instanceof MacroAssign && st.deferred) continue;
-    lastIdx = i;
-    break;
-  }
-  if (lastIdx < 0) return;
-  const last = stmts[lastIdx];
-  if (!(last instanceof EvalAssign || last instanceof MacroAssign)) return;
-  for (let i = 0; i < lastIdx; i++) {
-    const st = stmts[i];
-    if (st instanceof GlobalOpStmt || st instanceof FrameDecl || st instanceof FrameOpStmt || st instanceof EvalAssign || st instanceof MacroAssign) continue;
-    const exprPos = stmtNodes[i].source.startIdx;
-    _parseWarnings.push({
-      kind: 'assignment-after-output',
-      name: last.name,
-      position: stmtNodes[lastIdx].source.startIdx,
-      exprPosition: exprPos,
-      message: `"${last.name}" is defined after this voice's expression, so the voice plays "${last.name}" instead. A voice plays its last line, and a definition counts as a line. Move the definitions above the voice.`,
-    });
-    return;
-  }
-}
-
 // A mot literal from its parsed values. Any Mot literal inside it is a nested
 // subdivision, converted recursively to NestedMot, so that hierarchical
 // nesting like [0, [1, [2,3]]] yields [0, 1/2, 2/4, 3/4].
@@ -1037,14 +1005,6 @@ function noteReservedName(nameNode) {
     message: `"${name}" is ${RESERVED_OPERATOR_NAMES[name][0]}. Assigning to it makes a name that later code can read as ${RESERVED_OPERATOR_NAMES[name][1]}. Use another name.`,
   });
 }
-
-// || still runs as before (11.1), with a warning that gives the new form.
-// tools/migrate-jam.js rewrites old programs.
-const DEPRECATED_OPS = {
-  // 13.0: -> as a range still reads as ..., with its new meaning.
-  '->': '"->" is deprecated as a range. Write "...": [0...3] is [0, 1, 2, 3], and {0...7} picks one whole number from 0 to 7. "->" now reads as "...", so a curly end must be a whole number.',
-  '||': '"||" is deprecated. Write "A * [| k]" for "A || k" when k is above 0: * with one pip of step 0 multiplies every duration by its timeScale. tools/migrate-jam.js rewrites old programs.',
-};
 
 // Jam (12.0) is the cog form .j only. The fan j, and d and .d (the 11.1 names
 // of jam), are parse errors that name the new form.
@@ -1293,18 +1253,6 @@ function notePipeThenDrop(exprNode, bsNode, countNode) {
   return true;
 }
 
-function noteDeprecatedOp(opNode, op) {
-  // A node can be parsed twice (MotNum_stepOrExpr), so one warning per position.
-  const position = opNode.source.startIdx;
-  if (_parseWarnings.some(w => w.kind === 'deprecated-operator' && w.position === position)) return;
-  _parseWarnings.push({
-    kind: 'deprecated-operator',
-    name: op,
-    position: opNode.source.startIdx,
-    message: DEPRECATED_OPS[op],
-  });
-}
-
 // One constructor per binary operator of MulExpr (14.0). The 13.0 parse
 // actions and the tail of a call (resolveCall) share them. left parses the
 // left operand when called, so that each operator keeps its order of checks
@@ -1399,8 +1347,8 @@ const BIN = {
   displace(left, _gt, y) {
     return new DisplaceOp(left(), y.parse());
   },
-  motTimeScale(left, doublePipe, y) {
-    noteDeprecatedOp(doublePipe, '||');
+  // || is the old mot timeScale operator (11.1). It still runs.
+  motTimeScale(left, _doublePipe, y) {
     return new MotTimeScaleOp(left(), y.parse());
   },
 };
@@ -1857,9 +1805,7 @@ const s = g.createSemantics().addOperation('parse', withFrameRefusals({
   },
 
   Section(_leadingNls, stmts) {
-    const parsed = stmts.parse();
-    noteAssignmentAfterOutput(stmts.asIteration().children, parsed);
-    return parsed;
+    return stmts.parse();
   },
 
   // An assignment whose expression uses _ depends on the voice a global op is
@@ -2597,11 +2543,10 @@ const s = g.createSemantics().addOperation('parse', withFrameRefusals({
       parsed.map(e => e.value), parsed.map(e => e.pos), kinds,
     );
   },
-  // ... is inclusive, .. is the notes between. -> reads as ..., with a
-  // warning (13.0).
+  // ... is inclusive, .. is the notes between. -> is the old spelling of
+  // ... (13.0) and reads the same.
   rangeOp(_op) {
     const text = this.sourceString;
-    if (text === '->') noteDeprecatedOp(this, '->');
     return text === '..' ? 'between' : 'inclusive';
   },
   RefStep(expr) {
@@ -7916,8 +7861,8 @@ golden.findAllPipsWithPositions = function(source) {
 // === Version (stamped by crux/build.js from crux/package.json) ===
 golden.cruxExampleLibraries = new Map([["ornaments.crux","// Each ornament divides the time of the note it decorates.\n// Use [4] au for one note, or [0,2,4] au for a whole phrase.\nappoggiatura_upper = _ . [[1,0]/]\nappoggiatura_lower = _ . [[-1,0]/]\nau = appoggiatura_upper\nal = appoggiatura_lower\n\n// Return to the main note and hold it for half the time.\nmordent_upper = _ . [[0,1,0|2]/]\nmordent_lower = _ . [[0,-1,0|2]/]\n\n// Circle the main note, starting above or below it.\nturn = _ . [[1,0,-1,0]/]\nturn_inverted = _ . [[-1,0,1,0]/]\n\n// Two alternations, then settle on the main note.\ntrill = _ . [[0,1,0,1,0|2]/]\n\n// Short names for the mordents, as au and al.\nmu = mordent_upper\nml = mordent_lower\n\n// A grace note: a quick note from above or below, then the main note.\ngrace_upper = _ . [[1,0|3]/]\ngrace_lower = _ . [[-1,0|3]/]\n\n// Slide up into the main note from a third below.\nslide = _ . [[-2,-1,0|2]/]\n\n// Hold the main note for half the time, then turn.\nturn_after = _ . [[0|4,1,0,-1,0]/]\n\n// Start the trill on the step above.\ntrill_upper = _ . [[1,0,1,0]/]\n\n// A trill that ends with a turn below, into the next note.\ntrill_turn = _ . [[0,1,0,1,0,-1,0|2]/]\n\n// A trill of $ alternations, then the main note. [0|2] trills 2 is [0|2] trill.\ntrills = _ . [(([0,1] : $, [0|2])/)]\n"],["minimalist.crux","// Sliding windows. ABCD lens 2 plays AB BC CD. A negative width\n// visits the same windows from the other end, CD BC AB.\n// Count the pips between zero and the requested width.\n// Start with one pip even at zero, then clip to the length of the cell.\nlens_span = [0, 0..($)]\nlens_offsets = _.indexes p lens_span.indexes\nlens_last = [_.count - lens_offsets.count]\n\n// The first step toward $ is 1 or -1. At zero use 1.\n// Pick index 1 for the first window or -1 for the last.\nlens_direction = [0...($), 1] p [1]\nlens_start = [0, 0, lens_last] p lens_direction\nlens = _ p (lens_offsets * [lens_start...lens_last - lens_start] .j $)\n\n// Start a window at every pip. ABCD lens_wrap 2 plays AB BC CD DA.\nlens_wrap = (_, _) p (lens_offsets * _.indexes .j $)\n\n// Step phasing. Repeat each rotation $ times before moving left one pip.\nphase = _ ~ ([0] : $ * _.indexes)\n\n// Change the length of the cell. Picks past the end drop out.\n// ABC shed plays ABC BC C. ABC grow plays A AB ABC.\nshed = _ p ([_.indexes] * _.indexes)\ngrow = (_ * [|-1] shed) * [|-1]\n\n// Keep the length of the cell. Reveal or mute one position per pass.\n// ABC build plays A-- AB- ABC. ABC thin plays ABC AB- A--.\ncycle_mask = ([0] : _.count, [r] : _.count)\nbuild = _ : _.count . (cycle_mask p ([_.indexes] * (_.indexes * [|-1])))\nthin = _ : _.count . (cycle_mask p ([_.indexes] * _.indexes))\n\n// Go out and back without doubling either end when the cell repeats.\npendulum = _, (_ p [_.count - 1..0])\n"]]);
 golden.cruxVersion = "15.2.0";
-golden.cruxBuiltAt = "2026-12-16T00:48:27.452Z";
-golden.cruxSourceHash = "6aebe6e3e363";
+golden.cruxBuiltAt = "2026-12-21T15:06:13.803Z";
+golden.cruxSourceHash = "44bcfcbee367";
 
 // === Decomposition Engine ===
 // Crux Decomposition Engine

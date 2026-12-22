@@ -113,7 +113,7 @@ the docs changes, from "global placeholder" to "voice placeholder", because it
 was never global. It keeps jobs that `%` cannot do:
 
 - `_ .d R` puts a rhythm on each voice's notes.
-- `_ p [0 -> _.count - 1]` needs the pip count of the voice.
+- `_ p [0..._.count - 1]` needs the pip count of the voice.
 - `_ : 3` repeats each voice at its own length, so voices of different
   lengths drift apart (phasing).
 
@@ -333,7 +333,7 @@ All in Crux units.
 The voice is `[0, 2, 4]` five times and then `0` once, 16 units in all.
 
 ```text
-[0 -> 7] : | 3
+[0...7] : | 3
 ```
 
 Fill as a cut: `[0, 1, 2]`.
@@ -383,7 +383,7 @@ starts at 16, lasts 2, and gets 14 of rest.
 
 ```text
 %.duration = 32
-[0 -> 7] : %
+[0...7] : %
 !16
 [7, 6] : | (%.duration - 16)
 ```
@@ -392,7 +392,7 @@ Voice 2 starts at 16 and fills to the end of the frame.
 
 ```text
 %.duration = 12
-[0 -> 7]
+[0...7]
 ```
 
 The voice is 8 units long and is padded with 4 units of rest.
@@ -400,7 +400,7 @@ The voice is 8 units long and is padded with 4 units of rest.
 ```text
 [0, 2] : %
 !
-[0 -> 7]
+[0...7]
 ```
 
 No declaration. Under a host that passes 16, voice 1 fills 16. Voice 2 stays
@@ -482,7 +482,7 @@ They are not part of this plan. Each needs its own fix.
   as `[0 | 3, 1 | 2]` and reports a duration of 1. `[0, 1] f [0 | -1]`
   reports 0.
 - `:` with a name or a curly as its count repeats one choice. With `n = 8`,
-  `[{0 -> 9}] : n` gives eight equal notes. `[{0 -> 9}] : 8` gives eight
+  `[{0...9}] : n` gives eight equal notes. `[{0...9}] : 8` gives eight
   choices.
 - `[0, 1] : 2.5` throws "Invalid array length". GRAMMAR.md says a fractional
   count is cut toward zero, and `: (5/2)` is.

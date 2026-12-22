@@ -19,14 +19,17 @@ test('assigning to r gives a warning, and the program still runs', () => {
   assert.equal(rw[0].name, 'r');
 });
 
-test('each operator letter and each assignment form warns', () => {
-  for (const name of ['r', 'k', 'p', 's', 'z', 'j', 'l', 'f', 't', 'm']) {
-    for (const op of ['=', ':=', '?=']) {
-      const ws = golden.CruxWarnings(`${name} ${op} [0]\n[1]`);
-      assert.equal(ws.length, 1, `${name} ${op}`);
-      assert.equal(ws[0].name, name);
+test('r warns in each assignment form; an operator letter does not (15.2)', () => {
+  for (const op of ['=', ':=', '?=']) {
+    const ws = golden.CruxWarnings(`r ${op} [0]\n[1]`);
+    assert.equal(ws.length, 1, `r ${op}`);
+    assert.equal(ws[0].name, 'r');
+    for (const name of ['a', 'd', 'k', 'p', 's', 'z', 'j', 'l', 'f', 't', 'm']) {
+      assert.deepEqual(golden.CruxWarnings(`${name} ${op} [0]\n[1]`), [], `${name} ${op}`);
     }
   }
+  // The name reads as the name where an operand stands.
+  assert.equal(golden.crux_interp('m = 4\nn = 2\n[m : 3, n]').sections[0].toString(), '[4, 4, 4, 2]');
 });
 
 test('assigning to count, duration or length warns, and the program still runs', () => {
@@ -45,11 +48,11 @@ test('assigning to count, duration or length warns, and the program still runs',
 });
 
 test('positions are in the original source, across semicolons and lines', () => {
-  const src = 'x = [0]\n  s := [1]; p ?= [2]\nx';
+  const src = 'x = [0]\n  r := [1]; count ?= [2]\nx';
   const ws = golden.CruxWarnings(src);
-  assert.deepEqual(ws.map(w => [w.name, w.line, w.column]), [['s', 2, 3], ['p', 2, 13]]);
-  assert.equal(src[ws[0].position], 's');
-  assert.equal(src[ws[1].position], 'p');
+  assert.deepEqual(ws.map(w => [w.name, w.line, w.column]), [['r', 2, 3], ['count', 2, 13]]);
+  assert.equal(src[ws[0].position], 'r');
+  assert.equal(src[ws[1].position], 'c');
 });
 
 test('ordinary names, and names that start with an operator letter, do not warn', () => {

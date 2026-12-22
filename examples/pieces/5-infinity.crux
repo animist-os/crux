@@ -1,0 +1,38 @@
+// Infinity
+// Per Nørgård's infinity series, in one line of Crux: answer a melody with its own mirror
+// and with itself a step higher, note by note. Start from a single note and do it nine times.
+// Every fourth note of the result is the same melody again, four times slower. So the slow
+// voices here are not accompaniment. They are the fast melody, heard from further away,
+// and they meet it in unison at each note they play.
+// #useDefaults
+// #pitchRegime Pentatonic
+// #tonic 2
+// #quanta 16n
+// #bpm 104
+// #loop 34m
+// #notationTransposition 12
+// #voice 1 Sampler SoloCello octave -1 volume 2 reverb 0.4
+// #voice 2 Sampler LOA_Piano octave -1 volume 1.2 reverb 0.35
+// #voice 3 Sampler HarpLong octave 0 volume 0.5 reverb 0.35
+// #voice 4 Sampler Marimba octave 0 volume 2 reverb 0.25
+// #voice 5 Sampler Marimba octave 0 volume 2 reverb 0.25
+
+grow = (_ ^ -1) z (_ * 1)
+half = [0] grow grow grow grow grow grow grow grow
+
+// The same tune 64, 16 and 4 times slower than the surface. An octave is 5 steps.
+half p [0...7] * [-10 | 64], [-10 | 32]
+!64
+half p [4...31] * [-5 | 16], [-5 | 32]
+!128
+half p [32...127] * | 4, [0 | 32]
+!
+// The surface is shared by two players, as in Balinese kotekan. Each has the whole tune
+// at half speed, one upside down and one a step higher. Interlocked, they are the tune.
+// The first enters alone, full of holes. Four bars later the second fills them.
+one = half ^ -1 * 5
+two = half * 1 * 5
+gap = [r]
+[r | 192], one \ -96 ., gap, [5 | 32]
+!
+[r | 256], (gap : 128) ., (two \ -128), [5 | 32]

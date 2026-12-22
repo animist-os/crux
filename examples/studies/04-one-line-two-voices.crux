@@ -1,0 +1,23 @@
+// Study 4. One line, two voices
+// A solo instrument can suggest several voices by jumping between them.
+// ., puts a pedal note between the notes of a line. z takes turns between lines.
+// #useDefaults
+// #tonic 2
+// #quanta 16n
+// #bpm 76
+// #loop 8m
+// #notationTransposition 12
+
+line = [7...10...6]
+
+pedal = line ., [4]                 // The line against one repeated note.
+thirds = line * 2 z line            // The line in broken thirds.
+
+// Four chords as three slow voices. Zip turns them into a broken-chord prelude.
+low = [0, 3, 1, -3]
+mid = [4, 5, 5, 6]
+high = [9, 10, 10, 8]
+twice = [0: 2]
+chords = twice * low z twice * mid z twice * high z twice * mid
+
+pedal * [0, 3], thirds * [0, -3], chords, pedal, [0 & 4 & 9 | 16]

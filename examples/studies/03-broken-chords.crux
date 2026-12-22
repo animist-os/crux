@@ -1,0 +1,23 @@
+// Study 3. Broken chords
+// chord * roots plays one chord after another.
+// roots * chord plays the same twelve notes one voice after another.
+// The left hand uses the first order, the right hand the second.
+// #useDefaults
+// #bpm 116
+// #loop 12m
+// #notationTransposition 12
+
+chord = [0, 2, 4]
+roots = [0, -2, -4, -3]             // I vi IV V
+
+// Right hand: the roots, then the thirds, then the fifths of the four chords.
+rows = roots * chord
+rows . [[0 | 3, 1, 0 | 4]] * 7
+!
+// Left hand: three figures over the same roots, four bars each.
+alberti = [0, 4, 2, 4]
+open = [0, 4, 9, 4]
+hand = [0, 2, 4, 7, 9]
+wave = (hand <> hand * | -1) \ 1    // Up and back. <> plays the top note once.
+
+(alberti : 2 * roots, open : 2 * roots, wave * roots) * -7

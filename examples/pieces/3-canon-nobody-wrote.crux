@@ -1,0 +1,41 @@
+// Canon nobody wrote
+// A strict canon in three voices on a melody that chance invents at each run.
+// Renaissance singers improvised canons this way: if the leader only moves by certain
+// intervals, a follower a fifth below, one note later, is always in harmony.
+// Here the leader rises a second or a fourth, then falls a third or a fifth.
+// The melody is composed backward from the cadence, so it always arrives.
+// #useDefaults
+// #pitchRegime Minor
+// #tonic 2
+// #keyLane 1 i-, 12:3 i, 13 i-, 26:3 i, 27 i-, 27:3 I
+// #quanta 2n
+// #bpm 92
+// #loop 28m
+// #notationTransposition 12
+// #voice * Sampler Mellotron_Flute octave -1 reverb 0.35
+
+// Each use puts one new note in front of a line. ?= chooses again each time.
+rise ?= [0], _ * [{1, 3, 3, 3}]
+fall ?= [0], _ * [{-2, -2, -2, -4}]
+wave ?= _ fall rise
+land = _ * ((_ p [-1]) ^ -1)        // Move a line so that its last note is 0.
+
+// = keeps the choices of the walk, so all three voices have the same line.
+walk = [0] rise wave wave wave wave wave wave wave wave wave wave
+cadence = [12, 10, 8]
+body = (walk land * 12) \ 1
+
+// First time plain, second time with divisions. The cadence stays plain.
+divide = _ . [[0, -1, 0, 1]/, [0 | 3, -1]/]
+plain = body, cadence
+florid = body divide, cadence
+
+plain, [7, 9 | 3], florid, [7, 9 | 3]
+!1
+// The same line a fifth lower, one note later.
+(plain, [8 | 3, r], florid, [8 | 3]) t * -4
+!2
+// And another fifth lower, two notes later.
+(plain, [8 | 2, r | 2], florid, [8 | 2]) t * -8
+!
+_ * -7

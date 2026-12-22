@@ -43,7 +43,7 @@ test('j, d and .d are parse errors that name .j', () => {
 
 test('d is a name (an operator letter again since 12.2); jam and other names that start with j or d stay names', () => {
   assert.equal(pips('d = [7]\n[0], d'), '[0, 7]');
-  assert.deepEqual(kinds('d = [7]\n[0], d'), ['reserved-name']);
+  assert.deepEqual(kinds('d = [7]\n[0], d'), []);
   assert.equal(pips('jam = [| 2]\n[0, 1] .j jam'), '[0 | 2, 1 | 2]');
   assert.equal(pips('dd = [1]\n[0, 1] . dd'), '[1, 2]');
 });

@@ -1,0 +1,39 @@
+// Nocturne from nine notes
+// The melody is nine long notes. Each time it returns, every note opens into a figure,
+// and then each note of the figure opens again. The time never changes, only the depth.
+// In bar 6 of each time the major key borrows its minor.
+// #useDefaults
+// #tonic 1
+// #keyLane 1 I, 6:3 i-, 7:3 i, 8 I, 14:3 i-, 15:3 i, 16 I, 22:3 i-, 23:3 i, 24 I
+// #quanta 2n
+// #bpm 66
+// #loop 25m
+// #notationTransposition 12
+// #minVel 45
+// #maxVel 75
+
+// Depth 0. One note to a bar, two in bar 7. A rise to the sixth bar, then home.
+bones = [4 | 2, 7 | 2, 5 | 2, 8 | 2, 9 | 2, 10 | 2, 8, 6, 7 | 2]
+// Depth 1. Every note is reached from the step above.
+sigh = bones . [[1, 0 | 3]/]
+// Depth 2. Each sigh becomes a turn, and each long note runs to the sigh that follows it.
+turn = [0 | 2, 1, 0]/
+climb = [0 | 3, -1...3]/
+dip = [0 | 3, -1, 0, 1]/
+sink = [0 | 3, 2, 1, 0]/
+lift = [0 | 3, 1, 2, 3]/
+pour = [0 | 3, 4...0]/
+plain = [0]
+rising = sigh \ 10 . [turn, climb, turn, sink, turn, lift, turn, dip]
+falling = sigh \ -8 . [turn, dip, turn, pour, plain, plain, plain, plain, turn, plain]
+song = rising, falling
+
+bones, sigh, song, [7 | 2]
+!
+// The left hand opens in the same three stages, on one root for each half bar.
+roots = [0, 0, -2, -2, 3, 3, 4, 4, 0, 0, 3, 3, 1, -3, 0, 0]
+deep = roots * -14
+tenths = deep . [[0, 9]/]
+waves = deep . [[0, 4, 9, 11, 9, 4]/]
+
+deep, tenths, waves, [-14 & -10 & -5 | 2]

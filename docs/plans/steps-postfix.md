@@ -15,12 +15,12 @@ pips are filled in. With `@` and a range, it fills one leap only.
 
 ```text
 R = [0, 1, 4, 3]
-R s                 -> [0, 1, 2, 3, 4, 3]
-R @ [@1..2 s]       -> [0, 1, 2, 3, 4, 3]       // that leap only
-[1, 4] s 2          -> [1, 3, 4]                // stops short
-[0, 4, 0] s         -> [0, 1, 2, 3, 4, 3, 2, 1, 0]
-[0 | 2, 4] s        -> [0 | 2, 1 | 2, 2 | 2, 3 | 2, 4]
-[0, 2] s 1/2        -> [0, 1/2, 1, 3/2, 2]
+R s                 → [0, 1, 2, 3, 4, 3]
+R @ [@1..2 s]       → [0, 1, 2, 3, 4, 3]       // that leap only
+[1, 4] s 2          → [1, 3, 4]                // stops short
+[0, 4, 0] s         → [0, 1, 2, 3, 4, 3, 2, 1, 0]
+[0 | 2, 4] s        → [0 | 2, 1 | 2, 2 | 2, 3 | 2, 4]
+[0, 2] s 1/2        → [0, 1/2, 1, 3/2, 2]
 ```
 
 Note on names: "fill" already means `X : | T` (repeat to a duration, 12.0).
@@ -28,8 +28,8 @@ This operator is "steps" in the docs and code, so the two do not mix.
 
 ## Why
 
-`R . [[0], [0 -> 2], [0], [0]]` gives the same pitches, but the writer must
-count the gap by hand (4 - 1 = 3, so `0 -> 2`) and the nested mot divides
+`R . [[0], [0...2], [0], [0]]` gives the same pitches, but the writer must
+count the gap by hand (4 - 1 = 3, so `0...2`) and the nested mot divides
 the pip's time. The neighbour form `R @ [@1 * [0, 1, 0]]` already reads as
 music. The passing-tone form did not, because the steps need two
 endpoints. A range target in `@` is one mot, so the two endpoints come
@@ -98,7 +98,7 @@ changes the length. Indices stay positions in the original mot.
   top-tier elaboration (a filled-in form), at about the cost of a postfix
   `t` plus the argument when one is given.
 - `src/refactor/generators.js` and the root-first search: emit `s` where a
-  root's leaps are filled with passing notes, instead of `. [[0 -> k]]`.
+  root's leaps are filled with passing notes, instead of `. [[0...k]]`.
 - The Golden game tokenizer, if it lists operator letters.
 - Docs: GRAMMAR.md (postfix list, precedence list, the `@` rule, the letter
   list), crux-agent-guide.md (table row and the 12.0 note), the Reference

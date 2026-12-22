@@ -1,8 +1,8 @@
 # Pick: take pips by index (`p`)
 
 Status: built in 8.1.0, 2026-12-03. Rules 4 and 6 confirmed by Andy. The
-example `toon p [-1 -> 0]` in the first draft was wrong: `[-1 -> 0]` is two
-pips. To reverse, use `[7 -> 0]` or `[-1 -> -8]`.
+example `toon p [-1...0]` in the first draft was wrong: `[-1...0]` is two
+pips. To reverse, use `[7...0]` or `[-1...-8]`.
 
 ## Goal
 
@@ -20,14 +20,14 @@ ordinary mot on the right, so it adds no new tokens except the letter.
 `X p I` takes, for each pip of I in order, the pip of X at that index.
 
 ```
-toon = [2 -> -3 -> -1]           // [2, 1, 0, -1, -2, -3, -2, -1]
-toon p [4 -> 7]                  // [-2, -3, -2, -1]   (the same as toon \ -4)
-toon p [-4 -> -1]                // the same, counted from the end
+toon = [2...-3...-1]           // [2, 1, 0, -1, -2, -3, -2, -1]
+toon p [4...7]                  // [-2, -3, -2, -1]   (the same as toon \ -4)
+toon p [-4...-1]                // the same, counted from the end
 toon p [0, 2, 4, 6]              // [2, 0, -2, -2]     every other pip
-toon p [7 -> 0]                  // toon reversed
+toon p [7...0]                  // toon reversed
 toon p [0, 0, 7]                 // a pip can be taken more than once
-toon p [4 -> 7 | 2]              // [-2 | 2, -3 | 2, -2 | 2, -1 | 2]
-toon p [{0 -> 7}$]               // one pip, chosen once per run
+toon p ([4...7] * |2)              // [-2 | 2, -3 | 2, -2 | 2, -1 | 2]
+toon p [{0...7}$]               // one pip, chosen once per run
 toon p [0, 9, 1]                 // [2, 1]             index 9 is skipped
 ```
 
@@ -38,7 +38,7 @@ Rules (decided with Andy, 2026-12-03, except where marked):
 2. **Out of range.** An index outside X is skipped, as an `@` entry outside
    the mot is. No error. An empty X gives an empty mot.
 3. **Order and repeats.** The output follows I. An index can appear more than
-   once. Ranges in I work as anywhere (`[4 -> 7]`, `[7 -> 4]`).
+   once. Ranges in I work as anywhere (`[4...7]`, `[7...4]`).
 4. **Stretch.** The timeScale of the I pip multiplies the timeScale of the
    picked pip, as with `*`. The sign is ignored (one pip reversed is the same
    pip). *(Sign rule: plan default.)*
@@ -50,7 +50,7 @@ Rules (decided with Andy, 2026-12-03, except where marked):
 7. **Random indices.** Curlies in I are evaluated as in any mot, with their
    usual flavours (`$`, `?`, seeds).
 8. **Inside `@` entries.** `p` is a binary operator, so it works in an entry:
-   `X @ [@2..5 p [-1 -> -4]]` reverses pips 2 to 5 in place.
+   `X @ [@2...5 p [-1...-4]]` reverses pips 2 to 5 in place.
 9. **No cog form.** `.p` is not added. A cog pick has no clear meaning that
    `p` does not already give.
 
@@ -75,7 +75,7 @@ with a branch in `exactMap` that recomputes the indices from the evaluated I
 A rest made from I (rule 6) gets an `op` frame with `exact: false` and no
 operand pip, like other new pips.
 
-Effect: a definition picked from a theme (`turn = toon p [4 -> 7]`) folds
+Effect: a definition picked from a theme (`turn = toon p [4...7]`) folds
 onto the theme in the fold view. Today `\` is in `GENERIC` (`exact: false`).
 Moving `\` to `EXACT` is a separate, small follow-up (see the end).
 
@@ -93,7 +93,7 @@ error today, so no program that parses now changes meaning.
    empty X, an empty I, fractional and negative indices, a diad, a keyed
    pip, and names `pluck`, `pip`, `p2` and `p` still parsing.
    `test/trace.test.js`: frames are exact with the right index and ts;
-   `turn = toon p [4 -> 7]` folds onto `toon` in a small `#core` program.
+   `turn = toon p [4...7]` folds onto `toon` in a small `#core` program.
 4. **Equivalence.** Run every program in `examples/`, the corpus fixtures and
    the live `crux_programs` list before and after; all must give the same
    pips. This catches a newline or spacing case where a name `p` at the start

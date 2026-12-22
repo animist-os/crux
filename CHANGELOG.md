@@ -9,6 +9,15 @@ Bump the version for any change a host can notice: grammar, evaluation, the
 `golden.*` API, or directives. Patch for fixes, minor for additions, major for
 changes that can break existing programs or hosts.
 
+## 15.2.1 (unreleased)
+
+Patch: a locked name replays the choices made in the operands of its calls.
+
+- With `up ?= _ * [{0...9}]` and `w = [0] up up`, each use of `w` made new choices for the inner call. Now every use
+  of `w` is the same, as for any name set with `=`. The first use draws as before, so only programs that use such a
+  name more than once change.
+- The frame ops used a mechanism of their own for this. They now use the one of the lock (`lockedOperandKeys`).
+
 ## 15.2.0 (unreleased)
 
 Minor: more ornaments in [ornaments.crux](examples/libraries/ornaments.crux). No name that was there has changed.
@@ -25,6 +34,10 @@ Minor: more ornaments in [ornaments.crux](examples/libraries/ornaments.crux). No
   get this kind any more.
 - The `deprecated-operator` warnings were removed. `->` (reads as `...`) and `||` still run as before; the
   parse no longer reports them. They stay deprecated: write `...` and `X * [| k]`.
+- The `reserved-name` warning is no longer given for an assignment to an operator letter (`a d k p t z`, and
+  the removed `f j l m s`). Such a name reads as the name where an operand stands. The warning stays for `r`
+  and for `count`, `duration`, `length` and `indexes`, where the assignment cannot be read back in a mot or
+  after a dot.
 
 ## 15.1.0 (unreleased)
 

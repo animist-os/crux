@@ -62,9 +62,10 @@ the host sets.
   `_`. A bare `_` is reserved. An unknown name is an error. The letters
   `a d k p t z` are also operators, `f j l m s` were operators (they still parse,
   to give an error that names the form to write), and `r` is the rest, so
-  prefer upper-case or longer names. Assigning to one of these letters gives
-  a warning. So does an assignment to `count`, `duration`, `length` or
-  `indexes`, the property names. An operator letter must not touch what follows it:
+  prefer upper-case or longer names. An assignment to `r` gives a warning:
+  `r` in a mot stays the rest. So does an assignment to `count`, `duration`,
+  `length` or `indexes`, the property names. An assignment to an operator
+  letter gives no warning (15.2). An operator letter must not touch what follows it:
   `B p 3`, not `B p3`.
 - **Parenthesise operator expressions inside a concatenation**:
   `A, (B * [2]), C`.
@@ -97,9 +98,9 @@ the host sets.
 A = [0, 2]             locked: substituted where A is used, same choices at each use
 B ?= [{0, 5}, 1]       unlocked: substituted, each use of B chooses again
 
-A * [0, 1]             voice 1  -> [0, 2, 1, 3]
+A * [0, 1]             voice 1  → [0, 2, 1, 3]
 !2                     next voice enters at time 2 (a leading rest)
-A                      voice 2  -> [r | 2, 0, 2]
+A                      voice 2  → [r | 2, 0, 2]
 ```
 
 - `!` alone starts a voice at time 0. `!N` starts it at absolute time N.
@@ -164,7 +165,7 @@ span of time that all voices share. Full rules: "The frame" in `GRAMMAR.md`.
 [4, 5]
 !
 % * [3, 0]             frame 10 from voice 2. Voice 2 enters at 8 and at 18
-                       -> [3, 4, 5, 6, r | 6, 0, 1, 2, 3, r | 6] and
+                       → [3, 4, 5, 6, r | 6, 0, 1, 2, 3, r | 6] and
                           [r | 8, 7, 8, r | 8, 4, 5], 20 long
 ```
 
@@ -179,11 +180,11 @@ and before its right operand if it has `$`. Full rules: "User operators" in
 ```
 win = _ p ([0...$ - 1] * [0..._.count - $])
 run = [0...5]
-run win 3              -> [0, 1, 2, 1, 2, 3, 2, 3, 4, 3, 4, 5]
+run win 3              → [0, 1, 2, 1, 2, 3, 2, 3, 4, 3, 4, 5]
 (B * A) win 2          the left side is any expression
 _ win 3                a _ op: the windows of every voice
 win3 = _ win 3         free _ only: postfix. [0...5] win3 is run win 3
-nb = _ * [0, 1, 0]     postfix: [0, 2] nb -> [0, 2, 1, 3, 0, 2]
+nb = _ * [0, 1, 0]     postfix: [0, 2] nb → [0, 2, 1, 3, 0, 2]
 R @ [@1 nb]            a call in an @ entry: R @ [@1 * [0, 1, 0]]
 ```
 
@@ -241,7 +242,7 @@ its names as its own. Full rules: `docs/user-libraries.md`.
 ```
 // #import ornaments.crux
 theme = [0, 2, 4, 5]
-theme au               -> [1 | /2, 0 | /2, 3 | /2, 2 | /2, 5 | /2, 4 | /2, 6 | /2, 5 | /2]
+theme au               → [1 | /2, 0 | /2, 3 | /2, 2 | /2, 5 | /2, 4 | /2, 6 | /2, 5 | /2]
 ```
 
 - The bundles include two libraries. `ornaments.crux` has `au`, `al`,
@@ -431,8 +432,8 @@ Facts worth remembering:
   windows of a name N. `f` and `l` dropped diads; the core forms keep them.
   `tools/migrate-steps-fold-lens.js` rewrites old programs and reports any
   change in the notes.
-- Since 13.0.0, `->` is deprecated: in a mot, a curly and a diad it reads as
-  `...`, with no warning (15.2). Between mots it is an error.
+- Always write inclusive ranges with three dots, as in `[0...4]`.
+  Use `X * [0...4]` to transpose X through those five steps.
   Postfix `X s` and `X s k` (12.1, 12.2) are errors that name `X ...` and
   `(X ^ 1/k) ... ^ k`. `.5` is an error that names `0.5`.
   `tools/migrate-range.js` rewrites 12.2 programs and keeps a rewrite only
@@ -560,7 +561,7 @@ A warning never stops a run. The kinds:
 
 | Kind | When |
 |---|---|
-| `reserved-name` | an assignment to an operator letter, `r`, `count`, `duration`, `length` or `indexes` |
+| `reserved-name` | an assignment to `r`, `count`, `duration`, `length` or `indexes` |
 | `deprecated-property` | `.length` (12.0). Write `.count` |
 | `count-from-duration` | `X : A.duration`, a count read from a time (12.0). Write `X : \| A.duration` or `X : %` |
 | `voice-cut` | placement cut a voice at the frame duration, or a voice entered at or after it (12.0). It also has `voice` and `lost` |

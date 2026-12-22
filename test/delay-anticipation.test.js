@@ -57,9 +57,8 @@ test('binding and names', () => {
   same('[0, 1] d t', '[0 | 3/2, 1 | /2]');
   same('a = [1]\na * [2]', '[3]');
   same('[0, 4] ... a', '[0 | /2, 1, 2, 3, 4 | 3/2]');
-  const w = golden.CruxWarnings('a = [1]\na');
-  assert.equal(w.length, 1);
-  assert.match(w[0].message, /anticipation operator/);
+  // An assignment to an operator letter gives no warning (15.2).
+  assert.deepEqual(golden.CruxWarnings('a = [1]\na'), []);
 });
 
 test('old forms keep their errors; not on the frame', () => {

@@ -33,7 +33,7 @@
  * 
  * 3. Use it in your Strudel code:
  * 
- *    crux("[0, 3] -> [4]").s("piano")
+ *    crux("[0, 3] * [0...4]").s("piano")
  *    crux("[0, 2, 4] * [0, 1]").s("sawtooth")
  *    crux("[0, 1, 2]", { rootNote: 60 }).s("piano")
  */

@@ -1,6 +1,6 @@
 # Crux Reference Manual
 
-Version 15.2.0. Built from docs/manual/ by tools/manual/build.mjs. The outputs (// =>, // ->) are what Crux gives with the run seed s1.
+Version 15.2.1. Built from docs/manual/ by tools/manual/build.mjs. The outputs (// =>) are what Crux gives with the run seed s1.
 
 # Pips and mots
 
@@ -251,8 +251,8 @@ A = [0, 2, 4]
 A        // Voice 1 enters at 0.
 !2
 A        // Voice 2 enters at 2.
-// -> voice 1: [0, 2, 4]
-// -> voice 2: [r | 2, 0, 2, 4]
+// => voice 1: [0, 2, 4]
+// => voice 2: [r | 2, 0, 2, 4]
 ```
 
 # Elision
@@ -305,8 +305,8 @@ T = [1, 2]
 [7, 6, 5, 4]       // Voice 2.
 _ .j [|, | /2]     // Each voice takes the rhythm.
 _ . [10]           // Then each voice is transposed by 10.
-// -> voice 1: [10, 11 | /2, 12, 13 | /2]
-// -> voice 2: [17, 16 | /2, 15, 14 | /2]
+// => voice 1: [10, 11 | /2, 12, 13 | /2]
+// => voice 2: [17, 16 | /2, 15, 14 | /2]
 ```
 
 An `!N` offset is added after the `_` ops, so its leading rest is not changed.
@@ -321,8 +321,8 @@ An `!N` offset is added after the `_` ops, so its leading rest is not changed.
 [0...5]                     // Voice 2.
 back = [_.count - 1...0]    // Deferred.
 _ p back                    // Each voice in reverse order.
-// -> voice 1: [3, 2, 1, 0]
-// -> voice 2: [5, 4, 3, 2, 1, 0]
+// => voice 1: [3, 2, 1, 0]
+// => voice 2: [5, 4, 3, 2, 1, 0]
 ```
 
 ## The output of a voice
@@ -375,8 +375,8 @@ Frame ops are for operations on the whole piece that must keep the voices lined 
 [4, 5]           // Voice 2, at 8.
 !
 % * [3, 0]       // Each voice 3 higher, then as written.
-// -> voice 1: [3, 4, 5, 6, r | 6, 0, 1, 2, 3, r | 6]
-// -> voice 2: [r | 8, 7, 8, r | 8, 4, 5]
+// => voice 1: [3, 4, 5, 6, r | 6, 0, 1, 2, 3, r | 6]
+// => voice 2: [r | 8, 7, 8, r | 8, 4, 5]
 ```
 
 In the above, notice the use of `// #loop auto`. In Golden the duration of the frame can be set by the panel, which may prevent these frame ops from working as expected. `auto` means Golden just lets Crux do its normal business of setting `%.duration` from the longest voice.
@@ -603,35 +603,35 @@ A range whose end is a choice: 2 or 4.
 
 ```crux
 [0...{2, 4}]
-// -> [0, 1, 2, 3, 4]
+// => [0, 1, 2, 3, 4]
 ```
 
 A range, played twice.
 
 ```crux
 [0...3] : 2
-// -> [0, 1, 2, 3, 0, 1, 2, 3]
+// => [0, 1, 2, 3, 0, 1, 2, 3]
 ```
 
 A two-note figure moved up by 0, 1 and 2: a sequence.
 
 ```crux
 [0, 2] * [0...2]
-// -> [0, 2, 1, 3, 2, 4]
+// => [0, 2, 1, 3, 2, 4]
 ```
 
 One pip on the right reverses the range and halves each note.
 
 ```crux
 [0...3] * [0 | -1/2]
-// -> [3 | /2, 2 | /2, 1 | /2, 0 | /2]
+// => [3 | /2, 2 | /2, 1 | /2, 0 | /2]
 ```
 
 A diad, then a range.
 
 ```crux
 [0 & 4, 1...3]
-// -> [0 & 4, 1, 2, 3]
+// => [0 & 4, 1, 2, 3]
 ```
 
 Pick with negative indices reads a mot backward.
@@ -639,28 +639,28 @@ Pick with negative indices reads a mot backward.
 ```crux
 A = [5, 7, 9]
 A p [-1...-3]
-// -> [9, 7, 5]
+// => [9, 7, 5]
 ```
 
 Jam gives a range a long-short rhythm.
 
 ```crux
 [0...3] .j [| 2, | /2]
-// -> [0 | 2, 1 | /2, 2 | 2, 3 | /2]
+// => [0 | 2, 1 | /2, 2 | 2, 3 | /2]
 ```
 
 Fill only the first leap with passing steps.
 
 ```crux
 [0, 4, 2] @ [@0...1 ...]
-// -> [0, 1, 2, 3, 4, 2]
+// => [0, 1, 2, 3, 4, 2]
 ```
 
 Delay the last boundary: a suspension.
 
 ```crux
 [0, 1, 2, 3] @ [@2...3 d]
-// -> [0, 1, 2 | 3/2, 3 | /2]
+// => [0, 1, 2 | 3/2, 3 | /2]
 ```
 
 An elision: the top note of the rise starts the fall.
@@ -668,14 +668,14 @@ An elision: the top note of the rise starts the fall.
 ```crux
 A = [0...4]
 A <> A * [0 | -1]
-// -> [0, 1, 2, 3, 4, 3, 2, 1, 0]
+// => [0, 1, 2, 3, 4, 3, 2, 1, 0]
 ```
 
 Join where the phrases meet, else play both.
 
 ```crux
 [0, 1, 2] <?> [2, 3], [5] <?> [3]
-// -> [0, 1, 2, 3, 5, 3]
+// => [0, 1, 2, 3, 5, 3]
 ```
 
 Ornaments from a library, on a phrase and on a long note.
@@ -683,7 +683,7 @@ Ornaments from a library, on a phrase and on a long note.
 ```crux
 // #import ornaments.crux
 [0, 2] turn, [4 | 2] trill
-// -> [1 | /4, 0 | /4, -1 | /4, 0 | /4, 3 | /4, 2 | /4, 1 | /4, 2 | /4, 4 | /3, 5 | /3, 4 | /3, 5 | /3, 4 | 2/3]
+// => [1 | /4, 0 | /4, -1 | /4, 0 | /4, 3 | /4, 2 | /4, 1 | /4, 2 | /4, 4 | /3, 5 | /3, 4 | /3, 5 | /3, 4 | 2/3]
 ```
 
 Step phasing from a library: each rotation twice.
@@ -691,28 +691,28 @@ Step phasing from a library: each rotation twice.
 ```crux
 // #import minimalist.crux
 [0, 2, 4] phase 2
-// -> [0, 2, 4, 0, 2, 4, 2, 4, 0, 2, 4, 0, 4, 0, 2, 4, 0, 2]
+// => [0, 2, 4, 0, 2, 4, 2, 4, 0, 2, 4, 0, 4, 0, 2, 4, 0, 2]
 ```
 
 Fill a time of 5. Each pass chooses again.
 
 ```crux
 [0, {2, 4}] : | 5
-// -> [0, 4, 0, 2, 0]
+// => [0, 4, 0, 2, 0]
 ```
 
 A seeded choice: the same four notes in every run.
 
 ```crux
 [{0...7}?beef] : 4
-// -> [3, 3, 5, 1]
+// => [3, 3, 5, 1]
 ```
 
 A pinned choice: one note for the run, four times.
 
 ```crux
 [{0...7}==] : 4
-// -> [6, 6, 6, 6]
+// => [6, 6, 6, 6]
 ```
 
 `A =` replays its choice. `B ?=` chooses again.
@@ -721,7 +721,7 @@ A pinned choice: one note for the run, four times.
 A = [{0...99}]
 B ?= [{0...99}]
 A, A, B, B
-// -> [83, 83, 31, 37]
+// => [83, 83, 31, 37]
 ```
 
 A line zipped with its inversion.
@@ -729,14 +729,14 @@ A line zipped with its inversion.
 ```crux
 A = [0, 2, 4]
 A z (A ^ [-1])
-// -> [0, 0, 2, -2, 4, -4]
+// => [0, 0, 2, -2, 4, -4]
 ```
 
 Every rotation of a three-note cell.
 
 ```crux
 [0, 1, 2] ~ [0, 1, 2]
-// -> [0, 1, 2, 1, 2, 0, 2, 0, 1]
+// => [0, 1, 2, 1, 2, 0, 2, 0, 1]
 ```
 
 Two voices, the second one unit behind.
@@ -745,8 +745,8 @@ Two voices, the second one unit behind.
 [0, 1, 2]
 !
 [0, 1, 2] > [1]
-// -> voice 1: [0, 1, 2]
-// -> voice 2: [r, 0, 1, 2]
+// => voice 1: [0, 1, 2]
+// => voice 2: [r, 0, 1, 2]
 ```
 
 A `_` op adds a copy one step up to every voice.
@@ -756,8 +756,8 @@ A `_` op adds a copy one step up to every voice.
 !2
 [7, 5]
 _ * [0, 1]
-// -> voice 1: [0, 2, 4, 1, 3, 5]
-// -> voice 2: [r | 2, 7, 5, 8, 6]
+// => voice 1: [0, 2, 4, 1, 3, 5]
+// => voice 2: [r | 2, 7, 5, 8, 6]
 ```
 
 A frame op with a pinned step, on two voices.
@@ -768,8 +768,8 @@ A frame op with a pinned step, on two voices.
 !
 [4]
 % * [0, {1...3}==]
-// -> voice 1: [0, 1, r | 2, 3, 4, r | 2]
-// -> voice 2: [4, r | 3, 7, r | 3]
+// => voice 1: [0, 1, r | 2, 3, 4, r | 2]
+// => voice 2: [4, r | 3, 7, r | 3]
 ```
 
 Fill to the frame, with a voice that enters late.
@@ -779,8 +779,8 @@ Fill to the frame, with a voice that enters late.
 [0, 1, 2] : %
 !3
 [7]
-// -> voice 1: [0, 1, 2, 0, 1, 2]
-// -> voice 2: [r | 3, 7, r | 2]
+// => voice 1: [0, 1, 2, 0, 1, 2]
+// => voice 2: [r | 3, 7, r | 2]
 ```
 
 A neighbour figure on one pip, by a call in `@`.
@@ -788,7 +788,7 @@ A neighbour figure on one pip, by a call in `@`.
 ```crux
 nb = _ * [0, 1, 0]
 [0, 2, 4] @ [@1 nb]
-// -> [0, 2, 3, 2, 4]
+// => [0, 2, 3, 2, 4]
 ```
 
 A binary operator: `$` is the top of a range.
@@ -796,7 +796,7 @@ A binary operator: `$` is the top of a range.
 ```crux
 up = _, [0...$]
 [7] up 3
-// -> [7, 0, 1, 2, 3]
+// => [7, 0, 1, 2, 3]
 ```
 
 With `?=` each call chooses its own step.
@@ -804,7 +804,7 @@ With `?=` each call chooses its own step.
 ```crux
 shake ?= _ * [{0...9}]
 [0, 2] shake, [0, 2] shake
-// -> [8, 10, 7, 9]
+// => [8, 10, 7, 9]
 ```
 
 A call as a `_` op: every voice gets the neighbour figure.
@@ -815,8 +815,8 @@ nb = _ * [0, 1, 0]
 !
 [4]
 _ nb
-// -> voice 1: [0, 2, 1, 3, 0, 2]
-// -> voice 2: [4, 5, 4]
+// => voice 1: [0, 2, 1, 3, 0, 2]
+// => voice 2: [4, 5, 4]
 ```
 
 A frame op through a call, with a voice that enters late.
@@ -828,22 +828,22 @@ echo2 = _, _ * 2
 !1
 [5]
 % echo2
-// -> voice 1: [0, 1, 2, 2, 3, 4]
-// -> voice 2: [r, 5, r, r, 7, r]
+// => voice 1: [0, 1, 2, 2, 3, 4]
+// => voice 2: [r, 5, r, r, 7, r]
 ```
 
 Repeat, then tie the equal neighbours.
 
 ```crux
 ([0, 0, 1] : 2) t
-// -> [0 | 2, 1, 0 | 2, 1]
+// => [0 | 2, 1, 0 | 2, 1]
 ```
 
 Three notes in one unit, twice.
 
 ```crux
 [[0, 1, 2]]/ : 2
-// -> [0 | /3, 1 | /3, 2 | /3, 0 | /3, 1 | /3, 2 | /3]
+// => [0 | /3, 1 | /3, 2 | /3, 0 | /3, 1 | /3, 2 | /3]
 ```
 
 Fill to twice the duration of `A`.
@@ -851,7 +851,7 @@ Fill to twice the duration of `A`.
 ```crux
 A = [0, 2 | 2]
 A : | (A.duration * 2)
-// -> [0, 2 | 2, 0, 2 | 2]
+// => [0, 2 | 2, 0, 2 | 2]
 ```
 
 ## Operators for a prelude
@@ -863,7 +863,7 @@ Windows of `$` pips. `run win 3` is the old lens, `run l [3]`. The library `mini
 ```crux
 win = _ p ([0...$ - 1] * [0..._.count - $])
 [0...4] win 3
-// -> [0, 1, 2, 1, 2, 3, 2, 3, 4]
+// => [0, 1, 2, 1, 2, 3, 2, 3, 4]
 ```
 
 Windows of `size`, each played `reps` times. `size` and `reps` are helpers: each reads `$` for the operator that uses it, so one right operand carries two values.
@@ -873,7 +873,7 @@ size = $ p [0]
 reps = $ p [1]
 winr = _ p (([0...size - 1] : reps) * [0..._.count - size])
 [0...3] winr [2, 2]
-// -> [0, 1, 0, 1, 1, 2, 1, 2, 2, 3, 2, 3]
+// => [0, 1, 0, 1, 1, 2, 1, 2, 2, 3, 2, 3]
 ```
 
 Reverse, with the durations.
@@ -881,7 +881,7 @@ Reverse, with the durations.
 ```crux
 rev = _ * [0 | -1]
 [0, 2, 4 | 2] rev
-// -> [4 | 2, 2, 0]
+// => [4 | 2, 2, 0]
 ```
 
 A neighbour figure: up a step and back.
@@ -889,7 +889,7 @@ A neighbour figure: up a step and back.
 ```crux
 nb = _ * [0, 1, 0]
 [0, 4] nb
-// -> [0, 4, 1, 5, 0, 4]
+// => [0, 4, 1, 5, 0, 4]
 ```
 
 Play it twice.
@@ -897,7 +897,7 @@ Play it twice.
 ```crux
 echo = _, _
 [0, 2] echo
-// -> [0, 2, 0, 2]
+// => [0, 2, 0, 2]
 ```
 
 Play it, then again `$` steps higher.
@@ -905,7 +905,7 @@ Play it, then again `$` steps higher.
 ```crux
 tr = _, _ * $
 [0, 1, 2] tr 4
-// -> [0, 1, 2, 4, 5, 6]
+// => [0, 1, 2, 4, 5, 6]
 ```
 
 A sequence on `$` steps, each one step higher.
@@ -913,7 +913,7 @@ A sequence on `$` steps, each one step higher.
 ```crux
 seq = _ * [0...$ - 1]
 [0, 2] seq 3
-// -> [0, 2, 1, 3, 2, 4]
+// => [0, 2, 1, 3, 2, 4]
 ```
 
 A palindrome: the mot, then the mot backward.
@@ -921,7 +921,7 @@ A palindrome: the mot, then the mot backward.
 ```crux
 pal = _, _ * [0 | -1]
 [0, 1, 2] pal
-// -> [0, 1, 2, 2, 1, 0]
+// => [0, 1, 2, 2, 1, 0]
 ```
 
 Upside down about step `$`.
@@ -929,7 +929,7 @@ Upside down about step `$`.
 ```crux
 inv = _ ^ [-1] * [$ * 2]
 [0, 2, 4] inv 2
-// -> [4, 2, 0]
+// => [4, 2, 0]
 ```
 
 Twice as fast.
@@ -937,7 +937,7 @@ Twice as fast.
 ```crux
 fast = _ * [| 1/2]
 [0, 1 | 2] fast
-// -> [0 | /2, 1]
+// => [0 | /2, 1]
 ```
 
 Fit to the time of the right operand.
@@ -945,7 +945,7 @@ Fit to the time of the right operand.
 ```crux
 fit = _ : | $.duration
 [0, 1] fit [3 | 2, 2]
-// -> [0, 1, 0]
+// => [0, 1, 0]
 ```
 
 A frame op: the frame, then the frame two steps higher.
@@ -957,8 +957,8 @@ echo2 = _, _ * 2
 !
 [4, 5]
 % echo2
-// -> voice 1: [0, r, 2, r]
-// -> voice 2: [4, 5, 6, 7]
+// => voice 1: [0, r, 2, r]
+// => voice 2: [4, 5, 6, 7]
 ```
 
 # Golden directives

@@ -15,8 +15,8 @@ program: |
   // #quanta 16n
   // #keyLane 1 I
   P = 3
-  A = [0 -> P]
-  b1 = [P -> 2]
+  A = [0...P]
+  b1 = [P...2]
   B = b1 z (b1 * -2)
   T = A, B \ -1
   up = (A \ 1) ^ 2
@@ -45,7 +45,7 @@ beats:
   - do: show
     copy: T
     expr: A
-    code: "A = [0 -> P]        // P = 3"
+    code: "A = [0...P]        // P = 3"
     caption: "A runs up from 0 to P: four sixteenths, C D E F."
     dur: 1.2
     hold: 2.6
@@ -58,7 +58,7 @@ beats:
   - do: apply
     copy: T
     expr: "A, b1"
-    code: "b1 = [P -> 2]"
+    code: "b1 = [P...2]"
     caption: "b1 runs down from P to 2: [3,2]."
     dur: 1.4
     hold: 1.4

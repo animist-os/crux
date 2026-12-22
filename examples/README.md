@@ -2,6 +2,9 @@
 
 Each `.crux` file in this directory is a complete, runnable Crux program.
 
+To learn the operators from short pieces, start with [studies/](studies/README.md).
+For longer pieces, each grown from one idea, see [pieces/](pieces/README.md).
+
 ## Voice composition
 
 A Crux program is one or more voices that play simultaneously. The `!`

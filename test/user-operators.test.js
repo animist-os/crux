@@ -416,3 +416,37 @@ test('the fold tools read a program with calls', async () => {
     }
   } finally { golden.CRUX_SEED = old; }
 });
+
+// 15.2.1: the operands of a call inside a locked name keep their records from
+// one use of the name to the next.
+test('a locked name replays the choices made in the operands of its calls', () => {
+  const up = 'up ?= [0], _ * [{0...9}]\n';
+  const programs = {
+    'a chain': `${up}w = [0] up up up\nw\n!\nw\n!\nw`,
+    'a choice on the right': 'mv ?= _ * $\nw = [0] mv [{0...9}] mv [{0...9}]\nw\n!\nw',
+    'a locked name in a locked name': `${up}a1 = [0] up up\nw = a1 up up, a1\nw\n!\nw`,
+    'the inner name, used outside too': `${up}a1 = [0] up up\nw = a1, [99]\nw\n!\na1, [99]`,
+    'through an unlocked name': `${up}a1 ?= [0] up up\nw = a1, a1\nw\n!\nw`,
+    'in the body of a locked operator': `${up}op = _, ([0] up up)\n[5] op\n!\n[5] op`,
+    'under a repeat': `${up}w = ([0] up up) : 3\nw\n!\nw`,
+    'in an @ entry': `${up}w = [0, 1, 2] @ [@1 up up]\nw\n!\nw`,
+    'in a mot': `${up}w = [0, ([0] up up), 3]\nw\n!\nw`,
+  };
+  for (const [name, src] of Object.entries(programs)) {
+    for (const seed of SEEDS) {
+      const voices = pips(src, seed);
+      for (const v of voices) assert.deepEqual(v, voices[0], `${name}, seed ${seed}`);
+    }
+  }
+  // The same in a frame op, for two uses and for two voices.
+  for (const seed of SEEDS) {
+    const voices = pips(`${up}w = [0] up up\n[0, 0]\n!\n[0, 0]\n!\n% * w, % * w`, seed);
+    assert.deepEqual(voices[1], voices[0], seed);
+    const half = voices[0].length / 2;
+    assert.deepEqual(voices[0].slice(half), voices[0].slice(0, half), seed);
+  }
+  // What chose again before still does.
+  const varies = (src, f) => SEEDS.some(seed => { const v = pips(src, seed); return JSON.stringify(f(v)[0]) !== JSON.stringify(f(v)[1]); });
+  assert.ok(varies(`${up}w ?= [0] up up\nw\n!\nw`, v => v), 'two uses of a ?= name');
+  assert.ok(varies(`${up}w = ([0] up up) : 2\nw`, ([v]) => [v.slice(0, 3), v.slice(3)]), 'two passes in one use');
+});

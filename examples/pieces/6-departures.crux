@@ -1,0 +1,57 @@
+// Departures
+// After the tape loops of Brian Eno's Music for Airports. Eight loops of a few notes and
+// a long silence. Their lengths are 23, 29, 31, 37, 41, 43, 53 and 61 seconds, so they
+// never line up the same way twice. Nobody decides when two notes meet.
+//
+// The slow change underneath: three voices climb one staircase, a step every three
+// minutes, each a minute ahead of the next. So once a minute one note of the chord rises
+// and the other two stay. After eight minutes the first chord is back, but every voice
+// has moved up to the next place in it. No loop plays a chord. Each hears the air of
+// its own moment.
+// #useDefaults
+// #tonic 3
+// #quanta 4n
+// #bpm 60
+// #metricPattern 0 0 0
+// #minVel 38
+// #maxVel 58
+// #notationTransposition 12
+// #voice 1 Sampler LOA_Piano octave -1 volume 1.2 reverb 0.5 delay 0.15
+// #voice 2 Sampler Choir_Female_Ah_pp_1 octave -1 volume 1.4 reverb 0.7
+// #voice 3 Sampler Choir_Female_Ah_pp_1 octave -1 volume 1.4 reverb 0.7
+// #voice 4 Sampler Choir_Female_Ah_pp_1 octave -1 volume 2.2 reverb 0.7
+// #voice 5 Sampler LOA_Piano octave -1 volume 1.2 reverb 0.5
+// #voice 6 Sampler Nephele octave -1 volume 0.6 reverb 0.6
+// #voice 7 Sampler BassFlute octave 0 volume 0.4 reverb 0.6
+// #voice 8 Sampler HarpLong octave 0 volume 1.4 reverb 0.6 delay 0.2
+
+%.duration = 480                    // Eight minutes. One unit is one second.
+
+// The air: the chord at each second, low, middle, high.
+stair = [0...3] . [[0: 180]]
+low = stair
+middle = (stair * 2) \ -60
+high = (stair * 4) \ -120
+air = low z middle z high
+
+// A loop says which voice of the air to breathe, second by second: 0 low, 1 middle,
+// 2 high, r silence. "loop tape 20" starts at second 20 and repeats to the end.
+// (_ * 0 lays the loop out as single seconds.) t joins the seconds into one note,
+// so a note that is held while the air changes rises with it.
+tape = ([0...$ - 1] * [r], (air p ([$...479] ^ 3 . (_ * 0)))) t
+
+[2, 1, 1, 0: 5, r: 23] tape 2 * 7                       // Piano, 31
+!
+[2: 5, r: 18] tape 21                                   // Voice, 23
+!
+[1: 5, r: 24] tape 47                                   // Voice, 29
+!
+[0: 6, r: 31] tape 75                                   // Voice, 37
+!
+[0: 8, r: 35] tape 11 * -14                             // Low piano, 43
+!
+[0: 9, r: 52] tape 95 * -7                              // A held tone, 61
+!
+[1, 1, 2, 2, 2, 2, r: 35] tape 163                      // Flute, 41
+!
+[1, 2, 0, 0, 0, r: 48] tape 226 * 7                     // Harp, 53

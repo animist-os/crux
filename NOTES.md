@@ -62,11 +62,10 @@ SCHENKER OPS
 
    
 
-  Steps
-  
-    [0, 3] .-> [4] === [0,1,2,3,4, 3,4,5,6,7]
+  Ranges
 
-    [0, 3] -> [4] ===  [0, 3] + [1, 4] + [2, 5] + [3, 6] + [4, 7] ===  [0, 3, 1, 4, 2, 5, 3, 6, 4, 7]
+    [0, 3] . [[0...4]] gives [0,1,2,3,4, 3,4,5,6,7]
+    [0, 3] * [0...4] gives [0,3,1,4,2,5,3,6,4,7]
 
     [1,2,3,4] ~ [1, -1] === [2,3,4,1] + [4,1,2,3]
 
@@ -74,27 +73,27 @@ SCHENKER OPS
 
     NOTE ALSO if we have dot-ish version of "^" we could do
 
-    [0, 3] -> [4] .^ [1, -1] === [0,1,2,3,4, -3,-4,-5,-6,-7]
+    [0...4, -3...-7] === [0,1,2,3,4, -3,-4,-5,-6,-7]
 
-    [0, 3] -> [4] .^ [1, -1] . [0, 3] === [0,1,2,3,4, 0,-1,-2,-3,-4]
+    [0...4, 0...-4] === [0,1,2,3,4, 0,-1,-2,-3,-4]
 
 
     Is it bad that we can get to this two ways or sensible?   No, it's cool, and in fact while their pips are identical, the second version gives you another pip value to manipulate
 
-      [0, 3] -> [4] 
+      [0...4] * [0, 3]
       
     is same as
-      [0] -> [4] * [0, 3]
+      [0] * [0...4] * [0, 3]
 
 
 
     THIS means we could replace
 
-      [0 -> 4] with [0] -> [4]
+      [0...4] with [0] * [0...4]
 
     downside is in order to do 
 
-      [0, 1 -> 5, 2]  we need [0,1,2] .-> [noop, 5, noop]
+      [0, 1...5, 2]  we need [0,1,2] . [[0], [0...4], [0]]
 
     but is that actually worse?
 
@@ -284,7 +283,7 @@ TODOs:
 
   9/.5
     [9]/.5
-    [1, 2/.5]/.5 -> [1/.5, 2/.25]
+    [1, 2/.5]/.5 → [1/.5, 2/.25]
     [1, [2, 3]/.5, 4]/2 ==> [1, 2/.5, 3/.5, 4]/2
 
 
@@ -376,7 +375,7 @@ TODOs:
 
 
 
-  ? for ranged random inclusive TODO (dropped: write {-7 -> 7}; `?` is now the seeded-curly sigil, {0,1}?name)
+  ? for ranged random inclusive TODO (dropped: write {-7...7}; `?` is now the seeded-curly sigil, {0,1}?name)
 
     4[0, -1?1] ~= [0, 1, 0, -1, 0, -1, 0, 0]
 

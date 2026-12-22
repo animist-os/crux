@@ -1,0 +1,21 @@
+// Study 5. Mirrors
+// ^ -1 turns a theme upside down. * | -1 plays it backward.
+// The Dorian scale is its own mirror image, so here the inversion is exact.
+// #useDefaults
+// #pitchRegime Dorian
+// #tonic 2
+// #quanta 4n
+// #bpm 96
+// #loop 8m
+// #notationTransposition 12
+
+theme = [0, 1, 2, 0, -1, 1, 0] .j [| 3/2, | /2, |, |, |, |, | 2]
+flip = theme ^ -1
+back = theme * | -1
+both = flip * | -1
+
+// Bars 1-2 theme, bars 3-4 its inversion, bars 5-6 the two together,
+// bars 7-8 the two together backward.
+theme, [r | 8], theme, back
+!
+([r | 8], flip, flip, both) * -7

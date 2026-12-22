@@ -1,0 +1,24 @@
+// Study 2. Question and answer
+// Two phrases start the same way. The first stops on the dominant,
+// the second comes home. Only the ending is written twice.
+// , joins phrases. @ replaces pips by position. .j applies a rhythm.
+// #useDefaults
+// #quanta 4n
+// #bpm 112
+// #loop 8m
+// #notationTransposition 12
+
+idea = [4, 5, 4, 2]
+lilt = [| 3/2, | /2, |, |]
+
+stem = (idea * [0, -1], [2, 4, 3, 2]) .j lilt      // Three bars that both phrases share.
+question = stem, [1 | 3, r]
+answer = stem @ [@9...11 [3 | /2, 1, -1]], [0 | 3, r]
+
+question, answer
+!
+// The left hand does the same. Its answer is its question with new last bars.
+pair = [0, 4]
+under = pair * [0, -3, 0, -3]
+home = under @ [@4...7 [0, -3, 0 | 2]]
+(under, home) * [-7 | 2]

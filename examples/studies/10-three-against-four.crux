@@ -1,0 +1,22 @@
+// Study 10. Three against four
+// X : | T repeats X until T is full and cuts the last pip.
+// Threes that fill an eight give 3 + 3 + 2, the tresillo.
+// #useDefaults
+// #bpm 116
+// #loop 8m
+// #notationTransposition 12
+
+roots = [0, 3, 4, 3]                // I IV V IV, one bar each
+cell = [4, 2, 0]
+
+// Bars 1-4: the cell starts again in each bar, 3 + 3 + 2 with the bass.
+square = (cell : | 8) * roots
+// Bars 5-8: the cell runs on across the bar lines while the chords change under it.
+across = (cell : | 32) . ([0: 8] * roots)
+square, across
+!
+tresillo = [0 | 3] : | 8
+tresillo * roots : 2 * -14
+!
+// Off-beat chords mark the four beats.
+[r, 0 & 2 & 4] : 4 * roots : 2 * -7

@@ -23,7 +23,7 @@
  * });
  * 
  * // Then use it:
- * crux("[0 -> [4]]").s("piano")
+ * crux("[0...4]").s("piano")
  * ```
  */
 
@@ -220,7 +220,7 @@ function toFraction(decimal) {
  * });
  * 
  * // Use it:
- * crux("[0 -> [4]]").s("piano")
+ * crux("[0...4]").s("piano")
  * ```
  */
 

@@ -1,0 +1,28 @@
+// Study 6. Circle of fifths
+// One leap of a fourth, taken down the scale, gives the whole progression:
+// Am Dm G C F Bdim E Am. The inner voices are the same falling scale.
+// t ties equal neighbours, so each voice holds while the other one moves.
+// #useDefaults
+// #pitchRegime Minor
+// #tonic 9
+// #keyLane 1 i-, 7 i, 9 i-, 15 i
+// #quanta 4n
+// #bpm 108
+// #loop 16m
+// #notationTransposition 12
+
+fall = [0...-3]
+roots = [0, 3] * fall
+one = ([2, 2] * fall) @ [@-1 0]     // Third, then seventh. The last note goes home.
+two = [6, 5] * fall                 // Seventh, then third.
+
+// Bass: long notes, then a broken chord on each root.
+(roots * | 4, roots . [[0, 4, 7, 4]]) * -14
+!
+(one * | 4) t : 2 * -7
+!
+(two * | 4) t : 2 * -7
+!32
+// Second time: one figure rides on the roots.
+figure = [2, 0, -3, 0, 2, 4, 2, 0] * | /2
+figure * (roots \ 1), [0 | 4]

@@ -107,7 +107,7 @@ class Build {
       const v = whole.voices;
       const text = v.map((x, k) => (v.length > 1 ? `voice ${k + 1}: ` : '') + x.text);
       extra = `<div class="result"><div class="lines">${text.map(t => `<div>→ ${escapeHtml(t)}</div>`).join('')}</div>${rollSvg(v, { width: 200 })}</div>`;
-      for (const t of text) mdLines.push('// -> ' + t);
+      for (const t of text) mdLines.push('// => ' + t);
     }
     return {
       html: `<figure class="crux" data-src="${escapeHtml(source)}"><table class="prog">${rows.join('')}</table>${extra}</figure>`,
@@ -307,7 +307,7 @@ export function buildManual() {
   const quick = chapters.filter(c => c.file === 'quick-reference.md');
   const cardHtml = page({ title: 'Crux Quick Reference', chapters: quick, toc: [], card: true });
   const md = [`# Crux Reference Manual\n\nVersion ${VERSION}. Built from docs/manual/ by tools/manual/build.mjs. ` +
-    'The outputs (// =>, // ->) are what Crux gives with the run seed s1.',
+    'The outputs (// =>) are what Crux gives with the run seed s1.',
     ...chapters.map(c => c.md)].join('\n\n') + '\n';
   return { errors: b.errors, examples: b.examples, chapters, html, cardHtml, md };
 }

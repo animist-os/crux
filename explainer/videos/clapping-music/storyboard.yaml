@@ -21,7 +21,7 @@ program: |
   clapping = [0,0,0,r,0,0,r,0,r,0,0,r] : 4
   clapping : 13
   !
-  clapping ~ [0 -> 12]
+  clapping ~ [0...12]
 
 pattern: clapping
 cycle: 12
@@ -37,7 +37,7 @@ scoreWidth: 800
 
 intro:
   - highlight: ["*out"]
-    caption: "Clapper 1 plays it thirteen times.\n~ [0 -> 12] makes thirteen copies, rotated by 0 to 12 places."
+    caption: "Clapper 1 plays it thirteen times.\n~ [0...12] makes thirteen copies, rotated by 0 to 12 places."
     dur: 1
     hold: 4.5
   - caption: "These three lines make all {notes} claps."

@@ -1,0 +1,26 @@
+// Study 7. Round
+// A round is a chord progression folded into one line.
+// Write the parts of four chords as rows, dress each row, join the rows end to end,
+// then let the voices enter one row apart. !N starts a voice at time N.
+// #useDefaults
+// #quanta 4n
+// #bpm 120
+// #loop 16m
+// #notationTransposition 12
+
+// The chords, one column each: C F G C.
+high = [4...7]
+mid = [2, 3, 1, 2]
+low = [0, 3, -3, 0]
+
+// Each row in its own rhythm.
+first = mid . [[0 | 3/2, 1 | /2]]
+second = high * | 2 . [[0, -1, 0, 1]/]
+third = low . [[0, 0]]
+
+tune = first, second, third
+tune : 2
+!8
+tune : 2
+!16
+tune : 2

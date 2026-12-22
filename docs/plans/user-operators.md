@@ -9,9 +9,7 @@ e38b5b244), then the 14.0 write. A dry run of each script from the routes
 then finds nothing to change. The 11 rows that did not run before are left
 alone. See *Where the build stands* and *PR 7 scope* at the end. Draft 4 folded in a review
 by gpt-6.2-astra (16 findings, see *Review*). Draft 3 is in
-`docs/backups/user-operators.2026-12-11.draft3.md`. The examples use the
-12.2 range `->`, because those forms were run. In 13.0 `[0 -> k]` is
-`[0...k]` and `@0..1` is `@0...1`.
+`docs/backups/user-operators.2026-12-11.draft3.md`. The examples now use three dots for inclusive ranges.
 
 ## Goal
 
@@ -20,10 +18,10 @@ write it between two operands, or after one. This gives a short name to a
 long expression, such as the windows form that replaced lens.
 
 ```text
-win = _ p ([0 -> $ - 1] * [0 -> _.count - $])
+win = _ p ([0...$ - 1] * [0..._.count - $])
 
-run = [0 -> 5]
-run win 3          -> [0, 1, 2, 1, 2, 3, 2, 3, 4, 3, 4, 5]
+run = [0...5]
+run win 3          → [0, 1, 2, 1, 2, 3, 2, 3, 4, 3, 4, 5]
 (B * A) win 4      // the left side is any expression
 _ win 3            // a _ op: the windows of every voice
 ```
@@ -35,8 +33,7 @@ limits on `%`.
 
 ## Why
 
-- The core forms of 12.0 are exact but long. `N p ([0 -> k - 1] * [0 ->
-  N.count - k])` costs about 60 bits more than `N l [k]` did, and it needs a
+- The core forms of 12.0 are exact but long. `N p ([0...k - 1] * [0...N.count - k])` costs about 60 bits more than `N l [k]` did, and it needs a
   name on the left because `.count` reads only a name or `_`.
 - Crux is most of the way there. `=` stores the expression and substitutes
   it at each use. `_` is a hole that the run fills. A name defined with `_`
@@ -56,18 +53,18 @@ Run against `dist/crux.cjs` on 2026-12-11.
 |---|---|
 | `win = N p (.. K ..)`, then new `N` and `K`, then `win` | follows the new `N` and `K` |
 | `A = win`, new `N` and `K`, then `A, win` | the same windows twice: the last definition wins everywhere |
-| `_ p ([0 -> 2] * [0 -> _.count - 3])` as a statement | windows of every voice |
-| `starts = [0 -> _.count - 3]`, then `_ p ([0 -> 2] * starts)` | works: `starts` reads the `_` of the op |
+| `_ p ([0...2] * [0..._.count - 3])` as a statement | windows of every voice |
+| `starts = [0..._.count - 3]`, then `_ p ([0...2] * starts)` | works: `starts` reads the `_` of the op |
 | `w = _ * [0, 7]`, then the statement `w` | error: "_ placeholder used outside of a global operation" |
 | `run win 3`, `run win` | parse errors, so the call syntax is free |
 | `%, % * 2` | error: `%` on the right of `,` |
 | `A = % * [3, 0]` | error: `%` in an assignment |
-| `K = [3, 2]`, `A = K p [0]`, `[0 -> A]` | `[0, 1, 2, 3]`: one pip of a mot works as a number |
-| `crux_env('starts = [0 -> _.count - 3]')` passed to a run | the deferred name works in that run |
+| `K = [3, 2]`, `A = K p [0]`, `[0...A]` | `[0, 1, 2, 3]`: one pip of a mot works as a number |
+| `crux_env('starts = [0..._.count - 3]')` passed to a run | the deferred name works in that run |
 | `keep = _`, then `_ @ [@1 keep]` on `[1, 2, 3]` | `[1, 1, 2, 3, 3]`: an open name in an entry replaces the target with the voice |
 | `hold := _`, then `_, hold` on `[1, 2]` | `[1, 2, 1, 2]`: `:=` with a hole acts as `=` |
 | `[{0, 1}&2]`, `[0&2&4, 1]` | run: `&` joins the notes of a diad |
-| `{0 -> 7}$beef` twice in a mot, then with one more space before the second | the second draw changes: a seeded draw depends on its place in the source |
+| `{0...7}$beef` twice in a mot, then with one more space before the second | the second draw changes: a seeded draw depends on its place in the source |
 
 So late binding of names gives one "call" for each program, not more. The
 `_` hole works, but only the run can fill it, and only with a whole voice.
@@ -100,7 +97,7 @@ when a statement runs.
   of its own operands, and a free `%` of the name.
 
 ```text
-win  = _ p ([0 -> $ - 1] * [0 -> _.count - $])     free: _ $    binary
+win  = _ p ([0...$ - 1] * [0..._.count - $])     free: _ $    binary
 win3 = _ win 3                                     free: _      postfix
 size = $ p [0]                                     free: $      a helper
 take = _ p size                                    free: _ $    binary
@@ -147,7 +144,7 @@ Three limits keep the present readings:
 - Inside a mot, a call stands in parentheses: `[(A win 2), 9]`. A bare
   `[A win 2, 9]` is an error that names the parentheses. So mot arithmetic
   keeps its two readings (`[A * 2, A * [2]]` gives `[6, 5]` for `A = [3]`).
-- `$` in a mot stands where a name can, with arithmetic: `[0 -> $ - 1]`. As
+- `$` in a mot stands where a name can, with arithmetic: `[0...$ - 1]`. As
   for a name, an operand of one pip is a number there.
 
 ### The shape of a call is fixed where it is written
@@ -171,7 +168,7 @@ A name in its own definition means its earlier value, in a call too:
 An operand is a lazy binding: the operand's expression, with the hole
 bindings of the place of the call.
 
-- It keeps its nested structure. `[0 -> 9] shape [[0, 0], [0, 0, 0, 0], 0, 0]`
+- It keeps its nested structure. `[0...9] shape [[0, 0], [0, 0, 0, 0], 0, 0]`
   with `shape = _ . $` works as the written dot does. The dot operator reads
   the structure through the binding, as it does through a name.
 - `_.count`, `_.duration`, `$.count` and `$.duration` measure it. In 13.0
@@ -190,9 +187,9 @@ stands. This lets a definition use helper names:
 ```text
 size = $ p [0]
 reps = $ p [1]
-winr = _ p (([0 -> size - 1] : reps) * [0 -> _.count - size])
+winr = _ p (([0...size - 1] : reps) * [0..._.count - size])
 
-run winr [3, 2]    -> [0, 1, 2, 0, 1, 2, 1, 2, 3, 1, 2, 3, ..]
+run winr [3, 2]    → [0, 1, 2, 0, 1, 2, 1, 2, 3, 1, 2, 3, ..]
 ```
 
 This is the lens that repeats each window, with two values in one right
@@ -203,16 +200,16 @@ free `$`. The written-out expression gives these notes in 12.2.
 
 The assignment decides for the body, as for any name.
 
-- `shove = _ * [{0 -> 7}]`: every call replays the same choices.
+- `shove = _ * [{0...7}]`: every call replays the same choices.
   `A shove, B shove` moves A and B by the same amount.
-- `shove ?= _ * [{0 -> 7}]`: every call chooses again.
+- `shove ?= _ * [{0...7}]`: every call chooses again.
 - `:=` with a hole acts as `=`, as it does today. It stays deprecated.
 
 Each lock has one owner:
 
 - One record for each locked definition, shared by all its calls.
 - One record for each operand of each call. An operand makes its choices
-  once for the call, so `[{0 -> 9}] twice` with `twice = _, _` gives one note
+  once for the call, so `[{0...9}] twice` with `twice = _, _` gives one note
   twice. Two calls have two records, so their operands choose apart.
 - An operand that is a locked name keeps the record of that name.
 
@@ -226,7 +223,7 @@ An entry takes a call as it takes an operator. `_` is the target, as a mot.
 ```text
 nb = _ * [0, 1, 0]
 R = [0, 1, 4, 3]
-R @ [@1 nb]              -> [0, 1, 2, 1, 4, 3]     // as R @ [@1 * [0, 1, 0]]
+R @ [@1 nb]              → [0, 1, 2, 1, 4, 3]     // as R @ [@1 * [0, 1, 0]]
 R @ [@1 nb * [0, 7]]     // a call in a chain
 R @ [@0..1 win 2]        // a binary call on a range
 ```

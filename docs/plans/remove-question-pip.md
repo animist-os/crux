@@ -5,7 +5,7 @@ Status: steps 1, 2 and 4 done in 3.0.0 (folded into that release, not a 2.5.1). 
 ## Goal
 
 `?` as a pip meant "a random step from -7 to 7". It is too specific. The
-same thing is written `{-7 -> 7}`, which also takes a seed. Remove what is
+same thing is written `{-7...7}`, which also takes a seed. Remove what is
 left of `?` and make sure no program uses it.
 
 ## What is there now (checked 2026-12-01, Crux 2.5.0)
@@ -41,13 +41,13 @@ the places this search could not reach.
    - Saved Golden snapshots that hold Crux code (CruxPanel and CruxerPanel
      ideas in `golden_mises`).
    Any `?` pip there is already broken, because it does not parse. Rewrite it
-   as `{-7 -> 7}`. Keep a timescale: `? | 2` becomes `{-7 -> 7} | 2`.
+   as `{-7...7}`. Keep a timescale: `? | 2` becomes `{-7...7} | 2`.
 4. Docs: change the `GRAMMAR.md` line to say `?` was removed and name the
    replacement. Remove or mark the two `NOTES.md` lines. Add one line to
    `docs/crux-agent-guide.md` section 1.2 (errors) only if agents still write
    `?`.
 5. Optional: a clearer parse error. A `?` where a pip is expected could say
-   "`?` is not a pip. Use `{-7 -> 7}`." This needs a grammar rule that matches
+   "`?` is not a pip. Use `{-7...7}`." This needs a grammar rule that matches
    `?` and throws, so weigh it against keeping the grammar small.
 6. `CHANGELOG.md`: a patch entry (2.5.1). No host can notice step 1. If step 5
    is done, say so. Run `node build.js` and commit the bundles.

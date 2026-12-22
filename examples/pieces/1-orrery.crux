@@ -1,0 +1,33 @@
+// Orrery
+// One tune of five notes, a chain of fifths, played by six planets at six speeds.
+// The periods are 60, 20, 6, 5, 4 and 3, so every 60 units all six strike together.
+// They enter one conjunction at a time, slowest first. When the last one arrives,
+// the whole sky moves to a new harmony.
+// #useDefaults
+// #pitchRegime Lydian
+// #quanta 16n
+// #bpm 112
+// #loop 60m
+// #notationTransposition 12
+// #voice 1 Sampler SoloCello octave -1 volume 2 reverb 0.4
+// #voice 2 Sampler LOA_Piano octave -1 volume 1.2 reverb 0.3
+// #voice 3 Sampler HarpLong octave 0 volume 0.6 reverb 0.4
+// #voice 4 Sampler Marimba octave 0 volume 1 reverb 0.3
+// #voice 5 Sampler HarpLong octave 0 volume 2 reverb 0.4
+// #voice 6 Sampler LOA_Piano octave -1 volume 1 reverb 0.4
+
+tune = [0, 4, 1, 5, 2]
+sky = [0, -3, 1]                    // Three harmonies. Each is again a chain of fifths.
+orbit = _ : | 300 * sky             // Fill one harmony with laps, then move.
+
+(tune * [-14 | 60]) orbit, [-14 | 60]
+!60
+(tune * [-7 | 20]) orbit \ -3, [-7 | 60]
+!120
+(tune * | 6) orbit \ -20, [0 | 60]
+!180
+(tune * | 5) orbit \ -36, [0 | 60]
+!240
+(tune * [7 | 4]) orbit \ -60, [7 | 60]
+!300
+(tune * [14 | 3]) orbit \ -100, [14 | 60]

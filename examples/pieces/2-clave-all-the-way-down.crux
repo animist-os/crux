@@ -1,0 +1,45 @@
+// Clave all the way down
+// One rhythm, 3 3 4 2 4, at every speed. In sixteenths it is the bell. Twice as slow
+// it is the song. Eight times as slow it is when the chords change.
+// Played backward it is itself again, begun two strokes later. The song answers with that.
+// #useDefaults
+// #pitchRegime Dorian
+// #tonic 4
+// #quanta 16n
+// #bpm 104
+// #loop 32m
+// #notationTransposition 12
+// #voice 1 Sampler VC_pizz_f octave 0 volume 1.4 reverb 0.1
+// #voice 2 Sampler Marimba octave 0 volume 1 reverb 0.15
+// #voice 3 Sampler DB_Pluck octave 0 volume 0.6 reverb 0.2 delay 0.15
+// #voice 4 Sampler Harmonium octave 0 volume 0.4 reverb 0.3
+// #voice 5 Sampler Mellotron_Flute octave -1 volume 0.9 reverb 0.3
+
+clave = [| 3, | 3, | 4, | 2, | 4]
+back = clave * | -1
+roots = [0, -1, 3, 2, 0]
+
+// The chord under each sixteenth: a root for 3 x 8, 3 x 8, 4 x 8, 2 x 8 and 4 x 8 of them.
+strokes = [[0: 3], [0: 3], [0: 4], [0: 2], [0: 4]]
+chords = roots . strokes . [[0: 8]]
+
+// The clave as a bar of sixteenths. Begun at its third stroke it is a bass line.
+bar = [0, r, r, 4, r, r, 7, r, r, r, 4, r, 6, r, r, r]
+bass = (bar ~ 6) : 8 . chords * -14
+bass : 4
+!
+bell = bar : 8 . chords
+bell : 4
+!128
+// Five notes against the four beats.
+web = [0, r, 4, 2, r] : | 128 . chords
+web : 3
+!128
+pad = ([0 & 4 & 9] * roots) .j (clave * | 8) * -7
+pad : 3
+!256
+call = [7, 9, 10, 9, 7] .j clave
+reply = [6, 7, 6, 4, 3] .j back
+call2 = [7, 9, 11, 10, 9] .j clave
+close = [7, 6, 4, 6, 7] .j back
+(call, reply, call2, close) * | 2 : 2

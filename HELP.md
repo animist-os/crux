@@ -18,7 +18,7 @@ A definition can leave holes: `_` on the left and `$` on the right. A name with 
 ```text
 win = _ p ([0...$ - 1] * [0..._.count - $])
 run = [0...5]
-run win 3          -> [0, 1, 2, 1, 2, 3, 2, 3, 4, 3, 4, 5]
+run win 3          → [0, 1, 2, 1, 2, 3, 2, 3, 4, 3, 4, 5]
 ```
 
 `run win 3` puts `run` in `_` and `3` in `$`. The left side can be any expression: `(B * A) win 2`. `_ win 3` on a line of its own works on every voice.
@@ -30,7 +30,7 @@ size = $ p [0]
 reps = $ p [1]
 winr = _ p (([0...size - 1] : reps) * [0..._.count - size])
 run = [0...5]
-run winr [3, 2]    -> each window of 3, twice: [0, 1, 2, 0, 1, 2, 1, 2, 3, 1, 2, 3, ...]
+run winr [3, 2]    → each window of 3, twice: [0, 1, 2, 0, 1, 2, 1, 2, 3, 1, 2, 3, ...]
 ```
 
 - A name with `_` and no `$` takes no right operand: `nb = _ * [0, 1, 0]`, then `[0, 2] nb` is `[0, 2, 1, 3, 0, 2]`.
@@ -80,7 +80,7 @@ Pips:
 * Range: `[0...3] === [0, 1, 2, 3]`
 * The notes between: `[0..3] === [1, 2]`
 * Chained range: `[0...2...0] === [0, 1, 2, 1, 0]`, `[0...2..0] === [0, 1, 2, 1]`
-* A range takes no `|`: `[0...3] * [0 | 2]` gives every pip duration 2. (`->` is the deprecated spelling of `...`.)
+* A range takes no `|`: `[0...3] * [0 | 2]` gives every pip duration 2.
 * Arithmetic and names (inside a mot only): with `P = 3`, `[P - 1 | 2, P * 2] === [2 | 2, 6]` and `[P...P - 1] === [3, 2]`. Every name in the arithmetic must hold a single number: with `T = [0, 1, 2]`, `[T * 2]` is an error. For the fan add inside a mot, put a mot on the right: `[T * [2]]`.
 * Random Choice: `[{0, 1, 2}] === one of [0] [1] [2]`
 * Random Range: `[{-2...2}] === random integer from -2 to 2`

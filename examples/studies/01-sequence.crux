@@ -1,0 +1,20 @@
+// Study 1. Sequence
+// * plays the left mot once for each pip on the right.
+// A short cell times a falling ladder is a melodic sequence.
+// #useDefaults
+// #bpm 100
+// #loop 8m
+// #notationTransposition 12
+
+cell = [0, 1, 2, 0]
+ladder = [0...-3]
+
+fall = cell * ladder                // Bars 1-2. The cell, then each step lower.
+model = cell * [0, 2]               // The cell and its copy a third higher.
+long = model * ladder               // Bars 3-6. The longer model takes the same ladder.
+close = cell * [2, 1], [0 | 8]      // Bars 7-8.
+
+fall * 4, long * 2, close
+!
+// The bass is the ladder too, at half the speed the second time.
+ladder * [-5 | 4], ladder * [-7 | 8], [-7 | 4, -10 | 4, -7 | 8]

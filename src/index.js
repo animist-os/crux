@@ -22,22 +22,13 @@ function wrapArithNode(node) {
   return node;
 }
 
-// Single letters that the grammar reads as operators. A program may still
-// assign to one (r = [0 -> -2] parses), but later uses of the name can be read
-// as the operator, so the parse records a warning for each such assignment.
+// Names that an assignment cannot make usable. r in a mot is always the rest,
+// and count, duration, length and indexes after a dot are always properties.
+// A program may still assign to one, so the parse records a warning. An
+// operator letter (a d k p t z, and the removed f j l m s) gets no warning
+// (15.2): as an operand the name reads as the name.
 const RESERVED_OPERATOR_NAMES = {
   r: ['the rest', 'a rest'],
-  k: ['the key context operator (X k K)', 'the operator'],
-  p: ['the pick operator (X p I)', 'the operator'],
-  s: ['the removed postfix steps operator (A s), which gives an error since 13.0', 'the operator'],
-  d: ['the delay operator (A d, A d n)', 'the operator'],
-  a: ['the anticipation operator (A a, A a n)', 'the operator'],
-  z: ['the zip operator (A z B)', 'the operator'],
-  j: ['the jam operator (A .j B)', 'the operator'],
-  l: ['the removed lens operator (A l B), which gives an error since 12.0', 'the operator'],
-  f: ['the removed fold operator (A f B), which gives an error since 12.0', 'the operator'],
-  t: ['the tie operator (A t)', 'the operator'],
-  m: ['the removed mirror operator (A m B), which still gives an error', 'the operator'],
   // Properties (12.0). A.count is always the property, never the dot operator
   // with a name count.
   count: ['the pip count property (A.count)', 'the property'],
@@ -952,19 +943,17 @@ class Call {
 // evaluation of this call in that read gets the same bindings at every read,
 // so that reading an operand twice replays its choices (twice = _, _ on
 // ([{0...99}] hold)). Anywhere else each evaluation gets new bindings.
+//
+// The bindings are new at each use of a locked name, but their records are
+// not: inside a lock, the nth evaluation of this call in one use has the same
+// records at every use (w = [0] up up, with up ?= _ * [{0...9}], is the same
+// at each w). In a frame op the lock is that of the op, so the voices share
+// the records too (14.0).
 Call.prototype.operands = function (env) {
+  const keys = lockedOperandKeys(this);
   const make = () => {
     const made = [new OperandBinding(this.left, env, '_'), this.right ? new OperandBinding(this.right, env, '$') : null];
-    // In a frame op the nth evaluation of this call in a voice shares the
-    // records of its operands with the other voices (14.0).
-    if (_frameOperands) {
-      const k = _frameOperands.counts.get(this) || 0;
-      _frameOperands.counts.set(this, k + 1);
-      let list = _frameOperands.shared.get(this);
-      if (!list) _frameOperands.shared.set(this, list = []);
-      if (!list[k]) list[k] = [{}, {}];
-      made.forEach((b, side) => { if (b) b.recordKey = list[k][side]; });
-    }
+    if (keys) made.forEach((b, side) => { if (b) b.recordKey = keys[side]; });
     return made;
   };
   const scope = _operandReads[_operandReads.length - 1];
@@ -2842,25 +2831,20 @@ function endOnF(values, F) {
 // choices and the others replay them. The record is keyed (14.0): by the
 // curly and its evaluation number in the voice, so that a voice that
 // evaluates a curly more times than another does not shift the choices of the
-// others. The operands of each call share keyed records across the voices in
-// the same way (Call.operands). After each op every voice must last the same
+// others. The operands of each call share keyed records across the voices, as
+// in any lock (lockedOperandKeys). After each op every voice must last the same
 // time.
 function runFrameOps(frameOps, sections, env) {
   // A host binding can run Crux inside a frame op: keep the outer state.
-  const saved = [_inFrameOps, _markScope, _frameOperands, _frameVoice];
+  const saved = [_inFrameOps, _markScope, _frameVoice];
   _inFrameOps = true;
   _markScope = null;
   try {
     runFrameOpsInner(frameOps, sections, env);
   } finally {
-    [_inFrameOps, _markScope, _frameOperands, _frameVoice] = saved;
+    [_inFrameOps, _markScope, _frameVoice] = saved;
   }
 }
-
-// The operand records of the frame op in progress: { shared, counts }, where
-// shared maps a call to its records by evaluation number, and counts the
-// evaluations of each call in the voice in progress. Null outside a frame op.
-let _frameOperands = null;
 
 // The index of the voice the frame op in progress works on.
 let _frameVoice = 0;
@@ -2880,10 +2864,8 @@ function motRng(mot) {
 function runFrameOpsInner(frameOps, sections, env) {
   for (const op of frameOps) {
     const record = { locked: true };
-    const shared = new Map();
     for (let i = 0; i < sections.length; i++) {
       env.set(FRAME_VOICE_KEY, sections[i]);
-      _frameOperands = { shared, counts: new Map() };
       _frameVoice = i;
       const leave = enterLock(record);
       try {
@@ -4683,11 +4665,12 @@ function requireMot(value) {
 // With no run seed they use Math.random. `draws` counts open and frozen
 // draws (result.random). `frozen` holds the choice of each `{...}$` curly,
 // `seq` the generator of each `{...}?name` curly, `records` the choices of
-// each locked binding. Made new at the start of each run, and when the run
+// each locked binding, `operands` the records of the calls in each locked
+// binding (lockedOperandKeys). Made new at the start of each run, and when the run
 // seed changes.
 let _run = null;
 function resetRunRng() {
-  _run = { seed: golden.CRUX_SEED, rng: null, draws: 0, frozen: new Map(), seq: new Map(), records: new Map(), keyed: new Map() };
+  _run = { seed: golden.CRUX_SEED, rng: null, draws: 0, frozen: new Map(), seq: new Map(), records: new Map(), keyed: new Map(), operands: new Map() };
 }
 function runState() {
   if (!_run || _run.seed !== golden.CRUX_SEED) resetRunRng();
@@ -4739,7 +4722,7 @@ function enterLock(binding) {
   const key = binding.recordKey || binding;
   let choices = r.records.get(key);
   if (!choices) r.records.set(key, choices = []);
-  const frame = { choices, cursor: 0 };
+  const frame = { choices, cursor: 0, key, calls: new Map() };
   // In a frame op the record is also keyed (14.0): by the curly and its
   // evaluation number in this use. A voice that evaluates a curly more times
   // than another does not shift the choices of the others.
@@ -4753,6 +4736,21 @@ function enterLock(binding) {
   }
   _lockStack.push(frame);
   return () => { _lockStack.pop(); };
+}
+// The record keys of the operands of one evaluation of a call, [left, right],
+// or null outside a lock. The nth evaluation of the call in this use of the
+// innermost lock has the keys of its nth evaluation in the other uses.
+function lockedOperandKeys(call) {
+  const frame = _lockStack[_lockStack.length - 1];
+  if (!frame) return null;
+  const n = frame.calls.get(call) || 0;
+  frame.calls.set(call, n + 1);
+  const r = runState();
+  let byCall = r.operands.get(frame.key);
+  if (!byCall) r.operands.set(frame.key, byCall = new Map());
+  let list = byCall.get(call);
+  if (!list) byCall.set(call, list = []);
+  return list[n] || (list[n] = [{}, {}]);
 }
 function withLock(binding, fn) {
   const leave = enterLock(binding);
@@ -6773,18 +6771,17 @@ golden.CruxSectionRanges = function (input, seedEnv) {
 // caller after it: a host value can run a program in the middle of a run (in
 // a frame op too) and leave its choices as they were.
 function isolatedRun(f) {
-  const saved = [_run, _lockStack, _frameOperands, _frameVoice, _inFrameOps, _markScope];
+  const saved = [_run, _lockStack, _frameVoice, _inFrameOps, _markScope];
   const lists = [_operandReads, _callStack, _atTargets];
   const savedLists = lists.map(l => l.splice(0));
   _lockStack = [];
-  _frameOperands = null;
   _frameVoice = 0;
   _inFrameOps = false;
   _markScope = null;
   try {
     return f();
   } finally {
-    [_run, _lockStack, _frameOperands, _frameVoice, _inFrameOps, _markScope] = saved;
+    [_run, _lockStack, _frameVoice, _inFrameOps, _markScope] = saved;
     lists.forEach((l, i) => { l.length = 0; l.push(...savedLists[i]); });
   }
 }

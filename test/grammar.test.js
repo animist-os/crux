@@ -310,15 +310,9 @@ test('s, .s, f, l and .l were removed in 12.0: each is an error that gives the f
   ]) assert.equal(evalToString(now), sflEval(old), now);
 });
 
-test('an assignment to s, f or l gives a warning that it is or was an operator', () => {
-  const ws = golden.CruxWarnings('s = [1]\ns');
-  assert.equal(ws.length, 1);
-  assert.match(ws[0].message, /removed postfix steps operator \(A s\), which gives an error since 13\.0/);
-  for (const name of ['f', 'l']) {
-    const w = golden.CruxWarnings(`${name} = [1]\n${name}`);
-    assert.equal(w.length, 1);
-    assert.equal(w[0].kind, 'reserved-name');
-    assert.match(w[0].message, /removed .* operator .*gives an error since 12\.0/);
+test('an assignment to s, f or l gives no warning (15.2)', () => {
+  for (const name of ['s', 'f', 'l']) {
+    assert.deepEqual(golden.CruxWarnings(`${name} = [1]\n${name}`), []);
   }
 });
 

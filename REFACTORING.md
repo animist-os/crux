@@ -256,8 +256,8 @@ lanes split at overlaps, not the two hands.
 
 A 2- or 3-pip atom can be the source of a whole stretch of surface. Crux
 operators carry it there. `[5, 4]/` is two eighths in one beat.
-`[0, -1]/ * ([5] -> [-3])` is that atom placed on each step of a descending run.
-`([5] -> [-3]) . [[0, -1]/, [0, 1]/]` decorates the same run with alternating
+`[0, -1]/ * [5...2]` is that atom placed on each step of a descending run.
+`[5...2] . [[0, -1]/, [0, 1]/]` decorates the same run with alternating
 lower and upper neighbours. `--generators` lets the search write surface this
 way (`src/refactor/generators.js`).
 
@@ -299,13 +299,13 @@ Generators write 35.1% (33,977 of 96,726) of all notes. The atoms that matter mo
 | `0 1 2` | 1,005 | 275 | 149 | `[0 \| 2, 1, 2]/` ×177, `[0, 1, 2 \| 2]/` ×37 |
 | `0 0` | 996 | 213 | 129 | `[0, 0]/` ×82, `[0, 0] * [path]` ×21 |
 | `0 -1 -2` | 944 | 251 | 153 | `[0 \| 2, -1, -2]/` ×150, `[0, -1, -2 \| 2]/` ×26 |
-| `0` | 816 | 169 | 135 | `[0] -> [-3]` ×36, `[0] -> [3]` ×27 |
+| `0` | 816 | 169 | 135 | `[0...-3]` ×36, `[0...3]` ×27 |
 | `0 -3/2` | 782 | 380 | 208 | `[0, -3/2]/` ×364, `[0 \| 3, -3/2]/` ×8 |
-| `0 2` | 778 | 336 | 196 | `[0, 2]/` ×312, `([0, 2] .-> [3, -3]) \|\| [1/2]` ×9 |
+| `0 2` | 778 | 336 | 196 | `[0, 2]/` ×312, `([0, 2] . [[0...3], [0...-3]]) * [\|1/2]` ×9 |
 | `0 3/2` | 751 | 367 | 215 | `[0, 3/2]/` ×356, `[0, 3/2]/ * [path]` ×5 |
 | `0 1/2` | 704 | 301 | 167 | `[0, 1/2]/` ×253, `[0, 1/2]/ * [path]` ×17 |
-| `0 3` | 688 | 309 | 172 | `[0, 3]/` ×286, `([0, 3] .-> [-2]) \|\| [1/2]` ×3 |
-| `0 -3` | 333 | 148 | 95 | `[0, -3]/` ×139, `([0, -3] .-> [-2, 3]) \|\| [1/2]` ×3 |
+| `0 3` | 688 | 309 | 172 | `[0, 3]/` ×286, `([0, 3] . [[0...-2]]) * [\|1/2]` ×3 |
+| `0 -3` | 333 | 148 | 95 | `[0, -3]/` ×139, `([0, -3] . [[0...-2], [0...3]]) * [\|1/2]` ×3 |
 
 What the corpus says about atoms:
 
@@ -318,8 +318,8 @@ What the corpus says about atoms:
 - **Uneven beats come in two shapes.** `[0 | 2, 1, 2]/` and `[0 | 2, -1, -2]/`
   (an eighth and two sixteenths, rising or falling) are used 177 and 150 times.
   `[0 | 3, -1]/` (dotted eighth and sixteenth) is rarer.
-- **Runs come from a single pip.** `[0] -> [k]` makes a scale run of k + 1 notes.
-  `([0] -> [k]) || [1/2]` makes it in eighths.
+- **Runs come from a single pip.** `[0...k]` makes a scale run of k + 1 notes.
+  `[0...k] * |1/2` makes it in eighths.
 - **Paths are short and irregular.** Fans of a pair along 2 or 3 steps are
   common (888 uses). Paths that are themselves generated are rare (21 uses in the
   corpus), because chorale skeletons seldom move in regular runs.

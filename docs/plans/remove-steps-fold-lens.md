@@ -20,11 +20,11 @@ bundle on 2026-12-10:
 
 | Old | Core form |
 |---|---|
-| `X s [k]` | `X * [0 -> k]` |
-| `X .s [k]` | `X . [[0 -> k]]` |
+| `X s [k]` | `X * [0...k]` |
+| `X .s [k]` | `X . [[0...k]]` |
 | `X f [k]` | `X * [0, k \| -1]` |
-| `X l [k]` | `X p ([0 -> k - 1] * [0 -> X.count - k])` |
-| `X .l [k]` | `(X, X) p ([0 -> k - 1] * [0 -> X.count - 1])` |
+| `X l [k]` | `X p ([0...k - 1] * [0...X.count - k])` |
+| `X .l [k]` | `(X, X) p ([0...k - 1] * [0...X.count - 1])` |
 
 The fold form is one fan, so X is evaluated once and it is legal on `%`.
 
@@ -49,7 +49,7 @@ list route): 15 rows, 26 uses. All are fan forms: no `.s`, `.l` or cog fold.
 | test global walk | `l [6]` | same notes |
 | Fold Palindrome, Arp Up-Down, Scale Run | `f` | same notes |
 | Staggered Entry, Arrow Two Target, Polyphony Broadcast | `s` | same notes |
-| Multi Choice Fill | `s [{5 -> 11}] : 4` | see Decisions, 3 |
+| Multi Choice Fill | `s [{5...11}] : 4` | see Decisions, 3 |
 | Super Minimal Walking | `(A \ -32 \ 12) l [6]` | see Decisions, 2 |
 
 "Same notes" means equal output under six run seeds (`golden.CRUX_SEED`).
@@ -89,24 +89,24 @@ To find in PR 2: which tool writes the chorale atoms files
 `s`, `f`, `l`, `p`, `*` and `.` have the same precedence and associate to
 the left. So X needs no new parentheses, and a chain such as
 `nug l 3 f 0 f 0` becomes
-`nug p ([0 -> 2] * [0 -> nug.count - 3]) * [0, 0 | -1] * [0, 0 | -1]`.
+`nug p ([0...2] * [0...nug.count - 3]) * [0, 0 | -1] * [0, 0 | -1]`.
 
 | Old | New | Notes |
 |---|---|---|
-| `X s [k]`, `X s k` | `X * [0 -> k]` | k is cut toward zero, as `s` does |
-| `X s [k \| t]` | `X * [0 -> k \| t]` | |
-| `X s [a, b]` | `X * [0 -> a, 0 -> b]` | |
-| `X s [{a -> b}]` | `X * [0 -> {a -> b}]` | a curly can be a range end |
-| `X .s [k]` | `X . [[0 -> k]]` | |
-| `X .s [a, b]` | `X . [[0 -> a], [0 -> b]]` | |
+| `X s [k]`, `X s k` | `X * [0...k]` | k is cut toward zero, as `s` does |
+| `X s [k \| t]` | `X * ([0...k] * [\| t])` | |
+| `X s [a, b]` | `X * [0...a, 0...b]` | |
+| `X s [{a...b}]` | `X * [0...{a...b}]` | a curly can be a range end |
+| `X .s [k]` | `X . [[0...k]]` | |
+| `X .s [a, b]` | `X . [[0...a], [0...b]]` | |
 | `X f [k]`, `X f k` | `X * [0, k \| -1]` | |
 | `X f [k \| t]` | `X * [0, k \| -t]` | |
 | `X f [a, b]` | `X * [0, a \| -1, b \| -1]` | the original once, then one copy per pip |
-| `X l [k]` | `X p ([0 -> k - 1] * [0 -> X.count - k])` | X a name or `_` |
-| `X l [-k]` | `X p ([0 -> k - 1] * [X.count - k -> 0])` | windows in reverse order |
+| `X l [k]` | `X p ([0...k - 1] * [0...X.count - k])` | X a name or `_` |
+| `X l [-k]` | `X p ([0...k - 1] * [X.count - k...0])` | windows in reverse order |
 | `X l [k \| t]` | `X p (...) * [\| t]` | |
 | `X l [a, b]` | `X p (windows of a, windows of b)` | |
-| `X .l [k]` | `(X, X) p ([0 -> k - 1] * [0 -> X.count - 1])` | X a name |
+| `X .l [k]` | `(X, X) p ([0...k - 1] * [0...X.count - 1])` | X a name |
 
 `.count` reads only a name or `_`. When the left side of `l` or `.l` is an
 expression, the tool binds it to a new name on a line of its own, just before
@@ -152,7 +152,7 @@ The reducers in `src/refactor` and the fold metrics count operators. The
 core forms are longer than the letters:
 
 - `f 0` becomes `* [0, 0 | -1]`.
-- `s [3]` becomes `* [0 -> 3]`.
+- `s [3]` becomes `* [0...3]`.
 - `l 3` becomes the `p` form.
 
 Reduction-survey scores go up for programs that used them, and the reducers

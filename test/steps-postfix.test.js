@@ -70,10 +70,10 @@ test('postfix dots: not on the frame', () => {
   assert.throws(() => ev('%.duration = 8\n[0, 4]\n% ..'), /"\.\." cannot work on the frame/);
 });
 
-test('an assignment to s still warns; s ... is the name, then postfix dots', () => {
+test('an assignment to s gives no warning (15.2); s ... is the name, then postfix dots', () => {
   const r = golden.crux_interp('s = [0, 2]\ns ...');
   assert.equal(String(r.sections[0]), '[0, 1, 2]');
-  assert.ok((r.warnings || []).some(w => /removed postfix steps operator/.test(w.message)));
+  assert.deepEqual(r.warnings, []);
   assert.equal(ev('s = [9]\n[0, 4] @ [@0 [s]]'), '[9, 4]');
 });
 

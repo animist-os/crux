@@ -1,0 +1,30 @@
+// Study 13. A little invention
+// Two hands, one subject and one countersubject. Up to the cadence, every bar
+// is made of these two: moved, turned over, cut, or overlapped with itself.
+// #useDefaults
+// #keyLane 1 I, 5 V, 7 I
+// #bpm 92
+// #loop 12m
+// #notationTransposition 12
+
+subject = [0, 1, 2, 4, 3, 1, 2, 0]
+counter = [2, 0, -1, 0] * | 2
+flip = subject ^ -1 * 4             // Upside down, on the same chords.
+head = subject \ 4
+ladder = [0...-3]
+
+// Right hand
+R1 = subject, counter * 7           // 1-2    Subject, then countersubject.
+R2 = head * ladder * 7              // 3-4    Episode: the head in sequence.
+R3 = subject * 4, counter * 4       // 5-6    The same pair on the dominant.
+R4 = counter * 7, flip              // 7-8    The inversion.
+R5 = subject * [7, 3], head * -1    // 9-11   Stretto.
+R1, R2, R3, R4, R5, [2...-1], [0 | 8]
+!
+// Left hand
+L1 = [r | 8], subject * -7
+L2 = (counter \ 2) * ladder * -7
+L3 = counter * -3, subject * -3
+L4 = flip * -7, subject * -7        // In bar 8 the subject meets its inversion.
+L5 = [r | 4], subject * [-2, -6]    // Enters half a bar after the right hand.
+L1, L2, L3, L4, L5, [-10 | 4, -7 | 8]

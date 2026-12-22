@@ -168,7 +168,7 @@ The examples use `P = [0,1,2]` and `R = <x,o,o,x>`.
 
 **Empty inputs.** With no pitch slots, `[] . R` plays the initial rests and stops before the first attack. It takes at most one pass. Thus `[] . <r|2>` lasts two units and `[] . <x>` is empty.
 
-For `R . []`, an attack without a pitch is an error. A rhythm of rests plays once. `R * []` has no starts. Two empty halves give an empty bon. `P . R` with an empty R and a nonempty P is an error, because the rhythm can never use the pitches.
+For `R . []`, an attack without a pitch is an error. A rhythm of rests plays once. `R * []` has no starts. Two empty halves give an empty bon. An empty mot has no kind, so `P . E` with an empty E leaves P as it is, as `P . []` does today.
 
 ## Bound or late: the name decides
 
@@ -552,7 +552,7 @@ Each step leaves the tests green. Split a step into smaller PRs when needed.
 
 1. **Values.** Done in 15.3.1. `/` marks the notes of one ornament, and `motSlots` reads the pitch slots from the marks and the times. The relative weights are the timeScales inside the slot. The time-only mark of `|2` stays on through names, calls, repeat, pick and products of time-only pips. `tools/library-notes.mjs` compares the library's notes with 15.3.0. Pitch links start in step 3, where the first bon is made.
 2. **Grammar.** Done in 15.4.0. A rhythm is a Mot of pips with step 0 and the tag `x`, `o` or `r`, so the operators that move pips or scale time work on it as they are. A rhythm voice is silent already. `.` and `*` with a rhythm say "not built yet" until steps 3 to 5. Tests: `test/rhythm-literal.test.js`.
-3. **Joining.** Implement both directions of Cog, both stops, rests, empty inputs and ornaments. A rhythm alone is silent.
+3. **Joining.** Done in 15.5.0. A bon is a Mot of ordinary notes and rests, one pip for each act. Hidden marks hold the act of each note and the notes of an ornament, and the result of a run has the ornament as notes again. An `o` whose note no longer matches the note before it is read as an `x` when the acts are read (step 4), so no operator has to promote it. Tests: `test/rhythm-join.test.js`.
 4. **Bons.** Implement the two projections, edits, `unpack`, `R . S` and the errors. `A.pips` and `@i 7` take their new meanings here.
 5. **Reversal and fan.** Add `rev`, `R * P` and `R * |2`.
 6. **Tools.** Trace each attack to its source pitch and act, including an `o` after a rest. Fold and the cost model read bons without error and price a rhythm literal. The decomposer and the refactoring search stop writing `.j`. `CruxDesugarRepeats` must stop writing `R : 2` as `R * [0, 0]` for a rhythm, because `R * P` is the fan. Telling apart equal sounds with different derivations is later work, not part of this plan.

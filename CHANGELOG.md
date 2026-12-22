@@ -9,6 +9,24 @@ Bump the version for any change a host can notice: grammar, evaluation, the
 `golden.*` API, or directives. Patch for fixes, minor for additions, major for
 changes that can break existing programs or hosts.
 
+## 15.5.0 (unreleased)
+
+Minor: a pitch mot and a rhythm join into a bon (step 3 of `docs/plans/rhythmic-mots.md`). No existing program plays
+differently.
+
+- `P . R` fits the rhythm to the pitches: the rhythm repeats, and stops at an `x` that would read past the last pitch
+  or at the end of the pass that used it. `R . P` fits the pitches to the rhythm: the rhythm plays once and the
+  pitches repeat. `x` takes the next pitch slot, `o` attacks the last pitch again, `r` rests.
+- One `x` takes a whole ornament (`[[1, 0]/, 0] . <x | 2, o | 2, x>` plays `1 0 0|2 0`), and the bon moves it as one
+  act: `[[1, 0]/, 0] . <x, x> . [0, 3]` plays `1 0 3`.
+- A bon is a Mot of ordinary notes and rests, one pip for each act, so a host plays it as before. Hidden marks hold
+  the act of each note (`_act`) and the notes of an ornament (`_notes`); the result of a run has the ornament as
+  notes again.
+- Errors: a second rhythm on a mot that has one (the message names `T.pips . <x, o>`), a rhythm that cannot finish
+  (`[0, 1, 2] . <o>`), a rhythm of rests alone on pitches, an attack with no pitch (`<x> . []`).
+- `<r>` is known as a rhythm (a hidden mark on its rests); the plain rest `r` is as before.
+- A name that holds an empty mot on the right of `.` leaves the left as it is. Before, it gave a JavaScript error.
+
 ## 15.4.0 (unreleased)
 
 Minor: rhythm literals (step 2 of `docs/plans/rhythmic-mots.md`). No existing program plays differently.

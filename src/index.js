@@ -2730,6 +2730,7 @@ class Prog {
 
     // A voice that is a rhythm with no pitches is silent and takes its time.
     if (!_keepActs) for (let i = 0; i < sections.length; i++) sections[i] = silenceActs(sections[i]);
+    for (let i = 0; i < sections.length; i++) sections[i] = spreadOrnaments(sections[i]);
 
     // The frame duration from the voices, when it was not known: the end of
     // the longest voice after the _ ops, offset included. A tie goes to the
@@ -2857,7 +2858,7 @@ function placeVoice(mot, offset, F, voice, position) {
 // A copy of a pip with a positive timeScale, or the pip itself.
 function positiveTime(p) {
   if (!(p.timeScale < 0)) return p;
-  const q = Object.assign(Object.create(Object.getPrototypeOf(p)), p);
+  const q = clonePip(p);
   q.timeScale = -p.timeScale;
   return q;
 }
@@ -2882,7 +2883,7 @@ function endOnF(values, F) {
   for (let i = values.length - 1; i >= 0; i--) {
     const time = pipTime(values[i]);
     if (time + diff > 0 && time > Math.abs(diff)) {
-      const q = Object.assign(Object.create(Object.getPrototypeOf(values[i])), values[i]);
+      const q = clonePip(values[i]);
       q.timeScale = time + diff;
       return [...values.slice(0, i), q, ...values.slice(i + 1)];
     }
@@ -3348,8 +3349,8 @@ class FollowedBy {
 
     const xv = requireMot(left);
     const yv = requireMot(right);
-    const kx = motKind(xv.values), ky = motKind(yv.values);
-    if (kx && ky && kx !== ky) {
+    const attacks = v => v.some(isAttackAct), notes = v => v.some(isNote);
+    if ((attacks(xv.values) && notes(yv.values)) || (notes(xv.values) && attacks(yv.values))) {
       throw new Error('A rhythm cannot join pitches with a comma, unless it is only rests. Join them with ".": [4, 2] . <x, o, o, x>.');
     }
     return new Mot([...xv.values, ...yv.values]);
@@ -3710,7 +3711,7 @@ function cutAtTime(values, limit) {
       continue;
     }
     const left = limit - t;
-    const q = Object.assign(Object.create(Object.getPrototypeOf(p)), p);
+    const q = clonePip(p);
     if (Array.isArray(p.values)) q.values = cutAtTime(p.values, left).values;
     else q.timeScale = (p.timeScale < 0 ? -1 : 1) * left;
     out.push(q);
@@ -3778,7 +3779,11 @@ class Dot {
 
   eval(env) {
     const xv = requireMot(this.x.eval(env));
-    if (motKind(xv.values) === 'rhythm' || this.y instanceof RhythmLit) rhythmGuard('.', xv, requireMot(this.y.eval(env)));
+    // A rhythm on either side: join the pitches and the rhythm into a bon.
+    if (motKind(xv.values) === 'rhythm' || this.y instanceof RhythmLit) {
+      const joined = joinDot(xv, requireMot(this.y.eval(env)));
+      if (joined) return joined;
+    }
 
     // If RHS is a Mot literal, build a mask that preserves NestedMot groupings
     let rhsMask = null;
@@ -3825,7 +3830,10 @@ class Dot {
     // When no mask available, use legacy dot behavior
     if (!rhsMask) {
       const yv = requireMot(this.y.eval(env));
-      rhythmGuard('.', xv, yv);
+      const joined = joinDot(xv, yv);
+      if (joined) return joined;
+      // An empty right side leaves the left as it is, as X . [] does.
+      if (yv.values.length === 0) return xv;
       const values = [];
       for (let xi = 0; xi < xv.values.length; xi++) {
         const left = xv.values[xi];
@@ -4407,6 +4415,34 @@ function carryKey(out, src, delta = 0) {
   const k = src && src.key;
   if (k) out.key = delta ? { ...k, base: k.base + delta } : k;
   if (src && src._orn !== undefined && out._orn === undefined) setOrn(out, src._orn);
+  carryActMarks(out, src);
+  return out;
+}
+
+// A hidden field of a pip: not enumerable, so it does not show in a host's
+// copy of the pip, in JSON or in a deep compare.
+function setMark(pip, name, value) {
+  Object.defineProperty(pip, name, { value, writable: true, configurable: true, enumerable: false });
+  return pip;
+}
+
+// A copy of a pip, or of a nested mot, with its own fields and its hidden marks.
+function clonePip(p) {
+  const q = Object.assign(Object.create(Object.getPrototypeOf(p)), p);
+  if (p instanceof Pip) {
+    if (p._orn !== undefined) setOrn(q, p._orn);
+    carryActMarks(q, p);
+  }
+  return q;
+}
+
+// The marks of a note of a bon (see joinRhythm): _act says whether the note
+// came from an x or an o, and _notes holds the notes of an ornament that one
+// x took, relative to the pip's own step.
+function carryActMarks(out, src) {
+  if (!src || !(out instanceof Pip)) return out;
+  if (src._act !== undefined && out._act === undefined) setMark(out, '_act', src._act);
+  if (src._notes !== undefined && out._notes === undefined) setMark(out, '_notes', src._notes);
   return out;
 }
 
@@ -4532,7 +4568,7 @@ class KeyOp {
       while (si + 1 < spans.length && spans[si + 1].start <= at + 1e-9) si++;
       const area = spans[si].area;
       if (!area) return p;
-      const q = Object.assign(Object.create(Object.getPrototypeOf(p)), p);
+      const q = clonePip(p);
       q.key = { area, base: 0, ctx };
       return q;
     });
@@ -4775,7 +4811,7 @@ class BoundaryShift {
     }
     const out = values.map((p, i) => {
       if (delta[i] === 0) return p;
-      const q = Object.assign(Object.create(Object.getPrototypeOf(p)), p);
+      const q = clonePip(p);
       q.timeScale = (p.timeScale < 0 ? -1 : 1) * Math.max(0, dur(p) + delta[i]);
       return q;
     });
@@ -5545,6 +5581,7 @@ class Pip {
     // transposes it. A context on the right side (a transposition path) stays put.
     if (this.key) carryKey(out, this, that.step); else if (that.key) carryKey(out, that);
     setOrn(out, this._orn ?? that._orn);
+    carryActMarks(out, this._act !== undefined || this._notes !== undefined ? this : that);
     // Two time-only pips (`|2` and `|3`) give a time-only pip.
     if (this._pipeOnly && that._pipeOnly) out._pipeOnly = true;
     // Propagate diad: add that.step to each diad voice independently
@@ -5579,6 +5616,11 @@ class Pip {
     const out = new Pip(this.step * that.step + 0, this.timeScale * that.timeScale, combinedTag, this.sourcePos);
     carryKey(out, this.key ? this : that);
     setOrn(out, this._orn ?? that._orn);
+    if (this._act !== undefined) setMark(out, '_act', this._act);
+    // ^ scales the steps, so it scales the notes of an ornament about the note it lands on.
+    if (this._notes !== undefined) {
+      setMark(out, '_notes', this._notes.map(n => ({ ...n, d: n.d * that.step + 0, diad: n.diad ? n.diad.map(x => x * that.step + 0) : null })));
+    }
     if (this._pipeOnly && that._pipeOnly) out._pipeOnly = true;
     // Propagate diad: multiply each diad voice independently
     if (this.diad || that.diad) {
@@ -5723,7 +5765,7 @@ function atEntryError(node, message) {
 // `@` frame is the only frame an entry adds. No effect outside a trace.
 function freshAtPip(p) {
   if (!p || !p.origin) return p;
-  const q = Object.assign(Object.create(Object.getPrototypeOf(p)), p);
+  const q = clonePip(p);
   delete q.origin;
   return q;
 }
@@ -5833,25 +5875,160 @@ class AtIndexOp {
 // whose pips are acts: step 0, the duration as timeScale, and the tag 'x'
 // (move to the next pitch and attack), 'o' (attack the last pitch again) or
 // 'r' (rest). So the operators that only move pips or scale time work on a
-// rhythm as they are. A mot of rests alone is a rhythm and a pitch mot both.
+// rhythm as they are. A rest written in a rhythm has the hidden mark _act
+// 'r', so that <r> is known as a rhythm; the rest r of a pitch mot has none.
 const isActPip = v => v instanceof Pip && (v.tag === 'x' || v.tag === 'o' || v.tag === 'r');
 const isAttackAct = v => v instanceof Pip && (v.tag === 'x' || v.tag === 'o');
-// 'rhythm' when a list of pips holds an x or an o, 'pitch' when it holds a
-// note, '' when it is empty or all rests.
+const isNote = v => !(v instanceof Pip) || !v.tag;
+// 'rhythm' when a list of pips holds an x or an o, or holds no note and a
+// rest written in a rhythm. 'pitch' when it holds a note. '' when it is empty
+// or holds only the plain rest r.
 function motKind(values) {
-  let pitch = false;
+  let pitch = false, rhythmRest = false;
   for (const v of values) {
     if (isAttackAct(v)) return 'rhythm';
-    if (!(v instanceof Pip) || v.tag !== 'r') pitch = true;
+    if (isNote(v)) pitch = true;
+    else if (v._act === 'r') rhythmRest = true;
   }
-  return pitch ? 'pitch' : '';
+  return pitch ? 'pitch' : rhythmRest ? 'rhythm' : '';
+}
+// A rest of a rhythm.
+function rhythmRest(time, pos = null) {
+  return setMark(new Pip(0, time, 'r', pos), '_act', 'r');
 }
 
 // A rhythm that plays with no pitches is silent and takes its time: each act
 // becomes a rest of its duration.
 function silenceActs(mot) {
-  if (!mot || !Array.isArray(mot.values) || !mot.values.some(isAttackAct)) return mot;
-  return new Mot(mot.values.map(v => (isAttackAct(v) ? new Pip(0, v.timeScale, 'r', v.sourcePos) : v)), mot.rng_seed);
+  if (!mot || !Array.isArray(mot.values) || motKind(mot.values) !== 'rhythm') return mot;
+  return new Mot(mot.values.map(v => (isActPip(v) ? new Pip(0, v.timeScale, 'r', v.sourcePos) : v)), mot.rng_seed);
+}
+
+// True when a list of pips already has a rhythm: it is a bon. A rest, a note
+// that came from an act, a note longer than one unit, and a shorter note that
+// is not part of an ornament each say so. [4 | 3, 2] is a bon, [[1, 0]/, 0]
+// is a pitch mot.
+function hasRhythm(values) {
+  for (const v of values) {
+    if (!(v instanceof Pip)) continue;
+    if (v.tag === 'r' || v._act !== undefined || v._notes !== undefined) return true;
+    const t = pipTime(v);
+    if (t > 1 + TIME_EPSILON) return true;
+    if (t < 1 - TIME_EPSILON && v._orn === undefined) return true;
+  }
+  return false;
+}
+
+const BON_HAS_RHYTHM = 'The mot on the pitch side already has a rhythm. Use T.pips . <x, o> to replace it. Use T.pips . (T.acts . <x | 2>) to scale its durations.';
+
+// The note that an x makes from one pitch slot. A slot of one note gives that
+// note. An ornament gives one pip on the note it lands on (its last note),
+// with the notes of the ornament in _notes: d is the step and w the share of
+// the time, both relative to the pip.
+function attackFromSlot(notes, time) {
+  const land = notes[notes.length - 1];
+  const out = new Pip(land.step, time, null, land.sourcePos);
+  if (land.key) out.key = land.key;
+  if (land.diad) out.diad = [...land.diad];
+  setMark(out, '_act', 'x');
+  if (notes.length > 1) {
+    const total = notes.reduce((sum, n) => sum + pipTime(n), 0);
+    setMark(out, '_notes', notes.map(n => ({
+      d: n.step - land.step,
+      w: pipTime(n) / total,
+      diad: n.diad ? n.diad.map(x => x - land.step) : null,
+      pos: n.sourcePos ?? null,
+    })));
+  }
+  return out;
+}
+
+// The note that an o makes: the last pitch heard again. After an ornament
+// that is the note it landed on.
+function reattack(last, time) {
+  const out = new Pip(last.step, time, null, last.sourcePos);
+  if (last.key) out.key = last.key;
+  if (last.diad) out.diad = [...last.diad];
+  return setMark(out, '_act', 'o');
+}
+
+// Join a pitch mot and a rhythm into a bon (docs/plans/rhythmic-mots.md).
+// rhythmLeads false is P . R: the rhythm repeats until the pitches are used.
+// It stops at an x that would read past the last pitch, and at the end of the
+// pass that used the last pitch. rhythmLeads true is R . P: the rhythm plays
+// once and the pitches repeat when an x needs more.
+// x takes the next pitch slot, o attacks the last pitch again and r rests. An
+// o with no pitch before it acts as an x.
+function joinRhythm(pitches, acts, rhythmLeads) {
+  if (hasRhythm(pitches)) throw new Error(BON_HAS_RHYTHM);
+  const slots = motSlots(pitches).map(([a, b]) => pitches.slice(a, b));
+  const n = slots.length;
+  const out = [];
+  if (n === 0) {
+    // No pitches: the rests before the first attack play, once.
+    for (const a of acts) {
+      if (a.tag !== 'r') {
+        if (rhythmLeads) throw new Error('The rhythm has an attack and there is no pitch for it.');
+        break;
+      }
+      out.push(rhythmRest(a.timeScale, a.sourcePos));
+    }
+    return new Mot(out);
+  }
+  if (acts.length === 0 || !acts.some(isAttackAct)) {
+    throw new Error(acts.length === 0
+      ? 'An empty rhythm cannot play the pitches.'
+      : 'A rhythm of rests alone never plays the pitches.');
+  }
+  let next = 0;    // the slot the next x takes
+  let last = null; // the last note heard
+  for (let pass = 0; ; pass++) {
+    const before = next;
+    for (const a of acts) {
+      if (a.tag === 'r') {
+        out.push(rhythmRest(a.timeScale, a.sourcePos));
+      } else if (a.tag === 'o' && last) {
+        last = reattack(last, a.timeScale);
+        out.push(last);
+      } else {
+        if (!rhythmLeads && next >= n) return new Mot(out);
+        last = attackFromSlot(slots[next % n], a.timeScale);
+        out.push(last);
+        next++;
+      }
+    }
+    if (rhythmLeads || next >= n) return new Mot(out);
+    if (next === before) {
+      throw new Error('A rhythm with no x never leaves the first pitch, so it cannot finish. Write an x, or put the rhythm on the left: <o> . [0, 1, 2].');
+    }
+  }
+}
+
+// X . Y when one side is a rhythm, or null when neither is.
+function joinDot(xv, yv) {
+  const kx = motKind(xv.values), ky = motKind(yv.values);
+  if (kx !== 'rhythm' && ky !== 'rhythm') return null;
+  if (kx === 'rhythm' && ky === 'rhythm') {
+    throw new Error('"." with two rhythms is not built yet (docs/plans/rhythmic-mots.md, step 4).');
+  }
+  return kx === 'rhythm' ? joinRhythm(yv.values, xv.values, true) : joinRhythm(xv.values, yv.values, false);
+}
+
+// A voice as a host gets it: an ornament that one x took becomes its notes
+// again, each with its share of the time.
+function spreadOrnaments(mot) {
+  if (!mot || !Array.isArray(mot.values) || !mot.values.some(v => v instanceof Pip && v._notes !== undefined)) return mot;
+  const out = [];
+  for (const v of mot.values) {
+    if (!(v instanceof Pip) || v._notes === undefined) { out.push(v); continue; }
+    for (const n of v._notes) {
+      const q = new Pip(v.step + n.d, v.timeScale * n.w, v.tag, n.pos ?? v.sourcePos);
+      if (v.key) q.key = v.key;
+      if (n.diad) q.diad = n.diad.map(x => v.step + x);
+      out.push(q);
+    }
+  }
+  return new Mot(out, mot.rng_seed);
 }
 
 // What "*", "^" and "." do with a rhythm. Until steps 3 to 5 of
@@ -5862,7 +6039,7 @@ function rhythmGuard(op, xv, yv) {
   if (kx !== 'rhythm' && ky !== 'rhythm') return;
   if (op === '^') throw new Error('A rhythm has no pitches, so "^" cannot change it.');
   if (op === '*' && kx === 'rhythm' && yv.values.length > 0 && yv.values.every(v => v instanceof Pip && v._pipeOnly && !v.tag)) return;
-  throw new Error(`"${op}" with a rhythm is not built yet (docs/plans/rhythmic-mots.md, steps 3 to 5).`);
+  throw new Error(`"${op}" with a rhythm is not built yet (docs/plans/rhythmic-mots.md, step 5).`);
 }
 
 class RhythmLit {
@@ -5884,7 +6061,7 @@ class RhythmLit {
         }
       }
       if (it.act) {
-        out.push(new Pip(0, scale, it.act, it.pos));
+        out.push(it.act === 'r' ? rhythmRest(scale, it.pos) : new Pip(0, scale, it.act, it.pos));
         continue;
       }
       if (it.name && (!env || !env.has(it.name))) {
@@ -5903,7 +6080,9 @@ class RhythmLit {
         if (!(total > 0)) continue;
         factor = scale / total;
       }
-      for (const a of acts) out.push(new Pip(0, a.timeScale * factor, a.tag, a.sourcePos));
+      for (const a of acts) {
+        out.push(a.tag === 'r' ? rhythmRest(a.timeScale * factor, a.sourcePos) : new Pip(0, a.timeScale * factor, a.tag, a.sourcePos));
+      }
     }
     return new Mot(out);
   }
@@ -6134,7 +6313,7 @@ class Mot {
   toString() {
     const body = this.values.map(value => value.toString()).join(', ');
     // A rhythm prints as it is written.
-    return this.values.some(isAttackAct) ? '<' + body + '>' : '[' + body + ']';
+    return motKind(this.values) === 'rhythm' ? '<' + body + '>' : '[' + body + ']';
   }
 }
 
@@ -7145,7 +7324,7 @@ golden._cruxInternals = {
   // Ornament marks and pitch slots (groundwork for rhythm mots).
   motSlots,
   // Rhythm mots: the literal, and what a list of pips is.
-  RhythmLit, motKind, silenceActs,
+  RhythmLit, motKind, silenceActs, hasRhythm, joinRhythm, spreadOrnaments,
   // Time (12.0): the time of a pip or a mot, and the tolerance for equal times.
   TIME_EPSILON, sameTime, pipTime, motTime, cutAtTime, MAX_FILL_PIPS,
   FrameDecl, FRAME_KEY, FRAME_VOICE_KEY, FramePlaceholder, FrameOpStmt,

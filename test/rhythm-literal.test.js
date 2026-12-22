@@ -26,7 +26,8 @@ test('literal: acts and durations', () => {
   assert.equal(acts('<x,o,o,x|8>'), '<x, o, o, x | 8>');
   assert.equal(acts('<x , o,r | 2>'), '<x, o, r | 2>');
   assert.equal(acts('<x | 3, x | /2, x | 3/2, x | 1.5>'), '<x | 3, x | /2, x | 1.5, x | 1.5>');
-  assert.equal(acts('<r>'), '[r]');
+  assert.equal(acts('<r>'), '<r>');
+  assert.equal(acts('r'), '[r]');
 });
 
 test('literal: a scale can be a name or the right hole', () => {
@@ -124,10 +125,7 @@ test('hold and lean of rhythm.crux scale one act of a rhythm', () => {
 });
 
 test('what is not built yet says so, and ^ is an error for good', () => {
-  fails('[4, 2] . <x, o>', /"\." with a rhythm is not built yet/);
-  fails('<x, o> . [4, 2]', /"\." with a rhythm is not built yet/);
-  fails('<x, o> . <x | 2>', /"\." with a rhythm is not built yet/);
-  fails('R = <x, o>\n[4, 2] . R', /"\." with a rhythm is not built yet/);
+  fails('<x, o> . <x | 2>', /"\." with two rhythms is not built yet/);
   fails('<x, o> * [4]', /"\*" with a rhythm is not built yet/);
   fails('<x, o> * [0 | 2]', /"\*" with a rhythm is not built yet/);
   fails('[4] * <x, o>', /"\*" with a rhythm is not built yet/);
@@ -156,7 +154,9 @@ test('motKind', () => {
     assert.equal(motKind(v('<x, r>')), 'rhythm');
     assert.equal(motKind(v('<r, o>')), 'rhythm');
     assert.equal(motKind(v('[0, r]')), 'pitch');
-    assert.equal(motKind(v('<r, r | 2>')), '');
+    assert.equal(motKind(v('<r, r | 2>')), 'rhythm');
+    assert.equal(motKind(v('[r, r | 2]')), '');
+    assert.equal(motKind(v('[0], <r>')), 'pitch');
     assert.equal(motKind(v('[]')), '');
   } finally {
     setKeepActs(was);

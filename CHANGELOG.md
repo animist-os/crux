@@ -9,6 +9,18 @@ Bump the version for any change a host can notice: grammar, evaluation, the
 `golden.*` API, or directives. Patch for fixes, minor for additions, major for
 changes that can break existing programs or hosts.
 
+## 15.7.0 (unreleased)
+
+Minor: `rev` and the fan (step 5 of `docs/plans/rhythmic-mots.md`). No existing program plays differently.
+
+- `X rev` is the sound of X backward. A pitch mot reverses its pips. A rhythm reverses its acts, and the first attack
+  of each group (an `x` and the `o` acts that repeat it) becomes the `x`: `<x, o, o, x> rev` is `<x, x, o, o>`. A
+  bon does both, and an ornament turns around inside its act. `rev` is bound as a user operator, so a score that
+  defines `rev` keeps its own. The timescale `-1` still runs.
+- `R * P` is the fan: the rhythm starts at each pitch in turn, reads ahead for its later `x` acts and stops before it
+  reads past the last pitch. `R * [4]` has one start. `R * 4|2` starts at 4 and doubles the durations. `R * |2`
+  scales the rhythm, as before. `P * R` and `R * S` are errors.
+
 ## 15.6.0 (unreleased)
 
 Minor: the halves of a bon, `unpack`, `R . S` and `@` on a bon (step 4 of `docs/plans/rhythmic-mots.md`). Two

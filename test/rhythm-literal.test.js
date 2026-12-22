@@ -124,11 +124,9 @@ test('hold and lean of rhythm.crux scale one act of a rhythm', () => {
   assert.equal(acts(knock + '(moving hold |4), <x>'), '<x, o, x, x | 4, x>');
 });
 
-test('what is not built yet says so, and ^ is an error for good', () => {
-  fails('<x, o> * [4]', /"\*" with a rhythm is not built yet/);
-  fails('<x, o> * [0 | 2]', /"\*" with a rhythm is not built yet/);
-  fails('[4] * <x, o>', /"\*" with a rhythm is not built yet/);
+test('^ with a rhythm is an error', () => {
   fails('<x, o> ^ -1', /A rhythm has no pitches/);
+  fails('[0, 1] ^ <x>', /A rhythm has no pitches/);
 });
 
 test('between two operands angle brackets are still an elision', () => {

@@ -3637,7 +3637,8 @@ class Mul {
   eval(env) {
     const xv = requireMot(this.x.eval(env));
     const yv = requireMot(this.y.eval(env));
-    rhythmGuard('*', xv, yv);
+    const fan = rhythmTimes(xv, yv);
+    if (fan) return fan;
     const values = [];
     for (let yi of yv.values) {
       const reverse = yi.timeScale < 0;
@@ -6212,17 +6213,111 @@ function spreadOrnaments(mot) {
   return new Mot(out, mot.rng_seed);
 }
 
-// What "*", "^" and "." do with a rhythm. Until steps 3 to 5 of
-// docs/plans/rhythmic-mots.md are built, only a rhythm times a time-only mot
-// (R * |2) is defined: the pip arithmetic scales each act.
+// "^" with a rhythm on either side.
 function rhythmGuard(op, xv, yv) {
-  const kx = motKind(xv.values), ky = motKind(yv.values);
-  if (kx !== 'rhythm' && ky !== 'rhythm') return;
-  if (op === '^') throw new Error('A rhythm has no pitches, so "^" cannot change it.');
-  if (op === '*' && kx === 'rhythm' && ky === 'rhythm') throw new Error('"*" with two rhythms has no meaning. To scale a rhythm by a rhythm, write R . S.');
-  if (op === '*' && kx === 'rhythm' && yv.values.length > 0 && yv.values.every(v => v instanceof Pip && v._pipeOnly && !v.tag)) return;
-  throw new Error(`"${op}" with a rhythm is not built yet (docs/plans/rhythmic-mots.md, step 5).`);
+  if (motKind(xv.values) !== 'rhythm' && motKind(yv.values) !== 'rhythm') return;
+  throw new Error(`A rhythm has no pitches, so "${op}" cannot change it.`);
 }
+
+// X * Y when one side is a rhythm, or null when neither is, and null for a
+// rhythm times a time-only mot (R * |2, R : 2): there the pip arithmetic of
+// Mul scales each act.
+function rhythmTimes(xv, yv) {
+  const kx = motKind(xv.values), ky = motKind(yv.values);
+  if (kx !== 'rhythm' && ky !== 'rhythm') return null;
+  if (kx === 'rhythm' && ky === 'rhythm') throw new Error('"*" with two rhythms has no meaning. To scale a rhythm by a rhythm, write R . S.');
+  if (ky === 'rhythm') {
+    throw new Error('"*" with a rhythm on the right has no meaning yet. To start the rhythm at each pitch in turn, put the rhythm on the left: R * P. To join them, write P . R.');
+  }
+  if (yv.values.length > 0 && yv.values.every(v => v instanceof Pip && v._pipeOnly && !v.tag)) return null;
+  return fanRhythm(xv.values, yv.values);
+}
+
+// R * P: the fan. The rhythm starts at each pitch in turn. A copy reads
+// ahead for its later x acts, and stops before it reads past the last pitch.
+// A pitch with a time scales its copy: R * 4|2 starts at 4 and doubles the
+// durations.
+function fanRhythm(acts, pitches) {
+  if (pitches.some(v => v instanceof Pip && v.tag === 'r')) {
+    throw new Error('The pitches of a fan (R * P) cannot hold a rest.');
+  }
+  const slots = motSlots(pitches).map(([a, b]) => pitches.slice(a, b));
+  const n = slots.length;
+  const out = [];
+  for (let start = 0; start < n; start++) {
+    const first = slots[start];
+    const scale = first.length === 1 ? pipTime(first[0]) : 1;
+    let next = start, last = null;
+    for (const a of acts) {
+      const time = pipTime(a) * scale;
+      if (a.tag === 'r') {
+        out.push(rhythmRest(time, a.sourcePos));
+      } else if (a.tag === 'o' && last) {
+        out.push(last = reattack(last, time));
+      } else {
+        if (next >= n) break;
+        out.push(last = attackFromSlot(slots[next], time));
+        next++;
+      }
+    }
+  }
+  return new Mot(out);
+}
+
+// X rev: the sound of X backward.
+// - A pitch mot: its pips in reverse order. An ornament turns around too.
+// - A rhythm: the acts in reverse order, with their durations. A group is an
+//   x and the o acts that repeat it, across rests. In the new order the first
+//   attack of each group is the x and the others are o.
+// - A bon: both. An ornament that one x took turns around inside its act and
+//   always keeps an x.
+class Rev {
+  constructor(x) {
+    this.x = x;
+  }
+
+  eval(env) {
+    const mot = requireMot(this.x.eval(env));
+    const values = mot.values;
+    const rhythm = motKind(values) === 'rhythm';
+    if (!rhythm && !hasRhythm(values)) return new Mot([...values].reverse());
+    // The group of each act: a new one at each x, and at an o with no attack before it.
+    const acts = rhythm ? values.map(v => v.tag) : bonActs(values);
+    const group = [];
+    let g = -1;
+    acts.forEach((a, i) => {
+      if (a === 'r') group[i] = null;
+      else if (a === 'x' || g < 0) group[i] = ++g;
+      else group[i] = g;
+    });
+    const seen = new Set();
+    const out = [];
+    for (let i = values.length - 1; i >= 0; i--) {
+      const v = values[i];
+      if (acts[i] === 'r') { out.push(rhythm ? rhythmRest(pipTime(v), v.sourcePos) : v); continue; }
+      const first = !seen.has(group[i]);
+      seen.add(group[i]);
+      if (rhythm) { out.push(new Pip(0, pipTime(v), first ? 'x' : 'o', v.sourcePos)); continue; }
+      const q = clonePip(v);
+      if (v instanceof Pip && v._notes !== undefined) {
+        const notes = v._notes;
+        const land = v.step + notes[0].d; // the ornament now lands on its first note
+        q.step = land;
+        const landDiad = notes[0].diad ? notes[0].diad.map(x => v.step + x) : null;
+        q.diad = landDiad;
+        setMark(q, '_notes', [...notes].reverse().map(n => ({
+          ...n, d: v.step + n.d - land, diad: n.diad ? n.diad.map(x => v.step + x - land) : null,
+        })));
+        setMark(q, '_act', 'x');
+      } else if (q instanceof Pip) {
+        setMark(q, '_act', first ? 'x' : 'o');
+      }
+      out.push(q);
+    }
+    return new Mot(out);
+  }
+}
+primitiveOperator('rev', new Rev(new GlobalPlaceholder()));
 
 class RhythmLit {
   // items: { act, scale, pos, where } or { group, name, slash, scale, pos, where }.
@@ -7511,7 +7606,7 @@ golden._cruxInternals = {
   motSlots,
   // Rhythm mots: the literal, and what a list of pips is.
   RhythmLit, motKind, silenceActs, hasRhythm, joinRhythm, spreadOrnaments,
-  scaleRhythm, bonActs, halfPips, halfActs, HalfRead, Unpack,
+  scaleRhythm, bonActs, halfPips, halfActs, HalfRead, Unpack, Rev, fanRhythm,
   // Time (12.0): the time of a pip or a mot, and the tolerance for equal times.
   TIME_EPSILON, sameTime, pipTime, motTime, cutAtTime, MAX_FILL_PIPS,
   FrameDecl, FRAME_KEY, FRAME_VOICE_KEY, FramePlaceholder, FrameOpStmt,

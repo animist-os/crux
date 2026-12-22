@@ -16,8 +16,8 @@
 // the result back here. See docs/crux-rebuild.md in the disrupterbox repo.
 //
 // Source:    crux/src/{grammar,index,decompose}.js, crux/src/fold/{trace,thematic,model}.js
-// Version:   15.6.0 (source 4cff58e0d4ce)
-// Generated: 2026-12-22T22:55:33.889Z
+// Version:   15.7.0 (source cfd93876d02d)
+// Generated: 2026-12-22T23:03:15.837Z
 // =============================================================================
 Doh.Module('crux', [
   'ohm',
@@ -4428,7 +4428,8 @@ class Mul {
   eval(env) {
     const xv = requireMot(this.x.eval(env));
     const yv = requireMot(this.y.eval(env));
-    rhythmGuard('*', xv, yv);
+    const fan = rhythmTimes(xv, yv);
+    if (fan) return fan;
     const values = [];
     for (let yi of yv.values) {
       const reverse = yi.timeScale < 0;
@@ -7003,17 +7004,111 @@ function spreadOrnaments(mot) {
   return new Mot(out, mot.rng_seed);
 }
 
-// What "*", "^" and "." do with a rhythm. Until steps 3 to 5 of
-// docs/plans/rhythmic-mots.md are built, only a rhythm times a time-only mot
-// (R * |2) is defined: the pip arithmetic scales each act.
+// "^" with a rhythm on either side.
 function rhythmGuard(op, xv, yv) {
-  const kx = motKind(xv.values), ky = motKind(yv.values);
-  if (kx !== 'rhythm' && ky !== 'rhythm') return;
-  if (op === '^') throw new Error('A rhythm has no pitches, so "^" cannot change it.');
-  if (op === '*' && kx === 'rhythm' && ky === 'rhythm') throw new Error('"*" with two rhythms has no meaning. To scale a rhythm by a rhythm, write R . S.');
-  if (op === '*' && kx === 'rhythm' && yv.values.length > 0 && yv.values.every(v => v instanceof Pip && v._pipeOnly && !v.tag)) return;
-  throw new Error(`"${op}" with a rhythm is not built yet (docs/plans/rhythmic-mots.md, step 5).`);
+  if (motKind(xv.values) !== 'rhythm' && motKind(yv.values) !== 'rhythm') return;
+  throw new Error(`A rhythm has no pitches, so "${op}" cannot change it.`);
 }
+
+// X * Y when one side is a rhythm, or null when neither is, and null for a
+// rhythm times a time-only mot (R * |2, R : 2): there the pip arithmetic of
+// Mul scales each act.
+function rhythmTimes(xv, yv) {
+  const kx = motKind(xv.values), ky = motKind(yv.values);
+  if (kx !== 'rhythm' && ky !== 'rhythm') return null;
+  if (kx === 'rhythm' && ky === 'rhythm') throw new Error('"*" with two rhythms has no meaning. To scale a rhythm by a rhythm, write R . S.');
+  if (ky === 'rhythm') {
+    throw new Error('"*" with a rhythm on the right has no meaning yet. To start the rhythm at each pitch in turn, put the rhythm on the left: R * P. To join them, write P . R.');
+  }
+  if (yv.values.length > 0 && yv.values.every(v => v instanceof Pip && v._pipeOnly && !v.tag)) return null;
+  return fanRhythm(xv.values, yv.values);
+}
+
+// R * P: the fan. The rhythm starts at each pitch in turn. A copy reads
+// ahead for its later x acts, and stops before it reads past the last pitch.
+// A pitch with a time scales its copy: R * 4|2 starts at 4 and doubles the
+// durations.
+function fanRhythm(acts, pitches) {
+  if (pitches.some(v => v instanceof Pip && v.tag === 'r')) {
+    throw new Error('The pitches of a fan (R * P) cannot hold a rest.');
+  }
+  const slots = motSlots(pitches).map(([a, b]) => pitches.slice(a, b));
+  const n = slots.length;
+  const out = [];
+  for (let start = 0; start < n; start++) {
+    const first = slots[start];
+    const scale = first.length === 1 ? pipTime(first[0]) : 1;
+    let next = start, last = null;
+    for (const a of acts) {
+      const time = pipTime(a) * scale;
+      if (a.tag === 'r') {
+        out.push(rhythmRest(time, a.sourcePos));
+      } else if (a.tag === 'o' && last) {
+        out.push(last = reattack(last, time));
+      } else {
+        if (next >= n) break;
+        out.push(last = attackFromSlot(slots[next], time));
+        next++;
+      }
+    }
+  }
+  return new Mot(out);
+}
+
+// X rev: the sound of X backward.
+// - A pitch mot: its pips in reverse order. An ornament turns around too.
+// - A rhythm: the acts in reverse order, with their durations. A group is an
+//   x and the o acts that repeat it, across rests. In the new order the first
+//   attack of each group is the x and the others are o.
+// - A bon: both. An ornament that one x took turns around inside its act and
+//   always keeps an x.
+class Rev {
+  constructor(x) {
+    this.x = x;
+  }
+
+  eval(env) {
+    const mot = requireMot(this.x.eval(env));
+    const values = mot.values;
+    const rhythm = motKind(values) === 'rhythm';
+    if (!rhythm && !hasRhythm(values)) return new Mot([...values].reverse());
+    // The group of each act: a new one at each x, and at an o with no attack before it.
+    const acts = rhythm ? values.map(v => v.tag) : bonActs(values);
+    const group = [];
+    let g = -1;
+    acts.forEach((a, i) => {
+      if (a === 'r') group[i] = null;
+      else if (a === 'x' || g < 0) group[i] = ++g;
+      else group[i] = g;
+    });
+    const seen = new Set();
+    const out = [];
+    for (let i = values.length - 1; i >= 0; i--) {
+      const v = values[i];
+      if (acts[i] === 'r') { out.push(rhythm ? rhythmRest(pipTime(v), v.sourcePos) : v); continue; }
+      const first = !seen.has(group[i]);
+      seen.add(group[i]);
+      if (rhythm) { out.push(new Pip(0, pipTime(v), first ? 'x' : 'o', v.sourcePos)); continue; }
+      const q = clonePip(v);
+      if (v instanceof Pip && v._notes !== undefined) {
+        const notes = v._notes;
+        const land = v.step + notes[0].d; // the ornament now lands on its first note
+        q.step = land;
+        const landDiad = notes[0].diad ? notes[0].diad.map(x => v.step + x) : null;
+        q.diad = landDiad;
+        setMark(q, '_notes', [...notes].reverse().map(n => ({
+          ...n, d: v.step + n.d - land, diad: n.diad ? n.diad.map(x => v.step + x - land) : null,
+        })));
+        setMark(q, '_act', 'x');
+      } else if (q instanceof Pip) {
+        setMark(q, '_act', first ? 'x' : 'o');
+      }
+      out.push(q);
+    }
+    return new Mot(out);
+  }
+}
+primitiveOperator('rev', new Rev(new GlobalPlaceholder()));
 
 class RhythmLit {
   // items: { act, scale, pos, where } or { group, name, slash, scale, pos, where }.
@@ -8302,7 +8397,7 @@ golden._cruxInternals = {
   motSlots,
   // Rhythm mots: the literal, and what a list of pips is.
   RhythmLit, motKind, silenceActs, hasRhythm, joinRhythm, spreadOrnaments,
-  scaleRhythm, bonActs, halfPips, halfActs, HalfRead, Unpack,
+  scaleRhythm, bonActs, halfPips, halfActs, HalfRead, Unpack, Rev, fanRhythm,
   // Time (12.0): the time of a pip or a mot, and the tolerance for equal times.
   TIME_EPSILON, sameTime, pipTime, motTime, cutAtTime, MAX_FILL_PIPS,
   FrameDecl, FRAME_KEY, FRAME_VOICE_KEY, FramePlaceholder, FrameOpStmt,
@@ -8507,9 +8602,9 @@ golden.findAllPipsWithPositions = function(source) {
 
 // === Version (stamped by crux/build.js from crux/package.json) ===
 golden.cruxExampleLibraries = new Map([["ornaments.crux","// Each ornament divides the time of the note it decorates.\n// Use [4] au for one note, or [0,2,4] au for a whole phrase.\nappoggiatura_upper = _ . [[1,0]/]\nappoggiatura_lower = _ . [[-1,0]/]\nau = appoggiatura_upper\nal = appoggiatura_lower\n\n// Return to the main note and hold it for half the time.\nmordent_upper = _ . [[0,1,0|2]/]\nmordent_lower = _ . [[0,-1,0|2]/]\n\n// Circle the main note, starting above or below it.\nturn = _ . [[1,0,-1,0]/]\nturn_inverted = _ . [[-1,0,1,0]/]\n\n// Two alternations, then settle on the main note.\ntrill = _ . [[0,1,0,1,0|2]/]\n\n// Short names for the mordents, as au and al.\nmu = mordent_upper\nml = mordent_lower\n\n// A grace note: a quick note from above or below, then the main note.\ngrace_upper = _ . [[1,0|3]/]\ngrace_lower = _ . [[-1,0|3]/]\n\n// Slide up into the main note from a third below.\nslide = _ . [[-2,-1,0|2]/]\n\n// Hold the main note for half the time, then turn.\nturn_after = _ . [[0|4,1,0,-1,0]/]\n\n// Start the trill on the step above.\ntrill_upper = _ . [[1,0,1,0]/]\n\n// A trill that ends with a turn below, into the next note.\ntrill_turn = _ . [[0,1,0,1,0,-1,0|2]/]\n\n// A trill of $ alternations, then the main note. [0|2] trills 2 is [0|2] trill.\ntrills = _ . [(([0,1] : $, [0|2])/)]\n"],["minimalist.crux","// Sliding windows. ABCD lens 2 plays AB BC CD. A negative width\n// visits the same windows from the other end, CD BC AB.\n// Count the pips between zero and the requested width.\n// Start with one pip even at zero, then clip to the length of the cell.\nlens_span = [0, 0..($)]\nlens_offsets = _.indexes p lens_span.indexes\nlens_last = [_.count - lens_offsets.count]\n\n// The first step toward $ is 1 or -1. At zero use 1.\n// Pick index 1 for the first window or -1 for the last.\nlens_direction = [0...($), 1] p [1]\nlens_start = [0, 0, lens_last] p lens_direction\nlens = _ p (lens_offsets * [lens_start...lens_last - lens_start] .j $)\n\n// Start a window at every pip. ABCD lens_wrap 2 plays AB BC CD DA.\nlens_wrap = (_, _) p (lens_offsets * _.indexes .j $)\n\n// Step phasing. Repeat each rotation $ times before moving left one pip.\nphase = _ ~ ([0] : $ * _.indexes)\n\n// Change the length of the cell. Picks past the end drop out.\n// ABC shed plays ABC BC C. ABC grow plays A AB ABC.\nshed = _ p ([_.indexes] * _.indexes)\ngrow = (_ * [|-1] shed) * [|-1]\n\n// Keep the length of the cell. Reveal or mute one position per pass.\n// ABC build plays A-- AB- ABC. ABC thin plays ABC AB- A--.\ncycle_mask = ([0] : _.count, [r] : _.count)\nbuild = _ : _.count . (cycle_mask p ([_.indexes] * (_.indexes * [|-1])))\nthin = _ : _.count . (cycle_mask p ([_.indexes] * _.indexes))\n\n// Go out and back without doubling either end when the cell repeats.\npendulum = _, (_ p [_.count - 1..0])\n"]]);
-golden.cruxVersion = "15.6.0";
-golden.cruxBuiltAt = "2026-12-22T22:55:33.889Z";
-golden.cruxSourceHash = "4cff58e0d4ce";
+golden.cruxVersion = "15.7.0";
+golden.cruxBuiltAt = "2026-12-22T23:03:15.837Z";
+golden.cruxSourceHash = "cfd93876d02d";
 
 // === Decomposition Engine ===
 // Crux Decomposition Engine

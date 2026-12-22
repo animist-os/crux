@@ -67,8 +67,9 @@ function isMotLike(v) {
   return v != null && typeof v === 'object' && Array.isArray(v.values);
 }
 
+// A copy with the hidden marks of rhythm mots (index.js: clonePip).
 function clonePip(p, origin) {
-  const q = Object.assign(Object.create(Object.getPrototypeOf(p)), p);
+  const q = golden._cruxInternals.clonePip(p);
   q.origin = origin;
   return q;
 }
@@ -77,7 +78,7 @@ function clonePip(p, origin) {
 // with no origin that is still marked.
 function padRestOf(p) {
   if (p.padRest && !p.origin) return p;
-  const q = Object.assign(Object.create(Object.getPrototypeOf(p)), p);
+  const q = golden._cruxInternals.clonePip(p);
   delete q.origin;
   q.padRest = true;
   return q;
@@ -145,6 +146,9 @@ function exactMap(name, node, out, cap) {
     if (src.padRest) { res[k] = padRestOf(out.values[k]); return; }
     res[k] = clonePip(out.values[k], { kind: 'op', op, app, exact: true, ...extra, next: originOf(src) });
   };
+  // A join of a rhythm and pitches (rhythm mots): the evaluator says where
+  // each note came from.
+  if ((name === 'Dot' || name === 'Mul') && out.values.some(p => p._from)) return rhythmMap(op, app, out, kids);
   if (name === 'FollowedBy') {
     const [a, b] = kids;
     if (!a || !b || a.values.length + b.values.length !== n) return null;
@@ -234,6 +238,53 @@ function exactMap(name, node, out, cap) {
     return res;
   }
   return null;
+}
+
+// The join of a rhythm and pitches: P . R, R . P and the fan R * P. Each
+// output pip has _from: { pitch, act, take } (index.js: attackFromSlot).
+// `next` leads to the pitch, and `right` to the act. `act` is the letter.
+// A pitch that one x took alone gives an exact frame. A pitch that an x and
+// its o acts play several times gives each of them the frame of a split, as
+// X . [[0, 0]] does: not exact, `out`, and `from` with the part and the number
+// of parts. A rest of the rhythm is a new pip, and `next` leads to its act.
+function rhythmMap(op, app, out, kids) {
+  const find = pip => {
+    for (const m of kids) {
+      const i = m.values.indexOf(pip);
+      if (i >= 0) return i;
+    }
+    return -1;
+  };
+  const parts = new Map();
+  for (const p of out.values) {
+    const take = p._from && p._from.take;
+    if (take) parts.set(take, (parts.get(take) || 0) + 1);
+  }
+  const seen = new Map();
+  return out.values.map(p => {
+    const f = p._from || {};
+    const act = f.act ? { act: f.act.tag, ...rightOf(f.act, find(f.act)) } : null;
+    if (!f.pitch) {
+      return clonePip(p, {
+        kind: 'op', op, app, exact: false, bon: true, kept: false, copy: 0, index: -1, arg: null,
+        out: { step: p.step, ts: p.timeScale }, ...act, next: originOf(f.act),
+      });
+    }
+    const index = find(f.pitch);
+    const next = originOf(f.pitch);
+    const n = parts.get(f.take) || 1;
+    if (n === 1) {
+      const ts = f.pitch.timeScale ? p.timeScale / Math.abs(f.pitch.timeScale) : 1;
+      return clonePip(p, { kind: 'op', op, app, exact: true, bon: true, copy: 0, index, arg: { step: p.step - f.pitch.step, ts }, ...act, next });
+    }
+    const part = seen.get(f.take) || 0;
+    seen.set(f.take, part + 1);
+    return clonePip(p, {
+      kind: 'op', op, app, exact: false, bon: true, kept: false, copy: 0, index, arg: null,
+      out: { step: p.step, ts: p.timeScale }, ...act, next,
+      from: { origin: next, index, part, parts: n },
+    });
+  });
 }
 
 // The right-hand pips of a Dot that splits no pips: output pip k takes pip k
@@ -417,7 +468,7 @@ function markReplaced(res, xs) {
 function post(name, node, out, cap) {
   if (!isMotLike(out)) return out;
   const vals = out.values;
-  if (name === 'Mot') {
+  if (name === 'Mot' || name === 'RhythmLit') {
     if (!vals.some(p => !p.origin && !p.padRest)) return out;
     return withValues(out, vals.map(p => (p.origin || p.padRest ? p : clonePip(p, litFrame(p, node)))));
   }
@@ -500,7 +551,7 @@ function install() {
       return out;
     };
   };
-  for (const name of ['Mot', 'NestedMot', 'NestedMotExpr', 'Ref', 'Call', 'GlobalPlaceholder', 'FramePlaceholder', 'KeyOp',
+  for (const name of ['Mot', 'RhythmLit', 'NestedMot', 'NestedMotExpr', 'Ref', 'Call', 'GlobalPlaceholder', 'FramePlaceholder', 'KeyOp',
     ...Object.keys(EXACT), ...Object.keys(GENERIC)]) wrapEval(name);
   // Pips made by mul/expand/withDiad keep the left pip's origin, and a rest
   // that placement added stays marked (12.0), so a copy of it by any frame

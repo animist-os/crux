@@ -1,7 +1,7 @@
 // Crux - Musical Motif DSL
 // Bundled Distribution
-// Version:   15.7.0 (source cfd93876d02d)
-// Generated: 2026-12-22T23:03:15.837Z
+// Version:   15.8.0 (source 78fa9e6c133a)
+// Generated: 2026-12-22T23:22:23.111Z
 //
 // NOTE: This bundle requires ohm-js as a peer dependency
 
@@ -3091,6 +3091,8 @@ const repeatRewriteSem = g.createSemantics().addOperation('collectRepeatSuffixRe
   PostfixExpr_dropRand(x, _h1, _bs, _h2, _rn) { return x.collectRepeatSuffixRewrites(); },
   // Core targets: numeric :N, and :<RandNum> only when it's a number literal
   PostfixExpr_repeatPost(_expr, h1, _colon, _h2, n) {
+    // A rhythm literal keeps its repeat: R * [0, 0] is the fan, not R twice.
+    if (/^\(*\s*</.test(_expr.sourceString)) return [];
     const raw = String(n.sourceString).trim();
     let num = Number(raw);
     if (!Number.isFinite(num)) return [];
@@ -3106,6 +3108,7 @@ const repeatRewriteSem = g.createSemantics().addOperation('collectRepeatSuffixRe
   FrameDeclStmt_num(_p, _d, _du, _eq, _e, _end) { return []; },
   FrameDeclStmt_other(_p, _d, _du, _eq, _e) { return []; },
   PostfixExpr_repeatPostRand(_expr, h1, _colon, _h2, rn) {
+    if (/^\(*\s*</.test(_expr.sourceString)) return [];
     const raw = String(rn.sourceString).trim();
     // Only rewrite when RN is plainly numeric; leave curly/refs as-is
     if (raw.startsWith('{')) return [];
@@ -6702,7 +6705,12 @@ function rhythmRest(time, pos = null) {
 // becomes a rest of its duration.
 function silenceActs(mot) {
   if (!mot || !Array.isArray(mot.values) || motKind(mot.values) !== 'rhythm') return mot;
-  return new Mot(mot.values.map(v => (isActPip(v) ? new Pip(0, v.timeScale, 'r', v.sourcePos) : v)), mot.rng_seed);
+  return new Mot(mot.values.map(v => {
+    if (!isActPip(v)) return v;
+    const rest = new Pip(0, v.timeScale, 'r', v.sourcePos);
+    if (v.origin) rest.origin = v.origin; // under crux_trace
+    return rest;
+  }), mot.rng_seed);
 }
 
 // True when a list of pips already has a rhythm: it is a bon. A rest, a note
@@ -6726,12 +6734,16 @@ const BON_HAS_RHYTHM = 'The mot on the pitch side already has a rhythm. Use T.pi
 // note. An ornament gives one pip on the note it lands on (its last note),
 // with the notes of the ornament in _notes: d is the step and w the share of
 // the time, both relative to the pip.
-function attackFromSlot(notes, time) {
+// _from says where the note came from, for crux_trace: the pitch pip, the
+// act pip, and take, one object for each time a slot is taken, shared with
+// the o acts that repeat it. It is not copied to later pips.
+function attackFromSlot(notes, time, act = null) {
   const land = notes[notes.length - 1];
   const out = new Pip(land.step, time, null, land.sourcePos);
   if (land.key) out.key = land.key;
   if (land.diad) out.diad = [...land.diad];
   setMark(out, '_act', 'x');
+  setMark(out, '_from', { pitch: land, act, take: {} });
   if (notes.length > 1) {
     const total = notes.reduce((sum, n) => sum + pipTime(n), 0);
     setMark(out, '_notes', notes.map(n => ({
@@ -6739,6 +6751,7 @@ function attackFromSlot(notes, time) {
       w: pipTime(n) / total,
       diad: n.diad ? n.diad.map(x => x - land.step) : null,
       pos: n.sourcePos ?? null,
+      src: n,
     })));
   }
   return out;
@@ -6746,11 +6759,17 @@ function attackFromSlot(notes, time) {
 
 // The note that an o makes: the last pitch heard again. After an ornament
 // that is the note it landed on.
-function reattack(last, time) {
+function reattack(last, time, act = null) {
   const out = new Pip(last.step, time, null, last.sourcePos);
   if (last.key) out.key = last.key;
   if (last.diad) out.diad = [...last.diad];
+  if (last._from) setMark(out, '_from', { ...last._from, act });
   return setMark(out, '_act', 'o');
+}
+
+// A rest that an r of a rhythm made in a join.
+function restFromAct(act) {
+  return setMark(rhythmRest(act.timeScale, act.sourcePos), '_from', { act });
 }
 
 // Join a pitch mot and a rhythm into a bon (docs/plans/rhythmic-mots.md).
@@ -6772,7 +6791,7 @@ function joinRhythm(pitches, acts, rhythmLeads) {
         if (rhythmLeads) throw new Error('The rhythm has an attack and there is no pitch for it.');
         break;
       }
-      out.push(rhythmRest(a.timeScale, a.sourcePos));
+      out.push(restFromAct(a));
     }
     return new Mot(out);
   }
@@ -6787,13 +6806,13 @@ function joinRhythm(pitches, acts, rhythmLeads) {
     const before = next;
     for (const a of acts) {
       if (a.tag === 'r') {
-        out.push(rhythmRest(a.timeScale, a.sourcePos));
+        out.push(restFromAct(a));
       } else if (a.tag === 'o' && last) {
-        last = reattack(last, a.timeScale);
+        last = reattack(last, a.timeScale, a);
         out.push(last);
       } else {
         if (!rhythmLeads && next >= n) return new Mot(out);
-        last = attackFromSlot(slots[next % n], a.timeScale);
+        last = attackFromSlot(slots[next % n], a.timeScale, a);
         out.push(last);
         next++;
       }
@@ -6865,6 +6884,7 @@ function halfPips(values, name) {
       const q = new Pip(v.step, 1, null, v.sourcePos);
       if (v.key) q.key = v.key;
       if (v.diad) q.diad = [...v.diad];
+      if (v.origin) q.origin = v.origin;
       out.push(q);
       return;
     }
@@ -6873,6 +6893,7 @@ function halfPips(values, name) {
       const q = new Pip(v.step + n.d, n.w, null, n.pos ?? v.sourcePos);
       if (v.key) q.key = v.key;
       if (n.diad) q.diad = n.diad.map(x => v.step + x);
+      if (v.origin) q.origin = n.src && n.src.origin ? originForNote(v.origin, n.src.origin) : v.origin;
       out.push(setOrn(q, orn));
     }
   });
@@ -6885,9 +6906,11 @@ function halfActs(values) {
   if (motKind(values) === 'rhythm') return new Mot(values);
   if (!hasRhythm(values)) return new Mot(motSlots(values).map(([a]) => new Pip(0, 1, 'x', values[a].sourcePos)));
   const acts = bonActs(values);
-  return new Mot(values.map((v, i) => (acts[i] === 'r'
-    ? rhythmRest(pipTime(v), v.sourcePos)
-    : new Pip(0, pipTime(v), acts[i], v.sourcePos))));
+  return new Mot(values.map((v, i) => {
+    const q = acts[i] === 'r' ? rhythmRest(pipTime(v), v.sourcePos) : new Pip(0, pipTime(v), acts[i], v.sourcePos);
+    if (v.origin) q.origin = v.origin;
+    return q;
+  }));
 }
 
 class HalfRead {
@@ -6977,6 +7000,18 @@ function replaceHalf(values, a, b, out, entry) {
   });
 }
 
+// crux_trace: a copy of the frames of an act down to the frame of the join
+// (bon: true), with the origin of one note of the ornament below it.
+function originForNote(origin, noteOrigin) {
+  const copy = { ...origin };
+  if (origin.bon || !origin.next) {
+    if (origin.bon) copy.next = noteOrigin;
+    return copy;
+  }
+  copy.next = originForNote(origin.next, noteOrigin);
+  return copy;
+}
+
 // A voice as a host gets it: an ornament that one x took becomes its notes
 // again, each with its share of the time.
 function spreadOrnaments(mot) {
@@ -6988,6 +7023,8 @@ function spreadOrnaments(mot) {
       const q = new Pip(v.step + n.d, v.timeScale * n.w, v.tag, n.pos ?? v.sourcePos);
       if (v.key) q.key = v.key;
       if (n.diad) q.diad = n.diad.map(x => v.step + x);
+      // Under crux_trace: the path of the act, ending at this note's own pitch.
+      if (v.origin) q.origin = n.src && n.src.origin ? originForNote(v.origin, n.src.origin) : v.origin;
       out.push(q);
     }
   }
@@ -7032,12 +7069,12 @@ function fanRhythm(acts, pitches) {
     for (const a of acts) {
       const time = pipTime(a) * scale;
       if (a.tag === 'r') {
-        out.push(rhythmRest(time, a.sourcePos));
+        out.push(setMark(rhythmRest(time, a.sourcePos), '_from', { act: a }));
       } else if (a.tag === 'o' && last) {
-        out.push(last = reattack(last, time));
+        out.push(last = reattack(last, time, a));
       } else {
         if (next >= n) break;
-        out.push(last = attackFromSlot(slots[next], time));
+        out.push(last = attackFromSlot(slots[next], time, a));
         next++;
       }
     }
@@ -8313,6 +8350,10 @@ function bindingsFor(input, seedEnv, library) {
   // not a binding, so it is not in the map returned.
   env.delete(FRAME_KEY);
   if (prog.frameDeclared != null) env.set(FRAME_KEY, prog.frameDeclared);
+  // The primitive postfix words (rev, unpack) are known while the source
+  // runs. They are not bindings of the source, so they are not returned.
+  const primitives = Object.entries(PRIMITIVE_OPERATORS).filter(([name]) => !env.has(name));
+  for (const [name, binding] of primitives) env.set(name, binding);
   try {
     isolatedRun(() => {
       resetRunRng();
@@ -8320,6 +8361,7 @@ function bindingsFor(input, seedEnv, library) {
     });
   } finally {
     env.delete(FRAME_KEY);
+    for (const [name, binding] of primitives) if (env.get(name) === binding) env.delete(name);
   }
   return env;
 }
@@ -8384,7 +8426,7 @@ golden._cruxInternals = {
   Lens, DotLens, DotZip, ZipInfix, FoldOp, DisplaceOp, Subdivide,
   PickOp, pickIndex,
   // Ornament marks and pitch slots (groundwork for rhythm mots).
-  motSlots,
+  motSlots, clonePip,
   // Rhythm mots: the literal, and what a list of pips is.
   RhythmLit, motKind, silenceActs, hasRhythm, joinRhythm, spreadOrnaments,
   scaleRhythm, bonActs, halfPips, halfActs, HalfRead, Unpack, Rev, fanRhythm,
@@ -8592,9 +8634,9 @@ golden.findAllPipsWithPositions = function(source) {
 
 // === Version (stamped by crux/build.js from crux/package.json) ===
 golden.cruxExampleLibraries = new Map([["ornaments.crux","// Each ornament divides the time of the note it decorates.\n// Use [4] au for one note, or [0,2,4] au for a whole phrase.\nappoggiatura_upper = _ . [[1,0]/]\nappoggiatura_lower = _ . [[-1,0]/]\nau = appoggiatura_upper\nal = appoggiatura_lower\n\n// Return to the main note and hold it for half the time.\nmordent_upper = _ . [[0,1,0|2]/]\nmordent_lower = _ . [[0,-1,0|2]/]\n\n// Circle the main note, starting above or below it.\nturn = _ . [[1,0,-1,0]/]\nturn_inverted = _ . [[-1,0,1,0]/]\n\n// Two alternations, then settle on the main note.\ntrill = _ . [[0,1,0,1,0|2]/]\n\n// Short names for the mordents, as au and al.\nmu = mordent_upper\nml = mordent_lower\n\n// A grace note: a quick note from above or below, then the main note.\ngrace_upper = _ . [[1,0|3]/]\ngrace_lower = _ . [[-1,0|3]/]\n\n// Slide up into the main note from a third below.\nslide = _ . [[-2,-1,0|2]/]\n\n// Hold the main note for half the time, then turn.\nturn_after = _ . [[0|4,1,0,-1,0]/]\n\n// Start the trill on the step above.\ntrill_upper = _ . [[1,0,1,0]/]\n\n// A trill that ends with a turn below, into the next note.\ntrill_turn = _ . [[0,1,0,1,0,-1,0|2]/]\n\n// A trill of $ alternations, then the main note. [0|2] trills 2 is [0|2] trill.\ntrills = _ . [(([0,1] : $, [0|2])/)]\n"],["minimalist.crux","// Sliding windows. ABCD lens 2 plays AB BC CD. A negative width\n// visits the same windows from the other end, CD BC AB.\n// Count the pips between zero and the requested width.\n// Start with one pip even at zero, then clip to the length of the cell.\nlens_span = [0, 0..($)]\nlens_offsets = _.indexes p lens_span.indexes\nlens_last = [_.count - lens_offsets.count]\n\n// The first step toward $ is 1 or -1. At zero use 1.\n// Pick index 1 for the first window or -1 for the last.\nlens_direction = [0...($), 1] p [1]\nlens_start = [0, 0, lens_last] p lens_direction\nlens = _ p (lens_offsets * [lens_start...lens_last - lens_start] .j $)\n\n// Start a window at every pip. ABCD lens_wrap 2 plays AB BC CD DA.\nlens_wrap = (_, _) p (lens_offsets * _.indexes .j $)\n\n// Step phasing. Repeat each rotation $ times before moving left one pip.\nphase = _ ~ ([0] : $ * _.indexes)\n\n// Change the length of the cell. Picks past the end drop out.\n// ABC shed plays ABC BC C. ABC grow plays A AB ABC.\nshed = _ p ([_.indexes] * _.indexes)\ngrow = (_ * [|-1] shed) * [|-1]\n\n// Keep the length of the cell. Reveal or mute one position per pass.\n// ABC build plays A-- AB- ABC. ABC thin plays ABC AB- A--.\ncycle_mask = ([0] : _.count, [r] : _.count)\nbuild = _ : _.count . (cycle_mask p ([_.indexes] * (_.indexes * [|-1])))\nthin = _ : _.count . (cycle_mask p ([_.indexes] * _.indexes))\n\n// Go out and back without doubling either end when the cell repeats.\npendulum = _, (_ p [_.count - 1..0])\n"]]);
-golden.cruxVersion = "15.7.0";
-golden.cruxBuiltAt = "2026-12-22T23:03:15.837Z";
-golden.cruxSourceHash = "cfd93876d02d";
+golden.cruxVersion = "15.8.0";
+golden.cruxBuiltAt = "2026-12-22T23:22:23.111Z";
+golden.cruxSourceHash = "78fa9e6c133a";
 
 // === Decomposition Engine ===
 // Crux Decomposition Engine
@@ -8652,12 +8694,8 @@ class DBinOp {
     this.right = right;
   }
   toString() {
-    let l = this.left.isPrimary ? this.left.toString() : `(${this.left.toString()})`;
+    const l = this.left.isPrimary ? this.left.toString() : `(${this.left.toString()})`;
     const r = this.right.isPrimary ? this.right.toString() : `(${this.right.toString()})`;
-    // .j after a bare ident fails to parse — wrap in parens
-    if (this.opStr === '.j' && this.left instanceof DRef) {
-      l = `(${l})`;
-    }
     return `${l} ${this.opStr} ${r}`;
   }
   get isPrimary() { return false; }
@@ -8686,24 +8724,27 @@ class DRepeat {
   get isPrimary() { return false; }
 }
 
+// A rhythm mot with one x for each note: <x | /2, x>. Joined to the steps
+// with ".", it repeats until the pitches are used, so a rhythm with a period
+// is written once.
 class DRhythmMask {
   constructor(timeScales) {
-    // timeScales: number[] — the timeScale values for each pip position
+    // timeScales: number[] — the duration of each act
     this.timeScales = timeScales;
   }
   toString() {
     const parts = this.timeScales.map(ts => {
       ts = Math.abs(ts);
-      if (ts === 1) return '|';
+      if (ts === 1) return 'x';
       const inv = 1 / ts;
       const invRounded = Math.round(inv);
       if (Math.abs(inv - invRounded) < 1e-10 && invRounded !== 0) {
-        return `|/${invRounded}`;
+        return `x | /${invRounded}`;
       }
       const tsStr = Number.isInteger(ts) ? String(ts) : String(+ts.toFixed(6)).replace(/\.0+$/, '');
-      return `|${tsStr}`;
+      return `x | ${tsStr}`;
     });
-    return '[' + parts.join(', ') + ']';
+    return '<' + parts.join(', ') + '>';
   }
   get isPrimary() { return true; }
 }
@@ -8850,27 +8891,21 @@ function extractRhythm(pips) {
   return pips.map(p => p.timeScale);
 }
 
-// Compress a rhythm mask into a compact AST node.
-// Returns null if no compression found (use the full mask literal).
-// Note: Only uniform masks (all same value) can be compressed, because .j
-// tiles a shorter RHS across the LHS positions. Non-uniform repeating patterns
-// can't use DRepeat because the : operator strips _pipeOnly flags from pips,
-// breaking the .j step-preservation mechanism.
+// Compress a rhythm into its shortest period, or null when it has none.
+// P . R repeats R until the pitches are used, so a period that divides the
+// length gives the same notes.
 function compressRhythm(timeScales) {
   const len = timeScales.length;
-  if (len === 0) return null;
-
-  // Uniform: all same → single-element mask (tiles via .j)
-  const ts0 = timeScales[0];
-  if (timeScales.every(ts => Math.abs(ts - ts0) < 1e-10)) {
-    return new DRhythmMask([ts0]);
+  for (let p = 1; p < len; p++) {
+    if (len % p !== 0) continue;
+    if (timeScales.every((ts, i) => Math.abs(Math.abs(ts) - Math.abs(timeScales[i % p])) < 1e-10)) {
+      return new DRhythmMask(timeScales.slice(0, p));
+    }
   }
-
-  // No compression found — non-uniform masks must use full literal
   return null;
 }
 
-// Build the rhythm expression for use in `.j rhythmExpr`.
+// Build the rhythm expression for use in `steps . rhythmExpr`.
 function buildRhythmExpr(timeScales) {
   const compressed = compressRhythm(timeScales);
   if (compressed) return compressed;
@@ -9119,7 +9154,7 @@ function attemptHoist(node, targetPips, baseKind) {
 // Discoverers (Phase 2)
 // ============================================================================
 // Discoverers operate on step-only pips (all ts=1). Rhythm is handled
-// separately via factoring and recombined with .j in the main discover() flow.
+// separately via factoring and joined again with "." in the main discover() flow.
 
 function discoverRanges(pips, features) {
   const candidates = [];
@@ -9569,7 +9604,7 @@ function discover(pips, features) {
     // All timeScales are 1: run discoverers directly, no factoring needed
     candidates.push(...discoverSteps(pips, features));
   } else {
-    // Mixed timeScales: factor rhythm out, decompose steps, recombine with .j
+    // Mixed timeScales: factor rhythm out, decompose steps, join them with "."
     const stepPips = stripRhythm(pips);
     const rhythm = extractRhythm(pips);
     const stepFeatures = analyze(stepPips);
@@ -9580,13 +9615,13 @@ function discover(pips, features) {
     // Build rhythm expression
     const rhythmExpr = buildRhythmExpr(rhythm);
 
-    // For each step decomposition, wrap with .j rhythmExpr
+    // For each step decomposition, join the rhythm
     for (const sc of stepCandidates) {
       if (sc.node instanceof DProgram) {
         // DProgram can't be wrapped in DBinOp — add rhythm as a named
-        // assignment and apply .j only to the final expression.
+        // assignment and join it only to the final expression.
         const rhythmAssign = { name: 'rhythm', expr: rhythmExpr };
-        const newFinal = new DBinOp('.j', sc.node.finalExpr, new DRef('rhythm'));
+        const newFinal = new DBinOp('.', sc.node.finalExpr, new DRef('rhythm'));
         const newProgram = new DProgram(
           [...sc.node.assignments, rhythmAssign],
           newFinal
@@ -9598,13 +9633,13 @@ function discover(pips, features) {
         });
       } else {
         candidates.push({
-          node: new DBinOp('.j', sc.node, rhythmExpr),
+          node: new DBinOp('.', sc.node, rhythmExpr),
           kind: sc.kind + '+rhythm',
         });
       }
     }
 
-    // Also try: step literal .j compressed-rhythm (if rhythm compresses well)
+    // Also try: step literal . compressed-rhythm (if rhythm compresses well)
     // This separates rhythm even when steps don't compress,
     // which can still be a win if the rhythm mask is very compact.
     const rhythmCompressed = compressRhythm(rhythm);
@@ -9614,7 +9649,7 @@ function discover(pips, features) {
       // Only emit if the compressed rhythm is shorter than the full mask
       if (rhythmStr.length < fullMaskStr.length) {
         candidates.push({
-          node: new DBinOp('.j', new DLiteral(stepPips), rhythmCompressed),
+          node: new DBinOp('.', new DLiteral(stepPips), rhythmCompressed),
           kind: 'rhythm-factor',
         });
       }
@@ -9650,9 +9685,9 @@ function verify(code, targetPips) {
   }
 }
 
-// Measure compression of the step portion only (exclude .j rhythm mask).
+// Measure compression of the step portion only (exclude the rhythm).
 function compressionOf(code, targetPips) {
-  const jIndex = code.indexOf(' .j ');
+  const jIndex = Math.max(code.lastIndexOf(' . <'), code.lastIndexOf(' . rhythm'));
   let codeLen, baseLen;
   if (jIndex !== -1) {
     codeLen = code.substring(0, jIndex).length;
@@ -9760,14 +9795,14 @@ function assemble(targetPips, candidates) {
     if (result.kind.startsWith('kernel')) continue; // kernel programs handle rhythm internally
     const lines = result.code.split('\n');
     const lastLine = lines[lines.length - 1];
-    const jIdx = lastLine.indexOf(' .j ');
+    const jIdx = lastLine.lastIndexOf(' . <');
     if (jIdx === -1) continue;
 
     const stepPart = lastLine.substring(0, jIdx);
-    const rhythmPart = lastLine.substring(jIdx + 4);
+    const rhythmPart = lastLine.substring(jIdx + 3);
 
     lines[lines.length - 1] = `rhythm = ${rhythmPart}`;
-    lines.push(`${stepPart} .j rhythm`);
+    lines.push(`${stepPart} . rhythm`);
     const newCode = lines.join('\n');
 
     if (verify(newCode, targetPips)) {
@@ -9884,8 +9919,9 @@ function isMotLike(v) {
   return v != null && typeof v === 'object' && Array.isArray(v.values);
 }
 
+// A copy with the hidden marks of rhythm mots (index.js: clonePip).
 function clonePip(p, origin) {
-  const q = Object.assign(Object.create(Object.getPrototypeOf(p)), p);
+  const q = golden._cruxInternals.clonePip(p);
   q.origin = origin;
   return q;
 }
@@ -9894,7 +9930,7 @@ function clonePip(p, origin) {
 // with no origin that is still marked.
 function padRestOf(p) {
   if (p.padRest && !p.origin) return p;
-  const q = Object.assign(Object.create(Object.getPrototypeOf(p)), p);
+  const q = golden._cruxInternals.clonePip(p);
   delete q.origin;
   q.padRest = true;
   return q;
@@ -9962,6 +9998,9 @@ function exactMap(name, node, out, cap) {
     if (src.padRest) { res[k] = padRestOf(out.values[k]); return; }
     res[k] = clonePip(out.values[k], { kind: 'op', op, app, exact: true, ...extra, next: originOf(src) });
   };
+  // A join of a rhythm and pitches (rhythm mots): the evaluator says where
+  // each note came from.
+  if ((name === 'Dot' || name === 'Mul') && out.values.some(p => p._from)) return rhythmMap(op, app, out, kids);
   if (name === 'FollowedBy') {
     const [a, b] = kids;
     if (!a || !b || a.values.length + b.values.length !== n) return null;
@@ -10051,6 +10090,53 @@ function exactMap(name, node, out, cap) {
     return res;
   }
   return null;
+}
+
+// The join of a rhythm and pitches: P . R, R . P and the fan R * P. Each
+// output pip has _from: { pitch, act, take } (index.js: attackFromSlot).
+// `next` leads to the pitch, and `right` to the act. `act` is the letter.
+// A pitch that one x took alone gives an exact frame. A pitch that an x and
+// its o acts play several times gives each of them the frame of a split, as
+// X . [[0, 0]] does: not exact, `out`, and `from` with the part and the number
+// of parts. A rest of the rhythm is a new pip, and `next` leads to its act.
+function rhythmMap(op, app, out, kids) {
+  const find = pip => {
+    for (const m of kids) {
+      const i = m.values.indexOf(pip);
+      if (i >= 0) return i;
+    }
+    return -1;
+  };
+  const parts = new Map();
+  for (const p of out.values) {
+    const take = p._from && p._from.take;
+    if (take) parts.set(take, (parts.get(take) || 0) + 1);
+  }
+  const seen = new Map();
+  return out.values.map(p => {
+    const f = p._from || {};
+    const act = f.act ? { act: f.act.tag, ...rightOf(f.act, find(f.act)) } : null;
+    if (!f.pitch) {
+      return clonePip(p, {
+        kind: 'op', op, app, exact: false, bon: true, kept: false, copy: 0, index: -1, arg: null,
+        out: { step: p.step, ts: p.timeScale }, ...act, next: originOf(f.act),
+      });
+    }
+    const index = find(f.pitch);
+    const next = originOf(f.pitch);
+    const n = parts.get(f.take) || 1;
+    if (n === 1) {
+      const ts = f.pitch.timeScale ? p.timeScale / Math.abs(f.pitch.timeScale) : 1;
+      return clonePip(p, { kind: 'op', op, app, exact: true, bon: true, copy: 0, index, arg: { step: p.step - f.pitch.step, ts }, ...act, next });
+    }
+    const part = seen.get(f.take) || 0;
+    seen.set(f.take, part + 1);
+    return clonePip(p, {
+      kind: 'op', op, app, exact: false, bon: true, kept: false, copy: 0, index, arg: null,
+      out: { step: p.step, ts: p.timeScale }, ...act, next,
+      from: { origin: next, index, part, parts: n },
+    });
+  });
 }
 
 // The right-hand pips of a Dot that splits no pips: output pip k takes pip k
@@ -10234,7 +10320,7 @@ function markReplaced(res, xs) {
 function post(name, node, out, cap) {
   if (!isMotLike(out)) return out;
   const vals = out.values;
-  if (name === 'Mot') {
+  if (name === 'Mot' || name === 'RhythmLit') {
     if (!vals.some(p => !p.origin && !p.padRest)) return out;
     return withValues(out, vals.map(p => (p.origin || p.padRest ? p : clonePip(p, litFrame(p, node)))));
   }
@@ -10317,7 +10403,7 @@ function install() {
       return out;
     };
   };
-  for (const name of ['Mot', 'NestedMot', 'NestedMotExpr', 'Ref', 'Call', 'GlobalPlaceholder', 'FramePlaceholder', 'KeyOp',
+  for (const name of ['Mot', 'RhythmLit', 'NestedMot', 'NestedMotExpr', 'Ref', 'Call', 'GlobalPlaceholder', 'FramePlaceholder', 'KeyOp',
     ...Object.keys(EXACT), ...Object.keys(GENERIC)]) wrapEval(name);
   // Pips made by mul/expand/withDiad keep the left pip's origin, and a rest
   // that placement added stays marked (12.0), so a copy of it by any frame
@@ -11583,7 +11669,8 @@ function foldModel(trace, options = {}) {
   const used = name => (usesOf.get(name) || { size: 0 }).size >= 2;
   const partMemo = new Map();
   const part = C => {
-    if (!partMemo.has(C)) partMemo.set(C, [...usesOf.get(C).values()].every(around => [...around].some(used)));
+    // A name with no sounding note (a rhythm, or a mot of rests) has no uses.
+    if (!partMemo.has(C)) partMemo.set(C, usesOf.has(C) && [...usesOf.get(C).values()].every(around => [...around].some(used)));
     return partMemo.get(C);
   };
   const picked = options.themes ?? [];

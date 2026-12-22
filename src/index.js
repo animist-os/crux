@@ -2310,6 +2310,8 @@ const repeatRewriteSem = g.createSemantics().addOperation('collectRepeatSuffixRe
   PostfixExpr_dropRand(x, _h1, _bs, _h2, _rn) { return x.collectRepeatSuffixRewrites(); },
   // Core targets: numeric :N, and :<RandNum> only when it's a number literal
   PostfixExpr_repeatPost(_expr, h1, _colon, _h2, n) {
+    // A rhythm literal keeps its repeat: R * [0, 0] is the fan, not R twice.
+    if (/^\(*\s*</.test(_expr.sourceString)) return [];
     const raw = String(n.sourceString).trim();
     let num = Number(raw);
     if (!Number.isFinite(num)) return [];
@@ -2325,6 +2327,7 @@ const repeatRewriteSem = g.createSemantics().addOperation('collectRepeatSuffixRe
   FrameDeclStmt_num(_p, _d, _du, _eq, _e, _end) { return []; },
   FrameDeclStmt_other(_p, _d, _du, _eq, _e) { return []; },
   PostfixExpr_repeatPostRand(_expr, h1, _colon, _h2, rn) {
+    if (/^\(*\s*</.test(_expr.sourceString)) return [];
     const raw = String(rn.sourceString).trim();
     // Only rewrite when RN is plainly numeric; leave curly/refs as-is
     if (raw.startsWith('{')) return [];
@@ -5921,7 +5924,12 @@ function rhythmRest(time, pos = null) {
 // becomes a rest of its duration.
 function silenceActs(mot) {
   if (!mot || !Array.isArray(mot.values) || motKind(mot.values) !== 'rhythm') return mot;
-  return new Mot(mot.values.map(v => (isActPip(v) ? new Pip(0, v.timeScale, 'r', v.sourcePos) : v)), mot.rng_seed);
+  return new Mot(mot.values.map(v => {
+    if (!isActPip(v)) return v;
+    const rest = new Pip(0, v.timeScale, 'r', v.sourcePos);
+    if (v.origin) rest.origin = v.origin; // under crux_trace
+    return rest;
+  }), mot.rng_seed);
 }
 
 // True when a list of pips already has a rhythm: it is a bon. A rest, a note
@@ -5945,12 +5953,16 @@ const BON_HAS_RHYTHM = 'The mot on the pitch side already has a rhythm. Use T.pi
 // note. An ornament gives one pip on the note it lands on (its last note),
 // with the notes of the ornament in _notes: d is the step and w the share of
 // the time, both relative to the pip.
-function attackFromSlot(notes, time) {
+// _from says where the note came from, for crux_trace: the pitch pip, the
+// act pip, and take, one object for each time a slot is taken, shared with
+// the o acts that repeat it. It is not copied to later pips.
+function attackFromSlot(notes, time, act = null) {
   const land = notes[notes.length - 1];
   const out = new Pip(land.step, time, null, land.sourcePos);
   if (land.key) out.key = land.key;
   if (land.diad) out.diad = [...land.diad];
   setMark(out, '_act', 'x');
+  setMark(out, '_from', { pitch: land, act, take: {} });
   if (notes.length > 1) {
     const total = notes.reduce((sum, n) => sum + pipTime(n), 0);
     setMark(out, '_notes', notes.map(n => ({
@@ -5958,6 +5970,7 @@ function attackFromSlot(notes, time) {
       w: pipTime(n) / total,
       diad: n.diad ? n.diad.map(x => x - land.step) : null,
       pos: n.sourcePos ?? null,
+      src: n,
     })));
   }
   return out;
@@ -5965,11 +5978,17 @@ function attackFromSlot(notes, time) {
 
 // The note that an o makes: the last pitch heard again. After an ornament
 // that is the note it landed on.
-function reattack(last, time) {
+function reattack(last, time, act = null) {
   const out = new Pip(last.step, time, null, last.sourcePos);
   if (last.key) out.key = last.key;
   if (last.diad) out.diad = [...last.diad];
+  if (last._from) setMark(out, '_from', { ...last._from, act });
   return setMark(out, '_act', 'o');
+}
+
+// A rest that an r of a rhythm made in a join.
+function restFromAct(act) {
+  return setMark(rhythmRest(act.timeScale, act.sourcePos), '_from', { act });
 }
 
 // Join a pitch mot and a rhythm into a bon (docs/plans/rhythmic-mots.md).
@@ -5991,7 +6010,7 @@ function joinRhythm(pitches, acts, rhythmLeads) {
         if (rhythmLeads) throw new Error('The rhythm has an attack and there is no pitch for it.');
         break;
       }
-      out.push(rhythmRest(a.timeScale, a.sourcePos));
+      out.push(restFromAct(a));
     }
     return new Mot(out);
   }
@@ -6006,13 +6025,13 @@ function joinRhythm(pitches, acts, rhythmLeads) {
     const before = next;
     for (const a of acts) {
       if (a.tag === 'r') {
-        out.push(rhythmRest(a.timeScale, a.sourcePos));
+        out.push(restFromAct(a));
       } else if (a.tag === 'o' && last) {
-        last = reattack(last, a.timeScale);
+        last = reattack(last, a.timeScale, a);
         out.push(last);
       } else {
         if (!rhythmLeads && next >= n) return new Mot(out);
-        last = attackFromSlot(slots[next % n], a.timeScale);
+        last = attackFromSlot(slots[next % n], a.timeScale, a);
         out.push(last);
         next++;
       }
@@ -6084,6 +6103,7 @@ function halfPips(values, name) {
       const q = new Pip(v.step, 1, null, v.sourcePos);
       if (v.key) q.key = v.key;
       if (v.diad) q.diad = [...v.diad];
+      if (v.origin) q.origin = v.origin;
       out.push(q);
       return;
     }
@@ -6092,6 +6112,7 @@ function halfPips(values, name) {
       const q = new Pip(v.step + n.d, n.w, null, n.pos ?? v.sourcePos);
       if (v.key) q.key = v.key;
       if (n.diad) q.diad = n.diad.map(x => v.step + x);
+      if (v.origin) q.origin = n.src && n.src.origin ? originForNote(v.origin, n.src.origin) : v.origin;
       out.push(setOrn(q, orn));
     }
   });
@@ -6104,9 +6125,11 @@ function halfActs(values) {
   if (motKind(values) === 'rhythm') return new Mot(values);
   if (!hasRhythm(values)) return new Mot(motSlots(values).map(([a]) => new Pip(0, 1, 'x', values[a].sourcePos)));
   const acts = bonActs(values);
-  return new Mot(values.map((v, i) => (acts[i] === 'r'
-    ? rhythmRest(pipTime(v), v.sourcePos)
-    : new Pip(0, pipTime(v), acts[i], v.sourcePos))));
+  return new Mot(values.map((v, i) => {
+    const q = acts[i] === 'r' ? rhythmRest(pipTime(v), v.sourcePos) : new Pip(0, pipTime(v), acts[i], v.sourcePos);
+    if (v.origin) q.origin = v.origin;
+    return q;
+  }));
 }
 
 class HalfRead {
@@ -6196,6 +6219,18 @@ function replaceHalf(values, a, b, out, entry) {
   });
 }
 
+// crux_trace: a copy of the frames of an act down to the frame of the join
+// (bon: true), with the origin of one note of the ornament below it.
+function originForNote(origin, noteOrigin) {
+  const copy = { ...origin };
+  if (origin.bon || !origin.next) {
+    if (origin.bon) copy.next = noteOrigin;
+    return copy;
+  }
+  copy.next = originForNote(origin.next, noteOrigin);
+  return copy;
+}
+
 // A voice as a host gets it: an ornament that one x took becomes its notes
 // again, each with its share of the time.
 function spreadOrnaments(mot) {
@@ -6207,6 +6242,8 @@ function spreadOrnaments(mot) {
       const q = new Pip(v.step + n.d, v.timeScale * n.w, v.tag, n.pos ?? v.sourcePos);
       if (v.key) q.key = v.key;
       if (n.diad) q.diad = n.diad.map(x => v.step + x);
+      // Under crux_trace: the path of the act, ending at this note's own pitch.
+      if (v.origin) q.origin = n.src && n.src.origin ? originForNote(v.origin, n.src.origin) : v.origin;
       out.push(q);
     }
   }
@@ -6251,12 +6288,12 @@ function fanRhythm(acts, pitches) {
     for (const a of acts) {
       const time = pipTime(a) * scale;
       if (a.tag === 'r') {
-        out.push(rhythmRest(time, a.sourcePos));
+        out.push(setMark(rhythmRest(time, a.sourcePos), '_from', { act: a }));
       } else if (a.tag === 'o' && last) {
-        out.push(last = reattack(last, time));
+        out.push(last = reattack(last, time, a));
       } else {
         if (next >= n) break;
-        out.push(last = attackFromSlot(slots[next], time));
+        out.push(last = attackFromSlot(slots[next], time, a));
         next++;
       }
     }
@@ -7532,6 +7569,10 @@ function bindingsFor(input, seedEnv, library) {
   // not a binding, so it is not in the map returned.
   env.delete(FRAME_KEY);
   if (prog.frameDeclared != null) env.set(FRAME_KEY, prog.frameDeclared);
+  // The primitive postfix words (rev, unpack) are known while the source
+  // runs. They are not bindings of the source, so they are not returned.
+  const primitives = Object.entries(PRIMITIVE_OPERATORS).filter(([name]) => !env.has(name));
+  for (const [name, binding] of primitives) env.set(name, binding);
   try {
     isolatedRun(() => {
       resetRunRng();
@@ -7539,6 +7580,7 @@ function bindingsFor(input, seedEnv, library) {
     });
   } finally {
     env.delete(FRAME_KEY);
+    for (const [name, binding] of primitives) if (env.get(name) === binding) env.delete(name);
   }
   return env;
 }
@@ -7603,7 +7645,7 @@ golden._cruxInternals = {
   Lens, DotLens, DotZip, ZipInfix, FoldOp, DisplaceOp, Subdivide,
   PickOp, pickIndex,
   // Ornament marks and pitch slots (groundwork for rhythm mots).
-  motSlots,
+  motSlots, clonePip,
   // Rhythm mots: the literal, and what a list of pips is.
   RhythmLit, motKind, silenceActs, hasRhythm, joinRhythm, spreadOrnaments,
   scaleRhythm, bonActs, halfPips, halfActs, HalfRead, Unpack, Rev, fanRhythm,

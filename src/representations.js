@@ -150,20 +150,28 @@ function reprEvaluate(voices, vocabulary, costs) {
   return { vocabulary, covers, cost, definitionNotes };
 }
 
+// The rhythm of a voice as a rhythm mot: x for a note, r for a rest, each
+// with its duration. P . R repeats R until the pitches are used, so a period
+// is written once. A last pass that is not whole is safe only when the act
+// after the end is an x: there the join stops.
 function reprRhythm(voice) {
-  const values = voice.map(p => p.timeScale);
-  // .j cycles the RHS, including incomplete final repetitions.
-  let period = values.length;
-  for (let p = 1; p < values.length; p++) {
-    if (values.every((v, i) => near(v, values[i % p]))) { period = p; break; }
+  const acts = voice.map(p => ({ tag: p.tag === 'r' ? 'r' : 'x', ts: p.timeScale }));
+  const n = acts.length;
+  let period = n;
+  for (let p = 1; p < n; p++) {
+    if (!acts.slice(0, p).some(a => a.tag === 'x')) continue;
+    if (n % p !== 0 && acts[n % p].tag !== 'x') continue;
+    if (acts.every((a, i) => a.tag === acts[i % p].tag && near(a.ts, acts[i % p].ts))) { period = p; break; }
   }
-  return { code: '[' + values.slice(0, period).map(v => `|${reprNumber(v)}`).join(', ') + ']', period };
+  const code = '<' + acts.slice(0, period).map(a => a.tag + (near(a.ts, 1) ? '' : ` | ${reprNumber(a.ts)}`)).join(', ') + '>';
+  return { code, period };
 }
 
 function reprExpression(name, edge) {
   let expr = edge.invert ? `(${name} ^ [-1])` : name;
+  if (edge.reverse) expr = `${expr} rev`;
   if (edge.reverse || edge.offset !== 0 || !near(edge.scale, 1)) {
-    expr = `(${expr} * [${reprNumber(edge.offset)} | ${reprNumber(edge.reverse ? -edge.scale : edge.scale)}])`;
+    expr = `(${expr} * [${reprNumber(edge.offset)} | ${reprNumber(edge.scale)}])`;
   }
   return expr;
 }
@@ -203,7 +211,10 @@ function reprRender(voices, state, mode, options) {
       rhythmValues += rhythm.period;
       const name = `rhythm${voiceIndex + 1}`;
       definitions.push(`${name} = ${rhythm.code}`);
-      expr = `(${expr}) .j ${name}`;
+      // The pitches of the voice, with no rests and no durations, then its rhythm.
+      const pitches = `pitches${voiceIndex + 1}`;
+      definitions.push(`${pitches} = ${expr}`);
+      expr = `${pitches}.pips . ${name}`;
     }
     return expr;
   });

@@ -530,7 +530,8 @@ export function foldModel(trace, options = {}) {
   const used = name => (usesOf.get(name) || { size: 0 }).size >= 2;
   const partMemo = new Map();
   const part = C => {
-    if (!partMemo.has(C)) partMemo.set(C, [...usesOf.get(C).values()].every(around => [...around].some(used)));
+    // A name with no sounding note (a rhythm, or a mot of rests) has no uses.
+    if (!partMemo.has(C)) partMemo.set(C, usesOf.has(C) && [...usesOf.get(C).values()].every(around => [...around].some(used)));
     return partMemo.get(C);
   };
   const picked = options.themes ?? [];

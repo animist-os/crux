@@ -9,6 +9,31 @@ Bump the version for any change a host can notice: grammar, evaluation, the
 `golden.*` API, or directives. Patch for fixes, minor for additions, major for
 changes that can break existing programs or hosts.
 
+## 15.8.0 (unreleased)
+
+Minor: the tools read rhythms and bons (step 6 of `docs/plans/rhythmic-mots.md`). No existing program plays
+differently.
+
+- Fixed: `crux_trace` lost the hidden marks of rhythm mots, so a traced run of an ornament under a rhythm gave an
+  error. A traced run now plays the same notes as a plain run.
+- Trace: a note of a bon leads to its pitch (`next`) and its act (`right`). The frame of the join has `bon: true` and
+  `act` (`x`, `o` or `r`). A pitch that one `x` took alone gives an exact frame. An `x` and the `o` acts that repeat
+  it give the frames of a split, with `from: { origin, index, part, parts }`. A rest of the rhythm is a new pip whose
+  `next` leads to its act. Each note of an ornament leads to its own pitch. The pips of a rhythm literal have `lit`
+  frames.
+- Fixed: the fold model gave an error for a voice with a name and no sounding note (`A = [r]`, then `A`).
+- The fold model, the metrics and the tiers run on rhythms and bons. Telling apart equal sounds with different
+  derivations is later work.
+- Cost model: `<` and `>` cost 1 bit each, an act log2(3) bits, `.pips` and `.acts` 4 bits, `rev` and `unpack` 4
+  bits. `<x>` is a rhythm where an operand can start and an elision between two operands.
+- `crux_env` runs a source that uses `rev` or `unpack`, and does not return the primitives. Fixed: it gave "not
+  defined".
+- No tool writes `.j` or a negative timescale now. The decomposer writes `steps . <x | /2, x>` and writes a rhythm
+  with a period once. `findRepresentations` writes `pitches1.pips . rhythm1` and `rev`. The random program generator
+  writes a rhythm mot and `X, X rev * k`.
+- `CruxDesugarRepeats` leaves the repeat of a rhythm literal. It still rewrites `R : 2` for a name `R`: do not use
+  its output for a program that repeats a named rhythm.
+
 ## 15.7.0 (unreleased)
 
 Minor: `rev` and the fan (step 5 of `docs/plans/rhythmic-mots.md`). No existing program plays differently.

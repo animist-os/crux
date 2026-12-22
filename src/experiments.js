@@ -52,15 +52,16 @@ golden.generateRandomCruxString = function() {
   // Never use the same operator twice
   // Steps and fold are written in their core forms (s, .s, f and l were
   // removed in Crux 12.0): 'steps' is * [0...k], 'cogSteps' is . [[0...k]],
-  // 'fold' is * [0, k | -1].
+  // 'fold' is X, X rev * k. 'rhythm' joins a rhythm mot and goes first, so
+  // that it meets a pitch mot.
   const fanOps = ['*', '^', 'steps', 'fold'];
-  const cogOps = ['.', '.^', 'cogSteps', '.j'];
+  const cogOps = ['.', '.^', 'cogSteps', 'rhythm'];
   const allOps = [...fanOps, ...cogOps];
 
   // Shuffle and select 1-3 operators
   const shuffled = allOps.sort(() => Math.random() - 0.5);
   const numOps = rand(1, 3);
-  const selectedOps = shuffled.slice(0, numOps);
+  const selectedOps = shuffled.slice(0, numOps).sort((a, b) => (b === 'rhythm') - (a === 'rhythm'));
 
   // Generate RHS mots appropriate for each operator
   function generateRhsForOp(op) {
@@ -95,11 +96,11 @@ golden.generateRandomCruxString = function() {
 
       case 'fold':
         // Fold: the mot, then its reversal displaced by k
-        return `* [0, ${rand(-2, 2)} | -1]`;
+        return `rev * ${rand(-2, 2)}`;
 
-      case '.j':
-        // Jam: a rhythm
-        return `[| 1, | /2, | /2]`;
+      case 'rhythm':
+        // A rhythm: long, short, short
+        return `. <x, x | /2, x | /2>`;
 
       default:
         return `[${rand(0, 3)}]`;
@@ -112,7 +113,10 @@ golden.generateRandomCruxString = function() {
   // Apply selected operators with unique RHS for each
   for (const op of selectedOps) {
     const rhs = generateRhsForOp(op);
-    expr += ['steps', 'cogSteps', 'fold'].includes(op) ? ` ${rhs}` : ` ${op} ${rhs}`;
+    // A mot with durations already has a rhythm: it takes no second one.
+    if (op === 'rhythm' && expr.includes('|')) continue;
+    if (op === 'fold') expr = `((${expr}), (${expr}) ${rhs})`;
+    else expr += ['steps', 'cogSteps', 'rhythm'].includes(op) ? ` ${rhs}` : ` ${op} ${rhs}`;
   }
 
   // Heuristic: Sometimes add a repeat (40% chance)

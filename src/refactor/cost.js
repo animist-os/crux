@@ -37,6 +37,15 @@
 //                                 <3> and <3?> are 4 bits and the cost of 3.
 //                                 A name (<Tail>, 14.1) costs as a reference:
 //                                 4 bits and the cost of the name
+//   rhythm < >           1 bit each, as [ ] (15.8). An act x, o or r costs
+//                        log2(3) bits: one of three. Its duration costs as
+//                        any duration: '|' and the number. A named group
+//                        costs as a reference. <x> after an operator or at
+//                        the start is a rhythm; between two operands it is
+//                        an elision with the name x
+//   .pips .acts          4 bits  (a property read)
+//   rev, unpack          4 bits  (the primitive postfix words; a score that
+//                                 defines the name pays for it as a name)
 //   ?=                   2 bits  (= and one bit for unlocked)
 //   newline, '!'         0       (voices and statements are fixed overhead)
 
@@ -52,6 +61,9 @@ const SEED = /^(==|[$?])([A-Za-z0-9_]*)/;
 const SINGLE_OPS = new Set(['*', '^', '.', '~', '@', '>', ':', '/', '\\', '{', '}', '$', '+', '-']);
 const STRUCTURE = new Set(['[', ']', '(', ')', ',', '=', '&']);
 const LETTER_OPS = new Set(['a', 'd', 'j', 'l', 'c', 'g', 'r', 'p', 'f', 's', 't', 'z', 'k']);
+// The primitive postfix words (15.7).
+const PRIMITIVE_WORDS = new Set(['rev', 'unpack']);
+const ACT_BITS = Math.log2(3);
 // A Roman numeral key inside a key context path: k [I | 4, bVI, ii~].
 const KEY_NUMERAL = /^[b#]?(?:vii|iii|ii|iv|vi|v|i|VII|III|II|IV|VI|V|I)[+~-]?(?![A-Za-z0-9_])/;
 
@@ -67,7 +79,22 @@ export function tokenize(code) {
   const tokens = [];
   let i = 0;
   let keyPath = 0; // bracket depth inside `k [ ... ]`, where Roman numerals are keys
+  let rhythm = 0; // depth inside a rhythm literal < ... >
   const open = []; // the open brackets and parentheses, innermost last
+  // True where an operand can start: there <x> is a rhythm, not an elision.
+  const operandPlace = () => {
+    const prev = tokens[tokens.length - 1];
+    if (!prev || prev.type === 'nl' || prev.type === 'bang') return true;
+    if (prev.type === 'op') return !['/', '...', '..', '}', '%', '$', '<>'].includes(prev.text);
+    if (prev.type === 'struct') return ['(', ',', '=', '?=', '[', '<'].includes(prev.text);
+    if (prev.type === 'num') {
+      // The value of an at-index entry: @2 <x>, @1...3 <r>.
+      const t = k => tokens[tokens.length - k];
+      if (t(2)?.type === 'at') return true;
+      return t(2)?.type === 'op' && (t(2).text === '...' || t(2).text === '..') && t(3)?.type === 'num' && t(4)?.type === 'at';
+    }
+    return false;
+  };
   while (i < text.length) {
     const c = text[i];
     if (keyPath > 0) {
@@ -84,7 +111,15 @@ export function tokenize(code) {
     // An elision: <>, <n>, <?>, <n?>, and <Tail> (14.1). One operator, and
     // the width as a number or the name as a reference. Those come first,
     // so that a sign after the operator reads as after any operator.
-    const elision = /^<(\d*)\??>/.exec(text.slice(i)) || /^<([A-Za-z_]\w*)>/.exec(text.slice(i));
+    const named = /^<([A-Za-z_]\w*)>/.exec(text.slice(i));
+    const elision = rhythm > 0 ? null : (/^<(\d*)\??>/.exec(text.slice(i)) || (named && !operandPlace() ? named : null));
+    // A rhythm literal (15.8): < and > are structure, x, o and r are acts.
+    if (c === '<' && !elision) { tokens.push({ type: 'struct', text: '<' }); rhythm++; i++; continue; }
+    if (rhythm > 0 && c === '>') { tokens.push({ type: 'struct', text: '>' }); rhythm--; i++; continue; }
+    if (rhythm > 0) {
+      const act = /^[xor](?![A-Za-z0-9_])/.exec(text.slice(i));
+      if (act) { tokens.push({ type: 'act', text: act[0] }); i++; continue; }
+    }
     if (elision) {
       if (/^\d/.test(elision[1])) tokens.push({ type: 'num', text: elision[1] });
       else if (elision[1]) tokens.push({ type: 'id', text: elision[1] });
@@ -116,7 +151,7 @@ export function tokenize(code) {
     const fill = /^:[ \t]*\|/.exec(text.slice(i));
     if (fill) { tokens.push({ type: 'op', text: ':|' }); i += fill[0].length; continue; }
     // A property read (12.0): A.count, _.duration, N.indexes (13.0). One operator symbol.
-    const prop = /^\.(count|duration|length|indexes)(?![A-Za-z0-9_])/.exec(text.slice(i));
+    const prop = /^\.(count|duration|length|indexes|pips|acts)(?![A-Za-z0-9_])/.exec(text.slice(i));
     if (prop) { tokens.push({ type: 'op', text: prop[0] }); i += prop[0].length; continue; }
     const multi = MULTI.find(m => text.startsWith(m, i));
     if (multi) { tokens.push({ type: 'op', text: multi }); i += multi.length; continue; }
@@ -192,6 +227,7 @@ export function programBits(code, options = {}) {
     if (t.type === 'id' && atStart && next && ((next.type === 'struct' && (next.text === '=' || next.text === '?=')) || next.text === ':=')) defined.add(t.text);
   });
   const nameBits = Math.log2(Math.max(2, defined.size + (options.extraNames ?? 0) + 1));
+  // `acts` (the acts of a rhythm, 15.8) is there only when the program has one.
   const breakdown = { numbers: 0, names: 0, operators: 0, structure: 0, durations: 0, rests: 0, keys: 0 };
   const free = new Set();
   tokens.forEach((t, k) => { for (const i of foldFreeTokens(tokens, k) ?? []) free.add(i); });
@@ -203,8 +239,10 @@ export function programBits(code, options = {}) {
       else if (t.text === 'r') breakdown.rests += 1;
       else if (t.text === '_') breakdown.operators += 4;
       else if (LETTER_OPS.has(t.text)) breakdown.operators += 4;
+      else if (PRIMITIVE_WORDS.has(t.text)) breakdown.operators += 4;
       else throw new Error(`Cost tokenizer: undefined name '${t.text}'.`);
-    } else if (t.type === 'numeral') breakdown.keys += 5;
+    } else if (t.type === 'act') breakdown.acts = (breakdown.acts || 0) + ACT_BITS;
+    else if (t.type === 'numeral') breakdown.keys += 5;
     else if (t.type === 'op' || t.type === 'at') breakdown.operators += 4;
     else if (t.type === 'pipe') breakdown.durations += 1;
     else if (t.type === 'struct') breakdown.structure += t.text === '?=' ? 2 : 1;

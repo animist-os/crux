@@ -1,12 +1,26 @@
 # Rhythmic mots
 
-Design plan · approved · 22 December 2026 · Crux 15.3.0
+Design plan · draft 3 · 22 December 2026 · Crux 15.3.0
 
-**Status.** This plan adds `flat` and extends the existing `.j` operator. Crux 15.3.0 does not yet implement the new grammar.
+**Status.** Andy approved draft 1 on 22 December 2026. Draft 2 added `flat`, `rev` as a primitive and the `rhythm.crux` library. Draft 3 removes `.j`, gives `R . S` a meaning (durations multiply, letters combine), renames `flat` to `unpack` and makes the change a hard break with no second grammar. The downbeat is [still open](#still-open). Nothing here is built.
 
-Draft 1 is at `docs/backups/rhythmic-mots.2026-12-22.draft1.md`. The [design history](../../NOTES.md#rhythmic-mots) gives the background, in the older spelling (`<xoox>`, `-`, `.`).
+Drafts 1 and 2 are in `docs/backups/` (`rhythmic-mots.2026-12-22.draft1.md`, `.draft2.md`). The [design history](../../NOTES.md#rhythmic-mots) gives the background, in the older spelling (`<xoox>`, `-`, `.`).
 
 Pitch, attack and duration can each change independently. Metre and the downbeat are left for later.
+
+## Keep the core small
+
+When a musical operation has a clear Crux definition, write it as a user operator.
+
+| Where | What belongs there |
+|---|---|
+| Grammar and values | Rhythm literals, bons and two new properties, `.pips` and `.acts` |
+| New primitive operators | `unpack` and `rev`, both using the existing postfix call syntax |
+| Existing operators | Extend `.`, `*`, `p`, `@` and the other operations to the new values. Remove `.j` |
+| [User library](#the-rhythmcrux-library) | `hold`, `lean`, `fold` and `retime` |
+| Score or library | Particular grooves and their variations |
+
+The `unpack` operator needs the pitch and timing of each sounding attack. The `rev` operator must reach inside a single act to reverse an ornament. Picking whole acts cannot do either job.
 
 ## Three kinds of mot
 
@@ -36,7 +50,7 @@ B = [4,4,4,2] . <x,x,x,x|8>     // 4 4 4 2|8
 (B.pips . [0,1]) . B.acts       // 4 5 4 3|8
 ```
 
-The first reading puts repetition in the rhythm. The second puts it in the pitches. `A flat` gives B.
+The first reading puts repetition in the rhythm. The second puts it in the pitches. `A unpack` gives B.
 
 A rhythm that plays with no pitches is silent. It still takes its time, so `<x,o,o,x>` alone on a line is four units of silence.
 
@@ -109,13 +123,7 @@ So a rhythm can come last and stay in step with the ornaments:
 [0...5] . [[1,0]/,0] . <x|3,x>      // 12 units
 ```
 
-Today `.j [|3,|]` in that place counts the nine notes. It gives 19 units. Keep that reading available for an open pitch mot. To set one duration per slot, bind the ornaments first.
-
-```crux
-P = [0...5] . [[1,0]/,0]
-P .j [|3,|]                  // 9 notes, 19 units
-(P . <x>) .j [|3,|]          // 6 acts, 12 units
-```
+Today `.j [|3,|]` in that place counts the nine notes. It gives 19 units and slips off the ornaments. `.j` [goes away](#changing-durations).
 
 ### Ornaments on a pitch mot stay open
 
@@ -160,7 +168,7 @@ The examples use `P = [0,1,2]` and `R = <x,o,o,x>`.
 
 **Empty inputs.** With no pitch slots, `[] . R` plays the initial rests and stops before the first attack. It takes at most one pass. Thus `[] . <r|2>` lasts two units and `[] . <x>` is empty.
 
-For `R . []`, an attack without a pitch is an error. A rhythm of rests plays once. `R * []` has no starts. Two empty halves give an empty bon. An empty rhythm cannot exhaust a nonempty pitch mot.
+For `R . []`, an attack without a pitch is an error. A rhythm of rests plays once. `R * []` has no starts. Two empty halves give an empty bon. `P . R` with an empty R and a nonempty P is an error, because the rhythm can never use the pitches.
 
 ## Bound or late: the name decides
 
@@ -182,7 +190,7 @@ Each operation finds its own half.
 
 | Pitches | Rhythm | Both |
 |---|---|---|
-| `* 4`, `^ -1`, `. [0,1]` | `* \|2`, `.j`, `d`, `a` | `flat`, `rev`, `:`, `,`, `\`, `@`, `~`, `p`, `z` |
+| `* 4`, `^ -1`, `. [0,1]` | `* \|2`, `d`, `a` | `unpack`, `rev`, `:`, `,`, `\`, `@`, `~`, `p`, `z` |
 
 `* 4|2` raises the pitches by 4 and doubles the rhythm. Here `4|2` is not a note. It is a **transform**, and a transform can carry time. So `Dux ^ -1 * 4|2` keeps its spelling and its meaning. Splitting the real `Dux` of BWV 1079 into two halves, doubling the rhythm and joining them gives the same 78 pips.
 
@@ -196,18 +204,25 @@ T . [0,1]            // 4 5 4 3|8
 T \ -1               // 4 4 2|8
 ```
 
-### What to count
+### Derive the other counts
+
+Use `.count` on the series you want to measure. Give each pitch slot one `x` to count slots. Unpack a bon and read its pitches to count sounding attacks.
 
 ```crux
 P = [[1,0]/,0]
 A = P . <x,o,x>        // 1|/2 0|/2 0 0
 P.count                // 3 notes open to pitch operations
-P.slots                // 2 positions for x
 A.count                // 3 acts
-A.notes                // 4 sounding attacks
+
+S = P . <x>
+S.count                // 2 positions for x
+
+F = A unpack
+N = F.pips
+N.count                // 4 sounding attacks
 ```
 
-`R.count` counts acts after groups expand. `T.notes` counts each diad once and skips rests. `T.duration` includes rests. On a bon, `T.slots` counts the `x` acts. It equals `P.slots` for `P = T.pips`.
+`R.count` counts acts after groups expand. For a bon, start with `P = T.pips` to count its pitch slots. The unpacked pitch list skips rests and counts each diad once. `T.duration` includes rests.
 
 ### Reading the halves
 
@@ -220,6 +235,8 @@ T.pips . T.acts              // T
 T @ [@0 7]                   // 7 4 4 2|8    change one attack
 (T.pips @ [@0 7]) . T.acts   // 7 7 7 2|8    change its source
 ```
+
+On a pitch mot, `.pips` is the mot itself and `.acts` is one `x` for each pitch slot.
 
 The halves describe the realized acts. Each `x` contributes one slot to `.pips`, including any ornament and its internal proportions. Each `o` refers to the landing pitch of the preceding group. A rest leaves that link intact.
 
@@ -238,48 +255,68 @@ After an edit, promote an orphaned or changed `o` to `x` if it can no longer rep
 
 The reconstruction rule applies to one evaluation. With an unlocked name (`?=`), separate reads can draw different choices. Bind the result once with `=` before reading both halves.
 
-### `flat` makes every attack independent
+### `unpack` makes every attack independent
 
-Use the sounding notes of a figure as the pitches of a new figure. The postfix word `flat` takes a bon and returns a bon.
+Use the sounding notes of a figure as the pitches of a new figure. The postfix word `unpack` takes a bon and returns a bon.
 
 ```crux
 T = [4,2] . <x,o,o,x|8>
-F = T flat
+F = T unpack
 F.pips                       // [4,4,4,2]
 F.acts                       // <x,x,x,x|8>
 F.pips . <x|3,x>             // 4|3 4 4|3 2
 
 A = [[1,0]/,0] . <x|2,o|2,x>
-B = A flat                   // 1 0 0|2 0
+B = A unpack                   // 1 0 0|2 0
 B.pips                       // [1,0,0,0]
 B.acts                       // <x,x,x|2,x>
 ```
 
 Expand each ornament into its sounding attacks with their actual durations. Give each attack an independent `x`. Keep each rest in place. Preserve onsets, durations, steps, diads, tags and keys. A diad remains one attack. Keep the trace back to the source of each note.
 
-`T flat flat` equals `T flat`. Use `flat` on a bon only. A rhythm alone cannot supply the pitches to expand.
+`T unpack unpack` equals `T unpack`. Use `unpack` on a bon only. A rhythm alone cannot supply the pitches to expand.
 
-### `.j` borrows durations
+### Changing durations
 
-```crux
-T = [4,2] . <x,o,o,x|8>
-R = <x|3,x|2>
+There is no operator that overwrites durations. Three forms cover the work that `.j` did.
 
-T.pips . R                  // 4|3 2|2          two attacks, five units
-J = T .j R                  // 4|3 4|2 4|3 2|2  four attacks, ten units
-J.pips                      // [4,2]
-J.acts                      // <x|3,o|2,o|3,x|2>
-```
+**`R . S` is Cog for two rhythms.** The result has one act for each act of R. S repeats over all the acts of R, rests included. Each duration of R is multiplied by a duration of S. The letters combine in the order `x`, `o`, `r`, and the later one wins. An empty S leaves R unchanged.
 
-Read only the durations on the right. Cycle them over all acts on the left, including rests. A bon or rhythm supplies one duration per act. A pitch mot supplies one per open note, as in Crux 15. An empty right side leaves the left side unchanged.
+| R has | S has `x` | S has `o` | S has `r` |
+|---|---|---|---|
+| `x` | `x` | `o` | `r` |
+| `o` | `o` | `o` | `r` |
+| `r` | `r` | `r` | `r` |
 
-On a rhythm or bon, `.j` keeps the value type, acts and pitch links. Scale the notes inside an ornament together. On an open pitch mot, keep the existing note-by-note operation. The timed result has an independent attack for each note.
+So an `x` in S changes only the duration. An `o` turns an attack into a reattack. An `r` silences any act. A rest in R stays a rest. `<x>` leaves every rhythm unchanged, as `[0]` does for a pitch mot.
 
 ```crux
-<x,o,o,x> .j [|3,|]         // <x|3,o,o|3,x>
-<x,o,x,x> .j [|3,|]         // <x|3,o,x|3,x>
-<x,r,o> .j <r|2,x>          // <x|2,r,o|2>
+<x,o,o,x> . <x|3,x>          // <x|3,o,o|3,x>        durations only
+<x,r,o> . <x|2,x>            // <x|2,r,o|2>
+<x,o,o,x|8> . <x|2>          // <x|2,o|2,o|2,x|16>   the same as * |2
+<x,x,x,x> . <x,o>            // <x,o,x,o>            each pitch twice
+<x,o,o,x> . <x,x,x,r>        // <x,o,o,r>            drop every fourth act
+<x,r,o,x> . <o>              // <x,r,o,o>            the rest stays a rest
 ```
+
+The rules for acts apply to the result. A leading `o` acts as an `x`, and a rhythm must be able to finish. An `x` that becomes `o` or `r` no longer takes a pitch, so the pitches flow again when the rhythm joins them.
+
+**A bon changes through its halves.** `T . S` stays an error, because T already has a rhythm. Read the acts, scale them and join them again. The attacks and the rests keep their places.
+
+```crux
+K = [4,2] . <x,o,o,x>
+S = <x|3,x|2>
+
+K.pips . S                   // 4|3 2|2          a new rhythm: two attacks
+K.pips . (K.acts . S)        // 4|3 4|2 4|3 2|2  the old attacks, new durations
+K retime S                   // the same, from rhythm.crux
+```
+
+Use only `x` in S for this. With `o` or `r` in S the acts need fewer pitches, so the rhythm repeats to use them all: `K retime <x,r>` gives `<x,r,o,r>` twice. To silence one act of a bon and keep the rest in place, use `@`.
+
+**To set durations, write the rhythm.** `T.pips . <x|3,x>` replaces the whole rhythm. `T.pips` alone gives the pitches at one unit each. It holds each `x` once, so write `T unpack` first to keep the repeated attacks.
+
+`* |2` scales every act. Inside `@` it scales one act and keeps its kind: `T @ [@-1 * |4]`.
 
 ### `@` replaces the half you name
 
@@ -292,19 +329,28 @@ T @ [@-1 []]             // removes the pip and its time
 
 A rest has no pitch to attack.
 
-- `<x|4>` on a rest leaves it a rest and makes it four units long. Use `.j` to change only its duration.
+- `<x|4>` on a rest leaves it a rest and makes it four units long.
 - `7` on a rest makes it a note of the same length.
 
-On a rhythm, `@` replaces the selected acts directly. For example, `<x,o,o,x> @ [@2 <x>]` gives `<x,o,x,x>`. On a bon, replacing an `o` with `<x|4>` gives the same pitch an independent slot lasting four units.
+On a rhythm, `@` replaces the selected acts directly. For example, `<x,o,o,x> @ [@2 <x>]` gives `<x,o,x,x>`.
 
-The second line of the example changes the Crux 15 rule. Today `@-1 7` also sets the length to 1. Keep that behavior in the old grammar.
+On a bon, a new act changes only the act it replaces. The acts after it keep the pitches they sounded.
+
+- `<x|4>` on an `o` gives the same pitch its own slot, four units long.
+- `<o>` on an `x` repeats the pitch before it. The pitch of the old `x` leaves `.pips`. An `o` after it that sounded the old pitch becomes an `x`.
+- `<r>` on a note makes a rest. The same rule applies to an `o` after it.
+- A replacement of several acts can hold one `x` at most. A second `x` needs a pitch, so replace both halves in parentheses.
+
+To scale one act and keep its kind, write `@-1 * |4`. This works on an `x`, an `o` and a rest.
+
+The second line of the example changes the Crux 15 rule. Today `@-1 7` also sets the length to 1. The migration script rewrites the entries that depend on it.
 
 ### Errors
 
 | Written | Why |
 |---|---|
 | `T . <x,o>` | T already has a rhythm |
-| `R . S`, `R * S` | Two rhythms. No meaning chosen yet |
+| `R * S` | Two rhythms. No meaning chosen yet |
 | `R ^ -1`, `R ...` | A rhythm has no pitches |
 | `P, R` | A rhythm cannot join pitches with a comma, unless it is only rests |
 | `[0,r,2]` | Rests belong to rhythm. The message gives `[0], <r>, [2]` |
@@ -313,10 +359,10 @@ The second line of the example changes the Crux 15 rule. Today `@-1 7` also sets
 The first message names the way out:
 
 ```text
-T already has a rhythm. Use T.pips . <x,o> to replace it. Use T .j <x,o> to set durations only.
+T already has a rhythm. Use T.pips . <x,o> to replace it. Use T.pips . (T.acts . <x|2>) to scale its durations.
 ```
 
-A groove for voices that can hold bons is `_.pips . <x,x,o,x>`. On a pitch mot `.pips` is the mot itself. On a bon it discards the old rhythm, including rests. Use `_ .j R` to keep the rests.
+A groove for voices that can hold bons is `_.pips . <x,x,o,x>`. On a pitch mot `.pips` is the mot itself. On a bon it discards the old rhythm, including rests. Use `_ retime S` to keep the acts and the rests and scale the durations.
 
 `P, T` is legal. The pitch mot takes one unit for each pitch, and the result is a bon.
 
@@ -330,7 +376,7 @@ A timescale of `-1` goes away. `rev` replaces it. It is a word, so it applies to
 ([4,2] . <x,o,o,x>) rev        // 2 4 4 4      the sound backward
 ```
 
-**Reversing a rhythm.** Mark the group that starts at each `x` and includes its reattacks across rests. Treat a leading `o` with no source as an `x` before grouping. Reverse the acts with their durations, including every rest. In each group, mark the first attack `x` and the others `o`. Equal pitches can belong to different groups.
+**Reversing a rhythm.** Mark the group that starts at each `x` and includes its reattacks across rests. Treat a leading `o` with no source as an `x` before grouping. Reverse the acts with their durations, including every rest. In each group, mark the first attack `x` and the others `o`. An ornament always needs an `x`. If the new order puts a reattack before its ornament, both become `x`. Equal pitches can belong to different groups.
 
 ```crux
 <x,o,o,x> rev                 // <x,x,o,o>
@@ -349,9 +395,20 @@ A.acts                        // <x,x,o>
 
 In the second line the `o` comes back as an `x`. It now comes before its ornament, so each of them needs an `x`.
 
-On a pitch mot, `rev = _ p [_.count - 1...0]` already works. Build `rev` into Crux so it can reverse a rhythm by group. A program that defines its own `rev` keeps it.
+### Why `rev` is a primitive
 
-`fold` stays a user operator, as in Etude 4: `fold = _, _ rev * $`.
+For a plain pitch list, `rev = _ p [_.count - 1...0]` works. A bon can hold several notes in one act.
+
+```crux
+T = [[1,0]/] . <x|2>     // 1 0
+T.count                  // 1
+T p [0]                  // 1 0
+T rev                    // 0 1
+```
+
+There is only one index to pick. Keep `p` faithful to the selected act. Let `rev` reverse the notes inside it as well as the order of acts.
+
+A score that defines its own `rev` keeps it. During migration, check whether that definition should also reverse ornaments and rhythm groups.
 
 ## Grammar
 
@@ -372,9 +429,9 @@ The earlier parsing trial covered literal groups, calls and elisions. Repeat it 
 - `PriExpr` takes the literal as an operand.
 - `AtIndexEntry` takes it as a replacement.
 - `CallItem` must refuse a bare literal. Without that, `A up <x> B` stops being an elision.
-- `memberProp` takes `pips`, `acts`, `slots` and `notes`.
-- Give the built-in postfix calls `flat` and `rev` the same precedence as user calls. Existing user definitions take priority.
-- Inside a rhythm, try the exact act letters first. Other names must resolve to rhythms. A name like `xoox` never expands into four letters.
+- Add only `pips` and `acts` to `memberProp`. Leave `slots` and `notes` available as ordinary names.
+- Resolve `unpack` and `rev` through the existing postfix call rules. User definitions take priority. Neither primitive needs a new token or precedence rule.
+- Inside a rhythm, try the exact act letters first. Other names must resolve to rhythms. A name like `xoox` never expands into four letters. A score can still define `x`, `o` or `r` as a name, as the Beethoven reduction does with `x = -2`. Inside a rhythm those three letters are always acts.
 
 Between operands, angle brackets always mark an elision. Keep `<>`, `<2>`, `<?>` and `<Tail>` in this position. Reject `A <x,o> B`.
 
@@ -388,11 +445,23 @@ Counted on unet.run on 22 December, 202 programs.
 
 | Change | Programs | State |
 |---|---:|---|
-| `.j` | 34, with 305 uses | Keep `.j`, including the 30 uses inside `@` |
+| `.j` | 34, with 305 uses | Remove. See the count below |
 | Negative timescale | 46, before the Etude 4 edit | Most are a single `* [k \| -1]` |
 | The list form `[0, k \| -1]` | 9 of the 46 | All 9 give the same notes with `fold`. Etude 4 is already saved |
 | Other lists with `\| -1` | 3 of the 46 | Scarlatti 461, Maple Leaf Rag, Multi Duration Transform. Not tried |
-| Second rhythm | 4 | Check duration borrowing in Inventions 5 and 14 and two BWV 1080 canons |
+| Second rhythm | 4 | Inventions 5 and 14 set a line to equal lengths: use `.pips`. The two BWV 1080 No. 5 canons give a line a new pattern: use `T.pips . <rhythm>` |
+
+Each `.j` use was counted on 22 December by the durations on its left when the program ran in 15.3.0. No program was rewritten for this count.
+
+| `.j` uses | Left side | New form |
+|---:|---|---|
+| 251 | Every duration is 1 | `P . <rhythm>`. With rests on the left (29 uses): move them into a rhythm R, then `R . S` |
+| 18 | One note inside `@` that already has a length | `@i <x\|n>`, or write the length in the rhythm |
+| 13 | A whole line set to one equal length | `T.pips`, then `* \|k` |
+| 1 | An even line rescaled | `* \|2` |
+| 23 | A line with mixed lengths gets a new pattern | `T.pips . <rhythm>`. Both BWV 1080 No. 5 canons. No rests on the left |
+
+The other 12 uses inside `@` work on a note of length 1 and become `@i * |n`.
 
 Rests are in 111 programs. We fix these later, by hand where a script cannot.
 
@@ -403,37 +472,53 @@ Rests are in 111 programs. We fix these later, by hand where a script cannot.
 
 Check two groups in those 111 programs.
 
-- **21 programs add durations to a line that already has rests.** Keep `.j` where the rests must stay in place. Check Woolies against its shifting rests.
+- **21 programs add durations to a line that already has rests.** Every such line has unit durations. Move the rests into a rhythm R and scale it with `R . S`, so the rests stay in place. Check Woolies against its shifting rests.
 - **4 programs use a rest as a right operand.** Check Terry Riley In C and Melodic Minor Pattern. Check Something and Infinity too.
 
 Audit all 166 `@` entries. The 111 pitch replacements can reset a duration to one in Crux 15. Check the old duration before accepting a rewrite. Of the 36 entries that set or scale one length, 26 work on the last note.
 
-Keep the two helpers from the BWV 846 programs in a library file. Pass a duration with its pipe, as in [BWV 846](../../examples/elision-bwv846.crux).
+## The rhythm.crux library
+
+Put the two helpers from [BWV 846](../../examples/elision-bwv846.crux), the fold from Etude 4 and `retime` in `examples/libraries/rhythm.crux`. Use the existing [library mechanism](../user-libraries.md). The library calls the primitive `rev` and leaves it available to the score.
 
 ```crux
-hold = _ @ [@-1 .j $]
-lean = _ @ [@0 .j $]
+hold = _ @ [@-1 * $]
+lean = _ @ [@0 * $]
+fold = _, _ rev * $
+retime = _.pips . (_.acts . $)
+```
+
+`retime` is for an S that holds only `x`. `hold` and `lean` scale one act. They run in Crux 15 as written. BWV 846 defines them with `.j` today, which sets the length. The two agree on a note of length 1.
+
+Import the helpers in the score. Pass a duration with its pipe.
+
+```crux
+// #import rhythm.crux
 
 <x,o,o> hold |4              // <x,o,o|4>
 <x,r> hold |4                // <x,r|4>
+[4,2] lean |3                // 4|3 2
+[4,2] fold 1                 // 4 2 3 5
+([4] . <x,o,r>) retime <x|2>     // 4|2 4|2 r|2
 ```
 
-In Crux 15, `hold 4` reads pitch 4, which lasts one unit. `hold |4` sets four units.
+`hold 4` has no pipe, so it raises the last note by 4. `hold |4` makes it four times as long.
 
 ## Compatibility
 
-Use an explicit grammar version during migration. Keep Crux 15 as the default until the major release. Select the version before parsing. Adding an unrelated rhythm definition must never switch the meaning of another line.
+This is a hard break. Crux 16.0 has one grammar, and there is no version switch. A migration script moves the library before the release, as for 3.0, 12.0, 13.0 and 14.0.
 
-- In Crux 15, preserve the old operators, properties and replacement rules. With `pips = [1,2]` and `A = [1,2]`, `A.pips` gives `[2,4]` by Cog.
-- In the new grammar, `A.pips` reads a property. Flag old name collisions during migration. Check `acts`, `slots`, `notes`, `rev` and `flat` too.
-- Keep `[4|3,2]` as a short spelling of `[4,2] . <x|3,x>`. Migrate `[4,r,2]` to `[4,2] . <x,r,x>` before retiring rests inside pitch mots.
-- Compare `[4|3,2|8] @ [@-1 7]` in both grammars. Crux 15 gives `4|3 7`. The new bon gives `4|3 7|8`. To keep the old sound, replace both halves with `([7] . <x>)`.
-- Keep the host playback record, including `step`, `timeScale`, `tag`, `diad` and key context. Test the existing Golden, Wad and Lup playback interface.
-- Retire negative timescales and rests inside pitch mots at the major release. Keep `.j` in both grammars.
+- During the build, `.j`, negative timescales and rests inside pitch mots keep running. They go in the last step. So the library plays on the build branch until it has moved.
+- Two meanings change when their step lands, because one grammar cannot hold both. `A.pips` reads a property. Today, with `pips = [1,2]` and `A = [1,2]`, it gives `[2,4]` by Cog. And `@i 7` keeps the length of the note. Today it sets the length to 1.
+- The script flags a score that defines `pips` or `acts`. It lists local definitions of `rev` and `unpack`, which take priority over the primitives.
+- Keep `[4|3,2]` as a short spelling of `[4,2] . <x|3,x>`. The script rewrites `[4,r,2]` to `[4,2] . <x,r,x>`.
+- `[4|3,2|8] @ [@-1 7]` gives `4|3 7` in Crux 15 and `4|3 7|8` in 16.0. To keep the old sound, the script replaces both halves with `([7] . <x>)`.
+- The script keeps a rewrite only when the notes match 15.3.0. A program it cannot move stays on a list to fix by hand. After the release, a program that was not moved gives an error that names the new form.
+- Keep the host playback record, including `step`, `timeScale`, `tag`, `diad` and key context. Golden, Wad and Lup take the new build at the release. Test their playback interface.
 
 ## `* |2` on a rhythm
 
-`R * |2` doubles the durations of R. `R * [4]` uses the fan rule with one starting pitch and stops before a second pitch.
+`R * |2` doubles the durations of R. `R * [4]` uses the fan rule with one starting pitch and stops before a second pitch. A pip with a written pitch and a time does both: `R * 4|2` starts the rhythm at pitch 4 and doubles its durations. `R * 0|2` does the same from pitch 0.
 
 The parser already marks `|2` with `_pipeOnly`. The mark survives `slow = |2` in Crux 15. Audit the mark through evaluation, copying and calls. Check `R * slow` against `R * |2`. A written `0|2` has an explicit pitch.
 
@@ -442,7 +527,7 @@ The parser already marks `|2` with `_pipeOnly`. The mark survives `slow = |2` in
 Derive the opening, B and D from the same four acts. Keep the two descending thirds and their transpositions in the pitch material.
 
 ```crux
-hold = _ @ [@-1 .j $]
+// #import rhythm.crux
 knock = <x,o,o,x>
 opening = knock hold |8
 moving = knock @ [@2 <x>]
@@ -465,23 +550,25 @@ This plan does not say where the bar is. The opening of the Fifth and passage D 
 
 Each step leaves the tests green. Split a step into smaller PRs when needed.
 
-1. **Values and compatibility.** Select the grammar version. Keep ornament boundaries, relative weights, pitch links and trace origins through evaluation. Audit `_pipeOnly`.
-2. **Grammar.** Add literals, named groups, comma, repeat, counts and duration. Check calls and elisions in both grammars.
+1. **Values.** Keep ornament boundaries, relative weights, pitch links and trace origins through evaluation. Audit `_pipeOnly`. Done when the full test suite and every library program give the same notes as 15.3.0.
+2. **Grammar.** Add literals, named groups, comma, repeat, counts and duration. Check calls and elisions.
 3. **Joining.** Implement both directions of Cog, both stops, rests, empty inputs and ornaments. A rhythm alone is silent.
-4. **Bons.** Implement the two projections, edits, `.slots`, `.notes`, `flat` and the errors. Extend `.j` to rhythms and bons.
+4. **Bons.** Implement the two projections, edits, `unpack`, `R . S` and the errors. `A.pips` and `@i 7` take their new meanings here.
 5. **Reversal and fan.** Add `rev`, `R * P` and `R * |2`.
-6. **Tools.** Trace each attack to its source pitch and act, including an `o` after a rest. Teach Fold, the decomposer and refactoring search to distinguish equal sounds with different derivations.
-7. **Library and docs.** Compare each migrated program with its Crux 15 result. Keep only verified rewrites. Update the grammar reference, manual and agent guide.
-8. **Major release.** Make the new grammar the default. Give migration errors for negative timescales and rests inside pitch mots. Keep `.j`.
+6. **Tools.** Trace each attack to its source pitch and act, including an `o` after a rest. Fold and the cost model read bons without error and price a rhythm literal. The decomposer and the refactoring search stop writing `.j`. Telling apart equal sounds with different derivations is later work, not part of this plan.
+7. **Library and docs.** Bundle `rhythm.crux` and test its imports. Write the migration script. Compare each migrated program with its 15.3.0 result and keep only verified rewrites. Fix the rest by hand. Update the grammar reference, manual and agent guide.
+8. **Crux 16.0.** Remove `.j`, negative timescales and rests inside pitch mots. Each gives an error that names the new form. Run the script on unet.run, then release.
 
 ### Checks
 
-- Turn every example into a test, including the errors and both grammar versions.
-- For one evaluation, `T.pips . T.acts` equals T after drop, rotate, repeat, transpose, replace, `.j` and `flat`. Include empty and all-rest bons.
-- Check that `T flat` preserves every playback event. Check idempotence, independent pitch slots, diads, key changes, rests and nested ornaments.
-- Check `.j` on all three kinds. Include a trailing `o`, a rest and an ornament. Verify the two-attack and four-attack readings of T.
+- Turn every example into a test, including the errors.
+- Check `unpack` and `rev` without imports. Verify that `p [0]` preserves the single ornament that `rev` reverses.
+- Import `rhythm.crux` for `hold`, `lean`, `fold` and `retime`. Test local overrides and verify the derived counts with ordinary `.count`.
+- For one evaluation, `T.pips . T.acts` equals T after drop, rotate, repeat, transpose, replace, `retime` and `unpack`. Include empty and all-rest bons.
+- Check that `T unpack` preserves every playback event. Check idempotence, independent pitch slots, diads, key changes, rests and nested ornaments.
+- Check `R . S` with a trailing `o`, a rest, a group and an empty S. Check all nine letter pairs, that `R . <x>` is R, and that `(R . S) . U` equals `R . (S . U)` when the length of U divides the length of S. Check `retime` on a pitch mot and on a bon with an ornament. Verify the two-attack and four-attack readings of K.
 - `T rev` reverses the sound, ornaments included. `T rev rev` sounds the same as T. With no ornaments it is T, marks and all.
 - Reproduce the complete Beethoven reduction, including rests and the 85-unit span. Derive the three rhythmic variants from `knock`.
 - Compare onsets, durations, pitches, rests, diads and keys across the library. Replay the same choices for random programs. Check source links separately.
 
-An earlier model outside the repo passed about 25,000 random checks each for reconstruction and reversal. Run those checks again on the revised rules. The earlier results do not cover `flat` or the extended `.j`.
+An earlier model outside the repo passed about 25,000 random checks each for reconstruction and reversal. Run those checks again on the revised rules. The earlier results do not cover `unpack`, `R . S`, the act replacements on a bon or the ornament rule for `rev`.

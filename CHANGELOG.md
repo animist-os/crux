@@ -9,6 +9,26 @@ Bump the version for any change a host can notice: grammar, evaluation, the
 `golden.*` API, or directives. Patch for fixes, minor for additions, major for
 changes that can break existing programs or hosts.
 
+## 15.6.0 (unreleased)
+
+Minor: the halves of a bon, `unpack`, `R . S` and `@` on a bon (step 4 of `docs/plans/rhythmic-mots.md`). Two
+meanings change (below). All 202 library programs give the same notes as before.
+
+- `T.pips` and `T.acts` read the halves of a bon, and `T.pips . T.acts` is T. They are written with no space around
+  the point. An `o` whose note no longer repeats the note before it reads as an `x`. `_.pips` and `$.acts` work in a
+  user operator, so `retime = _.pips . (_.acts . $)` scales the durations of a bon.
+- `X unpack` makes every sounding attack of a bon an `x` of its own, and an ornament its notes. It is bound as a user
+  operator, so a score that defines `unpack` keeps its own.
+- `R . S` is Cog for two rhythms: one act for each act of R, S repeats, the durations multiply, and the letters
+  combine in the order `x`, `o`, `r` (the later one wins). `R * S` is an error.
+- `@` on a bon replaces the half it is given: a rhythm (`@-1 <x | 4>`) replaces the act and keeps the pitch, pitches
+  replace the pitch and keep the act and its duration, and `([7] . <x | 4>)` replaces both.
+- Changed: `A.pips` and `A.acts` are property reads. With a name `pips` in the score, `A.pips` was Cog; write
+  `A . pips` for that.
+- Changed: `@i 7` on a mot with durations keeps the length of the note. `[4 | 3, 2 | 8] @ [@-1 7]` gave `4|3 7` and
+  now gives `4|3 7|8`. For the old result write `@-1 ([7] . <x>)`. A value with a written duration (`@0 2 | 2`), and
+  a count of pitches that differs from the count of targets, replace both halves as before.
+
 ## 15.5.0 (unreleased)
 
 Minor: a pitch mot and a rhythm join into a bon (step 3 of `docs/plans/rhythmic-mots.md`). No existing program plays

@@ -20,8 +20,10 @@ test('migrate-jam: the 11.1 names d and .d become .j', () => {
 
 test('migrate-jam: an @ entry with j becomes a replacement, with the old duration', () => {
   assert.equal(text('[0 -> 5] @ [@3 * -1, @4 j 7]'), '[0 -> 5] @ [@3 * -1, @4 7]');
-  assert.equal(text('[0 | 2, 1] @ [@0 j 7]'), '[0 | 2, 1] @ [@0 7 | 2]');
-  assert.equal(text('[0 | /2, 1] @ [@0 j 7]'), '[0 | /2, 1] @ [@0 7 | /2]');
+  // Since 15.6 a pitch alone keeps the length of the note, so the tool no
+  // longer needs to write the old duration.
+  assert.equal(text('[0 | 2, 1] @ [@0 j 7]'), '[0 | 2, 1] @ [@0 7]');
+  assert.equal(text('[0 | /2, 1] @ [@0 j 7]'), '[0 | /2, 1] @ [@0 7]');
   assert.equal(text('[0 -> 5] @ [@1...2 j -3]'), '[0 -> 5] @ [@1...2 [-3, -3]]');
   assert.equal(text('[0 -> 5] @ [@-1 j | 4]'), '[0 -> 5] @ [@-1 .j | 4]');
   assert.equal(text('[0 -> 5] @ [@1 j [4 | 3/2]]'), '[0 -> 5] @ [@1 [4 | 3/2]]');

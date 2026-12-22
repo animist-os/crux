@@ -609,6 +609,14 @@ const RHYTHM_RULES = String.raw`
   PriExpr
       += rhythmLiteral  -- rhythm
 
+  // T.pips and T.acts: the two halves of a bon. Lexical: no space around
+  // the point, so A . pips with spaces is still Cog with a name pips.
+  PriExpr
+      += halfRead  -- half
+
+  halfRead
+      = (ident | "_" | "$") "." ("pips" | "acts") ~(alnum | "_")
+
   AtIndexEntry
       += AtTarget hspaces? rhythmLiteral &(atIndexSep | "]")  -- replaceRhythm
 

@@ -1526,7 +1526,9 @@ test('@ 4.0: key contexts move with the target, as the operators carry them', ()
 
 test('@ 11.1: an entry with no operator replaces its target', () => {
   assert.equal(evalToString('[0, 1, 2] @ [@1 -3]'), '[0, -3, 2]');
-  assert.equal(evalToString('[0 | 2, 1, 2] @ [@0 7]'), '[7, 1, 2]');          // the whole pip: duration 1
+  // 15.6 (rhythm mots): a pitch alone keeps the length of the note. Before, it set the length to 1.
+  assert.equal(evalToString('[0 | 2, 1, 2] @ [@0 7]'), '[7 | 2, 1, 2]');
+  assert.equal(evalToString('[0 | 2, 1, 2] @ [@0 ([7] . <x>)]'), '[7, 1, 2]');  // both halves: duration 1
   assert.equal(evalToString('[0 | 2, 1, 2] @ [@0 7 | 2]'), '[7 | 2, 1, 2]');
   assert.equal(evalToString('[0, 1, 2] @ [@1 r]'), '[0, r, 2]');
   assert.equal(evalToString('[0, 1, 2] @ [@1 | 2]'), '[0, 0 | 2, 2]');          // | 2 is step 0, as everywhere

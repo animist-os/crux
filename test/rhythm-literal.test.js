@@ -125,7 +125,6 @@ test('hold and lean of rhythm.crux scale one act of a rhythm', () => {
 });
 
 test('what is not built yet says so, and ^ is an error for good', () => {
-  fails('<x, o> . <x | 2>', /"\." with two rhythms is not built yet/);
   fails('<x, o> * [4]', /"\*" with a rhythm is not built yet/);
   fails('<x, o> * [0 | 2]', /"\*" with a rhythm is not built yet/);
   fails('[4] * <x, o>', /"\*" with a rhythm is not built yet/);

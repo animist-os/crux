@@ -280,7 +280,7 @@ Expand each ornament into its sounding attacks with their actual durations. Give
 
 There is no operator that overwrites durations. Three forms cover the work that `.j` did.
 
-**`R . S` is Cog for two rhythms.** The result has one act for each act of R. S repeats over all the acts of R, rests included. Each duration of R is multiplied by a duration of S. The letters combine in the order `x`, `o`, `r`, and the later one wins. An empty S leaves R unchanged.
+**`R . S` is Cog for two rhythms.** The result has one act for each act of R. S repeats over all the acts of R, rests included. Each duration of R is multiplied by a duration of S. The letters combine in the order `x`, `o`, `r`, and the later one wins. An empty mot has no kind, so an empty S reads as no pitches and gives the error of `R . []`.
 
 | R has | S has `x` | S has `o` | S has `r` |
 |---|---|---|---|
@@ -296,7 +296,7 @@ So an `x` in S changes only the duration. An `o` turns an attack into a reattack
 <x,o,o,x|8> . <x|2>          // <x|2,o|2,o|2,x|16>   the same as * |2
 <x,x,x,x> . <x,o>            // <x,o,x,o>            each pitch twice
 <x,o,o,x> . <x,x,x,r>        // <x,o,o,r>            drop every fourth act
-<x,r,o,x> . <o>              // <x,r,o,o>            the rest stays a rest
+<x,r,o,x> . <o>              // <o,r,o,o>            the rest stays a rest; a first o acts as an x
 ```
 
 The rules for acts apply to the result. A leading `o` acts as an `x`, and a rhythm must be able to finish. An `x` that becomes `o` or `r` no longer takes a pitch, so the pitches flow again when the rhythm joins them.
@@ -553,7 +553,7 @@ Each step leaves the tests green. Split a step into smaller PRs when needed.
 1. **Values.** Done in 15.3.1. `/` marks the notes of one ornament, and `motSlots` reads the pitch slots from the marks and the times. The relative weights are the timeScales inside the slot. The time-only mark of `|2` stays on through names, calls, repeat, pick and products of time-only pips. `tools/library-notes.mjs` compares the library's notes with 15.3.0. Pitch links start in step 3, where the first bon is made.
 2. **Grammar.** Done in 15.4.0. A rhythm is a Mot of pips with step 0 and the tag `x`, `o` or `r`, so the operators that move pips or scale time work on it as they are. A rhythm voice is silent already. `.` and `*` with a rhythm say "not built yet" until steps 3 to 5. Tests: `test/rhythm-literal.test.js`.
 3. **Joining.** Done in 15.5.0. A bon is a Mot of ordinary notes and rests, one pip for each act. Hidden marks hold the act of each note and the notes of an ornament, and the result of a run has the ornament as notes again. An `o` whose note no longer matches the note before it is read as an `x` when the acts are read (step 4), so no operator has to promote it. Tests: `test/rhythm-join.test.js`.
-4. **Bons.** Implement the two projections, edits, `unpack`, `R . S` and the errors. `A.pips` and `@i 7` take their new meanings here.
+4. **Bons.** Done in 15.6.0: `.pips`, `.acts`, `unpack`, `R . S`, `@` on a bon and the errors. `A.pips` and `@i 7` have their new meanings, and no library program changed its notes. `unpack` is bound as a user operator with the hole `_`, so a score's own definition takes its place. Tests: `test/rhythm-bon.test.js`.
 5. **Reversal and fan.** Add `rev`, `R * P` and `R * |2`.
 6. **Tools.** Trace each attack to its source pitch and act, including an `o` after a rest. Fold and the cost model read bons without error and price a rhythm literal. The decomposer and the refactoring search stop writing `.j`. `CruxDesugarRepeats` must stop writing `R : 2` as `R * [0, 0]` for a rhythm, because `R * P` is the fan. Telling apart equal sounds with different derivations is later work, not part of this plan.
 7. **Library and docs.** Bundle `rhythm.crux` and test its imports. Write the migration script. Compare each migrated program with its 15.3.0 result and keep only verified rewrites. Fix the rest by hand. Update the grammar reference, manual and agent guide.
@@ -566,7 +566,7 @@ Each step leaves the tests green. Split a step into smaller PRs when needed.
 - Import `rhythm.crux` for `hold`, `lean`, `fold` and `retime`. Test local overrides and verify the derived counts with ordinary `.count`.
 - For one evaluation, `T.pips . T.acts` equals T after drop, rotate, repeat, transpose, replace, `retime` and `unpack`. Include empty and all-rest bons.
 - Check that `T unpack` preserves every playback event. Check idempotence, independent pitch slots, diads, key changes, rests and nested ornaments.
-- Check `R . S` with a trailing `o`, a rest, a group and an empty S. Check all nine letter pairs, that `R . <x>` is R, and that `(R . S) . U` equals `R . (S . U)` when the length of U divides the length of S. Check `retime` on a pitch mot and on a bon with an ornament. Verify the two-attack and four-attack readings of K.
+- Check `R . S` with a trailing `o`, a rest and a group. Check all nine letter pairs, that `R . <x>` is R, and that `(R . S) . U` equals `R . (S . U)` when the length of U divides the length of S. Check `retime` on a pitch mot and on a bon with an ornament. Verify the two-attack and four-attack readings of K.
 - `T rev` reverses the sound, ornaments included. `T rev rev` sounds the same as T. With no ornaments it is T, marks and all.
 - Reproduce the complete Beethoven reduction, including rests and the 85-unit span. Derive the three rhythmic variants from `knock`.
 - Compare onsets, durations, pitches, rests, diads and keys across the library. Replay the same choices for random programs. Check source links separately.

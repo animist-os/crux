@@ -847,7 +847,7 @@ function replaceEntry(targetNode, valueNode, text) {
   }
   const t = targetNode.parse();
   const value = motLiteralFromValues([valueNode.parse()]);
-  return { first: t.first, last: t.last, between: t.between, target: t.text, expr: value, text, pos: targetNode.source.startIdx };
+  return { first: t.first, last: t.last, between: t.between, target: t.text, expr: value, text, pos: targetNode.source.startIdx, replace: true };
 }
 
 // An entry @N name ... whose name is open (14.0): a call on the target. The
@@ -1534,7 +1534,21 @@ const s = g.createSemantics().addOperation('parse', withFrameRefusals({
   // @N <x | 4>: a rhythm replaces the target.
   AtIndexEntry_replaceRhythm(targetNode, _h, lit, _end) {
     const t = targetNode.parse();
-    return { first: t.first, last: t.last, between: t.between, target: t.text, expr: lit.parse(), text: this.sourceString.trim(), pos: targetNode.source.startIdx };
+    return { first: t.first, last: t.last, between: t.between, target: t.text, expr: lit.parse(), text: this.sourceString.trim(), pos: targetNode.source.startIdx, replace: true };
+  },
+
+  // T.pips, T.acts: a half of a bon. _ and $ are the holes of a user operator.
+  halfRead(obj, _dot, prop) {
+    const name = obj.sourceString;
+    let read;
+    if (name === '_') {
+      _writtenHoles.add('_');
+      read = new GlobalPlaceholder();
+    } else {
+      if (name === '$') _writtenHoles.add('$');
+      read = new Ref(name, obj.source.startIdx);
+    }
+    return new HalfRead(read, prop.sourceString, name);
   },
 
   // Rhythm mots: <x, o, o, x | 8>.
@@ -2479,6 +2493,7 @@ const tsSemantics = g.createSemantics().addOperation('collectTs', {
   AtIndexEntry_replace(_target, _h, value, _end) { return value.collectTs(); },
   AtIndexEntry_replaceRhythm(_target, _h, _lit, _end) { return []; },
   rhythmLiteral(_lt, _h1, _first, _h2, _comma, _h3, _rest, _h4, _gt) { return []; },
+  halfRead(_obj, _dot, _prop) { return []; },
   AtIndexEntry_replaceWord(_t, _h0, _w, _target, _h, value, _end) { return value.collectTs(); },
   AtIndexEntry_replaceFrame(_t, _h, _pct, _end) { return []; },
   PriExpr_atTarget(_t) { return []; },
@@ -2679,6 +2694,9 @@ class Prog {
     // program defined (see golden.crux_env). Copied, so this program's own
     // assignments overlay locally and the caller's map is not changed.
     const env = seedEnv ? new Map(seedEnv) : new Map();
+    for (const [name, binding] of Object.entries(PRIMITIVE_OPERATORS)) {
+      if (!env.has(name)) env.set(name, binding);
+    }
     // The frame duration Crux knows before it evaluates a voice (12.0): the
     // declared one, else the one the host passes (options.frameDuration).
     const host = options && options.frameDuration != null ? options.frameDuration : null;
@@ -4747,6 +4765,7 @@ class DotsPost {
 
   eval(env) {
     const left = requireMot(this.x.eval(env));
+    if (motKind(left.values) === 'rhythm') throw new Error('A rhythm has no pitches, so there are no leaps to fill.');
     const values = left.values;
     const plain = p => p && !Array.isArray(p.values) && p.tag !== 'r' && typeof p.step === 'number' && Number.isFinite(p.step);
     const out = [];
@@ -5865,7 +5884,7 @@ class AtIndexOp {
       } finally {
         _atTargets.pop();
       }
-      values.splice(a, b - a + 1, ...out.values.map(freshAtPip));
+      values.splice(a, b - a + 1, ...replaceHalf(left.values, a, b, out.values, e).map(freshAtPip));
     }
     return new Mot(values);
   }
@@ -6008,10 +6027,172 @@ function joinRhythm(pitches, acts, rhythmLeads) {
 function joinDot(xv, yv) {
   const kx = motKind(xv.values), ky = motKind(yv.values);
   if (kx !== 'rhythm' && ky !== 'rhythm') return null;
-  if (kx === 'rhythm' && ky === 'rhythm') {
-    throw new Error('"." with two rhythms is not built yet (docs/plans/rhythmic-mots.md, step 4).');
-  }
+  if (kx === 'rhythm' && ky === 'rhythm') return scaleRhythm(xv.values, yv.values);
   return kx === 'rhythm' ? joinRhythm(yv.values, xv.values, true) : joinRhythm(xv.values, yv.values, false);
+}
+
+// R . S: Cog for two rhythms. The result has one act for each act of R. S
+// repeats over the acts of R. The durations multiply. The letters combine in
+// the order x, o, r, and the later one wins: x changes nothing, o turns an
+// attack into a reattack, r silences any act.
+const ACT_ORDER = { x: 0, o: 1, r: 2 };
+function scaleRhythm(acts, by) {
+  const out = [];
+  for (let i = 0; i < acts.length; i++) {
+    const a = acts[i], s = by[i % by.length];
+    const tag = ACT_ORDER[s.tag] > ACT_ORDER[a.tag] ? s.tag : a.tag;
+    const time = pipTime(a) * pipTime(s);
+    out.push(tag === 'r' ? rhythmRest(time, a.sourcePos) : new Pip(0, time, tag, a.sourcePos));
+  }
+  return new Mot(out);
+}
+
+// True when two notes sound the same pitch: the step, the diad and the key.
+function sameSound(a, b) {
+  if (a.step !== b.step || !sameKey(a, b)) return false;
+  const x = a.diad || [], y = b.diad || [];
+  return x.length === y.length && x.every((v, i) => v === y[i]);
+}
+
+// The act of each pip of a bon: 'r' for a rest, 'o' for a note that came from
+// an o and still repeats the note before it, 'x' for any other note. So an o
+// that an edit left without its pitch reads as an x, and no operator has to
+// promote it.
+function bonActs(values) {
+  const out = [];
+  let last = null;
+  for (const v of values) {
+    if (!(v instanceof Pip)) { out.push('x'); continue; }
+    if (v.tag === 'r') { out.push('r'); continue; }
+    out.push(v._act === 'o' && v._notes === undefined && last && sameSound(v, last) ? 'o' : 'x');
+    last = v;
+  }
+  return out;
+}
+
+// T.pips: the pitch slots that the x acts of a bon took, as a pitch mot. An
+// ornament comes back as an ornament, with its proportions.
+function halfPips(values, name) {
+  if (values.some(isAttackAct)) throw new Error(`${name}.pips: a rhythm has no pitches.`);
+  if (!hasRhythm(values)) return new Mot(values);
+  const acts = bonActs(values);
+  const out = [];
+  values.forEach((v, i) => {
+    if (acts[i] !== 'x') return;
+    if (v._notes === undefined) {
+      const q = new Pip(v.step, 1, null, v.sourcePos);
+      if (v.key) q.key = v.key;
+      if (v.diad) q.diad = [...v.diad];
+      out.push(q);
+      return;
+    }
+    const orn = _ornNext++;
+    for (const n of v._notes) {
+      const q = new Pip(v.step + n.d, n.w, null, n.pos ?? v.sourcePos);
+      if (v.key) q.key = v.key;
+      if (n.diad) q.diad = n.diad.map(x => v.step + x);
+      out.push(setOrn(q, orn));
+    }
+  });
+  return new Mot(out);
+}
+
+// T.acts: the acts of a bon, as a rhythm. A pitch mot gives one x for each
+// pitch slot, and a rhythm gives itself.
+function halfActs(values) {
+  if (motKind(values) === 'rhythm') return new Mot(values);
+  if (!hasRhythm(values)) return new Mot(motSlots(values).map(([a]) => new Pip(0, 1, 'x', values[a].sourcePos)));
+  const acts = bonActs(values);
+  return new Mot(values.map((v, i) => (acts[i] === 'r'
+    ? rhythmRest(pipTime(v), v.sourcePos)
+    : new Pip(0, pipTime(v), acts[i], v.sourcePos))));
+}
+
+class HalfRead {
+  constructor(obj, prop, name) {
+    this.obj = obj;   // Ref or GlobalPlaceholder
+    this.prop = prop; // 'pips' or 'acts'
+    this.name = name;
+  }
+
+  eval(env) {
+    const mot = requireMot(this.obj.eval(env));
+    return this.prop === 'pips' ? halfPips(mot.values, this.name) : halfActs(mot.values);
+  }
+}
+
+// X unpack: every sounding attack of a bon becomes an x of its own. An
+// ornament becomes its notes, each with its real duration. Rests stay.
+class Unpack {
+  constructor(x) {
+    this.x = x;
+  }
+
+  eval(env) {
+    const mot = requireMot(this.x.eval(env));
+    if (motKind(mot.values) === 'rhythm') throw new Error('unpack: a rhythm alone has no pitches to unpack. Join it with pitches first.');
+    if (!hasRhythm(mot.values)) throw new Error('unpack works on a bon: a mot that has both pitches and a rhythm. Join a rhythm first, as in ([4, 2] . <x, o>) unpack.');
+    const out = [];
+    for (const v of spreadOrnaments(mot).values) {
+      if (!(v instanceof Pip) || v.tag === 'r') { out.push(v); continue; }
+      const q = clonePip(v);
+      out.push(setMark(q, '_act', 'x'));
+    }
+    return new Mot(out);
+  }
+}
+
+// The primitive postfix words. Each is bound as a user operator with the
+// hole _, so that X unpack parses and runs as a call, and a score that
+// defines the name takes its place.
+const PRIMITIVE_OPERATORS = {};
+function primitiveOperator(name, node) {
+  const binding = new MacroBinding(node, true, null, name);
+  binding.holes = new Set(['_']);
+  PRIMITIVE_OPERATORS[name] = binding;
+}
+primitiveOperator('unpack', new Unpack(new GlobalPlaceholder()));
+
+// What an at-index entry puts in the place of the pips a to b of a bon
+// (docs/plans/rhythmic-mots.md, "@ replaces the half you name"). A rhythm
+// replaces the act and keeps the pitch. Pitches replace the pitch and keep
+// the act and its duration. Anything else replaces both, as before.
+function replaceHalf(values, a, b, out, entry) {
+  if (!entry.replace || out.length === 0 || motKind(values) === 'rhythm') return out;
+  if (motKind(out) === 'rhythm') {
+    if (!values.some(isNote)) return out;
+    if (a !== b) throw new Error(`at-index entry "${entry.text}": a rhythm replaces one act of a bon at a time. Write one entry for each act.`);
+    const target = values[a];
+    let last = null;
+    for (let i = a - 1; i >= 0 && !last; i--) if (values[i] instanceof Pip && !values[i].tag) last = values[i];
+    const made = [];
+    let usedX = false;
+    const attack = time => {
+      if (usedX) throw new Error(`at-index entry "${entry.text}": a replacement of several acts can hold one x at most, because a second x needs a pitch. Replace both halves in parentheses, as in ([7, 5] . <x, x>).`);
+      usedX = true;
+      const q = clonePip(target);
+      q.timeScale = time;
+      return setMark(q, '_act', 'x');
+    };
+    for (const act of out) {
+      const time = pipTime(act);
+      if (act.tag === 'r') made.push(rhythmRest(time, target.sourcePos));
+      else if (target.tag === 'r') made.push(act.tag === 'o' && last ? (last = reattack(last, time)) : rhythmRest(time, target.sourcePos));
+      else if (act.tag === 'o' && last) made.push(last = reattack(last, time));
+      else made.push(last = attack(time));
+    }
+    return made;
+  }
+  // Pitches on a bon: one pitch slot for each target keeps the acts.
+  if (!hasRhythm(values) || hasRhythm(out)) return out;
+  const slots = motSlots(out);
+  if (slots.length !== b - a + 1) return out;
+  return slots.map(([s, e], i) => {
+    const target = values[a + i];
+    const q = attackFromSlot(out.slice(s, e), pipTime(target));
+    if (target instanceof Pip && target._act !== undefined && !target.tag) setMark(q, '_act', target._act);
+    return q;
+  });
 }
 
 // A voice as a host gets it: an ornament that one x took becomes its notes
@@ -6038,6 +6219,7 @@ function rhythmGuard(op, xv, yv) {
   const kx = motKind(xv.values), ky = motKind(yv.values);
   if (kx !== 'rhythm' && ky !== 'rhythm') return;
   if (op === '^') throw new Error('A rhythm has no pitches, so "^" cannot change it.');
+  if (op === '*' && kx === 'rhythm' && ky === 'rhythm') throw new Error('"*" with two rhythms has no meaning. To scale a rhythm by a rhythm, write R . S.');
   if (op === '*' && kx === 'rhythm' && yv.values.length > 0 && yv.values.every(v => v instanceof Pip && v._pipeOnly && !v.tag)) return;
   throw new Error(`"${op}" with a rhythm is not built yet (docs/plans/rhythmic-mots.md, step 5).`);
 }
@@ -7074,6 +7256,10 @@ function locateWarning(w, input, positionMap) {
 function parseWithWarnings(matchResult, input, positionMap, seedEnv = null) {
   _parseWarnings = [];
   _holesTable = holesTableFrom(seedEnv);
+  // The primitive postfix words: a score's own definition takes their place.
+  for (const name of Object.keys(PRIMITIVE_OPERATORS)) {
+    if (!_holesTable.has(name)) _holesTable.set(name, new Set(['_']));
+  }
   _writtenHoles = new Set();
   _parseInput = String(input);
   _parsePositionMap = positionMap;
@@ -7325,6 +7511,7 @@ golden._cruxInternals = {
   motSlots,
   // Rhythm mots: the literal, and what a list of pips is.
   RhythmLit, motKind, silenceActs, hasRhythm, joinRhythm, spreadOrnaments,
+  scaleRhythm, bonActs, halfPips, halfActs, HalfRead, Unpack,
   // Time (12.0): the time of a pip or a mot, and the tolerance for equal times.
   TIME_EPSILON, sameTime, pipTime, motTime, cutAtTime, MAX_FILL_PIPS,
   FrameDecl, FRAME_KEY, FRAME_VOICE_KEY, FramePlaceholder, FrameOpStmt,

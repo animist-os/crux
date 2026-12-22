@@ -1,0 +1,25 @@
+// Beethoven, Symphony No. 5, first movement, opening reduction
+// #pitchRegime Minor
+// #tonic 0
+// One unit is an eighth note.
+// #quanta 8n
+
+x = -2
+// y = x / 2 in displacement arithmetic
+y = [x / 2]
+
+dn = [0, x]
+dna = dn * 4
+
+nug = dna . [[|,|,|],|]
+A = nug @[@-1 * | 8]
+T = (r, A) * [0, y]
+
+ap_nug = (nug ^ 0.5) * 3
+B = nug, ap_nug, nug * 5
+C = (nug ^ 1.5) * x, ap_nug, nug * 6
+
+D = ((dna z (dna * y)) . [[|,|],|,|4,|]) * 7
+up = (dn ^ x) . [|4,|] * 7
+
+T, r, B, r:4, C, r:4, D:2, (D \ 1), up

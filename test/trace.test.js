@@ -26,7 +26,7 @@ const label = f => (f.kind === 'lit' ? `lit@${f.pos}` : f.kind === 'ref' ? `${f.
 const chain = p => frames(p).map(label).join(' > ');
 
 test('trace: pips equal crux_interp for every example without unseeded random choices', (t) => {
-  let compared = 0, skipped = 0;
+  let compared = 0, skipped = 0, rights = 0;
   for (const file of crux(examplesDir)) {
     const src = fs.readFileSync(file, 'utf8');
     let interp;
@@ -42,12 +42,20 @@ test('trace: pips equal crux_interp for every example without unseeded random ch
         const inner = frames(p)[0];
         assert.ok(inner.kind === 'lit' || (inner.kind === 'op' && !inner.exact && inner.next === null),
           `${path.basename(file)}: chain ends at ${inner.kind} ${inner.op}`);
+        // The right operand of an operator is a pip with the step that applied (15.3).
+        for (const f of frames(p)) {
+          const o = f.right && f.right.origin;
+          if (!o || o.kind !== 'lit') continue;
+          assert.ok(Math.abs(o.step - f.arg.step) < 1e-9, `${path.basename(file)}: ${f.op} ${o.step} for ${f.arg.step}`);
+          rights++;
+        }
       }
     }
     compared++;
   }
   t.diagnostic(`compared ${compared}, skipped ${skipped}`);
   assert.ok(compared >= 10, `compared ${compared}, skipped ${skipped}`);
+  assert.ok(rights > 1000, `${rights} right operands`);
 });
 
 test('trace: crux_interp result is unchanged after a trace', () => {
@@ -252,4 +260,50 @@ test('trace: a dot whose right side splits pips keeps the left pip lineage', () 
   const f2 = frames(one[2]).find(f => f.kind === 'op' && f.op === '.');
   assert.equal(f2.exact, true);
   assert.deepEqual(f2.arg, { step: 3, ts: 1 });
+});
+
+// 15.3: the origin of the right operand.
+const rightNames = f => {
+  const out = [];
+  for (let o = f.right && f.right.origin; o; o = o.next) if (o.kind === 'ref') out.push(o.name);
+  return out;
+};
+
+test('trace: a fan keeps the lineage of its right operand', () => {
+  const v = golden.crux_trace('toon = [2, 1, 0]\ndesc = toon \\ 1\nzz = [0, -7]\nzz * desc').sections[0].values;
+  assert.deepEqual(v.map(p => p.step), [2, -5, 1, -6]);
+  const ops = v.map(p => frames(p).find(f => f.op === '*'));
+  assert.deepEqual(v.map(p => frames(p).filter(f => f.kind === 'ref').map(f => f.name)), v.map(() => ['zz']));
+  assert.deepEqual(ops.map(rightNames), v.map(() => ['desc', 'toon']));
+  assert.deepEqual(ops.map(f => f.right.index), [0, 0, 1, 1]);
+  assert.deepEqual(ops[2].arg, { step: 1, ts: 1 });
+});
+
+test('trace: a cog keeps the lineage of its right operand, by position', () => {
+  const v = golden.crux_trace('R = [0 | 2, 3]\n[0, 1, 2] . R').sections[0].values;
+  const ops = v.map(p => frames(p).find(f => f.op === '.'));
+  assert.deepEqual(ops.map(f => f.right.index), [0, 1, 0]);
+  assert.deepEqual(ops.map(rightNames), [['R'], ['R'], ['R']]);
+});
+
+test('trace: the right side of a cog, written, named, computed and through a second name', () => {
+  const src = 'a = [1]\nR = [0, 3]\nS = R\n';
+  const right = expr => {
+    const v = golden.crux_trace(src + '[0, 1, 2] . ' + expr).sections[0].values;
+    const ops = v.map(p => frames(p).find(f => f.op === '.'));
+    return ops.map(f => `${f.right.index}:${rightNames(f).join('<')}`);
+  };
+  assert.deepEqual(right('[0, 3]'), ['0:', '1:', '0:']);
+  assert.deepEqual(right('[a, 3]'), ['0:a', '1:', '0:a']);
+  assert.deepEqual(right('(R * a)'), ['0:R', '1:R', '0:R']);
+  assert.deepEqual(right('S'), ['0:S<R', '1:S<R', '0:S<R']);
+  // One use of the name for the whole cog.
+  const v = golden.crux_trace(src + '[0, 1, 2] . R').sections[0].values;
+  const uses = v.map(p => frames(p).find(f => f.op === '.').right.origin.use);
+  assert.equal(new Set(uses).size, 1);
+});
+
+test('trace: ^ keeps the lineage of its right operand', () => {
+  const v = golden.crux_trace('flip = [-1]\n[0, 1] ^ flip').sections[0].values;
+  assert.deepEqual(rightNames(frames(v[1]).find(f => f.op === '^')), ['flip']);
 });

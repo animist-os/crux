@@ -1,5 +1,7 @@
 We are expressing notes as delta values -- as displacements in BOTH pitch and time.   The value of this is that it lets you turtles-all-the-way down musical structures.  You can zoom out from the note level, to tiny figures, then out further to phrases, to sections, to pieces.   All these things can have the same fundamentail pitch and time properties expressed in the same way.
 
+[22 December 2026 · Reconsidering the symmetry between pitch and time](#rhythmic-mots)
+
 
 
 POLYPHONY
@@ -474,6 +476,73 @@ diads / extra voices
 two flavors of dot, * and ^ (currently we have implemented *
 
 think about | vs ? to solve dealer’s choice at ffirst vs random (settled in 3.0.0: {0,1}$ is chosen once per run, {0,1} at each evaluation)
+
+## Rhythmic mots
+
+22 December 2026 · [Design plan](docs/plans/rhythmic-mots.md) · [The Beethoven example](docs/reduction-relationships.md#rhythm-across-the-two-thirds)
+
+The first paragraph of these notes makes a bet. Perhaps pitch and time work the same way all the way down. Working on reductions led Andy to question the time half of that bet.
+
+### What survives a reduction?
+
+The comma orders events. The pipe gives them relative lengths. In current Crux, even a bare pitch contributes one unit to the time of everything that follows. We wanted to describe a sequence without deciding so much about its rhythm.
+
+The analogy was the pitch regime and root. A displacement can pass through many operations before the host gives it a sounding pitch. Could we postpone the choice of attacks and durations too? We still want to hear how pitches and rhythm together define a motif.
+
+Consider the upper neighbour in an ascending line.
+
+```crux
+[0...5] . [[1,0]/,0]
+```
+
+Six positions give nine attacks. The neighbour shares the time of the pitch it decorates. Andy finds this kind of local subdivision musically convincing.
+
+We also found two ways to make nine evenly spaced attacks.
+
+```crux
+([0...5] .j [|2,|]) . [[1,0]/,0]
+[0...5] . [[1,0],0]
+```
+
+The first reading divides each long note in a long-short pattern. The second simply adds notes. Both reproduce the surface. Andy heard little reason to posit a hidden long-short rhythm. The equivalence shows what the language can express. It gives us no independent evidence for that middle layer.
+
+The same caution applies to [Clave all the way down](examples/pieces/2-clave-all-the-way-down.crux). The existing operators suggested the piece. Andy found the result artificial, so we set it aside as evidence for large-scale rhythmic self-similarity.
+
+We left open how listeners follow longer spans. Landmarks might explain how we hear an extension or return. We deferred notation for landmarks and nested rhythmic proportions.
+
+### The fourth attack
+
+The turning point was B in the [opening of the Fifth](examples/beethoven-fifth-opening.crux). Every note lasts one eighth. Andy still hears the three pickups into the downbeat, three times in succession. D keeps the placement while changing pitch during the pickups.
+
+That gives a different question to ask of a rhythm. When does it call for a new pitch? When does it attack the same pitch again?
+
+### From durations to actions
+
+Andy combined “advance” and “attack” into one action, `x`. Put the initial position just before the first pitch. Now the first attack follows the same rule as every other advance. Add `o` for a reattack, `-` for a sustain and `.` for a rest.
+
+This gave us a common definition. **A mot is a series.** Pitch mots contain displacements. Rhythmic mots contain actions. The two series can have different lengths, and we can name each independently.
+
+```text
+Pitches     [4,4,4,2]     [4,2]
+Rhythm      <xxxx>        <xoox>
+Sound       4 4 4 2       4 4 4 2
+```
+
+The two readings put the repetition in different places. Change the first displacement alone and listen for how many attacks change.
+
+### How the operators fell into place
+
+We first let the right operand determine how long Cog ran. Andy suggested flipping the operands to match Crux. Now `P . R` uses up the pitches and `R . P` uses up the rhythm.
+
+Fan earned its place through a particular musical request. With `[0,1,2]` and `<xoox>`, Andy wanted to hear `0001 1112 2220 0001`. Zip with a rotation could supply the pitches. Changing the following rhythms to `<ooox>` also worked. Both obscured the simple idea of starting the same figure at each successive pitch.
+
+In the finite version, `R * P` gives `0001 1112 222`. Each copy can look ahead. The last copy runs out of pitches. The earlier example wrapped around and asked for four starts. We left that variant separate.
+
+The first reading of `P * R` restarted the rhythm at every `x`. It discarded everything after the first group. Andy suggested letting every action act on the entire pitch mot. We settled on `xxx ooo ooo xxx`. The last pitch we heard was 2, so both groups of reattacks play 2.
+
+Finally, square brackets already let `[xoox]` refer to a name. Angle brackets give the two kinds of mot distinct shapes. In operand position `<xoox>` supplies a rhythm. Between two phrases it keeps its meaning as named elision.
+
+The [plan](docs/plans/rhythmic-mots.md) gives the examples and open questions. The current interpreter still uses the original pitch and time rules.
 
 
 

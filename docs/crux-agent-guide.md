@@ -643,6 +643,15 @@ a new pip from nothing the trace can follow.
 - `index` is the pip's place in the operand (op) or in the definition's value
   (ref). `copy` is the fan copy. `arg` is the right-hand pip that applied
   (`{ step, ts }`). `reverse: true` marks a copy played backwards.
+- `next` follows the left operand only. The frames of `*`, `^` and `.` also
+  have `right: { origin, index }` (15.3): the origin of the right-hand pip that
+  applied, and its index in the right mot. In `zz * toon` a note reaches `zz`
+  by `next` and `toon` by `right.origin`. `crux_trace_frames` and
+  `crux_trace_paths` do not follow it, and the fold, tiers and metrics do not
+  count it. Many right operands are rhythms (`X . [| 2, |]`), so test the
+  steps before you call one a melodic source. There is no `right` when a `.`
+  splits the left pip, for the operators inside an `@` entry, or for other
+  operators.
 - `exact: true` for `*`, `^`, `.`, `||` (deprecated), `,`, `p` and `:` with a random count.
   A `p` frame has the picked index and `arg: { step: 0, ts }`; a rest made
   from the index mot has `exact: false` and `index: -1`.

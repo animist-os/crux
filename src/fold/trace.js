@@ -36,6 +36,13 @@
 // as given. Op frames can also carry `reverse` (fan copy played backwards),
 // `kept` (non-exact operator passed this pip through unchanged) and `out`
 // (non-exact operator: the pip's step and timeScale after the operator).
+//
+// `next` follows the left operand. The frame of `*`, `^` and `.` also has
+// `right`: { origin, index }, the origin of the right-hand pip that applied and
+// its index in the right mot. `arg` is the value of that pip, `right` is where
+// it came from, so in `zz * toon` each note reaches `zz` by `next` and `toon`
+// by `right.origin`. No function here follows `right`. There is none when the
+// right-hand pip has no origin, or when a `.` splits the left pip.
 // The operators inside an `@` entry add no frames; the pips of an entry are new
 // pips to the `@` frame. A new pip of `@` that took the place of one operand pip also has `from`:
 // { origin, index, part, parts }, the operand pip's origin and index, and the
@@ -115,6 +122,13 @@ function originOf(p) {
   return p && p.origin ? p.origin : null;
 }
 
+// The right side of `*`, `^` and `.`: where the pip that moved this copy came
+// from, and its index there. Nothing for a pip with no origin.
+function rightOf(y, index) {
+  const origin = originOf(y);
+  return origin ? { right: { origin, index } } : null;
+}
+
 function motChildren(cap) {
   return cap.filter(isMotLike);
 }
@@ -154,7 +168,7 @@ function exactMap(name, node, out, cap) {
       for (let j = 0; j < m; j++) {
         if (k >= n) return null;
         const index = reverse ? m - 1 - j : j;
-        put(k++, base.values[index], { copy: c, index, arg: { step: yi.step, ts: absTs }, reverse });
+        put(k++, base.values[index], { copy: c, index, arg: { step: yi.step, ts: absTs }, reverse, ...rightOf(yi, c) });
       }
     }
     return k === n ? res : null;
@@ -210,15 +224,40 @@ function exactMap(name, node, out, cap) {
   if (name === 'Dot' || name === 'MotTimeScaleOp') {
     const [x] = kids;
     if (!x || x.values.length !== n) return null;
+    const right = name === 'Dot' ? cogRight(node, x, out, kids.slice(1)) : null;
     for (let k = 0; k < n; k++) {
       const a = x.values[k], b = out.values[k];
       const ts = a.timeScale ? b.timeScale / a.timeScale : 1;
       const arg = name === 'Dot' ? { step: b.step - a.step, ts } : { step: 0, ts };
-      put(k, a, { copy: 0, index: k, arg });
+      put(k, a, { copy: 0, index: k, arg, ...(right ? rightOf(right[k % right.length], k % right.length) : null) });
     }
     return res;
   }
   return null;
+}
+
+// The right-hand pips of a Dot that splits no pips: output pip k takes pip k
+// mod their number. Dot evaluates an operator expression whole (one mot), and
+// a mot literal entry by entry (one mot each, of which it takes the first
+// pip). It also reads a name for a literal in that way, past the reference, so
+// the use of the name is added here. Null when the pips do not give the steps
+// of the output.
+function cogRight(node, x, out, ys) {
+  const I = golden._cruxInternals;
+  const firsts = ys.map(m => m.values[0]);
+  const fits = pips => pips.length > 0 && pips.every(Boolean) && out.values.every((b, k) =>
+    b.tag != null || Math.abs(x.values[k].step + pips[k % pips.length].step - b.step) < 1e-9);
+  const pips = [ys.length === 1 ? ys[0].values : firsts, firsts].find(fits);
+  if (!pips) return null;
+  const y = node && node.y;
+  const top = originOf(pips[0]);
+  if (!(y instanceof I.Ref) || (top && top.kind === 'ref' && top.name === y.name)) return pips;
+  const external = Boolean(T.external && T.external.has(y));
+  const use = ++T.use;
+  return pips.map((p, index) => clonePip(p, {
+    kind: 'ref', name: y.name, use, index, pos: external ? null : mapPos(y.pos), ...(external ? { external } : null),
+    next: originOf(p) || litFrame(p),
+  }));
 }
 
 // Dot whose right side splits pips: `X . [[0,1]/, [0,0]]`. A nested mot on

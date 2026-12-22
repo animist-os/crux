@@ -5,6 +5,12 @@ Each `.crux` file in this directory is a complete, runnable Crux program.
 To learn the operators from short pieces, start with [studies/](studies/README.md).
 For longer pieces, each grown from one idea, see [pieces/](pieces/README.md).
 
+[Beethoven’s Fifth](beethoven-fifth-opening.crux) uses the same two descending thirds in sequence and in alternation.
+The [research note](../docs/reduction-relationships.md) asks how to rank competing reductions.
+
+In Bach’s BWV 543, follow the third from the [Prelude](bach-bwv543-prelude.thirds.keylane.crux) to the [Fugue](bach-bwv543-fugue.thirds.keylane.crux).
+Compare `Under` with `Descent`, then follow `Sweep` in both manual lines at bar 35.
+
 ## Voice composition
 
 A Crux program is one or more voices that play simultaneously. The `!`

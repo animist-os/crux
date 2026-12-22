@@ -9,6 +9,15 @@ Bump the version for any change a host can notice: grammar, evaluation, the
 `golden.*` API, or directives. Patch for fixes, minor for additions, major for
 changes that can break existing programs or hosts.
 
+## 15.3.0 (unreleased)
+
+Minor: the trace says where the right side of `*`, `^` and `.` came from.
+
+- The frames of these operators have `right: { origin, index }`: the origin of the right-hand pip that applied and its
+  index in the right mot. Before, only its value was kept (`arg`), so in `zz * toon` nothing led back to `toon`.
+- `arg`, `next`, `crux_trace_frames` and `crux_trace_paths` are as before. The fold, tiers and metrics do not read
+  `right`, so their numbers do not change.
+
 ## 15.2.1 (unreleased)
 
 Patch: a locked name replays the choices made in the operands of its calls.

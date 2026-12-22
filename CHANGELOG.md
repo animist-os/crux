@@ -9,6 +9,19 @@ Bump the version for any change a host can notice: grammar, evaluation, the
 `golden.*` API, or directives. Patch for fixes, minor for additions, major for
 changes that can break existing programs or hosts.
 
+## 15.3.1 (unreleased)
+
+Patch: groundwork for rhythm mots (step 1 of `docs/plans/rhythmic-mots.md`). No program plays differently.
+
+- `/` marks the notes of one ornament. The mark (`_orn`) is not enumerable, so it does not show in a host's copy of a
+  pip or in JSON. `golden._cruxInternals.motSlots(values)` reads the pitch slots of a pitch mot from the marks and
+  the times.
+- The time-only mark `_pipeOnly` of a pip written with no step (`|2`) now stays on through repeat (`:`), pick (`p`),
+  a nested literal and a product of two time-only pips. A host that reads pips can see the mark on more pips than
+  before. Nothing in Crux reads it yet.
+- `tools/library-notes.mjs` dumps what every program of a library plays and compares two dumps, to check that a
+  change leaves the library's notes as they were.
+
 ## 15.3.0 (unreleased)
 
 Minor: the trace says where the right side of `*`, `^` and `.` came from.

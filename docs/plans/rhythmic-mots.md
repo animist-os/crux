@@ -520,7 +520,7 @@ This is a hard break. Crux 16.0 has one grammar, and there is no version switch.
 
 `R * |2` doubles the durations of R. `R * [4]` uses the fan rule with one starting pitch and stops before a second pitch. A pip with a written pitch and a time does both: `R * 4|2` starts the rhythm at pitch 4 and doubles its durations. `R * 0|2` does the same from pitch 0.
 
-The parser already marks `|2` with `_pipeOnly`. The mark survives `slow = |2` in Crux 15. Audit the mark through evaluation, copying and calls. Check `R * slow` against `R * |2`. A written `0|2` has an explicit pitch.
+The parser marks `|2` with `_pipeOnly`. Since 15.3.1 the mark stays on through names, calls, repeat, pick, a nested literal and a product of two time-only pips (`test/rhythm-groundwork.test.js`). A product with a pitch loses it. Check `R * slow` against `R * |2`. A written `0|2` has an explicit pitch.
 
 ## Beethoven as a musical test
 
@@ -550,7 +550,7 @@ This plan does not say where the bar is. The opening of the Fifth and passage D 
 
 Each step leaves the tests green. Split a step into smaller PRs when needed.
 
-1. **Values.** Keep ornament boundaries, relative weights, pitch links and trace origins through evaluation. Audit `_pipeOnly`. Done when the full test suite and every library program give the same notes as 15.3.0.
+1. **Values.** Done in 15.3.1. `/` marks the notes of one ornament, and `motSlots` reads the pitch slots from the marks and the times. The relative weights are the timeScales inside the slot. The time-only mark of `|2` stays on through names, calls, repeat, pick and products of time-only pips. `tools/library-notes.mjs` compares the library's notes with 15.3.0. Pitch links start in step 3, where the first bon is made.
 2. **Grammar.** Add literals, named groups, comma, repeat, counts and duration. Check calls and elisions.
 3. **Joining.** Implement both directions of Cog, both stops, rests, empty inputs and ornaments. A rhythm alone is silent.
 4. **Bons.** Implement the two projections, edits, `unpack`, `R . S` and the errors. `A.pips` and `@i 7` take their new meanings here.

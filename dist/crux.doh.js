@@ -16,8 +16,8 @@
 // the result back here. See docs/crux-rebuild.md in the disrupterbox repo.
 //
 // Source:    crux/src/{grammar,index,decompose}.js, crux/src/fold/{trace,thematic,model}.js
-// Version:   15.3.0 (source 0a324c788c11)
-// Generated: 2026-12-22T13:38:56.098Z
+// Version:   15.3.1 (source 27b863a47ca5)
+// Generated: 2026-12-22T21:54:17.538Z
 // =============================================================================
 Doh.Module('crux', [
   'ohm',
@@ -1380,7 +1380,9 @@ const POST = {
     noteCountFromDuration(rn, randSpec);
     // If the randSpec parsed to a plain number, behave like numeric repeat
     if (typeof randSpec === 'number') {
-      const zeroMot = new Mot(Array(randSpec).fill(new Pip(0, 1)));
+      const zero = new Pip(0, 1);
+      zero._pipeOnly = true; // a time-only pip stays time-only through a repeat
+      const zeroMot = new Mot(Array(randSpec).fill(zero));
       return new Mul(parsedExpr, zeroMot);
     }
     return new RepeatByCount(parsedExpr, randSpec);
@@ -1983,7 +1985,9 @@ const s = g.createSemantics().addOperation('parse', withFrameRefusals({
     const count = n.parse();
 
     // Multiply by a zero-mot of length N
-    const zeroMot = new Mot(Array(count).fill(new Pip(0, 1)));
+    const zero = new Pip(0, 1);
+    zero._pipeOnly = true; // so that a time-only pip stays time-only through a repeat
+    const zeroMot = new Mot(Array(count).fill(zero));
     return new Mul(parsedExpr, zeroMot);
   },
 
@@ -4350,7 +4354,9 @@ class RepeatByCount {
     const raw = resolveRandNumToNumber(this.randSpec, rng, env);
     if (!Number.isFinite(raw)) throw new Error('repeat count must be a finite number');
     const count = Math.max(0, Math.trunc(raw));
-    const zeroMot = new Mot(Array(count).fill(new Pip(0, 1)));
+    const zero = new Pip(0, 1);
+    zero._pipeOnly = true; // so that a time-only pip stays time-only through a repeat
+    const zeroMot = new Mot(Array(count).fill(zero));
     // Multiply the realized leftMot by zeroMot
     return new Mul(new Mot(leftMot.values, leftMot.rng_seed), zeroMot).eval(env);
   }
@@ -4414,6 +4420,7 @@ class FillOp {
     requireMot(this.expr.eval(env));
     // Each pip is multiplied by a zero pip, as X : n multiplies by [0, 0, ...].
     const unit = new Pip(0, 1);
+    unit._pipeOnly = true; // as the zero pip of X : n
     const values = [];
     let total = 0;
     let passes = 0;
@@ -4515,9 +4522,11 @@ class Dot {
       const left = xv.values[xi];
       const mask = rhsMask[xi % m];
       if (mask && mask.kind === 'subdiv' && Array.isArray(mask.pairs) && mask.pairs.length > 0) {
+        const orn = _ornNext++;
         for (const p of mask.pairs) {
           const combinedTag = left.tag ?? p.tag ?? null;
           const child = carryKey(new Pip(left.step + p.d, left.timeScale * p.ts, combinedTag), left, p.d);
+          setOrn(child, child._orn ?? orn);
           // Associate child also with the RHS contributor if available in simple form
           values.push(child);
         }
@@ -4951,7 +4960,11 @@ class PickOp {
       const ts = Math.abs(r.timeScale);
       const i = pickIndex(r, n);
       if (i === null) out.push(new Pip(0, ts, 'r', r.sourcePos));
-      else if (i >= 0) out.push(left.values[i].mul(new Pip(0, ts)));
+      else if (i >= 0) {
+        const time = new Pip(0, ts);
+        time._pipeOnly = true; // the pick sets a time only
+        out.push(left.values[i].mul(time));
+      }
     }
     return new Mot(out);
   }
@@ -5065,7 +5078,47 @@ class MotTimeScaleOp {
 function carryKey(out, src, delta = 0) {
   const k = src && src.key;
   if (k) out.key = delta ? { ...k, base: k.base + delta } : k;
+  if (src && src._orn !== undefined && out._orn === undefined) setOrn(out, src._orn);
   return out;
+}
+
+// Ornament marks (groundwork for rhythm mots, docs/plans/rhythmic-mots.md).
+// `/` gives the notes of one ornament the same mark, so that a later reader
+// can tell which notes stand in one pitch slot. The mark is not enumerable:
+// it does not show in a host's copy of a pip, in JSON or in a deep compare.
+// A copy made without carryKey loses the mark, and motSlots then goes by the
+// times alone.
+let _ornNext = 1;
+function setOrn(pip, id) {
+  if (id === undefined || !(pip instanceof Pip)) return pip;
+  Object.defineProperty(pip, '_orn', { value: id, writable: true, configurable: true, enumerable: false });
+  return pip;
+}
+
+// The pitch slots of a list of pips, as [start, end) index pairs in order.
+// A pip that lasts one unit or more, or that has a tag, is a slot. A run of
+// shorter pips with the same ornament mark is one slot while their times add
+// up to one unit at most, so two copies of an ornament side by side are two
+// slots, and a note moved away from its ornament is a slot of its own.
+function motSlots(values) {
+  const slots = [];
+  const n = values.length;
+  const short = v => v instanceof Pip && !v.tag && pipTime(v) < 1 - TIME_EPSILON;
+  let i = 0;
+  while (i < n) {
+    const p = values[i];
+    let j = i + 1;
+    if (short(p)) {
+      let sum = pipTime(p);
+      while (j < n && short(values[j]) && values[j]._orn === p._orn && sum + pipTime(values[j]) <= 1 + TIME_EPSILON) {
+        sum += pipTime(values[j]);
+        j++;
+      }
+    }
+    slots.push([i, j]);
+    i = j;
+  }
+  return slots;
 }
 
 // True when two pips sound under the same key: neither has one, or both have
@@ -5191,7 +5244,12 @@ class Subdivide {
     const total = subdivideTotalDuration(mot.values);
     if (total === 0) return new Mot([]);
     const factor = 1 / total;
-    const out = mot.values.map(pip => carryKey(new Pip(pip.step, pip.timeScale * factor, pip.tag), pip));
+    const orn = _ornNext++;
+    const out = mot.values.map(pip => {
+      const q = carryKey(new Pip(pip.step, pip.timeScale * factor, pip.tag), pip);
+      if (pip._pipeOnly) q._pipeOnly = true;
+      return setOrn(q, q._orn ?? orn);
+    });
     return new Mot(out);
   }
 }
@@ -5232,9 +5290,11 @@ function subdivide(motOrNested, node = null) {
     const total = subdivideTotalDuration(motOrNested.values);
     if (total === 0) return new Mot([]);
     const factor = 1 / total;
+    const orn = _ornNext++;
     const out = motOrNested.values.map(pip => {
       if (pip instanceof Pip) {
-        return carryKey(new Pip(pip.step, pip.timeScale * factor, pip.tag), pip);
+        const q = carryKey(new Pip(pip.step, pip.timeScale * factor, pip.tag), pip);
+        return setOrn(q, q._orn ?? orn);
       }
       return pip;
     });
@@ -5245,9 +5305,11 @@ function subdivide(motOrNested, node = null) {
     const total = subdivideTotalDuration(motOrNested.values);
     if (total === 0) return new NestedMot([]);
     const factor = 1 / total;
+    const orn = _ornNext++;
     const out = motOrNested.values.map(v => {
       if (v instanceof Pip) {
-        return carryKey(new Pip(v.step, v.timeScale * factor, v.tag), v);
+        const q = carryKey(new Pip(v.step, v.timeScale * factor, v.tag), v);
+        return setOrn(q, q._orn ?? orn);
       }
       return v;
     });
@@ -6154,6 +6216,9 @@ class Pip {
     // A key context moves with its figure (the left side): the right side's step
     // transposes it. A context on the right side (a transposition path) stays put.
     if (this.key) carryKey(out, this, that.step); else if (that.key) carryKey(out, that);
+    setOrn(out, this._orn ?? that._orn);
+    // Two time-only pips (`|2` and `|3`) give a time-only pip.
+    if (this._pipeOnly && that._pipeOnly) out._pipeOnly = true;
     // Propagate diad: add that.step to each diad voice independently
     if (this.diad || that.diad) {
       const leftSteps = this.allSteps();
@@ -6185,6 +6250,8 @@ class Pip {
     // + 0 turns -0 into 0, so [0] ^ [-1] is [0].
     const out = new Pip(this.step * that.step + 0, this.timeScale * that.timeScale, combinedTag, this.sourcePos);
     carryKey(out, this.key ? this : that);
+    setOrn(out, this._orn ?? that._orn);
+    if (this._pipeOnly && that._pipeOnly) out._pipeOnly = true;
     // Propagate diad: multiply each diad voice independently
     if (this.diad || that.diad) {
       const leftSteps = this.allSteps();
@@ -6497,6 +6564,7 @@ class Mot {
           resolved.push(np);
         } else if (ts !== value.timeScale) {
           const np = carryKey(new Pip(value.step, ts, value.tag), value);
+          if (value._pipeOnly) np._pipeOnly = true;
           resolved.push(np);
         } else {
           resolved.push(value);
@@ -6677,7 +6745,11 @@ class NestedMot {
         pieceValues = new Mot([v]).eval(env).values;
       }
       // Clone pips to avoid mutating nested results downstream
-      pieces.push(pieceValues.map(p => carryKey(new Pip(p.step, p.timeScale, p.tag), p)));
+      pieces.push(pieceValues.map(p => {
+        const q = carryKey(new Pip(p.step, p.timeScale, p.tag), p);
+        if (p._pipeOnly) q._pipeOnly = true;
+        return q;
+      }));
     }
 
     if (pieces.length === 0) return new Mot([]);
@@ -7656,6 +7728,8 @@ golden._cruxInternals = {
   DotJam, LegacyJamOp, LegacyDotJam, DotExpand, RotateOp, DotRotate, Steps, DotSteps,
   Lens, DotLens, DotZip, ZipInfix, FoldOp, DisplaceOp, Subdivide,
   PickOp, pickIndex,
+  // Ornament marks and pitch slots (groundwork for rhythm mots).
+  motSlots,
   // Time (12.0): the time of a pip or a mot, and the tolerance for equal times.
   TIME_EPSILON, sameTime, pipTime, motTime, cutAtTime, MAX_FILL_PIPS,
   FrameDecl, FRAME_KEY, FRAME_VOICE_KEY, FramePlaceholder, FrameOpStmt,
@@ -7857,9 +7931,9 @@ golden.findAllPipsWithPositions = function(source) {
 
 // === Version (stamped by crux/build.js from crux/package.json) ===
 golden.cruxExampleLibraries = new Map([["ornaments.crux","// Each ornament divides the time of the note it decorates.\n// Use [4] au for one note, or [0,2,4] au for a whole phrase.\nappoggiatura_upper = _ . [[1,0]/]\nappoggiatura_lower = _ . [[-1,0]/]\nau = appoggiatura_upper\nal = appoggiatura_lower\n\n// Return to the main note and hold it for half the time.\nmordent_upper = _ . [[0,1,0|2]/]\nmordent_lower = _ . [[0,-1,0|2]/]\n\n// Circle the main note, starting above or below it.\nturn = _ . [[1,0,-1,0]/]\nturn_inverted = _ . [[-1,0,1,0]/]\n\n// Two alternations, then settle on the main note.\ntrill = _ . [[0,1,0,1,0|2]/]\n\n// Short names for the mordents, as au and al.\nmu = mordent_upper\nml = mordent_lower\n\n// A grace note: a quick note from above or below, then the main note.\ngrace_upper = _ . [[1,0|3]/]\ngrace_lower = _ . [[-1,0|3]/]\n\n// Slide up into the main note from a third below.\nslide = _ . [[-2,-1,0|2]/]\n\n// Hold the main note for half the time, then turn.\nturn_after = _ . [[0|4,1,0,-1,0]/]\n\n// Start the trill on the step above.\ntrill_upper = _ . [[1,0,1,0]/]\n\n// A trill that ends with a turn below, into the next note.\ntrill_turn = _ . [[0,1,0,1,0,-1,0|2]/]\n\n// A trill of $ alternations, then the main note. [0|2] trills 2 is [0|2] trill.\ntrills = _ . [(([0,1] : $, [0|2])/)]\n"],["minimalist.crux","// Sliding windows. ABCD lens 2 plays AB BC CD. A negative width\n// visits the same windows from the other end, CD BC AB.\n// Count the pips between zero and the requested width.\n// Start with one pip even at zero, then clip to the length of the cell.\nlens_span = [0, 0..($)]\nlens_offsets = _.indexes p lens_span.indexes\nlens_last = [_.count - lens_offsets.count]\n\n// The first step toward $ is 1 or -1. At zero use 1.\n// Pick index 1 for the first window or -1 for the last.\nlens_direction = [0...($), 1] p [1]\nlens_start = [0, 0, lens_last] p lens_direction\nlens = _ p (lens_offsets * [lens_start...lens_last - lens_start] .j $)\n\n// Start a window at every pip. ABCD lens_wrap 2 plays AB BC CD DA.\nlens_wrap = (_, _) p (lens_offsets * _.indexes .j $)\n\n// Step phasing. Repeat each rotation $ times before moving left one pip.\nphase = _ ~ ([0] : $ * _.indexes)\n\n// Change the length of the cell. Picks past the end drop out.\n// ABC shed plays ABC BC C. ABC grow plays A AB ABC.\nshed = _ p ([_.indexes] * _.indexes)\ngrow = (_ * [|-1] shed) * [|-1]\n\n// Keep the length of the cell. Reveal or mute one position per pass.\n// ABC build plays A-- AB- ABC. ABC thin plays ABC AB- A--.\ncycle_mask = ([0] : _.count, [r] : _.count)\nbuild = _ : _.count . (cycle_mask p ([_.indexes] * (_.indexes * [|-1])))\nthin = _ : _.count . (cycle_mask p ([_.indexes] * _.indexes))\n\n// Go out and back without doubling either end when the cell repeats.\npendulum = _, (_ p [_.count - 1..0])\n"]]);
-golden.cruxVersion = "15.3.0";
-golden.cruxBuiltAt = "2026-12-22T13:38:56.098Z";
-golden.cruxSourceHash = "0a324c788c11";
+golden.cruxVersion = "15.3.1";
+golden.cruxBuiltAt = "2026-12-22T21:54:17.538Z";
+golden.cruxSourceHash = "27b863a47ca5";
 
 // === Decomposition Engine ===
 // Crux Decomposition Engine

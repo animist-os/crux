@@ -16,8 +16,8 @@
 // the result back here. See docs/crux-rebuild.md in the disrupterbox repo.
 //
 // Source:    crux/src/{grammar,index,decompose}.js, crux/src/fold/{trace,thematic,model}.js
-// Version:   15.6.0 (source 1555ac628b84)
-// Generated: 2026-12-22T22:29:51.966Z
+// Version:   15.6.0 (source 4cff58e0d4ce)
+// Generated: 2026-12-22T22:55:33.889Z
 // =============================================================================
 Doh.Module('crux', [
   'ohm',
@@ -6912,8 +6912,9 @@ class HalfRead {
   }
 }
 
-// X unpack: every sounding attack of a bon becomes an x of its own. An
-// ornament becomes its notes, each with its real duration. Rests stay.
+// X unpack: every sounding attack becomes an x of its own. An ornament
+// becomes its notes, each with its real duration. Rests stay. A pitch mot
+// unpacks as it plays with no rhythm: one unit for each pitch slot.
 class Unpack {
   constructor(x) {
     this.x = x;
@@ -6922,7 +6923,6 @@ class Unpack {
   eval(env) {
     const mot = requireMot(this.x.eval(env));
     if (motKind(mot.values) === 'rhythm') throw new Error('unpack: a rhythm alone has no pitches to unpack. Join it with pitches first.');
-    if (!hasRhythm(mot.values)) throw new Error('unpack works on a bon: a mot that has both pitches and a rhythm. Join a rhythm first, as in ([4, 2] . <x, o>) unpack.');
     const out = [];
     for (const v of spreadOrnaments(mot).values) {
       if (!(v instanceof Pip) || v.tag === 'r') { out.push(v); continue; }
@@ -8508,8 +8508,8 @@ golden.findAllPipsWithPositions = function(source) {
 // === Version (stamped by crux/build.js from crux/package.json) ===
 golden.cruxExampleLibraries = new Map([["ornaments.crux","// Each ornament divides the time of the note it decorates.\n// Use [4] au for one note, or [0,2,4] au for a whole phrase.\nappoggiatura_upper = _ . [[1,0]/]\nappoggiatura_lower = _ . [[-1,0]/]\nau = appoggiatura_upper\nal = appoggiatura_lower\n\n// Return to the main note and hold it for half the time.\nmordent_upper = _ . [[0,1,0|2]/]\nmordent_lower = _ . [[0,-1,0|2]/]\n\n// Circle the main note, starting above or below it.\nturn = _ . [[1,0,-1,0]/]\nturn_inverted = _ . [[-1,0,1,0]/]\n\n// Two alternations, then settle on the main note.\ntrill = _ . [[0,1,0,1,0|2]/]\n\n// Short names for the mordents, as au and al.\nmu = mordent_upper\nml = mordent_lower\n\n// A grace note: a quick note from above or below, then the main note.\ngrace_upper = _ . [[1,0|3]/]\ngrace_lower = _ . [[-1,0|3]/]\n\n// Slide up into the main note from a third below.\nslide = _ . [[-2,-1,0|2]/]\n\n// Hold the main note for half the time, then turn.\nturn_after = _ . [[0|4,1,0,-1,0]/]\n\n// Start the trill on the step above.\ntrill_upper = _ . [[1,0,1,0]/]\n\n// A trill that ends with a turn below, into the next note.\ntrill_turn = _ . [[0,1,0,1,0,-1,0|2]/]\n\n// A trill of $ alternations, then the main note. [0|2] trills 2 is [0|2] trill.\ntrills = _ . [(([0,1] : $, [0|2])/)]\n"],["minimalist.crux","// Sliding windows. ABCD lens 2 plays AB BC CD. A negative width\n// visits the same windows from the other end, CD BC AB.\n// Count the pips between zero and the requested width.\n// Start with one pip even at zero, then clip to the length of the cell.\nlens_span = [0, 0..($)]\nlens_offsets = _.indexes p lens_span.indexes\nlens_last = [_.count - lens_offsets.count]\n\n// The first step toward $ is 1 or -1. At zero use 1.\n// Pick index 1 for the first window or -1 for the last.\nlens_direction = [0...($), 1] p [1]\nlens_start = [0, 0, lens_last] p lens_direction\nlens = _ p (lens_offsets * [lens_start...lens_last - lens_start] .j $)\n\n// Start a window at every pip. ABCD lens_wrap 2 plays AB BC CD DA.\nlens_wrap = (_, _) p (lens_offsets * _.indexes .j $)\n\n// Step phasing. Repeat each rotation $ times before moving left one pip.\nphase = _ ~ ([0] : $ * _.indexes)\n\n// Change the length of the cell. Picks past the end drop out.\n// ABC shed plays ABC BC C. ABC grow plays A AB ABC.\nshed = _ p ([_.indexes] * _.indexes)\ngrow = (_ * [|-1] shed) * [|-1]\n\n// Keep the length of the cell. Reveal or mute one position per pass.\n// ABC build plays A-- AB- ABC. ABC thin plays ABC AB- A--.\ncycle_mask = ([0] : _.count, [r] : _.count)\nbuild = _ : _.count . (cycle_mask p ([_.indexes] * (_.indexes * [|-1])))\nthin = _ : _.count . (cycle_mask p ([_.indexes] * _.indexes))\n\n// Go out and back without doubling either end when the cell repeats.\npendulum = _, (_ p [_.count - 1..0])\n"]]);
 golden.cruxVersion = "15.6.0";
-golden.cruxBuiltAt = "2026-12-22T22:29:51.966Z";
-golden.cruxSourceHash = "1555ac628b84";
+golden.cruxBuiltAt = "2026-12-22T22:55:33.889Z";
+golden.cruxSourceHash = "4cff58e0d4ce";
 
 // === Decomposition Engine ===
 // Crux Decomposition Engine

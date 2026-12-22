@@ -17,8 +17,8 @@ meanings change (below). All 202 library programs give the same notes as before.
 - `T.pips` and `T.acts` read the halves of a bon, and `T.pips . T.acts` is T. They are written with no space around
   the point. An `o` whose note no longer repeats the note before it reads as an `x`. `_.pips` and `$.acts` work in a
   user operator, so `retime = _.pips . (_.acts . $)` scales the durations of a bon.
-- `X unpack` makes every sounding attack of a bon an `x` of its own, and an ornament its notes. It is bound as a user
-  operator, so a score that defines `unpack` keeps its own.
+- `X unpack` makes every sounding attack of a bon or a pitch mot an `x` of its own, and an ornament its notes. It is
+  bound as a user operator, so a score that defines `unpack` keeps its own.
 - `R . S` is Cog for two rhythms: one act for each act of R, S repeats, the durations multiply, and the letters
   combine in the order `x`, `o`, `r` (the later one wins). `R * S` is an error.
 - `@` on a bon replaces the half it is given: a rhythm (`@-1 <x | 4>`) replaces the act and keeps the pitch, pitches

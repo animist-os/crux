@@ -102,9 +102,20 @@ test('unpack makes every attack independent', () => {
   assert.equal(value('([4 & 7, 2] . <x, o, r, x>) unpack'), '[4 & 7, 4 & 7, r, 2]');
 });
 
-test('unpack: on a bon only, and a score can define its own', () => {
+test('unpack on a pitch mot: an ornament becomes notes of their own', () => {
+  const P = 'P = [[1, 0]/, 0]\nU = P unpack\n';
+  assert.equal(value(P + 'U'), '[1 | /2, 0 | /2, 0]');
+  assert.equal(value(P + 'U.pips'), '[1, 0, 0]');
+  assert.equal(value(P + 'U.acts'), '<x | /2, x | /2, x>');
+  // Three pitches now, where P had two slots.
+  assert.equal(value(P + 'P . <x, o>'), '[1 | /2, 0 | /2, 0, 0, 0]');
+  assert.equal(value(P + 'U.pips . <x, o>'), '[1, 1, 0, 0, 0, 0]');
+  assert.equal(value('[4, 2] unpack'), '[4, 2]');
+  assert.equal(value('U = [4, 2] unpack\nU.acts'), '<x, x>');
+});
+
+test('unpack: not on a rhythm, and a score can define its own', () => {
   fails('<x, o> unpack', /a rhythm alone has no pitches to unpack/);
-  fails('[4, 2] unpack', /unpack works on a bon/);
   assert.equal(value('unpack = _ * 2\n[4, 2] unpack'), '[6, 4]');
   assert.equal(value('unpack = [9]\n[4, 2], unpack'), '[4, 2, 9]');
 });

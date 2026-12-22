@@ -6121,8 +6121,9 @@ class HalfRead {
   }
 }
 
-// X unpack: every sounding attack of a bon becomes an x of its own. An
-// ornament becomes its notes, each with its real duration. Rests stay.
+// X unpack: every sounding attack becomes an x of its own. An ornament
+// becomes its notes, each with its real duration. Rests stay. A pitch mot
+// unpacks as it plays with no rhythm: one unit for each pitch slot.
 class Unpack {
   constructor(x) {
     this.x = x;
@@ -6131,7 +6132,6 @@ class Unpack {
   eval(env) {
     const mot = requireMot(this.x.eval(env));
     if (motKind(mot.values) === 'rhythm') throw new Error('unpack: a rhythm alone has no pitches to unpack. Join it with pitches first.');
-    if (!hasRhythm(mot.values)) throw new Error('unpack works on a bon: a mot that has both pitches and a rhythm. Join a rhythm first, as in ([4, 2] . <x, o>) unpack.');
     const out = [];
     for (const v of spreadOrnaments(mot).values) {
       if (!(v instanceof Pip) || v.tag === 'r') { out.push(v); continue; }

@@ -257,7 +257,7 @@ The reconstruction rule applies to one evaluation. With an unlocked name (`?=`),
 
 ### `unpack` makes every attack independent
 
-Use the sounding notes of a figure as the pitches of a new figure. The postfix word `unpack` takes a bon and returns a bon.
+Use the sounding notes of a figure as the pitches of a new figure. The postfix word `unpack` takes a bon or a pitch mot and returns a bon.
 
 ```crux
 T = [4,2] . <x,o,o,x|8>
@@ -274,7 +274,15 @@ B.acts                       // <x,x,x|2,x>
 
 Expand each ornament into its sounding attacks with their actual durations. Give each attack an independent `x`. Keep each rest in place. Preserve onsets, durations, steps, diads, tags and keys. A diad remains one attack. Keep the trace back to the source of each note.
 
-`T unpack unpack` equals `T unpack`. Use `unpack` on a bon only. A rhythm alone cannot supply the pitches to expand.
+`T unpack unpack` equals `T unpack`. A pitch mot unpacks as it plays with no rhythm, one unit for each pitch slot, so its ornaments become notes of their own:
+
+```crux
+P = [[1,0]/,0]
+U = P unpack                 // 1|/2 0|/2 0
+U.pips                       // [1,0,0]     three pitches, where P has two slots
+```
+
+A rhythm alone cannot supply the pitches to expand.
 
 ### Changing durations
 

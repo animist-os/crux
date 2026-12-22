@@ -593,9 +593,51 @@ const ELISION_RULES = String.raw`
 
 `;
 
+// Rhythm mots (docs/plans/rhythmic-mots.md): <x, o, o, x | 8>. A literal is
+// an operand, and the replacement of an at-index entry (@2 <x>). All its rules
+// are lexical: the spaces a literal may hold are written out. Between two
+// operands angle brackets are still an elision: A <x> B shares the phrase x,
+// and A <x, o> B is an error.
+//   x  move to the next pitch and attack it
+//   o  attack the last pitch again
+//   r  rest
+// An act lasts one unit, or its scale: x | 3, x | /2, x | 3/2, x | n, x | $.
+// A group is a literal or the name of a rhythm. It expands in place, or with
+// "/" fits into one unit in proportion to its durations.
+const RHYTHM_RULES = String.raw`
+
+  PriExpr
+      += rhythmLiteral  -- rhythm
+
+  AtIndexEntry
+      += AtTarget hspaces? rhythmLiteral &(atIndexSep | "]")  -- replaceRhythm
+
+  rhythmLiteral
+      = "<" hspace* rhythmPip (hspace* "," hspace* rhythmPip)* hspace* ">"
+
+  rhythmPip
+      = (rhythmAct | rhythmGroup) (hspace* "|" hspace* rhythmScale)?
+
+  rhythmGroup
+      = (rhythmLiteral | ident) (hspace* "/")?
+
+  // The three letters are always acts here, also when the score has a name
+  // x, o or r.
+  rhythmAct
+      = ("x" | "o" | "r") ~(alnum | "_")
+
+  rhythmScale
+      = (digit+ hspace*)? "/" hspace* digit+  -- fraction
+      | digit+ "." digit+                     -- decimal
+      | digit+                                -- whole
+      | "$"                                   -- hole
+      | ident                                 -- name
+
+`;
+
 // With no calls: the grammar that gives the message of a program that does
 // not parse, so that the message does not list the call forms.
-export const gNoCalls = ohm.grammar(flatten(BASE, PIN_RULES + '\n\n' + ELISION_RULES));
+export const gNoCalls = ohm.grammar(flatten(BASE, PIN_RULES + '\n\n' + ELISION_RULES + '\n\n' + RHYTHM_RULES));
 
 // 14.0: user operators. One new alternative reads a call word after a
 // complete MulExpr, and a flat tail after it: the operands, operators and
@@ -643,7 +685,7 @@ const CALL_RULES = String.raw`
       | kOp KeySpec                           -- key
       | ~callOpLetter &(ident "." memberProp) PriExpr  -- propOperand
       | callWord                              -- word
-      | ~callOpLetter ~zipOp PriExpr          -- operand
+      | ~callOpLetter ~zipOp ~"<" PriExpr     -- operand
       | letter ~(alnum | "_") &("," | ")" | "]" | nl | end)  -- letterOperand
 
   // The binary operators of MulExpr, longest first.
@@ -716,4 +758,4 @@ const CALL_RULES = String.raw`
 
 `;
 
-export const g = ohm.grammar(flatten(BASE, PIN_RULES + '\n\n' + ELISION_RULES + '\n\n' + CALL_RULES));
+export const g = ohm.grammar(flatten(BASE, PIN_RULES + '\n\n' + ELISION_RULES + '\n\n' + RHYTHM_RULES + '\n\n' + CALL_RULES));

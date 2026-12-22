@@ -16,8 +16,8 @@
 // the result back here. See docs/crux-rebuild.md in the disrupterbox repo.
 //
 // Source:    crux/src/{grammar,index,decompose}.js, crux/src/fold/{trace,thematic,model}.js
-// Version:   15.3.1 (source 27b863a47ca5)
-// Generated: 2026-12-22T21:54:17.538Z
+// Version:   15.4.0 (source 4a354e6a560c)
+// Generated: 2026-12-22T22:07:36.088Z
 // =============================================================================
 Doh.Module('crux', [
   'ohm',
@@ -618,9 +618,51 @@ const ELISION_RULES = String.raw`
 
 `;
 
+// Rhythm mots (docs/plans/rhythmic-mots.md): <x, o, o, x | 8>. A literal is
+// an operand, and the replacement of an at-index entry (@2 <x>). All its rules
+// are lexical: the spaces a literal may hold are written out. Between two
+// operands angle brackets are still an elision: A <x> B shares the phrase x,
+// and A <x, o> B is an error.
+//   x  move to the next pitch and attack it
+//   o  attack the last pitch again
+//   r  rest
+// An act lasts one unit, or its scale: x | 3, x | /2, x | 3/2, x | n, x | $.
+// A group is a literal or the name of a rhythm. It expands in place, or with
+// "/" fits into one unit in proportion to its durations.
+const RHYTHM_RULES = String.raw`
+
+  PriExpr
+      += rhythmLiteral  -- rhythm
+
+  AtIndexEntry
+      += AtTarget hspaces? rhythmLiteral &(atIndexSep | "]")  -- replaceRhythm
+
+  rhythmLiteral
+      = "<" hspace* rhythmPip (hspace* "," hspace* rhythmPip)* hspace* ">"
+
+  rhythmPip
+      = (rhythmAct | rhythmGroup) (hspace* "|" hspace* rhythmScale)?
+
+  rhythmGroup
+      = (rhythmLiteral | ident) (hspace* "/")?
+
+  // The three letters are always acts here, also when the score has a name
+  // x, o or r.
+  rhythmAct
+      = ("x" | "o" | "r") ~(alnum | "_")
+
+  rhythmScale
+      = (digit+ hspace*)? "/" hspace* digit+  -- fraction
+      | digit+ "." digit+                     -- decimal
+      | digit+                                -- whole
+      | "$"                                   -- hole
+      | ident                                 -- name
+
+`;
+
 // With no calls: the grammar that gives the message of a program that does
 // not parse, so that the message does not list the call forms.
-const gNoCalls = ohm.grammar(flatten(BASE, PIN_RULES + '\n\n' + ELISION_RULES));
+const gNoCalls = ohm.grammar(flatten(BASE, PIN_RULES + '\n\n' + ELISION_RULES + '\n\n' + RHYTHM_RULES));
 
 // 14.0: user operators. One new alternative reads a call word after a
 // complete MulExpr, and a flat tail after it: the operands, operators and
@@ -668,7 +710,7 @@ const CALL_RULES = String.raw`
       | kOp KeySpec                           -- key
       | ~callOpLetter &(ident "." memberProp) PriExpr  -- propOperand
       | callWord                              -- word
-      | ~callOpLetter ~zipOp PriExpr          -- operand
+      | ~callOpLetter ~zipOp ~"<" PriExpr     -- operand
       | letter ~(alnum | "_") &("," | ")" | "]" | nl | end)  -- letterOperand
 
   // The binary operators of MulExpr, longest first.
@@ -741,7 +783,7 @@ const CALL_RULES = String.raw`
 
 `;
 
-const g = ohm.grammar(flatten(BASE, PIN_RULES + '\n\n' + ELISION_RULES + '\n\n' + CALL_RULES));
+const g = ohm.grammar(flatten(BASE, PIN_RULES + '\n\n' + ELISION_RULES + '\n\n' + RHYTHM_RULES + '\n\n' + CALL_RULES));
 
 
 // === Main Implementation ===
@@ -1024,6 +1066,9 @@ let _legacyPins = false;
 // docs/plans/phrase-elision.md). On. The grammar always reads it; the parse
 // refuses it when this is off. Set by _cruxInternals.setElision (tests).
 let _elision = true;
+// Tests: when on, a voice that is a rhythm keeps its acts in the result, so
+// that a test can read them. Set by _cruxInternals.setKeepActs.
+let _keepActs = false;
 const STEPS_FOLD_LENS_ERRORS = {
   s: '"X s [k]" (steps with a mot on the right) was removed in Crux 12.0. Write "X * [0...k]": [0, 3] * [0...2] plays [0, 3] 0, 1 and 2 steps up. Since 13.0, postfix "X ..." fills the leaps of X with steps: [0, 3] ... plays [0, 1, 2, 3].',
   '.s': '".s" (cog steps) was removed in Crux 12.0. Write "X . [[0...k]]": [0, 3] . [[0...2]] makes each pip a run of three.',
@@ -2269,6 +2314,59 @@ const s = g.createSemantics().addOperation('parse', withFrameRefusals({
     return replaceEntry(targetNode, valueNode, this.sourceString.trim());
   },
 
+  // @N <x | 4>: a rhythm replaces the target.
+  AtIndexEntry_replaceRhythm(targetNode, _h, lit, _end) {
+    const t = targetNode.parse();
+    return { first: t.first, last: t.last, between: t.between, target: t.text, expr: lit.parse(), text: this.sourceString.trim(), pos: targetNode.source.startIdx };
+  },
+
+  // Rhythm mots: <x, o, o, x | 8>.
+  rhythmLiteral(_lt, _h1, first, _h2, _comma, _h3, rest, _h4, _gt) {
+    return new RhythmLit([first.parse(), ...rest.children.map(c => c.parse())], this.sourceString);
+  },
+  rhythmPip(body, _h1, _pipe, _h2, scale) {
+    const item = body.parse();
+    const sc = scale.children[0];
+    item.scale = sc ? sc.parse() : null;
+    item.pos = this.source.startIdx;
+    try {
+      const lc = this.source.getLineAndColumn();
+      item.where = `Line ${lc.lineNum}, col ${lc.colNum}: `;
+    } catch (e) { item.where = ''; }
+    return item;
+  },
+  rhythmAct(letter) {
+    return { act: letter.sourceString };
+  },
+  rhythmGroup(node, _h, slash) {
+    const group = node.ctorName === 'ident' ? new Ref(node.sourceString, node.source.startIdx) : node.parse();
+    return { group, name: node.ctorName === 'ident' ? node.sourceString : null, slash: slash.children.length > 0 };
+  },
+  rhythmScale_fraction(num, _h1, _slash, _h2, den) {
+    const n = num.sourceString === '' ? 1 : Number(num.sourceString);
+    const d = Number(den.sourceString);
+    if (d === 0) throw atEntryError(this, `"${this.sourceString}": a duration cannot be divided by zero.`);
+    if (n === 0) throw atEntryError(this, 'A duration in a rhythm must be above zero.');
+    return n / d;
+  },
+  rhythmScale_decimal(_a, _dot, _b) {
+    const v = Number(this.sourceString);
+    if (!(v > 0)) throw atEntryError(this, 'A duration in a rhythm must be above zero.');
+    return v;
+  },
+  rhythmScale_whole(_digits) {
+    const v = Number(this.sourceString);
+    if (!(v > 0)) throw atEntryError(this, 'A duration in a rhythm must be above zero.');
+    return v;
+  },
+  rhythmScale_hole(_d) {
+    _writtenHoles.add('$');
+    return new NumRef('$');
+  },
+  rhythmScale_name(name) {
+    return new NumRef(name.sourceString);
+  },
+
   // @N % (14.0): the frame replaces the target.
   AtIndexEntry_replaceFrame(targetNode, _h, _pct, _end) {
     _writtenHoles.add('%');
@@ -3162,6 +3260,8 @@ const tsSemantics = g.createSemantics().addOperation('collectTs', {
   AtIndexList(list) { return list.collectTs(); },
   AtIndexEntry_chain(_at, expr, _end) { return expr.collectTs(); },
   AtIndexEntry_replace(_target, _h, value, _end) { return value.collectTs(); },
+  AtIndexEntry_replaceRhythm(_target, _h, _lit, _end) { return []; },
+  rhythmLiteral(_lt, _h1, _first, _h2, _comma, _h3, _rest, _h4, _gt) { return []; },
   AtIndexEntry_replaceWord(_t, _h0, _w, _target, _h, value, _end) { return value.collectTs(); },
   AtIndexEntry_replaceFrame(_t, _h, _pct, _end) { return []; },
   PriExpr_atTarget(_t) { return []; },
@@ -3410,6 +3510,9 @@ class Prog {
       }
     }
     env.delete('__globalPlaceholder__');
+
+    // A voice that is a rhythm with no pitches is silent and takes its time.
+    if (!_keepActs) for (let i = 0; i < sections.length; i++) sections[i] = silenceActs(sections[i]);
 
     // The frame duration from the voices, when it was not known: the end of
     // the longest voice after the _ ops, offset included. A tie goes to the
@@ -4028,6 +4131,10 @@ class FollowedBy {
 
     const xv = requireMot(left);
     const yv = requireMot(right);
+    const kx = motKind(xv.values), ky = motKind(yv.values);
+    if (kx && ky && kx !== ky) {
+      throw new Error('A rhythm cannot join pitches with a comma, unless it is only rests. Join them with ".": [4, 2] . <x, o, o, x>.');
+    }
     return new Mot([...xv.values, ...yv.values]);
   }
 }
@@ -4294,6 +4401,7 @@ class Mul {
   eval(env) {
     const xv = requireMot(this.x.eval(env));
     const yv = requireMot(this.y.eval(env));
+    rhythmGuard('*', xv, yv);
     const values = [];
     for (let yi of yv.values) {
       const reverse = yi.timeScale < 0;
@@ -4323,6 +4431,7 @@ class Expand {
   eval(env) {
     const xv = requireMot(this.x.eval(env));
     const yv = requireMot(this.y.eval(env));
+    rhythmGuard('^', xv, yv);
     const values = [];
     for (let yi of yv.values) {
       const reverse = yi.timeScale < 0;
@@ -4452,6 +4561,7 @@ class Dot {
 
   eval(env) {
     const xv = requireMot(this.x.eval(env));
+    if (motKind(xv.values) === 'rhythm' || this.y instanceof RhythmLit) rhythmGuard('.', xv, requireMot(this.y.eval(env)));
 
     // If RHS is a Mot literal, build a mask that preserves NestedMot groupings
     let rhsMask = null;
@@ -4498,6 +4608,7 @@ class Dot {
     // When no mask available, use legacy dot behavior
     if (!rhsMask) {
       const yv = requireMot(this.y.eval(env));
+      rhythmGuard('.', xv, yv);
       const values = [];
       for (let xi = 0; xi < xv.values.length; xi++) {
         const left = xv.values[xi];
@@ -6278,7 +6389,7 @@ class Pip {
   toString() {
     const tag_str = this.tag ? `${this.tag}` : '';
     let step_str;
-    if (this.tag == 'r') {
+    if (this.tag == 'r' || this.tag == 'x' || this.tag == 'o') {
       step_str = tag_str;
     } else {
       step_str = `${this.step}`;
@@ -6501,6 +6612,90 @@ class AtIndexOp {
   }
 }
 
+// Rhythm mots (docs/plans/rhythmic-mots.md). The value of a rhythm is a Mot
+// whose pips are acts: step 0, the duration as timeScale, and the tag 'x'
+// (move to the next pitch and attack), 'o' (attack the last pitch again) or
+// 'r' (rest). So the operators that only move pips or scale time work on a
+// rhythm as they are. A mot of rests alone is a rhythm and a pitch mot both.
+const isActPip = v => v instanceof Pip && (v.tag === 'x' || v.tag === 'o' || v.tag === 'r');
+const isAttackAct = v => v instanceof Pip && (v.tag === 'x' || v.tag === 'o');
+// 'rhythm' when a list of pips holds an x or an o, 'pitch' when it holds a
+// note, '' when it is empty or all rests.
+function motKind(values) {
+  let pitch = false;
+  for (const v of values) {
+    if (isAttackAct(v)) return 'rhythm';
+    if (!(v instanceof Pip) || v.tag !== 'r') pitch = true;
+  }
+  return pitch ? 'pitch' : '';
+}
+
+// A rhythm that plays with no pitches is silent and takes its time: each act
+// becomes a rest of its duration.
+function silenceActs(mot) {
+  if (!mot || !Array.isArray(mot.values) || !mot.values.some(isAttackAct)) return mot;
+  return new Mot(mot.values.map(v => (isAttackAct(v) ? new Pip(0, v.timeScale, 'r', v.sourcePos) : v)), mot.rng_seed);
+}
+
+// What "*", "^" and "." do with a rhythm. Until steps 3 to 5 of
+// docs/plans/rhythmic-mots.md are built, only a rhythm times a time-only mot
+// (R * |2) is defined: the pip arithmetic scales each act.
+function rhythmGuard(op, xv, yv) {
+  const kx = motKind(xv.values), ky = motKind(yv.values);
+  if (kx !== 'rhythm' && ky !== 'rhythm') return;
+  if (op === '^') throw new Error('A rhythm has no pitches, so "^" cannot change it.');
+  if (op === '*' && kx === 'rhythm' && yv.values.length > 0 && yv.values.every(v => v instanceof Pip && v._pipeOnly && !v.tag)) return;
+  throw new Error(`"${op}" with a rhythm is not built yet (docs/plans/rhythmic-mots.md, steps 3 to 5).`);
+}
+
+class RhythmLit {
+  // items: { act, scale, pos, where } or { group, name, slash, scale, pos, where }.
+  // scale is null, a number or a NumRef.
+  constructor(items, text = '') {
+    this.items = items;
+    this.text = text;
+  }
+
+  eval(env) {
+    const out = [];
+    for (const it of this.items) {
+      let scale = 1;
+      if (it.scale !== null && it.scale !== undefined) {
+        scale = typeof it.scale === 'number' ? it.scale : it.scale.eval(env);
+        if (typeof scale !== 'number' || !(scale > 0)) {
+          throw new Error(`${it.where || ''}A duration in a rhythm must be a number above zero.`);
+        }
+      }
+      if (it.act) {
+        out.push(new Pip(0, scale, it.act, it.pos));
+        continue;
+      }
+      if (it.name && (!env || !env.has(it.name))) {
+        const hint = /^[xor]+$/.test(it.name) ? ` To write acts, put commas between them: <${it.name.split('').join(', ')}>.` : '';
+        throw new Error(`${it.where || ''}"${it.name}" in a rhythm is not a name that the score defines.${hint}`);
+      }
+      const value = it.group.eval(env);
+      const acts = value instanceof Mot ? value.values : null;
+      if (!acts || !acts.every(isActPip)) {
+        const hint = it.name && /^[xor]+$/.test(it.name) ? ` Write the acts with commas: <${it.name.split('').join(', ')}>.` : '';
+        throw new Error(`${it.where || ''}"${it.name ?? 'a group'}" in a rhythm must be a rhythm.${hint}`);
+      }
+      let factor = scale;
+      if (it.slash) {
+        const total = motTime({ values: acts });
+        if (!(total > 0)) continue;
+        factor = scale / total;
+      }
+      for (const a of acts) out.push(new Pip(0, a.timeScale * factor, a.tag, a.sourcePos));
+    }
+    return new Mot(out);
+  }
+
+  toString() {
+    return this.text;
+  }
+}
+
 class Mot {
   constructor(values, rng_seed = null) {
     this.values = values;
@@ -6720,7 +6915,9 @@ class Mot {
   }
 
   toString() {
-    return '[' + this.values.map(value => value.toString()).join(', ') + ']';
+    const body = this.values.map(value => value.toString()).join(', ');
+    // A rhythm prints as it is written.
+    return this.values.some(isAttackAct) ? '<' + body + '>' : '[' + body + ']';
   }
 }
 
@@ -7730,6 +7927,8 @@ golden._cruxInternals = {
   PickOp, pickIndex,
   // Ornament marks and pitch slots (groundwork for rhythm mots).
   motSlots,
+  // Rhythm mots: the literal, and what a list of pips is.
+  RhythmLit, motKind, silenceActs,
   // Time (12.0): the time of a pip or a mot, and the tolerance for equal times.
   TIME_EPSILON, sameTime, pipTime, motTime, cutAtTime, MAX_FILL_PIPS,
   FrameDecl, FRAME_KEY, FRAME_VOICE_KEY, FramePlaceholder, FrameOpStmt,
@@ -7746,6 +7945,9 @@ golden._cruxInternals = {
   // Phrase elision: the parse refuses it when this is off. On by default.
   // Returns the previous setting.
   setElision: on => { const was = _elision; _elision = !!on; return was; },
+  // Rhythm mots: keep the acts of a rhythm voice in the result (tests).
+  // Returns the previous setting.
+  setKeepActs: on => { const was = _keepActs; _keepActs = !!on; return was; },
   // tools/migrate-user-operators.js: where a 13.0 text needs a rewrite for
   // 14.0, in offsets of the text as given. pins: each "$" after a curly
   // ({ start, end, name }, the "$" and its seed name). entries: each replace
@@ -7931,9 +8133,9 @@ golden.findAllPipsWithPositions = function(source) {
 
 // === Version (stamped by crux/build.js from crux/package.json) ===
 golden.cruxExampleLibraries = new Map([["ornaments.crux","// Each ornament divides the time of the note it decorates.\n// Use [4] au for one note, or [0,2,4] au for a whole phrase.\nappoggiatura_upper = _ . [[1,0]/]\nappoggiatura_lower = _ . [[-1,0]/]\nau = appoggiatura_upper\nal = appoggiatura_lower\n\n// Return to the main note and hold it for half the time.\nmordent_upper = _ . [[0,1,0|2]/]\nmordent_lower = _ . [[0,-1,0|2]/]\n\n// Circle the main note, starting above or below it.\nturn = _ . [[1,0,-1,0]/]\nturn_inverted = _ . [[-1,0,1,0]/]\n\n// Two alternations, then settle on the main note.\ntrill = _ . [[0,1,0,1,0|2]/]\n\n// Short names for the mordents, as au and al.\nmu = mordent_upper\nml = mordent_lower\n\n// A grace note: a quick note from above or below, then the main note.\ngrace_upper = _ . [[1,0|3]/]\ngrace_lower = _ . [[-1,0|3]/]\n\n// Slide up into the main note from a third below.\nslide = _ . [[-2,-1,0|2]/]\n\n// Hold the main note for half the time, then turn.\nturn_after = _ . [[0|4,1,0,-1,0]/]\n\n// Start the trill on the step above.\ntrill_upper = _ . [[1,0,1,0]/]\n\n// A trill that ends with a turn below, into the next note.\ntrill_turn = _ . [[0,1,0,1,0,-1,0|2]/]\n\n// A trill of $ alternations, then the main note. [0|2] trills 2 is [0|2] trill.\ntrills = _ . [(([0,1] : $, [0|2])/)]\n"],["minimalist.crux","// Sliding windows. ABCD lens 2 plays AB BC CD. A negative width\n// visits the same windows from the other end, CD BC AB.\n// Count the pips between zero and the requested width.\n// Start with one pip even at zero, then clip to the length of the cell.\nlens_span = [0, 0..($)]\nlens_offsets = _.indexes p lens_span.indexes\nlens_last = [_.count - lens_offsets.count]\n\n// The first step toward $ is 1 or -1. At zero use 1.\n// Pick index 1 for the first window or -1 for the last.\nlens_direction = [0...($), 1] p [1]\nlens_start = [0, 0, lens_last] p lens_direction\nlens = _ p (lens_offsets * [lens_start...lens_last - lens_start] .j $)\n\n// Start a window at every pip. ABCD lens_wrap 2 plays AB BC CD DA.\nlens_wrap = (_, _) p (lens_offsets * _.indexes .j $)\n\n// Step phasing. Repeat each rotation $ times before moving left one pip.\nphase = _ ~ ([0] : $ * _.indexes)\n\n// Change the length of the cell. Picks past the end drop out.\n// ABC shed plays ABC BC C. ABC grow plays A AB ABC.\nshed = _ p ([_.indexes] * _.indexes)\ngrow = (_ * [|-1] shed) * [|-1]\n\n// Keep the length of the cell. Reveal or mute one position per pass.\n// ABC build plays A-- AB- ABC. ABC thin plays ABC AB- A--.\ncycle_mask = ([0] : _.count, [r] : _.count)\nbuild = _ : _.count . (cycle_mask p ([_.indexes] * (_.indexes * [|-1])))\nthin = _ : _.count . (cycle_mask p ([_.indexes] * _.indexes))\n\n// Go out and back without doubling either end when the cell repeats.\npendulum = _, (_ p [_.count - 1..0])\n"]]);
-golden.cruxVersion = "15.3.1";
-golden.cruxBuiltAt = "2026-12-22T21:54:17.538Z";
-golden.cruxSourceHash = "27b863a47ca5";
+golden.cruxVersion = "15.4.0";
+golden.cruxBuiltAt = "2026-12-22T22:07:36.088Z";
+golden.cruxSourceHash = "4a354e6a560c";
 
 // === Decomposition Engine ===
 // Crux Decomposition Engine

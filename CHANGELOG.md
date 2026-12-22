@@ -9,6 +9,21 @@ Bump the version for any change a host can notice: grammar, evaluation, the
 `golden.*` API, or directives. Patch for fixes, minor for additions, major for
 changes that can break existing programs or hosts.
 
+## 15.4.0 (unreleased)
+
+Minor: rhythm literals (step 2 of `docs/plans/rhythmic-mots.md`). No existing program plays differently.
+
+- `<x, o, o, x | 8>` is a rhythm mot: `x` moves to the next pitch and attacks it, `o` attacks the last pitch again,
+  `r` rests. A scale is a number, a fraction, a name or `$`. A group is a literal or the name of a rhythm; it expands
+  in place, or with `/` fits into one unit: `<<x, x>/, x>`, `<pair/, x>`.
+- A rhythm is a Mot of pips with step 0 and the tag `x`, `o` or `r`. Comma, repeat, drop, rotate, pick, `/`, `@`,
+  `.count` and `.duration` work on it, and `R * |2` scales it. An at-index entry can replace acts: `@2 <x>`.
+- A voice that is a rhythm with no pitches is silent and takes its time: a host gets rests.
+- A rhythm joins pitches with a comma only when it is all rests. `^` with a rhythm is an error. `.` and `*` with a
+  rhythm and pitches give "not built yet" until steps 3 to 5.
+- Between two operands angle brackets are still an elision, and a call tail does not read `<`: write `A up (<x>)`.
+- `CruxDesugarRepeats` rewrites `R : 2` to `R * [0, 0]`. Do not use its output for a program with a rhythm.
+
 ## 15.3.1 (unreleased)
 
 Patch: groundwork for rhythm mots (step 1 of `docs/plans/rhythmic-mots.md`). No program plays differently.

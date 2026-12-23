@@ -691,11 +691,12 @@ a new pip from nothing the trace can follow.
   (ref). `copy` is the fan copy. `arg` is the right-hand pip that applied
   (`{ step, ts }`). `reverse: true` marks a copy played backwards.
 - `next` follows the left operand only. The frames of `*`, `^` and `.` also
-  have `right: { origin, index }` (15.3): the origin of the right-hand pip that
-  applied, and its index in the right mot. In `zz * toon` a note reaches `zz`
-  by `next` and `toon` by `right.origin`. `crux_trace_frames` and
-  `crux_trace_paths` do not follow it, and the fold, tiers and metrics do not
-  count it. Many right operands are rhythms (`X . [| 2, |]`), so test the
+  have `right: { origin, index, arg }` (15.3, `arg` 16.1.3): the origin of the
+  right-hand pip that applied, its index in the right mot, and the value of the
+  left-hand pip. In `zz * toon` a note reaches `zz` by `next` and `toon` by
+  `right.origin`. `crux_trace_frames` and `crux_trace_paths` do not follow it,
+  and the fold and the tiers do not count it. The metrics do (16.1.3): the best
+  line of descent counts, so `zz * toon` scores as `toon * zz`. Many right operands are rhythms (`X . [| 2, |]`), so test the
   steps before you call one a melodic source. There is no `right` when a `.`
   splits the left pip, for the operators inside an `@` entry, or for other
   operators.

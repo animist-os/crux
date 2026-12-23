@@ -9,6 +9,25 @@ Bump the version for any change a host can notice: grammar, evaluation, the
 `golden.*` API, or directives. Patch for fixes, minor for additions, major for
 changes that can break existing programs or hosts.
 
+## 16.1.3 (2026-12-23)
+
+Patch: the reduction numbers read both operands. No program plays differently.
+
+- A note of `A * B`, `A ^ B` or `A . B` comes from a pip of A and from a pip of B. `golden.crux_reduction_metrics` and
+  `golden.crux_program_metrics` read only the A side, so `Cell * Arch` had no structure where `Arch * Cell` did. Now each
+  line of descent is judged by the same rules and the best one counts. `struct`, `small`, `rep`, `lit`, the generations,
+  the fidelity and their `core` forms do not depend on the order of the operands. A right side that gives only time, or
+  one step, is no line of descent.
+- `shapes`: a sequence of an inline shape (`(X rev) * [0, 1, 2]`) is that shape, once. It was one long shape of its own.
+  Some programs have fewer shapes for this.
+- A melody written on a drone (`mel = H . [0, 4, 2, 1]`) belongs to `mel`, as `[0, 4, 2, 1] . H` always did. It was
+  literal. The drone still earns nothing for it.
+- Trace: `right` has `arg`, the value of the left-hand pip.
+- Of the 215 programs in the library on unet.run, 39 have other numbers (a few of them make random choices). Stored
+  numbers are old until a host computes them again.
+- Not changed: `via`, `own`, `levelVia` and `rest` (`src/fold/tiers.js`), and `fromRoot` in Golden, follow the left side.
+  A shared note of an elision counts for its left phrase. A `.` whose right side splits pips has no right line.
+
 ## 16.1.2 (2026-12-23)
 
 Patch: two fixes.

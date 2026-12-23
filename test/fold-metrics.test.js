@@ -118,8 +118,9 @@ test('constant-pitch pedal mot (hold = [0 : 4]) is placed in the smaller tier wh
   ].join('\n');
   const s = hostMetrics(smuggled);
   assert.equal(s.struct, 0);
-  assert.equal(s.lit, 8);
-  assert.equal(s.coreStruct, 0);
+  assert.equal(s.coreStruct + s.coreSmall + s.coreRaw, 0);
+  // The melody is mel's own. H earns nothing, on either side of the dot (16.1.3).
+  assert.deepEqual(s, hostMetrics(smuggled.replace('H . [0, 4, 2, 1]', '[0, 4, 2, 1] . H')));
 });
 
 test('per-hop fidelity gate rejects heavy @ rewrites and rewards faithful chains', () => {
@@ -267,4 +268,42 @@ test('rev of a palindrome is a repetition; a longer duration at one end is not a
 
 test('a score that defines its own rev gets no credit by the name', () => {
   assert.equal(hostMetrics('rev = _\nA = [0, 4, 2, 1]\nA, A rev').struct, 0);
+});
+
+test('two operands, two lines of descent: a fan scores the same from either side', () => {
+  const defs = ['n = [0, 4, 2, 1]', 'q = [0, 1, 3]', 'h = [0, 0, 0]', 'k = [0 | 2, 0]'];
+  const terms = ['n', 'q', 'h', 'k', 'n rev', 'n ^ -1', 'n ~ 1', 'n <> n rev', 'q @ [@1 * 2]', '[0, 7]', '[0, 2, 1]', '(n rev) * 2', 'n * q'];
+  const of = expr => hostMetrics(['// #core n', ...defs, expr].join('\n'));
+  for (const op of ['*', '^']) {
+    for (let i = 0; i < terms.length; i++) {
+      for (let j = i + 1; j < terms.length; j++) {
+        const { shapes: a, coreShapes: b, ...x } = of(`(${terms[i]}) ${op} (${terms[j]})`);
+        const { shapes: c, coreShapes: d, ...y } = of(`(${terms[j]}) ${op} (${terms[i]})`);
+        assert.deepEqual(x, y, `${terms[i]} ${op} ${terms[j]}`);
+        if (op === '*') assert.deepEqual([a, b], [c, d], `shapes of ${terms[i]} * ${terms[j]}`);
+      }
+    }
+  }
+});
+
+test('La Folia: the mirror on the right of the fan is structure', () => {
+  const src = cell => [
+    'X = [0, -1, 0, 1, 2]',
+    'Arch = X <> X rev <> X',
+    'Cell = [0 | 2, 0 | 3, 0]',
+    cell,
+  ].join('\n');
+  const m = hostMetrics(src('Cell * Arch'));
+  assert.equal(m.notes, 39);
+  assert.equal(m.struct, 12); // the four bars of X rev after the shared one
+  assert.equal(m.shapes, 1);
+  assert.deepEqual(hostMetrics(src('Arch * Cell')), m);
+});
+
+test('a right side that gives only time, or one step, is no line of descent', () => {
+  const defs = 'n = [0, 4, 2, 1]\nR = n rev\n';
+  assert.equal(programMetrics(`${defs}n . R.acts`).struct, 0);
+  assert.equal(programMetrics(`${defs}n . xoox`).struct, 0);
+  assert.equal(programMetrics(`${defs}n * |2`).struct, 0);
+  assert.equal(programMetrics(`${defs}[0, 3, 1] * 5`).lit, 3);
 });

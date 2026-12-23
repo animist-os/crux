@@ -38,10 +38,12 @@
 // (non-exact operator: the pip's step and timeScale after the operator).
 //
 // `next` follows the left operand. The frame of `*`, `^` and `.` also has
-// `right`: { origin, index }, the origin of the right-hand pip that applied and
-// its index in the right mot. `arg` is the value of that pip, `right` is where
-// it came from, so in `zz * toon` each note reaches `zz` by `next` and `toon`
-// by `right.origin`. No function here follows `right`. There is none when the
+// `right`: { origin, index, arg }, the origin of the right-hand pip that applied
+// and its index in the right mot. `arg` is the value of that pip, `right` is
+// where it came from, so in `zz * toon` each note reaches `zz` by `next` and
+// `toon` by `right.origin`. `right.arg` is the value of the left-hand pip, the
+// same frame seen from the right (16.1.3; not in the join of a rhythm and
+// pitches). No function here follows `right`; the metrics do (metrics.js). There is none when the
 // right-hand pip has no origin, or when a `.` splits the left pip.
 // The operators inside an `@` entry add no frames; the pips of an entry are new
 // pips to the `@` frame. A new pip of `@` that took the place of one operand pip also has `from`:
@@ -124,10 +126,12 @@ function originOf(p) {
 }
 
 // The right side of `*`, `^` and `.`: where the pip that moved this copy came
-// from, and its index there. Nothing for a pip with no origin.
-function rightOf(y, index) {
+// from, and its index there. x is the left-hand pip: `right.arg` is its value,
+// as `arg` is the value of y. Nothing for a pip with no origin.
+function rightOf(y, index, x) {
   const origin = originOf(y);
-  return origin ? { right: { origin, index } } : null;
+  if (!origin) return null;
+  return { right: { origin, index, ...(x ? { arg: { step: x.step, ts: Math.abs(x.timeScale) } } : null) } };
 }
 
 function motChildren(cap) {
@@ -172,7 +176,7 @@ function exactMap(name, node, out, cap) {
       for (let j = 0; j < m; j++) {
         if (k >= n) return null;
         const index = reverse ? m - 1 - j : j;
-        put(k++, base.values[index], { copy: c, index, arg: { step: yi.step, ts: absTs }, reverse, ...rightOf(yi, c) });
+        put(k++, base.values[index], { copy: c, index, arg: { step: yi.step, ts: absTs }, reverse, ...rightOf(yi, c, base.values[index]) });
       }
     }
     return k === n ? res : null;
@@ -233,7 +237,7 @@ function exactMap(name, node, out, cap) {
       const a = x.values[k], b = out.values[k];
       const ts = a.timeScale ? b.timeScale / a.timeScale : 1;
       const arg = name === 'Dot' ? { step: b.step - a.step, ts } : { step: 0, ts };
-      put(k, a, { copy: 0, index: k, arg, ...(right ? rightOf(right[k % right.length], k % right.length) : null) });
+      put(k, a, { copy: 0, index: k, arg, ...(right ? rightOf(right[k % right.length], k % right.length, a) : null) });
     }
     return res;
   }

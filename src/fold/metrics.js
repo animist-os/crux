@@ -42,6 +42,14 @@
 //   generations (1.0 for a generation with no `@` bends, `kept / total` for a
 //   faithful `@` hop).
 //
+// - Two operands, two lines of descent (16.1.3). A note of `A * B`, `A ^ B` or
+//   `A . B` comes from a pip of A and from a pip of B. Each line of descent is
+//   judged by the rules above, and the best one counts: structural, then
+//   smaller, then repetition, then literal. So `cell * tune` scores as
+//   `tune * cell` does. The right side is a line of descent only when it moves
+//   the notes by two steps or more that differ: a rhythm, a scalar or a
+//   constant on the right gives the notes no shape.
+//
 // Shared by Golden (golden.CruxMot.stats), tools/fold-report.js, and
 // scripts/backfill_crux_program_stats.mjs so every host reports the same
 // numbers.
@@ -128,6 +136,76 @@ function readRev(frames) {
   });
 }
 
+// The most lines of descent read for one note. Nested fans multiply them.
+const MAX_LINES = 32;
+
+// The apps of `*`, `^` and `.` whose right side has a shape: right-hand pips of
+// two or more different steps, that come from somewhere. The act of a rhythm
+// (`act`) is not a pitch.
+function shapedRights(trace) {
+  const steps = new Map();
+  const seen = new Set();
+  const visit = first => {
+    for (let f = first; f && !seen.has(f); f = f.next) {
+      seen.add(f);
+      if (!f.right || !f.right.arg || !f.arg) continue;
+      let s = steps.get(f.app);
+      if (!s) { s = new Set(); steps.set(f.app, s); }
+      s.add(roundTo(f.arg.step, 4));
+      visit(f.right.origin);
+    }
+  };
+  for (const sec of trace.sections || []) for (const p of sec.values || []) visit(p.origin);
+  return new Set([...steps].filter(([, s]) => s.size >= 2).map(([app]) => app));
+}
+
+// Every line of descent of a pip, each innermost frame first. The first is the
+// left one, as golden.crux_trace_frames gives it. On a line that goes through a
+// right side, the frame of the operator is seen from there (`arg` is the
+// left-hand pip), and the frames below it get an app of their own for each
+// playing of the right side. In a `*` each playing is also a use of its own, as
+// `X * [0, 0]` uses X twice. A line through a right side with no shape is `shapeless`. It
+// can only show a pedal mot.
+function linesOfDescent(pip, shaped) {
+  const below = first => {
+    const chain = [];
+    for (let f = first; f; f = f.next) chain.push(f);
+    chain.reverse();
+    const lines = [chain];
+    chain.forEach((f, i) => {
+      if (!f.right || !f.right.arg) return;
+      // In a fan each left-hand pip plays the right side once. A dot plays it
+      // once for each turn of its cycle, where left and right step together.
+      const pass = f.op === '.' ? f.index - f.right.index : f.index;
+      const mark = `<${f.app}:${pass}`;
+      const seen = { ...f, app: `${f.app}>`, copy: pass, index: f.right.index, arg: f.right.arg, right: undefined };
+      for (const line of below(f.right.origin)) {
+        if (lines.length >= MAX_LINES) return;
+        const own = line.map(g => (g.kind === 'op' ? { ...g, app: `${g.app}${mark}` }
+          : g.kind === 'ref' && f.op === '*' ? { ...g, use: `${g.use}${mark}` } : g));
+        const whole = [...own, seen, ...chain.slice(i + 1)];
+        whole.shapeless = Boolean(line.shapeless) || !shaped.has(f.app);
+        lines.push(whole);
+      }
+    });
+    return lines;
+  };
+  return below(pip.origin);
+}
+
+// The key of one playing of an inline operator: its app, the outermost
+// definition use around it, and its copy in each `*` around it. A sequence of a
+// shape is the shape again, not one longer shape.
+function playingOf(frames, i, fans = '*') {
+  let use = 0;
+  const copies = [];
+  for (let k = i + 1; k < frames.length; k++) {
+    if (frames[k].kind === 'ref') use = frames[k].use;
+    else if (fans.includes(frames[k].op)) copies.push(frames[k].copy);
+  }
+  return `${frames[i].app}|${use}|${copies.join('.')}`;
+}
+
 function buildDefInfo(rawDefs) {
   const map = new Map();
   for (const d of rawDefs) {
@@ -168,28 +246,41 @@ export function reductionMetrics(trace, source, options = {}) {
   // for `@` (per-instance fidelity), `.` (pitched vs rhythm-only), def reuse,
   // and inline structural op contours.
   const allNotes = [];
+  const shaped = shapedRights(trace);
   const defUses = new Map();       // defName -> Set<useId>
   const atStats = new Map();       // app -> { total, kept, keptSlots: Set<index> }
   const dotStats = new Map();      // app -> { pitched, split, splitSteps: Map<index, Set<step>> }
-  const opInstances = new Map();   // `${app}|${outerUse}` -> number[] (steps)
-  const revSlots = new Map();      // app of a rev -> { size, slots: Map<index, 'step|duration'> }
+  const opInstances = new Map();   // playingOf(frames, i) -> number[] (steps)
+  const revSlots = new Map();      // playing of a rev -> { size, slots: Map<index, 'step|duration'> }
 
   for (const sec of trace.sections || []) {
     for (const p of sec.values || []) {
       if (p.tag === 'r' || p.tag === 'x') continue;
-      const traced = golden.crux_trace_frames(p);
-      const frames = defMap.has('rev') ? traced : readRev(traced);
-      allNotes.push({ p, frames });
-      for (let i = 0; i < frames.length; i++) {
+      const lines = linesOfDescent(p, shaped).map(l => {
+        const frames = defMap.has('rev') ? l.slice() : readRev(l);
+        frames.shapeless = Boolean(l.shapeless);
+        return frames;
+      });
+      allNotes.push({ p, lines });
+      // The lines of one note share the frames outside the operator where they
+      // part. Each operator counts the note once.
+      const counted = new Set();
+      for (const frames of lines) for (let i = 0; i < frames.length; i++) {
         const f = frames[i];
+        if (f.kind === 'op') {
+          if (counted.has(f.app)) continue;
+          counted.add(f.app);
+        }
         if (f.kind === 'ref') {
+          if (frames.shapeless) continue;
           let s = defUses.get(f.name);
           if (!s) { s = new Set(); defUses.set(f.name, s); }
           s.add(f.use);
         } else if (f.kind === 'op') {
           if (f.op === 'rev') {
-            let st = revSlots.get(f.app);
-            if (!st) { st = { size: f.size, slots: new Map() }; revSlots.set(f.app, st); }
+            const key = playingOf(frames, i, '*^');
+            let st = revSlots.get(key);
+            if (!st) { st = { size: f.size, slots: new Map() }; revSlots.set(key, st); }
             if (!st.slots.has(f.index)) st.slots.set(f.index, `${roundTo(p.step, 4)}|${roundTo(p.timeScale, 6)}`);
           }
           if (f.op === '@') {
@@ -217,12 +308,7 @@ export function reductionMetrics(trace, source, options = {}) {
             }
           }
           if (f.reverse || INLINE_SHAPE_OPS.has(f.op)) {
-            // Find outermost ref above this op to distinguish repeated evaluations of the enclosing def.
-            let outerUse = 0;
-            for (let k = i + 1; k < frames.length; k++) {
-              if (frames[k].kind === 'ref') outerUse = frames[k].use;
-            }
-            const key = f.app + '|' + outerUse;
+            const key = playingOf(frames, i);
             let arr = opInstances.get(key);
             if (!arr) { arr = []; opInstances.set(key, arr); }
             arr.push(p.step);
@@ -242,8 +328,8 @@ export function reductionMetrics(trace, source, options = {}) {
     return st && st.total ? st.kept / st.total : 1;
   };
   // A slot with no entry is a rest, or a note that a later operator took away.
-  const isPalindrome = app => {
-    const { size, slots } = revSlots.get(app);
+  const isPalindrome = (frames, i) => {
+    const { size, slots } = revSlots.get(playingOf(frames, i, '*^'));
     if (size == null) return false;
     for (let i = 0; i < size; i++) if (slots.get(i) !== slots.get(size - 1 - i)) return false;
     return true;
@@ -275,20 +361,18 @@ export function reductionMetrics(trace, source, options = {}) {
   // Helper: record contour for an inline structural op (one not already captured
   // as its own small/reused derived definition).
   const recordInlineShape = (frames, opIdx, targetSet, excludeSet) => {
-    const f = frames[opIdx];
-    let outerUse = 0;
-    for (let k = opIdx + 1; k < frames.length; k++) {
-      if (frames[k].kind === 'ref') outerUse = frames[k].use;
-    }
-    const steps = opInstances.get(f.app + '|' + outerUse);
+    const steps = opInstances.get(playingOf(frames, opIdx));
     if (!steps || steps.length < 2) return;
     const c = contourOf(steps);
     if (c && (!excludeSet || !excludeSet.has(c))) targetSet.add(c);
   };
 
-  for (const { frames } of allNotes) {
+  // One line of descent: its class for the program (`cls`) and for the core
+  // (`core`, null when it does not pass through one).
+  const judge = frames => {
+    const none = cls => ({ cls, gen: 0, fid: 0, core: null });
     const firstRefIdx = frames.findIndex(f => f.kind === 'ref' && defMap.has(f.name));
-    if (firstRefIdx < 0) { lit++; continue; }
+    if (firstRefIdx < 0) return none('lit');
     const firstDef = defMap.get(frames[firstRefIdx].name);
 
     // Case 1: note originates in a constant-pitch repeated mot (e.g. hold = [0:4]).
@@ -304,10 +388,7 @@ export function reductionMetrics(trace, source, options = {}) {
           placed = true;
         }
       }
-      if (smuggled) lit++;
-      else if (placed) small++;
-      else rep++;
-      continue;
+      return { ...none(smuggled ? 'lit' : placed ? 'small' : 'rep'), pedal: true };
     }
 
     // Case 2: find the first melodic definition along the note's lineage
@@ -319,7 +400,7 @@ export function reductionMetrics(trace, source, options = {}) {
         if (d && d.isMelodic) { startIdx = i; break; }
       }
     }
-    if (startIdx < 0) { lit++; continue; }
+    if (startIdx < 0) return none('lit');
 
     const rootName = frames[startIdx].name;
     const rootDef = defMap.get(rootName);
@@ -344,7 +425,7 @@ export function reductionMetrics(trace, source, options = {}) {
       const f = frames[i];
       if (f.kind === 'op') {
         if (f.op === ',' || f.elision || f.op === '_' || f.op === ':' || f.op === 'place' || f.op === '%') continue;
-        if (f.op === 'rev' && isPalindrome(f.app)) continue;
+        if (f.op === 'rev' && isPalindrome(frames, i)) continue;
         if (f.op === '@') {
           if (!isFaithfulAt(f.app)) {
             // Unfaithful overwrite: reset lineage at this hop.
@@ -418,13 +499,7 @@ export function reductionMetrics(trace, source, options = {}) {
         // voice-section concatenation) when it is reused or short (<= 16 notes)
         // AND its own contour actually reflects the op rather than a giant
         // multi-phrase assembly like `phrase1` or `s1`.
-        const opSteps = lastStructOpIdx >= 0 ? (() => {
-          let outerUse = 0;
-          for (let k = lastStructOpIdx + 1; k < frames.length; k++) {
-            if (frames[k].kind === 'ref') outerUse = frames[k].use;
-          }
-          return opInstances.get(frames[lastStructOpIdx].app + '|' + outerUse);
-        })() : null;
+        const opSteps = lastStructOpIdx >= 0 ? opInstances.get(playingOf(frames, lastStructOpIdx)) : null;
         const isDirectDerivedDef = Boolean(opSteps && d.len <= Math.max(16, opSteps.length + 2) && (uses >= 2 || d.len === opSteps.length));
 
         if (curHopHasStruct) {
@@ -468,35 +543,58 @@ export function reductionMetrics(trace, source, options = {}) {
       if (cLastStructOpIdx >= 0) recordInlineShape(frames, cLastStructOpIdx, coreDerivedShapes, coreContours);
     }
 
+    const mean = fids => (fids.length ? fids.reduce((x, y) => x + y, 0) / fids.length : 1);
+    const res = none('lit');
     if (structHops > 0) {
-      struct++;
-      sumGen += genStruct;
-      if (genStruct > maxGen) maxGen = genStruct;
-      const meanNoteFid = hopFids.length ? hopFids.reduce((a, b) => a + b, 0) / hopFids.length : 1;
-      sumNoteFid += meanNoteFid;
-      fidNotes++;
-    } else if (smallHops > 0) {
-      small++;
-    } else {
-      const uses = (defUses.get(rootName) || new Set()).size;
-      if (uses > 1) rep++;
-      else lit++;
-    }
-
+      res.cls = 'struct';
+      res.gen = genStruct;
+      res.fid = mean(hopFids);
+    } else if (smallHops > 0) res.cls = 'small';
+    else if ((defUses.get(rootName) || new Set()).size > 1) res.cls = 'rep';
     if (passedCore) {
-      if (cStructHops > 0) {
-        coreStruct++;
-        coreSumGen += cGenStruct;
-        if (cGenStruct > coreMaxGen) coreMaxGen = cGenStruct;
-        const cMeanFid = cHopFids.length ? cHopFids.reduce((a, b) => a + b, 0) / cHopFids.length : 1;
-        coreSumNoteFid += cMeanFid;
-        coreFidNotes++;
-      } else if (cSmallHops > 0) {
-        coreSmall++;
-      } else {
-        coreRaw++;
-      }
+      res.core = cStructHops > 0
+        ? { cls: 'struct', gen: cGenStruct, fid: mean(cHopFids) }
+        : { cls: cSmallHops > 0 ? 'small' : 'raw', gen: 0, fid: 0 };
     }
+    return res;
+  };
+
+  const RANK = { struct: 4, small: 3, rep: 2, raw: 2, lit: 1 };
+  const better = (x, y) => {
+    if (!x || !y) return x || y;
+    return (RANK[y.cls] - RANK[x.cls] || y.gen - x.gen || y.fid - x.fid) > 0 ? y : x;
+  };
+
+  for (const { lines } of allNotes) {
+    let best = null, bestCore = null;
+    let pedal = null;
+    for (const frames of lines) {
+      const r = judge(frames);
+      if (r.pedal) { pedal = better(pedal, r); continue; }
+      if (frames.shapeless) continue;
+      best = better(best, r);
+      bestCore = better(bestCore, r.core);
+    }
+    // A pedal mot speaks for a note that no melody accounts for.
+    if (!best || best.cls === 'lit') best = better(best, pedal);
+    if (best.cls === 'struct') {
+      struct++;
+      sumGen += best.gen;
+      maxGen = Math.max(maxGen, best.gen);
+      sumNoteFid += best.fid;
+      fidNotes++;
+    } else if (best.cls === 'small') small++;
+    else if (best.cls === 'rep') rep++;
+    else lit++;
+    if (!bestCore) continue;
+    if (bestCore.cls === 'struct') {
+      coreStruct++;
+      coreSumGen += bestCore.gen;
+      coreMaxGen = Math.max(coreMaxGen, bestCore.gen);
+      coreSumNoteFid += bestCore.fid;
+      coreFidNotes++;
+    } else if (bestCore.cls === 'small') coreSmall++;
+    else coreRaw++;
   }
 
   const out = {

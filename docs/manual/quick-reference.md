@@ -29,7 +29,7 @@
 | `A : \| T` | Repeat to fill the time T. | `!` | Start a voice at time 0. |
 | `A : %` | Fill to `%.duration`. | `!N` | Start a voice at time N. |
 | `A p I` | Pick: take the pips of A at the indices in I. | `A @ [@m op k]` | At-index: apply `op k` to pip m, or replace it with `[@m v]`. `@m...n` is a span. |
-|  `%` | Stands for each voice in turn, padded to the frame's length. `% * [3, 0]` plays the whole piece 3 steps up, then as written. |`%.duration = N` | Set the frame's duration.  | | |
+| `%` | Stands for each voice in turn. | `%.duration = N` | Set the frame's duration. |
 
 
 ## Stochasticism

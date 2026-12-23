@@ -54,7 +54,3 @@ new ?= _ * [{0...9}]
 [0] same, [0] same       // =>
 [0] new, [0] new         // =>
 ```
-
-## More
-
-The appendix has more [examples](#appendix-examples) and a set of [operators for a prelude](#operators-for-a-prelude). A score can load operators from a [library](#libraries).

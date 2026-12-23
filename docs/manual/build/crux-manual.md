@@ -310,11 +310,11 @@ A        // Voice 2 enters at 2.
 // => voice 2: [r | 2, 0, 2, 4]
 ```
 
-# Elision
+## Elision
 
 An elision happens when the ending of one phrase is identical to the beginning of the next phrase. In this case, the repetition is eliminated, and the remaining material serves both purposes at once. Most often an elision is only a single pip, but it can be a longer sequence.
 
-## One shared pip
+### One shared pip
 
 Assuming the last pip of mot `A` is the same as the first pip of mot `B`, then `A <> B` plays `A`, then `B` without its first pip.
 
@@ -328,9 +328,9 @@ A = [0...5]
 | `A, A rev` | [0, 1, 2, 3, 4, 5, 5, 4, 3, 2, 1, 0] |
 | `[0, 0, 1] <> [1, 2, 2]` | [0, 0, 1, 2, 2] |
 
-## A width, and the optional forms
+### A width, and the optional forms
 
-`A <n> B` shares `n` pips: the last `n` of `A` and the first `n` of `B`, in order. `<1>` is `<>`. `A <?> B` and `A <n?> B` are the optional forms: when the pips differ, they play `A, B`. A width is one test, so `<2?>` never tries one pip. A side with fewer than `n` pips is a miss.
+`A <n> B` shares `n` pips: the last `n` of `A` and the first `n` of `B`, in order. `<1>` is `<>`. `A <?> B` and `A <n?> B` are the optional forms: when the pips differ, they play `A, B`.
 
 | Crux | Resulting pips |
 |---|---|
@@ -339,7 +339,7 @@ A = [0...5]
 | `[0, 1] <?> [3, 2]` | [0, 1, 3, 2] |
 | `[0, 1, 2] <2?> [2, 3]` | [0, 1, 2, 2, 3] |
 
-## Named elision
+### Named elision
 
 `A <Tail> B` shares the pips of the phrase `Tail`. The last pips of `A` and the first pips of `B` must each be the pips of `Tail`, in order.
 
@@ -536,10 +536,6 @@ new ?= _ * [{0...9}]
 [0] same, [0] same  // => [8, 8]
 [0] new, [0] new  // => [7, 3]
 ```
-
-## More
-
-The appendix has more [examples](#appendix-examples) and a set of [operators for a prelude](#operators-for-a-prelude). A score can load operators from a [library](#libraries).
 
 # Libraries
 
@@ -1129,7 +1125,7 @@ A directive is a comment line `// #name value`, on a line of its own. Crux reads
 | `A : \| T` | Repeat to fill the time T. | `!` | Start a voice at time 0. |
 | `A : %` | Fill to `%.duration`. | `!N` | Start a voice at time N. |
 | `A p I` | Pick: take the pips of A at the indices in I. | `A @ [@m op k]` | At-index: apply `op k` to pip m, or replace it with `[@m v]`. `@m...n` is a span. |
-| `%` | Stands for each voice in turn, padded to the frame's length. `% * [3, 0]` plays the whole piece 3 steps up, then as written. | `%.duration = N` | Set the frame's duration. |  |  |
+| `%` | Stands for each voice in turn. | `%.duration = N` | Set the frame's duration. |
 
 ## Stochasticism
 

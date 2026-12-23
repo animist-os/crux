@@ -2,7 +2,6 @@
 01-pips-and-mots.md
 02-operators.md
 03-sequence-and-time.md
-04-elision.md
 05-voice-placeholder.md
 06-fill-and-frame.md
 07-elaboration.md

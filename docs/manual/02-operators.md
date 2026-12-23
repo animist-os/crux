@@ -8,25 +8,23 @@ The Fan (`*`) and Cog (`.`) forms of Displace are by far the most common operato
 
 ### Fan displacement
 
-Each right pip specifies one copy. A copy can be transposed, expanded in time, compressed in time, or reversed.
+Each right pip specifies one copy. A copy can be transposed, expanded in time, or compressed in time.
 
 ```crux rows
 [0, 2, 4] * [0, 1]
 [0, 2] * [0, 3 | 2]
-[0, 2, 4] * [0 | -1]
-[0...2] * [0, 2 | -1, 4 | /2]
+[0...2] * [0, 4 | /2]
 [0, 1] * [0, 2] * [0, 3 | /2]
 ```
 
 ### Cog displacement
 
-The right mot supplies a cyclic pattern of transpositions, timescale factors, or rests.
+The right mot supplies a cyclic pattern of transpositions and timescale factors.
 
 ```crux rows
 [0...4] . [0, 1]
 [0...4] . [0 | /2, 1 | 2]
-[0...4] . [0, r]
-[0...5] . [0 | 2, 2 | /2, r]
+[0...5] . [0 | 2, 2 | /2]
 [0, 2, 4] : 2 . [0 | 2, 1 | /2]
 ```
 
@@ -51,7 +49,7 @@ A * [2]
 A ^ [2]
 A ~ [1]
 A ^ [-1] * [3]
-A * [0, 4 | -1]
+A, A rev * [4]
 A * [0, 1] ~ [2]
 A ^ [2] . [0, 1 | /2]
 A ~ [0, 1] * [0, -1] . [0 | 2, 0, 0]
@@ -105,20 +103,68 @@ A nested right mot can expand one left pip into several. Subdivision preserves t
 
 ## Rhythm {.new-page}
 
-Rhythm is normally applied near the surface of a piece (the bottom lines of the program). This is because nested timescales are far less common than nested pitches. The operators `.j` and `.` are generally the way to apply a rhythm to a mot, and this is done by defining the rhythmic pattern with a mot that has 0 pitch displacements (like `[|,|/2]`).
+Rhythm is normally applied near the surface of a piece (the bottom lines of the program). This is because nested timescales are far less common than nested pitches.
 
+A rhythm is a mot of acts, written in angle brackets. An act has a duration, as a pip has: `x | 2`.
 
-```crux rows durations
-[0...4] . [|, | /2]
-[0...4] .j [|, | /2]
-[0 | 2, 1...4] . [|, | /2]
-[0 | 2, 1...4] .j [|, | /2]
+| Act | Meaning |
+|---|---|
+| `x` | Move to the next pitch and attack it. |
+| `o` | Attack the last pitch again. |
+| `r` | Rest. |
+
+Cog (`.`) joins pitches and a rhythm. With the pitches on the left, the rhythm repeats until the pitches are used. With the rhythm on the left, it plays once and the pitches repeat. Fan (`*`) starts the rhythm at each pitch in turn.
+
+```crux rows
+[4, 2] . <x, o, o, x | 4>
+[0...4] . <x, x | /2>
+[0...2] . <x, r>
+<x, o, r, x> . [0, 1]
+<x, o> * [0, 2, 4]
 ```
 
-Jam (`.j`) coerces the mot's timescales. Cog displacement (`.`) multiplies the mot's timescales. These cog forms are generally the more useful ones when applying rhythm to a mot, because the cyclic nature of the cog means the rhythmic pattern repeats without regard to the length of the mot being modified. Jam (`.j`) is almost always the right choice, for the reason outlined below the examples.
+A rhythm can hold a rhythm. With `/` the inner rhythm takes one unit. A name can stand for it.
 
+```crux rows
+pair = <x, o>
+---
+[0...3] . <<x, x>/, x>
+[0, 1] . <pair/, x | 2>
+```
 
-That first example may lead you to expect that the simple `.` is the way to apply a rhythmic pattern to a mot, but remember that it multiplies. The only reason that example happens to work the same way as `.j` is that every timescale of `[0...4]` is 1. Use `.j` to apply (or to "jam forcefully") a recurring rhythmic pattern such as `[|, | /2, | /2]` to any mot, whether that mot has non-default timescales or not.
+One `x` plays a whole ornament, and an `o` after it repeats the note the ornament lands on.
+
+```crux rows
+[[1, 0]/, 0] . <x | 2, o | 2, x>
+```
+
+### The bon
+
+The result of a join has both pitches and a rhythm. It is a bon. Each operator finds its half: `* 4` and `^ -1` move the pitches, `* | 2` scales the rhythm, and comma, repeat, drop, rotate and pick move whole acts. A bon takes no second rhythm.
+
+`T.pips` and `T.acts` read the two halves. Write them with no space around the point. Joined again they give T, so a change to one half keeps the other.
+
+```crux rows
+T = [4, 2] . <x, o, o, x | 4>
+---
+T
+T.pips
+(T.pips . [0, 1]) . T.acts
+T.pips . (T.acts . <x | 2>)
+T rev
+```
+
+`rev` plays its left side backward: the pitches of a mot, the acts of a rhythm, or both for a bon. `unpack` makes every sounding note a pitch of its own, so `T unpack` has the pitches `[4, 4, 4, 2]`.
+
+A rhythm on the right of a rhythm scales it: the durations multiply, and the right side repeats. An `o` on the right turns an attack into a reattack, and an `r` silences it.
+
+| Crux | Result |
+|---|---|
+| `<x, o, o, x> . <x \| 3, x>` | `<x \| 3, o, o \| 3, x>` |
+| `<x, x, x, x> . <x, o>` | `<x, o, x, o>` |
+| `<x, o, o, x> . <x, x, x, r>` | `<x, o, o, r>` |
+
+At-index replaces the half it is given: `T @ [@-1 7]` gives the last act a new pitch, `T @ [@-1 <x | 2>]` a new act, and `T @ [@-1 * | 2]` scales it.
 
 ## Stochasticism {.new-page}
 

@@ -63,7 +63,7 @@ const version = pkg.version || '0.0.0';
 // nobody bumped the version.
 const HASHED_SOURCES = [
   'src/grammar.js', 'src/index.js', 'src/decompose.js',
-  'examples/libraries/ornaments.crux', 'examples/libraries/minimalist.crux',
+  'examples/libraries/ornaments.crux', 'examples/libraries/minimalist.crux', 'examples/libraries/rhythm.crux',
   'src/fold/trace.js', 'src/fold/thematic.js', 'src/fold/model.js', 'src/fold/tiers.js', 'src/fold/metrics.js',
 ];
 const sourceHash = (() => {

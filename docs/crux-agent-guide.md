@@ -245,7 +245,7 @@ theme = [0, 2, 4, 5]
 theme au               → [1 | /2, 0 | /2, 3 | /2, 2 | /2, 5 | /2, 4 | /2, 6 | /2, 5 | /2]
 ```
 
-- The bundles include two libraries. `ornaments.crux` has `au`, `al`,
+- The bundles include three libraries. `rhythm.crux` (15.9) has `hold`, `lean`, `fold` and `retime`. `ornaments.crux` has `au`, `al`,
   `mordent_upper`, `mordent_lower`, `turn`, `turn_inverted` and `trill`, and
   since 15.2 `mu`, `ml`, `grace_upper`, `grace_lower`, `slide`, `turn_after`,
   `trill_upper`, `trill_turn` and `trills` (with a count: `X trills 4`).
@@ -439,6 +439,36 @@ Facts worth remembering:
   `tools/migrate-range.js` rewrites 12.2 programs and keeps a rewrite only
   when the pips stay the same.
 
+### 1.5a Rhythm mots (15.4 to 15.9)
+
+A rhythm is written in angle brackets and joined to pitches. Use it for every new program. `.j`, a negative timescale and a rest inside a pitch mot still run until 16.0; do not write them. Full rules: `GRAMMAR.md`, *Rhythm mots*.
+
+```
+[4, 2] . <x, o, o, x | 8>          → [4, 4, 4, 2 | 8]      x: next pitch, o: again, r: rest
+[0, 1, 2] . <x, o, o, x>           → 0001 222              the rhythm repeats over the pitches
+<x, o, o, x> . [0, 1, 2]           → 0001                  the rhythm plays once
+<x, o, o, x> * [0, 1, 2]           → 0001 1112 222         the fan
+[0...3] . <<x, x>/, x>             → a pair in one unit, then one
+[[1, 0]/, 0] . <x | 2, o | 2, x>   → [1, 0, 0 | 2, 0]      one x plays the ornament
+T = [4, 2] . <x, o, o, x | 8>
+T.pips                             → [4, 2]
+T.acts                             → <x, o, o, x | 8>
+(T.pips . [0, 1]) . T.acts         → [4, 4, 4, 3 | 8]      change the pitches, keep the rhythm
+T.pips . (T.acts . <x | 2>)        → the same attacks, twice as long
+T rev                              → [2 | 8, 4, 4, 4]      backward
+T unpack                           → pips [4, 4, 4, 2], acts <x, x, x, x | 8>
+T @ [@-1 <x | 4>]                  → a new act on the last pitch
+T @ [@-1 7]                        → a new pitch; the length stays
+<x, o, o, x> . <x | 3, x>          → <x | 3, o, o | 3, x>  durations multiply
+```
+
+- The result of a join is a bon. It takes no second rhythm: change it through `.pips` and `.acts`.
+- `X.pips` and `X.acts` take no space around the point. For an expression write `(X).pips`.
+- A rhythm alone is silent. A rest goes in a rhythm (`<x, r>`), or stands alone (`r`, `r | 4`).
+- After a user operator a rhythm goes in parentheses: `K retime (<x | 2>)`.
+- `rev` and `unpack` are words of the language. `hold`, `lean`, `fold` and `retime` are in `rhythm.crux`.
+- `@i 7` keeps the length of the note since 15.6. To set both halves: `@i ([7] . <x>)`.
+
 ### 1.6 Directives
 
 A line `// #name value` is a comment to Crux. The language does not read it.
@@ -488,7 +518,7 @@ For `// #import`, resolve the imports before the run and pass the bindings
 to every function that parses the program:
 
 ```js
-const libraries = golden.cruxExampleLibraries;       // in a bundle: ornaments.crux, minimalist.crux
+const libraries = golden.cruxExampleLibraries;       // in a bundle: ornaments.crux, minimalist.crux, rhythm.crux
 const seedEnv = golden.crux_has_imports(source) ? golden.crux_imports(source, libraries) : undefined;
 const result = golden.crux_interp(source, seedEnv);
 ```

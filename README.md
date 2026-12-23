@@ -23,9 +23,10 @@ A tiny language for algorithmic music. Build phrases ("mots") from relative pitc
 ## User libraries
 
 Use `// #import ornaments.crux` to share operators between scores.
-Crux includes two libraries: [ornaments.crux](examples/libraries/ornaments.crux)
-and [minimalist.crux](examples/libraries/minimalist.crux) (windows, step phasing,
-cells that grow and thin out).
+Crux includes three libraries: [ornaments.crux](examples/libraries/ornaments.crux),
+[minimalist.crux](examples/libraries/minimalist.crux) (windows, step phasing,
+cells that grow and thin out) and [rhythm.crux](examples/libraries/rhythm.crux)
+(`hold`, `lean`, `fold`, `retime`).
 Try the [ornament study](examples/libraries/ornament-study.crux) in Golden or run
 `node tools/run.js examples/libraries/ornament-study.crux`.
 See [User libraries](docs/user-libraries.md) for file paths, saved programs and the host API.

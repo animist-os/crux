@@ -22,10 +22,10 @@ A two-note figure moved up by 0, 1 and 2: a sequence.
 [0, 2] * [0...2]
 ```
 
-One pip on the right reverses the range and halves each note.
+Backward, with each note half as long.
 
 ```crux
-[0...3] * [0 | -1/2]
+[0...3] rev * [| /2]
 ```
 
 A diad, then a range.
@@ -41,10 +41,10 @@ A = [5, 7, 9]
 A p [-1...-3]
 ```
 
-Jam gives a range a long-short rhythm.
+A rhythm gives a range long and short notes.
 
 ```crux
-[0...3] .j [| 2, | /2]
+[0...3] . <x | 2, x | /2>
 ```
 
 Fill only the first leap with passing steps.
@@ -63,7 +63,7 @@ An elision: the top note of the rise starts the fall.
 
 ```crux
 A = [0...4]
-A <> A * [0 | -1]
+A <> A rev
 ```
 
 Join where the phrases meet, else play both.
@@ -242,11 +242,11 @@ winr = _ p (([0...size - 1] : reps) * [0..._.count - size])
 [0...3] winr [2, 2]
 ```
 
-Reverse, with the durations.
+Scale the last note by `$`.
 
 ```crux
-rev = _ * [0 | -1]
-[0, 2, 4 | 2] rev
+long = _ @ [@-1 * $]
+[0, 2, 4] long |3
 ```
 
 A neighbour figure: up a step and back.
@@ -280,7 +280,7 @@ seq = _ * [0...$ - 1]
 A palindrome: the mot, then the mot backward.
 
 ```crux
-pal = _, _ * [0 | -1]
+pal = _, _ rev
 [0, 1, 2] pal
 ```
 

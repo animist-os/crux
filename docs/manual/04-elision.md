@@ -9,8 +9,8 @@ Assuming the last pip of mot `A` is the same as the first pip of mot `B`, then `
 ```crux rows
 A = [0...5]
 ---
-A <> A * [0 | -1]
-A, A * [0 | -1]
+A <> A rev
+A, A rev
 [0, 0, 1] <> [1, 2, 2]
 ```
 

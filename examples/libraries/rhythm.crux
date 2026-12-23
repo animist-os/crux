@@ -1,0 +1,23 @@
+// Rhythm helpers. Each is a user operator: write it after its left side.
+//
+//   // #import rhythm.crux
+//   knock = <x, o, o, x>
+//   [4, 2] . (knock hold |8)       plays 4 4 4 2|8
+
+// Make the last act longer. Pass the time with its pipe: hold |4.
+// It scales the act, so it is four times as long as it was.
+// A rest at the end gets longer too. Without the pipe, hold 4 moves the
+// last note up by 4.
+hold = _ @ [@-1 * $]
+
+// The same for the first act: lean |3.
+lean = _ @ [@0 * $]
+
+// The phrase, then the phrase backward and $ steps up.
+// [4, 2] fold 1 plays 4 2 3 5.
+fold = _, _ rev * $
+
+// Scale the durations of a bon with a rhythm. The attacks and the rests keep
+// their places. Use only x in the rhythm: ([4] . <x, o, r>) retime (<x | 2>)
+// plays 4|2 4|2 r|2. On a pitch mot it gives each pitch one x.
+retime = _.pips . (_.acts . $)

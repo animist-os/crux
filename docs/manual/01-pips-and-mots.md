@@ -9,7 +9,7 @@ A pip gives a displacement from a reference pitch, measured in scale steps. It c
 | `2` | Two steps up spanning one unit of duration. |
 | `-1 \| 2` | One step down for two units. |
 | `2 \| 1/2` | Two steps up for half a unit. |
-| `r \| 2` | Rest for two units. |
+| `r \| 2` | Rest for two units. A rest stands alone or in a rhythm, not inside a mot of pitches. |
 | `\| 2` | Step 0 for two units. On the right of `*` it changes durations only. |
 | `0 & 2 & 4 \| /2` | Reference, two steps up, and four steps up, together for one half unit. |
 
@@ -22,6 +22,8 @@ The rendering environment declares a reference "tonic" or root pitch and a "regi
 ```crux staff
 [0, 1, 2, 3, 2]
 ```
+
+A mot that is written with timescales, such as `[0 | 2, 1]`, is a short way to write pitches joined to a rhythm. See [Rhythm](#rhythm).
 
 ## Nesting
 

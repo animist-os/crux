@@ -23,11 +23,12 @@ A : 2
 A > [2]
 A \ 2
 A * [| 2]
+A rev
 ```
 
 Shift (`>`) measures time units. Drop (`\`) counts pips from the end, or from the front if the value is negative. A leading rest occupies the empty units at the start of the roll.
 
-Tie (`t`, a postfix) joins neighbouring pips with the same step: `[0, 0, 1] t` is `[0 | 2, 1]`.
+`rev` (a postfix word) plays its left side backward. Tie (`t`, a postfix) joins neighbouring pips with the same step: `[0, 0, 1] t` is `[0 | 2, 1]`.
 
 ## Voices
 

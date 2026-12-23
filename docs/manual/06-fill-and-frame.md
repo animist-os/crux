@@ -32,7 +32,7 @@ Frame ops are for operations on the whole piece that must keep the voices lined 
 |---|---|
 | `% * [3, 0]` | The whole piece 3 steps up, then as written. |
 | `% : 2` | The whole piece twice. |
-| `% * [0 \| -1]` | The whole piece backward. |
+| `% rev` | The whole piece backward. |
 
 ```crux
 // #loop auto

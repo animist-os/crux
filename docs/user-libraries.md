@@ -38,6 +38,26 @@ Put each import on its own line. Crux loads dependencies first, once per run. A 
 
 Keep voices, section separators and frame declarations in the score. Playback settings in libraries have no effect. A missing library or circular import stops the run.
 
+## Rhythm helpers
+
+```crux
+// #import rhythm.crux
+
+knock = <x, o, o, x>
+[4, 2] . (knock hold |8), [4, 2] fold 1
+```
+
+[rhythm.crux](../examples/libraries/rhythm.crux) defines four helpers. They are new in 15.9.
+
+| Call | Result |
+| --- | --- |
+| `R hold \|4` | The last act four times as long. A rest at the end gets longer too. |
+| `R lean \|3` | The first act three times as long. |
+| `X fold 1` | X, then X backward and one step up. |
+| `T retime (<x \| 2>)` | The durations of T scaled by the rhythm. The attacks and the rests keep their places. Use only `x` in the rhythm. |
+
+`hold` and `lean` scale an act. Without the pipe the right side is a pitch: `hold 4` moves the last note up by 4.
+
 ## Minimalist patterns
 
 ```crux
@@ -79,7 +99,7 @@ The [two-voice study](../examples/libraries/minimalist-study.crux) holds one par
 
 Save a program of definitions in the program library. Put its exact name after `// #import`. Names can contain spaces. Give each library a unique name.
 
-Execute reads the saved programs again, even with playback directives off. Loop playback uses the last run. Golden includes `ornaments.crux` and `minimalist.crux`. A saved program with the same name takes precedence.
+Execute reads the saved programs again, even with playback directives off. Loop playback uses the last run. Golden includes `ornaments.crux`, `minimalist.crux` and `rhythm.crux`. A saved program with the same name takes precedence.
 
 ## Node
 

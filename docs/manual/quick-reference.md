@@ -7,7 +7,16 @@
 | `*` | `.` or `.*` | Displace | Add displacements. Multiply timescales. |
 | `^` | `.^` | Multiply | Multiply displacements. Multiply timescales. |
 | `~` | `.~` | Rotate | Rotate left by k. Cog reads k positions ahead. |
-| | `.j` | Jam | Set timescales from the timescales of k. Steps stay. |
+
+## Rhythm
+
+| | | | |
+|---|---|---|---|
+| `<x, o, r \| 2>` | A rhythm: attack the next pitch, attack again, rest. | `P . R` | Join: the rhythm repeats over the pitches. |
+| `<<x, x>/, x>` | A rhythm in one unit of a rhythm. | `R . P` | Join: the rhythm plays once. |
+| `T.pips`, `T.acts` | The halves of a joined mot. | `R * P` | Start the rhythm at each pitch in turn. |
+| `R . S` | Scale the rhythm R by the durations of S. | `A rev` | Backward. |
+| `T unpack` | Every sounding note as its own pitch. | `T @ [@m <x \| 2>]` | Replace act m. |
 
 ## Arrangers
 

@@ -617,6 +617,13 @@ const RHYTHM_RULES = String.raw`
   halfRead
       = (ident | "_" | "$") "." ("pips" | "acts") ~(alnum | "_")
 
+  // (X).pips and (X).acts: a half of any expression. No space after ")".
+  PriExpr
+      += "(" Expr ")" #halfSuffix  -- parenHalf
+
+  halfSuffix
+      = "." ("pips" | "acts") ~(alnum | "_")
+
   AtIndexEntry
       += AtTarget hspaces? rhythmLiteral &(atIndexSep | "]")  -- replaceRhythm
 

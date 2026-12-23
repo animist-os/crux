@@ -12,7 +12,7 @@ theme au           // =>
 
 ## ornaments.crux
 
-Golden and the Crux bundles include two libraries, `ornaments.crux` and `minimalist.crux`. For the Node tools they are the files in `examples/libraries/`. Each ornament divides the time of the note that it decorates, so a phrase keeps its length. `[4] au` decorates one note, and `[0, 2, 4] au` a whole phrase.
+Golden and the Crux bundles include three libraries, `ornaments.crux`, `minimalist.crux` and `rhythm.crux`. For the Node tools they are the files in `examples/libraries/`. Each ornament divides the time of the note that it decorates, so a phrase keeps its length. `[4] au` decorates one note, and `[0, 2, 4] au` a whole phrase.
 
 | Name | Ornament |
 |---|---|
@@ -30,6 +30,20 @@ The definition of `turn`:
 
 ```crux quiet
 turn = _ . [[1, 0, -1, 0]/]
+```
+
+## rhythm.crux {#rhythm-crux}
+
+`rhythm.crux` holds four helpers for rhythms. `hold` and `lean` scale the last or the first act; pass the time with its pipe. `fold` plays a phrase and then the phrase backward. `retime` scales the durations of a joined mot and keeps its attacks and rests.
+
+```crux rows
+// #import rhythm.crux
+knock = <x, o, o, x>
+---
+[4, 2] . (knock hold |4)
+[4, 2] lean |3
+[4, 2] fold 1
+([4] . <x, o, r>) retime (<x | 2>)
 ```
 
 ## minimalist.crux {#minimalist-crux}

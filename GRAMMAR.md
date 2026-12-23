@@ -596,6 +596,60 @@ starts  = [0...(_.count - 3) / 2] ^ 2     // deferred: uses _
 _ p (window * repeats * starts)
 ```
 
+### Rhythm mots
+
+Built in 15.4 to 15.9 (plan: `docs/plans/rhythmic-mots.md`). There are three kinds of mot.
+
+| Kind | Members | Written |
+|---|---|---|
+| pitch mot | pips: displacements, one unit for each pitch slot | `[4, 2]`, `[[1, 0]/, 0]` |
+| rhythm mot | acts, each with a duration | `<x, o, o, x \| 8>` |
+| bon | both | the result of a join; `[4 \| 3, 2]` is a short spelling of `[4, 2] . <x \| 3, x>` |
+
+**Acts.** `x` moves to the next pitch and attacks it. `o` attacks the last pitch again; with no pitch before it, it acts as an `x`. `r` rests and does not lose the place. An act lasts one unit, or its scale: `x | 3`, `x | /2`, `x | 3/2`, `x | 1.5`, `x | n` (a name), `x | $`. A duration is above zero.
+
+**Groups.** A group is a rhythm literal or the name of a rhythm inside a rhythm. It expands in place. With `/` it takes one unit, in proportion to its durations: `<<x, x>/, x>`, `<pair/, x>`. A scale after a group multiplies all of it. Inside a rhythm the letters `x`, `o` and `r` are always acts, also when the score defines those names. `<xoox>` is a name, never four letters.
+
+**Where a literal stands.** A rhythm literal is an operand. Between two operands angle brackets are an elision: `A <x> B` shares the phrase `x`, and `A <x, o> B` is an error. A call tail does not read `<`: write `A up (<x>)`. An at-index entry can hold one as its value: `@2 <x>`.
+
+**A rhythm alone** is silent and takes its time: a voice that is a rhythm gives rests. `R.count` is the number of acts after groups expand, and `R.duration` its time. Comma, repeat, drop, rotate, pick, `/` and `@` work on a rhythm. A rhythm joins pitches with a comma only when it is all rests: `[0, 1], <r>, [4]`. The plain rest `r`, alone or with a time, is as before: `T, r, B, r:4`.
+
+**Pitch slots.** A pip of a pitch mot is one slot. The notes of one ornament (`[1, 0]/`) are one slot. Copies of an ornament are separate slots, an ornament on a note of an ornament stays in the outer slot, and a note moved away from its ornament is a slot of its own.
+
+**Joining.**
+
+| Expression | With `P = [0, 1, 2]`, `R = <x, o, o, x>` | Rule |
+|---|---|---|
+| `P . R` | `0001 222` | The rhythm repeats. It stops at an `x` that would read past the last pitch, and at the end of the pass that used the last pitch. |
+| `R . P` | `0001` | The rhythm plays once. The pitches repeat if an `x` needs more. |
+| `R * P` | `0001 1112 222` | The fan: the rhythm starts at each pitch in turn. A copy reads ahead and stops before it reads past the last pitch. `R * 4\|2` starts at 4 and doubles the durations. |
+| `R * \|2` | `<x \| 2, o \| 2, o \| 2, x \| 2>` | A time alone scales the rhythm. |
+| `R . S` | | Cog for two rhythms: see below. |
+| `P * R`, `R * S`, `R ^ k`, `R ...` | error | |
+
+One `x` takes a whole ornament and fits it into the time of the act. An `o` after it plays the note the ornament lands on: `[[1, 0]/, 0] . <x | 2, o | 2, x>` plays `1 0 0|2 0`. A diad takes one `x`, and an `o` repeats the whole diad. Unfinished endings stay. A rhythm with no `x` on more than one pitch (`[0, 1, 2] . <o>`), a rhythm of rests alone on pitches, and an attack with no pitch (`<x> . []`) are errors. With no pitches, `[] . R` plays the rests before the first attack. An empty mot has no kind: `P . E` leaves P as it is, and `R . E` is the error of `R . []`.
+
+**A bon** is a mot of notes and rests, one pip for each act, so `T.count` counts acts and a host plays it as any mot. It takes no second rhythm: `T . <x, o>` is an error that names `T.pips . <x, o>` and `T.pips . (T.acts . <x | 2>)`. Each operator finds its half: `* 4`, `^ -1` and `. [0, 1]` change the pitches, `* |2`, `d` and `a` the rhythm, and `rev`, `unpack`, `:`, `,`, `\`, `@`, `~`, `p` and `z` both. `* 4|2` does both at once. A bon moves an ornament as one act: `[[1, 0]/, 0] . <x, x> . [0, 3]` plays `1 0 3`.
+
+**The halves.** `T.pips` and `T.acts` read a bon back, with no space around the point (`A . pips` with spaces is Cog with a name `pips`). `(X).pips` and `(X).acts` read any expression, with no space after the parenthesis. `_.pips` and `$.acts` work in a user operator. `T.pips . T.acts` is T. Each `x` gives one slot of `.pips`, an ornament as an ornament. An `o` whose note no longer repeats the note before it (the step, the diad and the key) reads as an `x`. On a pitch mot `.pips` is the mot and `.acts` is one `x` for each slot. On a rhythm `.acts` is the rhythm and `.pips` is an error.
+
+**`R . S`.** One act for each act of R. S repeats over the acts of R, rests included. The durations multiply. The letters combine in the order `x`, `o`, `r`, and the later one wins: an `x` in S changes only the duration, an `o` turns an attack into a reattack, an `r` silences any act, and a rest in R stays a rest. `<x>` changes nothing. To scale the durations of a bon and keep its acts: `T.pips . (T.acts . S)`, or `T retime S` with `rhythm.crux`.
+
+**`@` on a bon** replaces the half it is given.
+
+| Entry | Effect |
+|---|---|
+| `@-1 7` | A new pitch; the act and its duration stay. (Before 15.6 the length became 1.) One pitch for each target keeps the acts; any other count, and a value with a written duration (`@0 2 \| 2`), replaces both halves. |
+| `@-1 <x \| 4>` | A new act; the pitch stays. On an `o` the pitch gets a slot of its own. `<o>` on an `x` repeats the pitch before it. `<r>` makes a rest. On a rest, an `x` leaves a rest of the new length. Several acts can hold one `x` at most. One act at a time: a range target is an error. |
+| `@-1 ([7] . <x \| 4>)` | Both. |
+| `@-1 * \|4` | Scales the act and keeps its kind. |
+
+**`X rev`** is the sound of X backward. A pitch mot reverses its pips, ornaments too. A rhythm reverses its acts with their durations; a group is an `x` and the `o` acts that repeat it, across rests, and in the new order the first attack of each group is the `x`: `<x, o, o, x> rev` is `<x, x, o, o>`. A bon does both; an ornament turns around inside its act and keeps an `x`. **`X unpack`** makes every sounding attack of a bon or a pitch mot an `x` of its own, and an ornament its notes with their real durations. Both are bound as user operators with the hole `_`: a score that defines the name uses its own.
+
+**Hidden marks.** A rhythm is a Mot of pips with step 0 and the tag `x`, `o` or `r`. A note of a bon is an ordinary pip. Marks that are not enumerable hold the rest: `_orn` (the ornament a note belongs to), `_act` (`x`, `o`, or `r` on a rest written in a rhythm), `_notes` (the notes of an ornament that one `x` took) and `_from` (for the trace). A host's copy of a pip, JSON and a deep compare do not show them. The result of a run has each ornament as notes again.
+
+**Still running until 16.0:** `.j`, a negative timescale, and a rest inside a pitch mot. `tools/migrate-rhythm.js` rewrites them.
+
 ### Properties: `.count`, `.duration` and `.indexes`
 
 A property read gives a number. It can stand wherever a number can: as a repeat count, as a fill time, in arithmetic, inside a mot, in a curly. `.indexes` (13.0) is a mot, with the one-number rule where one number is needed (below).

@@ -9,6 +9,24 @@ Bump the version for any change a host can notice: grammar, evaluation, the
 `golden.*` API, or directives. Patch for fixes, minor for additions, major for
 changes that can break existing programs or hosts.
 
+## 15.9.0 (unreleased)
+
+Minor: the rhythm library, the migration tool and the documents (step 7 of `docs/plans/rhythmic-mots.md`). No
+existing program plays differently.
+
+- New library `rhythm.crux` in the bundles (`golden.cruxExampleLibraries`): `hold`, `lean`, `fold` and `retime`.
+  `hold` and `lean` scale an act, so pass the time with its pipe: `R hold |4`.
+- New: `(X).pips` and `(X).acts` read the halves of any expression. No space after the parenthesis.
+- New tool `tools/migrate-rhythm.js`. It rewrites `.j`, a negative timescale and a rest inside a pitch mot as
+  rhythm mots and `rev`. It keeps a rewrite only when the program plays the same notes, and it names what it
+  leaves. `--write` changes a file; `--json --keys program` reads a library export. On the saved library of
+  22 December 2026 (202 programs): 2736 old forms rewritten, no program with changed notes,
+  9 old forms left in 5 programs for a rewrite by hand.
+- Documents: `GRAMMAR.md` (*Rhythm mots*), the agent guide (1.5a), the manual (chapters 1 to 6, 8, 9, the
+  appendix and the quick reference) and `docs/user-libraries.md` describe rhythm mots. The manual has no `.j`.
+- Not changed yet: the example programs and the fixtures of this repository still use the old forms. They move
+  before 16.0.
+
 ## 15.8.0 (unreleased)
 
 Minor: the tools read rhythms and bons (step 6 of `docs/plans/rhythmic-mots.md`). No existing program plays

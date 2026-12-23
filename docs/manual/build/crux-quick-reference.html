@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="crux-version" content="15.2.1">
-<title>Crux Quick Reference 15.2.1</title>
+<meta name="crux-version" content="15.9.0">
+<title>Crux Quick Reference 15.9.0</title>
 <style>
 :root {
   --ink: #202324; --rule: #a9aca9; --stamp: #737573; --bg: #fdfdfb; --hover: #f1f0e8;
@@ -161,14 +161,16 @@ table.pairs td code { white-space: nowrap; }
 </style>
 </head>
 <body class="card">
-<header class="top"><span class="crux">CRUX</span> <span class="what">QUICK REFERENCE</span> <span class="ver">VERSION 15.2.1</span></header>
+<header class="top"><span class="crux">CRUX</span> <span class="what">QUICK REFERENCE</span> <span class="ver">VERSION 15.9.0</span></header>
 <div class="layout">
 
 <main>
 <section class="chapter" id="ch-quick-reference">
 <h1 id="quick-reference" class="new-page">Quick reference</h1>
 <h2 id="operators-2">Operators</h2>
-<table class="ref short"><thead><tr><th>Fan</th><th>Cog</th><th>Operation</th><th>Effect</th></tr></thead><tbody><tr><td><code>*</code></td><td><code>.</code> or <code>.*</code></td><td>Displace</td><td>Add displacements. Multiply timescales.</td></tr><tr><td><code>^</code></td><td><code>.^</code></td><td>Multiply</td><td>Multiply displacements. Multiply timescales.</td></tr><tr><td><code>~</code></td><td><code>.~</code></td><td>Rotate</td><td>Rotate left by k. Cog reads k positions ahead.</td></tr><tr><td></td><td><code>.j</code></td><td>Jam</td><td>Set timescales from the timescales of k. Steps stay.</td></tr></tbody></table>
+<table class="ref short"><thead><tr><th>Fan</th><th>Cog</th><th>Operation</th><th>Effect</th></tr></thead><tbody><tr><td><code>*</code></td><td><code>.</code> or <code>.*</code></td><td>Displace</td><td>Add displacements. Multiply timescales.</td></tr><tr><td><code>^</code></td><td><code>.^</code></td><td>Multiply</td><td>Multiply displacements. Multiply timescales.</td></tr><tr><td><code>~</code></td><td><code>.~</code></td><td>Rotate</td><td>Rotate left by k. Cog reads k positions ahead.</td></tr></tbody></table>
+<h2 id="rhythm-2">Rhythm</h2>
+<table class="ref pairs short"><tbody><tr><td><code>&lt;x, o, r | 2&gt;</code></td><td>A rhythm: attack the next pitch, attack again, rest.</td><td><code>P . R</code></td><td>Join: the rhythm repeats over the pitches.</td></tr><tr><td><code>&lt;&lt;x, x&gt;/, x&gt;</code></td><td>A rhythm in one unit of a rhythm.</td><td><code>R . P</code></td><td>Join: the rhythm plays once.</td></tr><tr><td><code>T.pips</code>, <code>T.acts</code></td><td>The halves of a joined mot.</td><td><code>R * P</code></td><td>Start the rhythm at each pitch in turn.</td></tr><tr><td><code>R . S</code></td><td>Scale the rhythm R by the durations of S.</td><td><code>A rev</code></td><td>Backward.</td></tr><tr><td><code>T unpack</code></td><td>Every sounding note as its own pitch.</td><td><code>T @ [@m &lt;x | 2&gt;]</code></td><td>Replace act m.</td></tr></tbody></table>
 <h2 id="arrangers">Arrangers</h2>
 <table class="ref pairs short"><tbody><tr><td><code>A, B</code></td><td>Concatenate.</td><td><code>A &gt; [k]</code></td><td>Delay by k units. -k trims.</td></tr><tr><td><code>A ., B</code></td><td>Interleave, cycling B.</td><td><code>A \ N</code></td><td>Drop N end pips. -N drops first.</td></tr><tr><td><code>A z B</code></td><td>Alternate pips from A and B.</td><td><code>A/</code></td><td>Scale the total time to one unit.</td></tr><tr><td><code>A : N</code></td><td>Repeat N times. N can be a name.</td><td><code>A &lt;&gt; B</code></td><td>Concatenate sharing one pip.</td></tr><tr><td><code>A : | T</code></td><td>Repeat to fill the time T.</td><td><code>!</code></td><td>Start a voice at time 0.</td></tr><tr><td><code>A : %</code></td><td>Fill to <code>%.duration</code>.</td><td><code>!N</code></td><td>Start a voice at time N.</td></tr><tr><td><code>A p I</code></td><td>Pick: take the pips of A at the indices in I.</td><td><code>A @ [@m op k]</code></td><td>At-index: apply <code>op k</code> to pip m, or replace it with <code>[@m v]</code>. <code>@m...n</code> is a span.</td></tr><tr><td><code>%</code></td><td>Stands for each voice in turn, padded to the frame's length. <code>% * [3, 0]</code> plays the whole piece 3 steps up, then as written.</td><td><code>%.duration = N</code></td><td>Set the frame's duration.</td><td></td><td></td></tr></tbody></table>
 <h2 id="stochasticism-2">Stochasticism</h2>

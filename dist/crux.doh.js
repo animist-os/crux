@@ -16,8 +16,8 @@
 // the result back here. See docs/crux-rebuild.md in the disrupterbox repo.
 //
 // Source:    crux/src/{grammar,index,decompose}.js, crux/src/fold/{trace,thematic,model}.js
-// Version:   15.8.0 (source 78fa9e6c133a)
-// Generated: 2026-12-22T23:22:23.111Z
+// Version:   15.9.0 (source 13c33445e5ee)
+// Generated: 2026-12-23T00:05:30.957Z
 // =============================================================================
 Doh.Module('crux', [
   'ohm',
@@ -641,6 +641,13 @@ const RHYTHM_RULES = String.raw`
 
   halfRead
       = (ident | "_" | "$") "." ("pips" | "acts") ~(alnum | "_")
+
+  // (X).pips and (X).acts: a half of any expression. No space after ")".
+  PriExpr
+      += "(" Expr ")" #halfSuffix  -- parenHalf
+
+  halfSuffix
+      = "." ("pips" | "acts") ~(alnum | "_")
 
   AtIndexEntry
       += AtTarget hspaces? rhythmLiteral &(atIndexSep | "]")  -- replaceRhythm
@@ -2342,6 +2349,11 @@ const s = g.createSemantics().addOperation('parse', withFrameRefusals({
     return new HalfRead(read, prop.sourceString, name);
   },
 
+  // (X).pips, (X).acts.
+  PriExpr_parenHalf(_open, e, _close, suffix) {
+    return new HalfRead(e.parse(), suffix.sourceString.slice(1), '(...)');
+  },
+
   // Rhythm mots: <x, o, o, x | 8>.
   rhythmLiteral(_lt, _h1, first, _h2, _comma, _h3, rest, _h4, _gt) {
     return new RhythmLit([first.parse(), ...rest.children.map(c => c.parse())], this.sourceString);
@@ -3288,6 +3300,7 @@ const tsSemantics = g.createSemantics().addOperation('collectTs', {
   AtIndexEntry_replaceRhythm(_target, _h, _lit, _end) { return []; },
   rhythmLiteral(_lt, _h1, _first, _h2, _comma, _h3, _rest, _h4, _gt) { return []; },
   halfRead(_obj, _dot, _prop) { return []; },
+  PriExpr_parenHalf(_open, e, _close, _suffix) { return e.collectTs(); },
   AtIndexEntry_replaceWord(_t, _h0, _w, _target, _h, value, _end) { return value.collectTs(); },
   AtIndexEntry_replaceFrame(_t, _h, _pct, _end) { return []; },
   PriExpr_atTarget(_t) { return []; },
@@ -8643,10 +8656,10 @@ golden.findAllPipsWithPositions = function(source) {
 
 
 // === Version (stamped by crux/build.js from crux/package.json) ===
-golden.cruxExampleLibraries = new Map([["ornaments.crux","// Each ornament divides the time of the note it decorates.\n// Use [4] au for one note, or [0,2,4] au for a whole phrase.\nappoggiatura_upper = _ . [[1,0]/]\nappoggiatura_lower = _ . [[-1,0]/]\nau = appoggiatura_upper\nal = appoggiatura_lower\n\n// Return to the main note and hold it for half the time.\nmordent_upper = _ . [[0,1,0|2]/]\nmordent_lower = _ . [[0,-1,0|2]/]\n\n// Circle the main note, starting above or below it.\nturn = _ . [[1,0,-1,0]/]\nturn_inverted = _ . [[-1,0,1,0]/]\n\n// Two alternations, then settle on the main note.\ntrill = _ . [[0,1,0,1,0|2]/]\n\n// Short names for the mordents, as au and al.\nmu = mordent_upper\nml = mordent_lower\n\n// A grace note: a quick note from above or below, then the main note.\ngrace_upper = _ . [[1,0|3]/]\ngrace_lower = _ . [[-1,0|3]/]\n\n// Slide up into the main note from a third below.\nslide = _ . [[-2,-1,0|2]/]\n\n// Hold the main note for half the time, then turn.\nturn_after = _ . [[0|4,1,0,-1,0]/]\n\n// Start the trill on the step above.\ntrill_upper = _ . [[1,0,1,0]/]\n\n// A trill that ends with a turn below, into the next note.\ntrill_turn = _ . [[0,1,0,1,0,-1,0|2]/]\n\n// A trill of $ alternations, then the main note. [0|2] trills 2 is [0|2] trill.\ntrills = _ . [(([0,1] : $, [0|2])/)]\n"],["minimalist.crux","// Sliding windows. ABCD lens 2 plays AB BC CD. A negative width\n// visits the same windows from the other end, CD BC AB.\n// Count the pips between zero and the requested width.\n// Start with one pip even at zero, then clip to the length of the cell.\nlens_span = [0, 0..($)]\nlens_offsets = _.indexes p lens_span.indexes\nlens_last = [_.count - lens_offsets.count]\n\n// The first step toward $ is 1 or -1. At zero use 1.\n// Pick index 1 for the first window or -1 for the last.\nlens_direction = [0...($), 1] p [1]\nlens_start = [0, 0, lens_last] p lens_direction\nlens = _ p (lens_offsets * [lens_start...lens_last - lens_start] .j $)\n\n// Start a window at every pip. ABCD lens_wrap 2 plays AB BC CD DA.\nlens_wrap = (_, _) p (lens_offsets * _.indexes .j $)\n\n// Step phasing. Repeat each rotation $ times before moving left one pip.\nphase = _ ~ ([0] : $ * _.indexes)\n\n// Change the length of the cell. Picks past the end drop out.\n// ABC shed plays ABC BC C. ABC grow plays A AB ABC.\nshed = _ p ([_.indexes] * _.indexes)\ngrow = (_ * [|-1] shed) * [|-1]\n\n// Keep the length of the cell. Reveal or mute one position per pass.\n// ABC build plays A-- AB- ABC. ABC thin plays ABC AB- A--.\ncycle_mask = ([0] : _.count, [r] : _.count)\nbuild = _ : _.count . (cycle_mask p ([_.indexes] * (_.indexes * [|-1])))\nthin = _ : _.count . (cycle_mask p ([_.indexes] * _.indexes))\n\n// Go out and back without doubling either end when the cell repeats.\npendulum = _, (_ p [_.count - 1..0])\n"]]);
-golden.cruxVersion = "15.8.0";
-golden.cruxBuiltAt = "2026-12-22T23:22:23.111Z";
-golden.cruxSourceHash = "78fa9e6c133a";
+golden.cruxExampleLibraries = new Map([["ornaments.crux","// Each ornament divides the time of the note it decorates.\n// Use [4] au for one note, or [0,2,4] au for a whole phrase.\nappoggiatura_upper = _ . [[1,0]/]\nappoggiatura_lower = _ . [[-1,0]/]\nau = appoggiatura_upper\nal = appoggiatura_lower\n\n// Return to the main note and hold it for half the time.\nmordent_upper = _ . [[0,1,0|2]/]\nmordent_lower = _ . [[0,-1,0|2]/]\n\n// Circle the main note, starting above or below it.\nturn = _ . [[1,0,-1,0]/]\nturn_inverted = _ . [[-1,0,1,0]/]\n\n// Two alternations, then settle on the main note.\ntrill = _ . [[0,1,0,1,0|2]/]\n\n// Short names for the mordents, as au and al.\nmu = mordent_upper\nml = mordent_lower\n\n// A grace note: a quick note from above or below, then the main note.\ngrace_upper = _ . [[1,0|3]/]\ngrace_lower = _ . [[-1,0|3]/]\n\n// Slide up into the main note from a third below.\nslide = _ . [[-2,-1,0|2]/]\n\n// Hold the main note for half the time, then turn.\nturn_after = _ . [[0|4,1,0,-1,0]/]\n\n// Start the trill on the step above.\ntrill_upper = _ . [[1,0,1,0]/]\n\n// A trill that ends with a turn below, into the next note.\ntrill_turn = _ . [[0,1,0,1,0,-1,0|2]/]\n\n// A trill of $ alternations, then the main note. [0|2] trills 2 is [0|2] trill.\ntrills = _ . [(([0,1] : $, [0|2])/)]\n"],["minimalist.crux","// Sliding windows. ABCD lens 2 plays AB BC CD. A negative width\n// visits the same windows from the other end, CD BC AB.\n// Count the pips between zero and the requested width.\n// Start with one pip even at zero, then clip to the length of the cell.\nlens_span = [0, 0..($)]\nlens_offsets = _.indexes p lens_span.indexes\nlens_last = [_.count - lens_offsets.count]\n\n// The first step toward $ is 1 or -1. At zero use 1.\n// Pick index 1 for the first window or -1 for the last.\nlens_direction = [0...($), 1] p [1]\nlens_start = [0, 0, lens_last] p lens_direction\nlens = _ p (lens_offsets * [lens_start...lens_last - lens_start] .j $)\n\n// Start a window at every pip. ABCD lens_wrap 2 plays AB BC CD DA.\nlens_wrap = (_, _) p (lens_offsets * _.indexes .j $)\n\n// Step phasing. Repeat each rotation $ times before moving left one pip.\nphase = _ ~ ([0] : $ * _.indexes)\n\n// Change the length of the cell. Picks past the end drop out.\n// ABC shed plays ABC BC C. ABC grow plays A AB ABC.\nshed = _ p ([_.indexes] * _.indexes)\ngrow = (_ * [|-1] shed) * [|-1]\n\n// Keep the length of the cell. Reveal or mute one position per pass.\n// ABC build plays A-- AB- ABC. ABC thin plays ABC AB- A--.\ncycle_mask = ([0] : _.count, [r] : _.count)\nbuild = _ : _.count . (cycle_mask p ([_.indexes] * (_.indexes * [|-1])))\nthin = _ : _.count . (cycle_mask p ([_.indexes] * _.indexes))\n\n// Go out and back without doubling either end when the cell repeats.\npendulum = _, (_ p [_.count - 1..0])\n"],["rhythm.crux","// Rhythm helpers. Each is a user operator: write it after its left side.\n//\n//   // #import rhythm.crux\n//   knock = <x, o, o, x>\n//   [4, 2] . (knock hold |8)       plays 4 4 4 2|8\n\n// Make the last act longer. Pass the time with its pipe: hold |4.\n// It scales the act, so it is four times as long as it was.\n// A rest at the end gets longer too. Without the pipe, hold 4 moves the\n// last note up by 4.\nhold = _ @ [@-1 * $]\n\n// The same for the first act: lean |3.\nlean = _ @ [@0 * $]\n\n// The phrase, then the phrase backward and $ steps up.\n// [4, 2] fold 1 plays 4 2 3 5.\nfold = _, _ rev * $\n\n// Scale the durations of a bon with a rhythm. The attacks and the rests keep\n// their places. Use only x in the rhythm: ([4] . <x, o, r>) retime (<x | 2>)\n// plays 4|2 4|2 r|2. On a pitch mot it gives each pitch one x.\nretime = _.pips . (_.acts . $)\n"]]);
+golden.cruxVersion = "15.9.0";
+golden.cruxBuiltAt = "2026-12-23T00:05:30.957Z";
+golden.cruxSourceHash = "13c33445e5ee";
 
 // === Decomposition Engine ===
 // Crux Decomposition Engine

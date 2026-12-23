@@ -17,12 +17,12 @@ The name of an operator has two or more characters, with a space before it. An o
 ## Examples
 
 ```crux
-rev = _ * [0 | -1]       // Backward.
-[0, 2, 4] rev            // =>
+long = _ @ [@-1 * $]     // Scale the last note by $.
+[0, 2, 4] long |3        // =>
 ```
 
 ```crux
-pal = _, _ * [0 | -1]    // A palindrome.
+pal = _, _ rev           // A palindrome.
 [0, 1, 2] pal            // =>
 ```
 

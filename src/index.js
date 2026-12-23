@@ -1551,6 +1551,11 @@ const s = g.createSemantics().addOperation('parse', withFrameRefusals({
     return new HalfRead(read, prop.sourceString, name);
   },
 
+  // (X).pips, (X).acts.
+  PriExpr_parenHalf(_open, e, _close, suffix) {
+    return new HalfRead(e.parse(), suffix.sourceString.slice(1), '(...)');
+  },
+
   // Rhythm mots: <x, o, o, x | 8>.
   rhythmLiteral(_lt, _h1, first, _h2, _comma, _h3, rest, _h4, _gt) {
     return new RhythmLit([first.parse(), ...rest.children.map(c => c.parse())], this.sourceString);
@@ -2497,6 +2502,7 @@ const tsSemantics = g.createSemantics().addOperation('collectTs', {
   AtIndexEntry_replaceRhythm(_target, _h, _lit, _end) { return []; },
   rhythmLiteral(_lt, _h1, _first, _h2, _comma, _h3, _rest, _h4, _gt) { return []; },
   halfRead(_obj, _dot, _prop) { return []; },
+  PriExpr_parenHalf(_open, e, _close, _suffix) { return e.collectTs(); },
   AtIndexEntry_replaceWord(_t, _h0, _w, _target, _h, value, _end) { return value.collectTs(); },
   AtIndexEntry_replaceFrame(_t, _h, _pct, _end) { return []; },
   PriExpr_atTarget(_t) { return []; },

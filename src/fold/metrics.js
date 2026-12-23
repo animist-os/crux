@@ -25,9 +25,11 @@
 //   smaller tier (transposed / rhythmic / pedal) rather than literal residue.
 //   Attempting to smuggle a melody onto a pedal mot via pitched `.` or heavy
 //   `@` edits lands in literal.
-// - Structural ops (full tier): `^` (excluding `^ 0`), retrograde (`reverse`),
+// - Structural ops (full tier): `^` (excluding `^ 0`), retrograde (`X rev`),
 //   `~`, `\`, `z`/`zip`/`.,`, `>>`, `/`, `f`, `s`, postfix `...`, `l`, pitched `.` (1-to-1
 //   non-zero step delta or pitched split), and faithful `@` bends.
+// - `rev` of a palindrome (the same steps and durations backward) is a
+//   repetition. A score that defines its own `rev` gets no credit by the name.
 // - Smaller tier: `*` (transposition / sequence fan), `|` / `||` (uniform
 //   scaling), rhythm-only `.`, and honest pedal/ostinato placement.
 // - Non-transformative (zero credit): verbatim repetition (`:`, bare `,`,
@@ -114,6 +116,18 @@ function evaluateDefs(source, run) {
   return defs;
 }
 
+// `X rev` (16.0) is a call of a primitive operator, so the trace has a hole
+// frame `_` and a use of the name `rev`. Here it becomes one operator frame.
+// size is the length of X: rev reads slot index of X at size - 1 - index.
+function readRev(frames) {
+  return frames.map((f, i) => {
+    if (f.kind !== 'ref' || !f.call || f.name !== 'rev') return f;
+    const hole = frames[i - 1];
+    const size = hole && hole.op === '_' ? hole.index + f.index + 1 : null;
+    return { kind: 'op', op: 'rev', app: `rev${f.use}`, index: f.index, size, reverse: true };
+  });
+}
+
 function buildDefInfo(rawDefs) {
   const map = new Map();
   for (const d of rawDefs) {
@@ -158,11 +172,13 @@ export function reductionMetrics(trace, source, options = {}) {
   const atStats = new Map();       // app -> { total, kept, keptSlots: Set<index> }
   const dotStats = new Map();      // app -> { pitched, split, splitSteps: Map<index, Set<step>> }
   const opInstances = new Map();   // `${app}|${outerUse}` -> number[] (steps)
+  const revSlots = new Map();      // app of a rev -> { size, slots: Map<index, 'step|duration'> }
 
   for (const sec of trace.sections || []) {
     for (const p of sec.values || []) {
       if (p.tag === 'r' || p.tag === 'x') continue;
-      const frames = golden.crux_trace_frames(p);
+      const traced = golden.crux_trace_frames(p);
+      const frames = defMap.has('rev') ? traced : readRev(traced);
       allNotes.push({ p, frames });
       for (let i = 0; i < frames.length; i++) {
         const f = frames[i];
@@ -171,6 +187,11 @@ export function reductionMetrics(trace, source, options = {}) {
           if (!s) { s = new Set(); defUses.set(f.name, s); }
           s.add(f.use);
         } else if (f.kind === 'op') {
+          if (f.op === 'rev') {
+            let st = revSlots.get(f.app);
+            if (!st) { st = { size: f.size, slots: new Map() }; revSlots.set(f.app, st); }
+            if (!st.slots.has(f.index)) st.slots.set(f.index, `${roundTo(p.step, 4)}|${roundTo(p.timeScale, 6)}`);
+          }
           if (f.op === '@') {
             let st = atStats.get(f.app);
             if (!st) { st = { total: 0, kept: 0, keptSlots: new Set() }; atStats.set(f.app, st); }
@@ -219,6 +240,13 @@ export function reductionMetrics(trace, source, options = {}) {
   const atFidelity = app => {
     const st = atStats.get(app);
     return st && st.total ? st.kept / st.total : 1;
+  };
+  // A slot with no entry is a rest, or a note that a later operator took away.
+  const isPalindrome = app => {
+    const { size, slots } = revSlots.get(app);
+    if (size == null) return false;
+    for (let i = 0; i < size; i++) if (slots.get(i) !== slots.get(size - 1 - i)) return false;
+    return true;
   };
   const isPitchedDot = app => {
     const st = dotStats.get(app);
@@ -316,6 +344,7 @@ export function reductionMetrics(trace, source, options = {}) {
       const f = frames[i];
       if (f.kind === 'op') {
         if (f.op === ',' || f.elision || f.op === '_' || f.op === ':' || f.op === 'place' || f.op === '%') continue;
+        if (f.op === 'rev' && isPalindrome(f.app)) continue;
         if (f.op === '@') {
           if (!isFaithfulAt(f.app)) {
             // Unfaithful overwrite: reset lineage at this hop.

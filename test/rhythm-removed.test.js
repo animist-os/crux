@@ -22,6 +22,12 @@ test('a negative timescale is an error that names rev', () => {
   fails('[0, 1] * |-1', /A negative timescale was removed/);
   fails('[0 | -2, 1]', /A negative timescale was removed/);
   fails('[0, 1] ^ [1 | -1/2]', /A negative timescale was removed/);
+  // The deprecated || takes its factor from a step, so it has its own check.
+  fails('[0, 1] || -1', /^Error: Line 1, col 11: A negative timescale was removed in Crux 16\.0/);
+  fails('[0, 1] || [-2]', /A negative timescale was removed/);
+  fails('[0, 1] || {-1, -2}', /A negative timescale was removed/);
+  fails('n = -1\n[0, 1] || n', /^Error: Line 2, col 11: A negative timescale was removed/);
+  assert.deepEqual(str('[0, 1] || 2'), ['[0 | 2, 1 | 2]']);
   assert.deepEqual(str('A = [0, 1]\nA, A rev'), ['[0, 1, 1, 0]']);
   // A fill time is not a timescale: its own message stays.
   fails('[0, 1] : | -1', /Fill time must be a finite number of 0 or more, got -1/);

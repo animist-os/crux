@@ -21,7 +21,7 @@ import { fileURLToPath } from 'url';
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 await import(path.join(HERE, '..', 'src', 'fold', 'trace.js'));
 const golden = globalThis.golden;
-const VERSION = '0.1.0';
+const VERSION = '0.1.1'; // 0.1.1: X rev is a retrograde
 const W_ELITE = 4, W_BASE = 1;
 
 function makeBits(seqs) { // same model as root-first.mjs makeModel
@@ -40,15 +40,18 @@ function chain(origin) { const out = []; let f = origin; while (f) { out.push(f)
 export function scoreProgram(src, seedEnv) {
   const r = golden.crux_trace(src, { seedEnv });
   const bits = makeBits(r.sections.map(s => s.values.filter(p => p.tag !== 'r').map(p => p.step)));
+  const ownRev = /^\s*rev\s*:?=/m.test(src); // a score can define its own rev
+  const primitive = f => f.kind === 'ref' && f.call && (f.name === 'unpack' || (f.name === 'rev' && !ownRev));
   const inst = new Map(); let N = 0;
   r.sections.forEach((s, vi) => { let t = 0; for (const p of s.values) {
     const dur = Math.abs(p.timeScale), t0 = t; t += dur; if (p.tag === 'r') continue; N++;
-    const ch = chain(p.origin), i0 = ch.findIndex(f => f.kind === 'ref'); if (i0 < 0) continue;
+    const ch = chain(p.origin), i0 = ch.findIndex(f => f.kind === 'ref' && !primitive(f)); if (i0 < 0) continue;
     const root = ch[i0]; const cls = new Set(); let edited = false; const copies = [];
     for (const f of ch.slice(i0 + 1)) {
+      if (primitive(f) && f.name === 'rev') cls.add('retrograde');
       if (f.kind !== 'op') continue;
       copies.push(f.app + '.' + (f.copy ?? 0));
-      if (f.op === ',') continue;
+      if (f.op === ',' || f.op === '_') continue;
       const a = f.arg;
       if (f.op === '*' || f.op === 's') { if (f.reverse || (a && a.ts < 0)) cls.add('retrograde'); if (a && a.step !== 0) cls.add('transposition'); if (a && Math.abs(a.ts) !== 1) cls.add('timescale'); }
       else if (f.op === '||') cls.add('timescale');

@@ -472,6 +472,16 @@ function post(name, node, out, cap) {
     if (!vals.some(p => !p.origin && !p.padRest)) return out;
     return withValues(out, vals.map(p => (p.origin || p.padRest ? p : clonePip(p, litFrame(p, node)))));
   }
+  if (name === 'HalfRead') {
+    // T.pips and T.acts read a half of T. They add no frame. The half, and not
+    // T, is the operand of the operator around it: the acts have step 0.
+    const kids = motChildren(cap);
+    const src = kids.length ? kids[kids.length - 1].values : [];
+    return withValues(out, vals.map((p, k) => {
+      if (p.origin || p.padRest) return p;
+      return clonePip(p, (src.length === vals.length && originOf(src[k])) || litFrame(p));
+    }));
+  }
   if (name === 'Ref' && node.name === '$') name = 'Hole';
   if (name === 'Ref' || name === 'Call') {
     // A reference, or a call of a user operator (14.0): a use of a definition.
@@ -551,7 +561,7 @@ function install() {
       return out;
     };
   };
-  for (const name of ['Mot', 'RhythmLit', 'NestedMot', 'NestedMotExpr', 'Ref', 'Call', 'GlobalPlaceholder', 'FramePlaceholder', 'KeyOp',
+  for (const name of ['Mot', 'RhythmLit', 'HalfRead', 'NestedMot', 'NestedMotExpr', 'Ref', 'Call', 'GlobalPlaceholder', 'FramePlaceholder', 'KeyOp',
     ...Object.keys(EXACT), ...Object.keys(GENERIC)]) wrapEval(name);
   // Pips made by mul/expand/withDiad keep the left pip's origin, and a rest
   // that placement added stays marked (12.0), so a copy of it by any frame

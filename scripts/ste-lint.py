@@ -1,7 +1,7 @@
 # Heuristic anti-slop linter — the machine-checkable subset of ASD-STE100.
 # Vendored from https://github.com/woosal1337/blog/tree/main/videos/ep01-the-cure-for-ai-slop
 # Usage: python3 scripts/ste-lint.py draft.md   (or pipe text on stdin for JSON detail)
-# Score is violations per 100 words; lower is cleaner. See CLAUDE.md §2 "Anti-slop prose (STE)".
+# Score is violations per 100 words; lower is cleaner. See .claude/skills/ste-prose/SKILL.md.
 import re, sys, json, glob, os
 
 MARKETING = ["seamless","seamlessly","robust","powerful","cutting-edge","effortless","effortlessly",

@@ -141,7 +141,7 @@ Notes:
   - `| timescale` (pipe-only, resets step to 0)
   - `| * factor` (pipe-only multiply)
   - `| / divisor` (pipe-only divide)
-- **Time of a pip**: the time of a pip is the absolute value of its timeScale. A negative timeScale on the right of `*` or `^` reverses the left mot. It is never negative time. `.duration`, fill, placement and the frame all measure time this way. Two times that differ by less than 1e-9 are the same time, so ten pips of 1/10 last exactly 1. Times shorter than this tolerance are not kept apart.
+- **Time of a pip**: the time of a pip is its timeScale. A negative timeScale is an error since 16.0; to play a mot backward write `X rev`. `.duration`, fill, placement and the frame all measure time this way. Two times that differ by less than 1e-9 are the same time, so ten pips of 1/10 last exactly 1. Times shorter than this tolerance are not kept apart.
 - **Tags**: Single letters create tagged pips:
   - `r`: rest (silence with duration)
   - Other single letters can be used as identifiers or in special contexts
@@ -292,7 +292,7 @@ n = 3
      - Same outer pairing as `*`, but steps multiply instead of add.
      - Example: `[0, 1] ^ [2] → [0, 2]`, `[1, 2] ^ [2] → [2, 4]`
      - Inversion: `X ^ [-1]` turns X upside down about step 0. To invert about step c, add 2c: `[0, 2, 4] ^ [-1] * [4] → [4, 2, 0]` (about 2). Diads keep both steps: `[1 & 3] ^ [-1] → [-1 & -3]`.
-     - A negative timeScale on the right reverses the left mot, as with `*`.
+     - A negative timeScale on the right is an error, as with `*`. To play the left mot backward write `X rev`.
   - `.` or `.*` cog-add (elementwise add with cycling):
     - Pair each left value with the corresponding value from the right, cycling the right as needed.
     - Nested RHS subdivision: If the right-side element at a position is a nested mot literal, it coerces a subdivision of the left pip at that position: emit one pip per element of the nested group where each emitted pip uses `step = left.step + rhsNested.step` and `timeScale = left.timeScale * rhsNested.timeScale`. Tags combine (`r` carries through).
@@ -366,7 +366,7 @@ toon p [0, 9, 1]             → [2, 1]                     // index 9 is skippe
 [0 | 2, 1] > [-1]         → [0, 1]                  // partial trim of first pip
 ```
    - `||` mot timeScale: deprecated in 11.1.0. It still runs, with no warning (15.2). Write `X * [| k]` for `X || k`: `*` with one pip of step 0 multiplies every duration by its timeScale, and keeps diads. `tools/migrate-jam.js` rewrites old programs.
-     - `||` multiplies every timeScale by the first pip on the right: its step, or its timeScale when the step is 0 (`|| [| 2]`). Further pips on the right are ignored. A factor of 0 or 1 leaves the mot as it is. Diads are kept.
+     - `||` multiplies every timeScale by the first pip on the right: its step, or its timeScale when the step is 0 (`|| [| 2]`). Further pips on the right are ignored. A factor of 0 or 1 leaves the mot as it is. A negative factor is an error (16.1.2). Diads are kept.
 ```text
 [0, 1, 2] * [| 2]         → [0 | 2, 1 | 2, 2 | 2]        // double-time (was || 2)
 [0, 1, 2] * [| 1/2]       → [0 | /2, 1 | /2, 2 | /2]     // half-time (was || [1/2])
@@ -683,7 +683,7 @@ A property read gives a number. It can stand wherever a number can: as a repeat 
 - `.length` is the old name of `.count` (since 10.2.0). It still runs, with a `deprecated-property` warning that names `.count`. `tools/migrate-length.js` rewrites old programs.
 
 ```text
-A = [0 | 2, 1 | -3, r | /2]
+A = [0 | 2, 1 | 3], <r | /2>
 [A.count, A.duration]             → [3, 5.5]
 
 [0, 1, 2]
@@ -906,7 +906,7 @@ A `_` op written after a frame op is an error, because it would run before it. M
 Placement makes every voice last exactly the frame duration F.
 
 - Every choice in a voice is made before placement. Placement and frame ops work on fixed pips.
-- Placement stores the time of each pip as a positive timeScale. A sign means something only on the right of `*` or `^`, and a placed voice is always on the left.
+- Placement stores the time of each pip as a positive timeScale.
 - The offset becomes a leading rest.
 - A voice that ends before F gets one rest at its end. An empty voice becomes one rest of F.
 - Every voice ends on F. When it ends within the tolerance of F, the difference goes to the last pip with more time than the difference. So a frame op that repeats the voice does not repeat the difference.
@@ -949,7 +949,7 @@ A frame op must keep all voices the same length. On the left of an operator it m
 
 Where `%` can stand (14.0). Before 14.0 it was the leftmost operand only.
 
-- Where any operand can, any number of times. Parentheses are fine: `(% * [3, 0]) : 2`. `%, % * 2` is the frame, then the frame 2 steps up: the notes of `% * [0, 2]`. `%, % * [0 | -1]` is the frame, then the frame backward.
+- Where any operand can, any number of times. Parentheses are fine: `(% * [3, 0]) : 2`. `%, % * 2` is the frame, then the frame 2 steps up: the notes of `% * [0, 2]`. `%, % rev` is the frame, then the frame backward.
 - On the right of any operator. The placed voice is the pattern, pad rests included: `[0, 7] * %`, `[1] pair %`. So two voices of the same time can give different notes: `[7, 9] p %` follows the pips of each voice. An operator that changes the time by the pips of `%` (`[7, 9] > %`) makes voices of different lengths. The check after the op gives its error.
 - As the value of an `@` entry: `[1, 2] @ [@0 %]`. `[1] @ %` is the error of a right side that is not a list of entries.
 - In a mot, in parentheses: `[(% * 2)]`. A bare `[%]` is a parse error.
@@ -1868,7 +1868,7 @@ nameChar = alnum | "_"
 
 ### Implementation notes
 
-- `*` and `^` iterate the right mot's values; a negative timeScale on the right reverses the left mot for that right value.
+- `*` and `^` iterate the right mot's values. A negative timeScale is an error; `X rev` reverses a mot.
 - `.` tiles the right mot against the left; nested mots in RHS can subdivide the corresponding LHS pip.
 - Choices are resolved at evaluation time; ranges expand to integer pips before further processing.
 - The string form shows decimal time scales (fractions are normalized).

@@ -246,3 +246,25 @@ test('the metrics take the core from options.core and do not read a #core line',
   const parsed = globalThis.golden.crux_read_core('nug', ['nug', 'b']);
   assert.deepEqual(reductionMetrics(trace, src, { core: parsed }), programMetrics(src, { core: 'nug' }));
 });
+
+test('X rev is a retrograde: structural, as an operand, a definition or a voice', () => {
+  for (const src of ['nug = [0, 4, 2, 1]\nnug, nug rev', 'nug = [0, 4, 2, 1]\nb = nug rev\nnug, b', 'nug = [0, 4, 2, 1]\nnug\n!\nnug rev * 2']) {
+    const m = hostMetrics(`// #core nug\n${src}`);
+    assert.equal(m.struct, 4, src);
+    assert.equal(m.rep, 4, src);
+    assert.equal(m.shapes, 1, src);
+    assert.equal(m.fidelity, 1, src);
+    assert.equal(m.coreStruct, 4, src);
+  }
+});
+
+test('rev of a palindrome is a repetition; a longer duration at one end is not a palindrome', () => {
+  assert.equal(hostMetrics('A = [0, 2, 5, 2, 0]\nA, A rev').struct, 0);
+  assert.equal(hostMetrics('A = [0, 2, 5, 2, 0 | 2]\nA, A rev').struct, 5);
+  // The end that would break the palindrome is dropped after the rev.
+  assert.equal(hostMetrics('A = [0, 1, 0, 2]\nA, A rev \\ 1').struct, 3);
+});
+
+test('a score that defines its own rev gets no credit by the name', () => {
+  assert.equal(hostMetrics('rev = _\nA = [0, 4, 2, 1]\nA, A rev').struct, 0);
+});

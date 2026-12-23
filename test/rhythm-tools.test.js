@@ -167,3 +167,33 @@ test('CruxDesugarRepeats leaves the repeat of a rhythm literal', () => {
   assert.equal(CruxDesugarRepeats('<x, o> : 2'), '<x, o> : 2');
   assert.equal(CruxDesugarRepeats('(<x, o>) : 3, [1] : 2'), '(<x, o>) : 3, [1] * [0, 0]');
 });
+
+test('cost: a rhythm word', () => {
+  const near = (a, b, m) => assert.ok(Math.abs(a - b) < 1e-9, m);
+  const five = Math.log2(5);
+  for (const w of ['xoox', 'x__o', 'xx/', 'x__x/xxx/x', 'x/_x/', 'x/xx/', 'rr']) {
+    assert.ok(golden._cruxInternals.isRhythmWord(w), w);
+    const b = programBits(w);
+    near(b.breakdown.acts, five * w.length, w);
+    assert.equal(b.breakdown.structure, 1, w);
+  }
+  const words = src => tokenize(src).filter(t => t.type === 'word').map(t => t.text);
+  // Names are never split, and one letter is not a word.
+  assert.deepEqual(words('rest = [1]\nxor1 = [2]\nrest, xor1'), []);
+  assert.deepEqual(words('xx/xor1'), ['xx/']);
+  assert.deepEqual(words('[0] . <x>, r, r | 8'), []);
+  // A group, an at-index entry, a property, and a cog that touches the word.
+  assert.deepEqual(words('A = [0, 1]\nA . <xoox, x | 2>, A @ [@1 xo], A : xoox.count, A .rx'), ['xoox', 'xo', 'xoox', 'rx']);
+  // Between square brackets x/o divides two names.
+  assert.deepEqual(words('x = 4\no = 2\n[x/o]'), []);
+  assert.doesNotThrow(() => programBits('x = 4\no = 2\n[x/o]'));
+});
+
+test('cost: every example program has a price', async () => {
+  const { readCruxFile } = await import('../src/files.js');
+  const { reductionScore } = await import('../tools/reduction-score.js');
+  for (const f of ['bach-invention14.urline', 'bach-invention08.urline', 'bach-bwv1079/06-per-augmentationem']) {
+    const { source, seedEnv } = readCruxFile(new URL(`../examples/${f}.crux`, import.meta.url).pathname);
+    assert.ok(reductionScore(source, seedEnv).saving > 0, f);
+  }
+});

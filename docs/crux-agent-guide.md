@@ -350,8 +350,8 @@ Facts worth remembering:
   curly chooses again in each pass. `X : A.duration`, with no pipe, is a
   count and gives a `count-from-duration` warning.
 - Properties (12.0): `A.count` is the number of pips in A, and `A.duration`
-  its time, the sum of the absolute values of its timeScales.
-  `[A.count, A.duration]` with `A = [0 | 2, 1 | -3]` gives `[2, 5]`. They
+  its time, the sum of its timeScales.
+  `[A.count, A.duration]` with `A = [0 | 2, 1 | 3]` gives `[2, 5]`. They
   stand wherever a number can. `X.count` and `X.duration` are always property
   reads. `.length` is the old name of `.count`: it still runs, with a
   `deprecated-property` warning. `tools/migrate-length.js` rewrites it.

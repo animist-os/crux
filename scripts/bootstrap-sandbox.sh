@@ -59,8 +59,7 @@ done
 if ! _fable_codex_ok; then
   echo "ERROR: could not install a working $_fable_codex_pkg in this sandbox (likely" >&2
   echo "disk-full during install, check 'df -h /tmp'; or a bad CODEX_CLI_VERSION in" >&2
-  echo "scripts/models.env). Per CLAUDE.md §2, substitute a fresh-context" >&2
-  echo "Sonnet agent for external review and log the substitution in docs/shell-out.log." >&2
+  echo "scripts/models.env). See the codex-review skill for fallback instructions." >&2
   BOOTSTRAP_CODEX_OK=0
 else
   BOOTSTRAP_CODEX_OK=1
@@ -105,7 +104,7 @@ if [ "$BOOTSTRAP_CODEX_OK" = 1 ] && [ -n "$CODEX_MODELS" ]; then
       else
         echo "ERROR: the OpenAI key can reach none of CODEX_MODELS ($CODEX_MODELS)." >&2
         echo "Run scripts/refresh-models.sh and update scripts/models.env. Until then," >&2
-        echo "substitute a fresh-context Sonnet agent and log it in docs/shell-out.log." >&2
+        echo "follow the fallback instructions in the codex-review skill." >&2
         BOOTSTRAP_CODEX_OK=0
       fi ;;
     *)

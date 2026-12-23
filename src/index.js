@@ -686,7 +686,7 @@ const BIN = {
   },
   // || is the old mot timeScale operator (11.1). It still runs.
   motTimeScale(left, _doublePipe, y) {
-    return new MotTimeScaleOp(left(), y.parse());
+    return new MotTimeScaleOp(left(), y.parse(), msg => atEntryError(y, msg));
   },
 };
 
@@ -4532,10 +4532,12 @@ class DisplaceOp {
 // MotTimeScale: scale all pip timeScales in a mot by a factor
 // [0,1,2] || [2] → [0 | 2, 1 | 2, 2 | 2]  (all durations doubled)
 // [0,1,2] || [1/2] → [0 | /2, 1 | /2, 2 | /2]  (all durations halved)
+// A negative factor is the negative timescale that 16.0 removed.
 class MotTimeScaleOp {
-  constructor(x, y) {
+  constructor(x, y, errorAt = msg => new Error(msg)) {
     this.x = x;
     this.y = y;
+    this.errorAt = errorAt;
   }
 
   eval(env) {
@@ -4555,6 +4557,7 @@ class MotTimeScaleOp {
       factor = factorPip.step;
     }
 
+    if (!_legacyRhythm && factor < 0) throw this.errorAt(RHYTHM_ERRORS.neg);
     if (factor === 0) return left;
     if (factor === 1) return left;
 

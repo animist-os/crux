@@ -43,6 +43,8 @@
 //                        costs as a reference. <x> after an operator or at
 //                        the start is a rhythm; between two operands it is
 //                        an elision with the name x
+//   rhythm word xoox     log2(5) bits for each character (16.1): one of x, o, r,
+//                        _ and /, and 1 bit for the end of the word
 //   .pips .acts          4 bits  (a property read)
 //   rev, unpack          4 bits  (the primitive postfix words; a score that
 //                                 defines the name pays for it as a name)
@@ -64,6 +66,13 @@ const LETTER_OPS = new Set(['a', 'd', 'j', 'l', 'c', 'g', 'r', 'p', 'f', 's', 't
 // The primitive postfix words (15.7).
 const PRIMITIVE_WORDS = new Set(['rev', 'unpack']);
 const ACT_BITS = Math.log2(3);
+// A rhythm word (16.1): xoox, x__x/xxx/x. The same shape as rhythmWord in
+// src/grammar.js: two places or more, and a name (xor1, rest) is never split.
+const WORD_CHAR_BITS = Math.log2(5);
+const BEAT = '[xor_]+(?![A-Za-z0-9_])';
+const RHYTHM_WORD = new RegExp(`^(?:[xor](?=[xor_])${BEAT}|[xor]/${BEAT})(?:/(?:${BEAT})?)*`);
+// Between square brackets x/o divides two names.
+const LETTER_DIVISION = /^[xor]\/[xor](?![A-Za-z0-9_])/;
 // A Roman numeral key inside a key context path: k [I | 4, bVI, ii~].
 const KEY_NUMERAL = /^[b#]?(?:vii|iii|ii|iv|vi|v|i|VII|III|II|IV|VI|V|I)[+~-]?(?![A-Za-z0-9_])/;
 
@@ -116,6 +125,12 @@ export function tokenize(code) {
     // A rhythm literal (15.8): < and > are structure, x, o and r are acts.
     if (c === '<' && !elision) { tokens.push({ type: 'struct', text: '<' }); rhythm++; i++; continue; }
     if (rhythm > 0 && c === '>') { tokens.push({ type: 'struct', text: '>' }); rhythm--; i++; continue; }
+    const word = RHYTHM_WORD.exec(text.slice(i));
+    if (word && !(rhythm === 0 && open[open.length - 1] === '[' && LETTER_DIVISION.test(text.slice(i)))) {
+      tokens.push({ type: 'word', text: word[0] });
+      i += word[0].length;
+      continue;
+    }
     if (rhythm > 0) {
       const act = /^[xor](?![A-Za-z0-9_])/.exec(text.slice(i));
       if (act) { tokens.push({ type: 'act', text: act[0] }); i++; continue; }
@@ -153,7 +168,8 @@ export function tokenize(code) {
     // A property read (12.0): A.count, _.duration, N.indexes (13.0). One operator symbol.
     const prop = /^\.(count|duration|length|indexes|pips|acts)(?![A-Za-z0-9_])/.exec(text.slice(i));
     if (prop) { tokens.push({ type: 'op', text: prop[0] }); i += prop[0].length; continue; }
-    const multi = MULTI.find(m => text.startsWith(m, i));
+    // `A .rx` is the cog and the word rx, not the operator .r and a name.
+    const multi = MULTI.find(m => text.startsWith(m, i) && !(m === '.r' && RHYTHM_WORD.test(text.slice(i + 1))));
     if (multi) { tokens.push({ type: 'op', text: multi }); i += multi.length; continue; }
     const id = /^[A-Za-z_]\w*/.exec(text.slice(i));
     if (id) { tokens.push({ type: 'id', text: id[0] }); i += id[0].length; continue; }
@@ -230,7 +246,10 @@ export function programBits(code, options = {}) {
       else if (PRIMITIVE_WORDS.has(t.text)) breakdown.operators += 4;
       else throw new Error(`Cost tokenizer: undefined name '${t.text}'.`);
     } else if (t.type === 'act') breakdown.acts = (breakdown.acts || 0) + ACT_BITS;
-    else if (t.type === 'numeral') breakdown.keys += 5;
+    else if (t.type === 'word') {
+      breakdown.acts = (breakdown.acts || 0) + WORD_CHAR_BITS * t.text.length;
+      breakdown.structure += 1;
+    } else if (t.type === 'numeral') breakdown.keys += 5;
     else if (t.type === 'op' || t.type === 'at') breakdown.operators += 4;
     else if (t.type === 'pipe') breakdown.durations += 1;
     else if (t.type === 'struct') breakdown.structure += t.text === '?=' ? 2 : 1;

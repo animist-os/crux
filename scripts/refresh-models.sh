@@ -1,11 +1,9 @@
 #!/usr/bin/env bash
 # Show which models each key can reach, next to the pins in scripts/models.env.
-# Also compares the roster in CLAUDE.md with the current Claude models, and lists
-# model versions that are written outside the roster.
 # Run it before you edit the pins, or on a schedule to catch drift.
 # Usage: scripts/refresh-models.sh          (Mac or Cowork sandbox; needs curl and python3)
 # Reads keys from .secrets/sandbox.env. Listing models is free: it makes no model calls.
-# Exit status: 0 = pins are reachable and no newer Claude model was found, 1 = action needed
+# Exit status: 0 = each CLI has a reachable choice, 1 = action needed
 # or a check could not run.
 set -uo pipefail
 
@@ -93,61 +91,6 @@ printf 'header = "x-goog-api-key: %s"\n' "${GEMINI_API_KEY:-}" \
   | report "Gemini" GEMINI_MODELS "$GEMINI_MODELS" gemini || status=1
 
 echo ""
-echo "== Claude roster (CLAUDE.md section 1)"
-# With a key, ask the API. Without one, read the public models page.
-if [ -n "${ANTHROPIC_API_KEY:-}" ]; then
-  _claude_src="the API"
-  _claude="$(printf 'header = "x-api-key: %s"\nheader = "anthropic-version: 2023-06-01"\n' "$ANTHROPIC_API_KEY" \
-    | curl -sS -m 30 -K - "https://api.anthropic.com/v1/models?limit=100" 2>/dev/null)"
-else
-  _claude_src="the public models page"
-  _claude="$(curl -sSL -m 30 https://platform.claude.com/docs/en/about-claude/models/overview.md 2>/dev/null)"
-fi
-printf '%s' "$_claude" | python3 -c '
-import re, sys, glob, os
-root, src = sys.argv[1], sys.argv[2]
-ID = re.compile(r"claude-(opus|fable|sonnet|haiku)-(\d{1,2})(?:-(\d{1,2}))?(?!\d)")
-def ids(text):
-    best = {}
-    for fam, a, b in ID.findall(text):
-        v = (int(a), int(b or 0))
-        best[fam] = max(best.get(fam, v), v)
-    return best
-path = os.path.join(root, "CLAUDE.md")
-core = open(path).read() if os.path.exists(path) else ""
-core = core.split("FABLE-CORE END")[0]
-if "### Roster" not in core:
-    print("  no roster found in %s" % path); sys.exit(1)
-before, rest = core.split("### Roster", 1)
-roster, after = rest.split("\n### ", 1)
-have, live, stale = ids(roster), ids(sys.stdin.read()), False
-show = lambda v: "%d.%d" % v
-if not live:
-    print("  could not read the current models from %s: roster not checked" % src); stale = True
-else:
-    print("  current models from %s:" % src)
-    for fam in sorted(set(have) | set(live)):
-        h, l = have.get(fam), live.get(fam)
-        if h and l and l > h: note = "NEWER MODEL AVAILABLE: %s" % show(l); stale = True
-        elif h and l: note = "current"
-        elif h: note = "not listed by %s" % src
-        else: note = "NOT IN ROSTER: %s" % show(l); stale = True
-        print("    %-8s roster %-6s %s" % (fam, show(h) if h else "none", note))
-# Versions outside the roster go stale without notice. Maintainer comments are exempt.
-VER = re.compile(r"(?:Opus|Fable|Sonnet|Haiku|Gemini) \d[\w.]*|(?:claude-(?:opus|fable|sonnet|haiku)|gemini)-\d[\w.-]*")
-strip = lambda s: re.sub(r"<!--.*?-->", "", s, flags=re.S)
-texts = [("CLAUDE.md", before + after)]
-for pat in (".claude/agents/*.md", ".claude/skills/*/SKILL.md"):
-    texts += [(os.path.relpath(f, root), open(f).read()) for f in sorted(glob.glob(os.path.join(root, pat)))]
-hits = [(n, m) for n, s in texts for m in VER.findall(strip(s))]
-for n, m in hits:
-    print("  WARN: version outside the roster: %s in %s" % (m, n))
-if not hits:
-    print("  no model versions outside the roster")
-sys.exit(1 if stale else 0)
-' "$ROOT" "$_claude_src" || status=1
-
-echo ""
-[ "$status" = 0 ] && echo "OK: pins are reachable and no newer Claude model was found." \
-  || echo "ACTION: see above. CLI pins are in scripts/models.env; the Claude roster is in the Fable Tools master CLAUDE.md."
+[ "$status" = 0 ] && echo "OK: each CLI has a reachable choice." \
+  || echo "ACTION: check keys, connectivity and CLI pins in scripts/models.env."
 exit "$status"

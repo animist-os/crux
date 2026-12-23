@@ -59,6 +59,21 @@ test('trace: pips equal crux_interp for every example without unseeded random ch
   assert.ok(rights > 1000, `${rights} right operands`);
 });
 
+test('trace: .pips and .acts are the operand, not the mot they are read from', () => {
+  const ops = (src, op) => golden.crux_trace(src).sections[0].values.map(p => frames(p).filter(f => f.op === op).at(-1));
+  // The acts of W have step 0, so a second rhythm adds no pitch shift.
+  assert.deepEqual(ops('W = [5, 3, 4] . xxx\nW.acts . rxr', '.').map(f => f.arg.step), [0, 0, 0]);
+  // The index is the place of the pitch in W.pips.
+  const W = 'W = [5, 3, 4] . xoxx\n';
+  assert.deepEqual(ops(W + 'W.pips . xxx', '.').map(f => f.index), [0, 1, 2]);
+  assert.deepEqual(ops('S = xox\n[5, 3] . S.acts', '.').map(f => f.right.index), [0, 1, 2]);
+  // Pips that an at-index entry does not reach are kept.
+  assert.deepEqual(ops(W + 'W.pips @ [@1 7]', '@').map(f => f.kept), [true, false, true]);
+  // Each chain still ends at the pitch as written.
+  assert.deepEqual(golden.crux_trace(W + 'W.pips . xxx').sections[0].values.map(p => frames(p)[0].step), [5, 3, 4]);
+  assert.deepEqual(golden.crux_trace('P = [5, 3]\nP.acts . xr').sections[0].values.map(p => frames(p)[0].kind), ['lit', 'lit']);
+});
+
 test('trace: crux_interp result is unchanged after a trace', () => {
   const src = 'H = [0, 1, 2] || [1/2]\nH * [0, 4]';
   const before = golden.crux_interp(src);

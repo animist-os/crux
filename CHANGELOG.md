@@ -9,6 +9,30 @@ Bump the version for any change a host can notice: grammar, evaluation, the
 `golden.*` API, or directives. Patch for fixes, minor for additions, major for
 changes that can break existing programs or hosts.
 
+## 16.1.2 (2026-12-23)
+
+Patch: two fixes.
+
+- `X || k` with a negative k is the error of a negative timescale, as in every other form since 16.0. It ran before,
+  and played X forward with negative timescales on its pips. For that sound write `X * |k` with k above 0. To play X
+  backward write `X rev`.
+- `golden.crux_trace` reads `T.pips` and `T.acts` as the operand of the operator around them. It took T itself, so
+  `T.acts . S` had a false pitch shift in `arg`, `T.pips . R` had `index` -1, and `T.pips @ [..]` marked its unchanged
+  pips as changed. No program plays differently. Reduction numbers change for programs that use a half: in the
+  examples, `bwv1079-ricercar-a6`, `bwv1080-decima`, `chopin-op25-12` and `josquin-dulcis`.
+
+## 16.1.1 (2026-12-23)
+
+Patch: two fixes in the reduction numbers. No program plays differently.
+
+- `X rev` counts as a retrograde in `golden.crux_reduction_metrics` and `golden.crux_program_metrics`: structural, with
+  its shapes and depth. Since 16.0 it counted as a repetition, because `rev` is a call and not an operator. A `rev` of
+  a palindrome is a repetition still. Numbers that a host stored since 16.0 are too low for programs with `rev`.
+- The cost model (`src/refactor/cost.js`) reads rhythm words. `tools/reduction-score.js` and `tools/fold-report.js`
+  stopped with `Cost tokenizer: undefined name 'xoox'`. A word costs log2(5) bits for each character and 1 bit for its
+  end, which is less than the same rhythm in brackets.
+- `tools/program-tiers.mjs` 0.1.1 has the same fix for `rev`.
+
 ## 16.1.0 (2026-12-23)
 
 Minor: a rhythm can be written as one word (`docs/plans/compact-rhythm-words.md`). The words take some names, which

@@ -1,7 +1,7 @@
 // Crux - Musical Motif DSL
 // Bundled Distribution
-// Version:   16.1.0 (source d3392923222a)
-// Generated: 2026-12-23T16:31:00.243Z
+// Version:   16.1.2 (source fd1da711356e)
+// Generated: 2026-12-23T20:22:27.382Z
 //
 // NOTE: This bundle requires ohm-js as a peer dependency
 
@@ -1562,7 +1562,7 @@ const BIN = {
   },
   // || is the old mot timeScale operator (11.1). It still runs.
   motTimeScale(left, _doublePipe, y) {
-    return new MotTimeScaleOp(left(), y.parse());
+    return new MotTimeScaleOp(left(), y.parse(), msg => atEntryError(y, msg));
   },
 };
 
@@ -5408,10 +5408,12 @@ class DisplaceOp {
 // MotTimeScale: scale all pip timeScales in a mot by a factor
 // [0,1,2] || [2] → [0 | 2, 1 | 2, 2 | 2]  (all durations doubled)
 // [0,1,2] || [1/2] → [0 | /2, 1 | /2, 2 | /2]  (all durations halved)
+// A negative factor is the negative timescale that 16.0 removed.
 class MotTimeScaleOp {
-  constructor(x, y) {
+  constructor(x, y, errorAt = msg => new Error(msg)) {
     this.x = x;
     this.y = y;
+    this.errorAt = errorAt;
   }
 
   eval(env) {
@@ -5431,6 +5433,7 @@ class MotTimeScaleOp {
       factor = factorPip.step;
     }
 
+    if (!_legacyRhythm && factor < 0) throw this.errorAt(RHYTHM_ERRORS.neg);
     if (factor === 0) return left;
     if (factor === 1) return left;
 
@@ -8896,9 +8899,9 @@ golden.findAllPipsWithPositions = function(source) {
 
 // === Version (stamped by crux/build.js from crux/package.json) ===
 golden.cruxExampleLibraries = new Map([["ornaments.crux","// Each ornament divides the time of the note it decorates.\n// Use [4] au for one note, or [0,2,4] au for a whole phrase.\nappoggiatura_upper = _ . [[1,0]/]\nappoggiatura_lower = _ . [[-1,0]/]\nau = appoggiatura_upper\nal = appoggiatura_lower\n\n// Return to the main note and hold it for half the time.\nmordent_upper = _ . [[0,1,0|2]/]\nmordent_lower = _ . [[0,-1,0|2]/]\n\n// Circle the main note, starting above or below it.\nturn = _ . [[1,0,-1,0]/]\nturn_inverted = _ . [[-1,0,1,0]/]\n\n// Two alternations, then settle on the main note.\ntrill = _ . [[0,1,0,1,0|2]/]\n\n// Short names for the mordents, as au and al.\nmu = mordent_upper\nml = mordent_lower\n\n// A grace note: a quick note from above or below, then the main note.\ngrace_upper = _ . [[1,0|3]/]\ngrace_lower = _ . [[-1,0|3]/]\n\n// Slide up into the main note from a third below.\nslide = _ . [[-2,-1,0|2]/]\n\n// Hold the main note for half the time, then turn.\nturn_after = _ . [[0|4,1,0,-1,0]/]\n\n// Start the trill on the step above.\ntrill_upper = _ . [[1,0,1,0]/]\n\n// A trill that ends with a turn below, into the next note.\ntrill_turn = _ . [[0,1,0,1,0,-1,0|2]/]\n\n// A trill of $ alternations, then the main note. [0|2] trills 2 is [0|2] trill.\ntrills = _ . [(([0,1] : $, [0|2])/)]\n"],["minimalist.crux","// Sliding windows. ABCD lens 2 plays AB BC CD. A negative width\n// visits the same windows from the other end, CD BC AB.\n// Count the pips between zero and the requested width.\n// Start with one pip even at zero, then clip to the length of the cell.\nlens_span = [0, 0..($)]\nlens_offsets = _.indexes p lens_span.indexes\nlens_last = [_.count - lens_offsets.count]\n\n// The first step toward $ is 1 or -1. At zero use 1.\n// Pick index 1 for the first window or -1 for the last.\nlens_direction = [0...($), 1] p [1]\nlens_start = [0, 0, lens_last] p lens_direction\nlens = _ p (lens_offsets * [lens_start...lens_last - lens_start] . ($).acts)\n\n// Start a window at every pip. ABCD lens_wrap 2 plays AB BC CD DA.\nlens_wrap = (_, _) p (lens_offsets * _.indexes . ($).acts)\n\n// Step phasing. Repeat each rotation $ times before moving left one pip.\nphase = _ ~ ([0] : $ * _.indexes)\n\n// Change the length of the cell. Picks past the end drop out.\n// ABC shed plays ABC BC C. ABC grow plays A AB ABC.\nshed = _ p ([_.indexes] * _.indexes)\ngrow = ((_ rev shed)) rev\n\n// Keep the length of the cell. Reveal or mute one position per pass.\n// ABC build plays A-- AB- ABC. ABC thin plays ABC AB- A--.\ncycle_mask = ([0] : _.count, <r> : _.count)\nbuild = _ : _.count . (cycle_mask p ([_.indexes] * ((_.indexes) rev)))\nthin = _ : _.count . (cycle_mask p ([_.indexes] * _.indexes))\n\n// Go out and back without doubling either end when the cell repeats.\npendulum = _, (_ p [_.count - 1..0])\n"],["rhythm.crux","// Rhythm helpers. Each is a user operator: write it after its left side.\n//\n//   // #import rhythm.crux\n//   knock = xoox\n//   [4, 2] . (knock hold |8)       plays 4 4 4 2|8\n\n// Make the last act longer. Pass the time with its pipe: hold |4.\n// It scales the act, so it is four times as long as it was.\n// A rest at the end gets longer too. Without the pipe, hold 4 moves the\n// last note up by 4.\nhold = _ @ [@-1 * $]\n\n// The same for the first act: lean |3.\nlean = _ @ [@0 * $]\n\n// The phrase, then the phrase backward and $ steps up.\n// [4, 2] fold 1 plays 4 2 3 5.\nfold = _, _ rev * $\n\n// Scale the durations of a bon with a rhythm. The attacks and the rests keep\n// their places. Use only x in the rhythm: ([4] . xor) retime x_\n// plays 4|2 4|2 r|2. On a pitch mot it gives each pitch one x.\nretime = _.pips . (_.acts . $)\n"]]);
-golden.cruxVersion = "16.1.0";
-golden.cruxBuiltAt = "2026-12-23T16:31:00.243Z";
-golden.cruxSourceHash = "d3392923222a";
+golden.cruxVersion = "16.1.2";
+golden.cruxBuiltAt = "2026-12-23T20:22:27.382Z";
+golden.cruxSourceHash = "fd1da711356e";
 
 // === Decomposition Engine ===
 // Crux Decomposition Engine
@@ -10600,6 +10603,16 @@ function post(name, node, out, cap) {
     if (!vals.some(p => !p.origin && !p.padRest)) return out;
     return withValues(out, vals.map(p => (p.origin || p.padRest ? p : clonePip(p, litFrame(p, node)))));
   }
+  if (name === 'HalfRead') {
+    // T.pips and T.acts read a half of T. They add no frame. The half, and not
+    // T, is the operand of the operator around it: the acts have step 0.
+    const kids = motChildren(cap);
+    const src = kids.length ? kids[kids.length - 1].values : [];
+    return withValues(out, vals.map((p, k) => {
+      if (p.origin || p.padRest) return p;
+      return clonePip(p, (src.length === vals.length && originOf(src[k])) || litFrame(p));
+    }));
+  }
   if (name === 'Ref' && node.name === '$') name = 'Hole';
   if (name === 'Ref' || name === 'Call') {
     // A reference, or a call of a user operator (14.0): a use of a definition.
@@ -10679,7 +10692,7 @@ function install() {
       return out;
     };
   };
-  for (const name of ['Mot', 'RhythmLit', 'NestedMot', 'NestedMotExpr', 'Ref', 'Call', 'GlobalPlaceholder', 'FramePlaceholder', 'KeyOp',
+  for (const name of ['Mot', 'RhythmLit', 'HalfRead', 'NestedMot', 'NestedMotExpr', 'Ref', 'Call', 'GlobalPlaceholder', 'FramePlaceholder', 'KeyOp',
     ...Object.keys(EXACT), ...Object.keys(GENERIC)]) wrapEval(name);
   // Pips made by mul/expand/withDiad keep the left pip's origin, and a rest
   // that placement added stays marked (12.0), so a copy of it by any frame
@@ -12788,9 +12801,11 @@ golden.crux_program_tiers = programTiers;
 //   smaller tier (transposed / rhythmic / pedal) rather than literal residue.
 //   Attempting to smuggle a melody onto a pedal mot via pitched `.` or heavy
 //   `@` edits lands in literal.
-// - Structural ops (full tier): `^` (excluding `^ 0`), retrograde (`reverse`),
+// - Structural ops (full tier): `^` (excluding `^ 0`), retrograde (`X rev`),
 //   `~`, `\`, `z`/`zip`/`.,`, `>>`, `/`, `f`, `s`, postfix `...`, `l`, pitched `.` (1-to-1
 //   non-zero step delta or pitched split), and faithful `@` bends.
+// - `rev` of a palindrome (the same steps and durations backward) is a
+//   repetition. A score that defines its own `rev` gets no credit by the name.
 // - Smaller tier: `*` (transposition / sequence fan), `|` / `||` (uniform
 //   scaling), rhythm-only `.`, and honest pedal/ostinato placement.
 // - Non-transformative (zero credit): verbatim repetition (`:`, bare `,`,
@@ -12873,6 +12888,18 @@ function evaluateDefs(source, run) {
   return defs;
 }
 
+// `X rev` (16.0) is a call of a primitive operator, so the trace has a hole
+// frame `_` and a use of the name `rev`. Here it becomes one operator frame.
+// size is the length of X: rev reads slot index of X at size - 1 - index.
+function readRev(frames) {
+  return frames.map((f, i) => {
+    if (f.kind !== 'ref' || !f.call || f.name !== 'rev') return f;
+    const hole = frames[i - 1];
+    const size = hole && hole.op === '_' ? hole.index + f.index + 1 : null;
+    return { kind: 'op', op: 'rev', app: `rev${f.use}`, index: f.index, size, reverse: true };
+  });
+}
+
 function buildDefInfo(rawDefs) {
   const map = new Map();
   for (const d of rawDefs) {
@@ -12917,11 +12944,13 @@ function reductionMetrics(trace, source, options = {}) {
   const atStats = new Map();       // app -> { total, kept, keptSlots: Set<index> }
   const dotStats = new Map();      // app -> { pitched, split, splitSteps: Map<index, Set<step>> }
   const opInstances = new Map();   // `${app}|${outerUse}` -> number[] (steps)
+  const revSlots = new Map();      // app of a rev -> { size, slots: Map<index, 'step|duration'> }
 
   for (const sec of trace.sections || []) {
     for (const p of sec.values || []) {
       if (p.tag === 'r' || p.tag === 'x') continue;
-      const frames = golden.crux_trace_frames(p);
+      const traced = golden.crux_trace_frames(p);
+      const frames = defMap.has('rev') ? traced : readRev(traced);
       allNotes.push({ p, frames });
       for (let i = 0; i < frames.length; i++) {
         const f = frames[i];
@@ -12930,6 +12959,11 @@ function reductionMetrics(trace, source, options = {}) {
           if (!s) { s = new Set(); defUses.set(f.name, s); }
           s.add(f.use);
         } else if (f.kind === 'op') {
+          if (f.op === 'rev') {
+            let st = revSlots.get(f.app);
+            if (!st) { st = { size: f.size, slots: new Map() }; revSlots.set(f.app, st); }
+            if (!st.slots.has(f.index)) st.slots.set(f.index, `${roundTo(p.step, 4)}|${roundTo(p.timeScale, 6)}`);
+          }
           if (f.op === '@') {
             let st = atStats.get(f.app);
             if (!st) { st = { total: 0, kept: 0, keptSlots: new Set() }; atStats.set(f.app, st); }
@@ -12978,6 +13012,13 @@ function reductionMetrics(trace, source, options = {}) {
   const atFidelity = app => {
     const st = atStats.get(app);
     return st && st.total ? st.kept / st.total : 1;
+  };
+  // A slot with no entry is a rest, or a note that a later operator took away.
+  const isPalindrome = app => {
+    const { size, slots } = revSlots.get(app);
+    if (size == null) return false;
+    for (let i = 0; i < size; i++) if (slots.get(i) !== slots.get(size - 1 - i)) return false;
+    return true;
   };
   const isPitchedDot = app => {
     const st = dotStats.get(app);
@@ -13075,6 +13116,7 @@ function reductionMetrics(trace, source, options = {}) {
       const f = frames[i];
       if (f.kind === 'op') {
         if (f.op === ',' || f.elision || f.op === '_' || f.op === ':' || f.op === 'place' || f.op === '%') continue;
+        if (f.op === 'rev' && isPalindrome(f.app)) continue;
         if (f.op === '@') {
           if (!isFaithfulAt(f.app)) {
             // Unfaithful overwrite: reset lineage at this hop.

@@ -245,6 +245,61 @@ function motLiteralFromValues(parsedValues) {
   return new Mot(parsedValues.map(wrapNestedDeep));
 }
 
+// The line and column of a parse node, from 1, or {} with no position.
+function lineAndCol(node) {
+  try {
+    const lc = node.source.getLineAndColumn();
+    return { line: lc.lineNum, col: lc.colNum };
+  } catch (e) { return {}; }
+}
+
+// Rhythm words (16.0, WORD_RULES in grammar.js). A word starts with an act
+// letter and has two or more places. A place is a letter or "_".
+const RHYTHM_WORD = '[xor](?:/?[xor_])(?:/?[xor_])*/?';
+const isRhythmWord = text => new RegExp(`^${RHYTHM_WORD}$`).test(text);
+
+// The items of the RhythmLit of a word: one for each x, o and r, each with
+// the time of its place and of the holds after it. The places of a beat share
+// one unit. A place after the last slash is a unit. The times add as
+// fractions and divide once, so that x_x_x/ has the same scales as <x | 2/5, ...>.
+// A scale of one unit is null, as in a literal that writes no "|".
+function wordItems(node) {
+  const start = node.source.startIdx;
+  const { line, col } = lineAndCol(node);
+  const gcd = (a, b) => (b ? gcd(b, a % b) : a);
+  const items = [];
+  const times = [];
+  const beats = node.sourceString.split('/');
+  let at = 0;
+  beats.forEach((beat, b) => {
+    const share = b < beats.length - 1 ? beat.length : 1;
+    for (const ch of beat) {
+      if (ch !== '_') {
+        items.push({ act: ch, scale: null, pos: start + at, where: line ? `Line ${line}, col ${col + at}: ` : '' });
+        times.push([0, 1]);
+      }
+      const [n, d] = times[times.length - 1];
+      const num = n * share + d;
+      const den = d * share;
+      const k = gcd(num, den);
+      times[times.length - 1] = [num / k, den / k];
+      at++;
+    }
+    at++; // the slash
+  });
+  items.forEach((item, i) => {
+    const [n, d] = times[i];
+    if (n !== d) item.scale = n / d;
+  });
+  return items;
+}
+
+// The at-index entry that puts a rhythm in place of its target.
+function replaceWithRhythm(targetNode, lit, entry) {
+  const t = targetNode.parse();
+  return { first: t.first, last: t.last, between: t.between, target: t.text, expr: lit.parse(), text: entry.sourceString.trim(), pos: targetNode.source.startIdx, replace: true };
+}
+
 function noteReservedName(nameNode) {
   const name = nameNode.sourceString;
   if (!Object.prototype.hasOwnProperty.call(RESERVED_OPERATOR_NAMES, name)) return;
@@ -704,6 +759,12 @@ let _callProbe = null;
 function cstHasCall(node) {
   if (node.ctorName === 'MulExpr_call') return true;
   return !node.isTerminal() && node.children.some(cstHasCall);
+}
+
+// True if a parse node holds a rhythm word (16.0).
+function cstHasWord(node) {
+  if (node.ctorName === 'rhythmWord') return true;
+  return !node.isTerminal() && node.children.some(cstHasWord);
 }
 
 // The shape of a call from the free holes of its name: 'bin' when it has
@@ -1213,7 +1274,11 @@ const s = g.createSemantics().addOperation('parse', withFrameRefusals({
     throw atEntryError(this, `"${this.sourceString}": a named elision has no optional form yet. Write <${id.sourceString}> for a join that must hold, or <n?> with a count.`);
   },
 
-  elisionOp_expression(_lt, _chars, _gt) {
+  elisionOp_expression(_lt, chars, _gt) {
+    const text = chars.sourceString;
+    if (isRhythmWord(text)) {
+      throw atEntryError(this, `"${this.sourceString}": between two phrases, angle brackets are an elision and take the name of a phrase. "${text}" is a rhythm. To join it to pitches write "[4, 2] . ${text}".`);
+    }
     throw atEntryError(this, `"${this.sourceString}": an elision takes a count or a name in its brackets, with no space, as in <3> or <Tail>. For anything else, name the phrase first: T = ..., then <T>.`);
   },
 
@@ -1454,6 +1519,41 @@ const s = g.createSemantics().addOperation('parse', withFrameRefusals({
     _writtenHoles.add('%');
     return new FramePlaceholder();
   },
+  // A rhythm word (16.0): xoox is <x, o, o, x>. The parse action builds the
+  // literal, so nothing after the parse knows which spelling was written.
+  rhythmWord(_start, _first, _slashes, _rest) {
+    return new RhythmLit(wordItems(this), this.sourceString);
+  },
+  PriExpr_wordRead(word, _dot, prop) {
+    noteDeprecatedProperty(prop);
+    const read = withSource(new MemberAccess(word.sourceString, prop.sourceString), this);
+    // The literal to read, in place of a name in the environment.
+    Object.defineProperty(read, 'literal', { value: word.parse() });
+    return new Mot([new Pip(read, 1, null, this.source.startIdx)]);
+  },
+  AtIndexEntry_replaceDivision(targetNode, _h, _shape, valueNode, _end) {
+    return replaceEntry(targetNode, valueNode, this.sourceString.trim());
+  },
+  AtIndexEntry_replaceRhythmWord(targetNode, _h, word, _end) {
+    return replaceWithRhythm(targetNode, word, this);
+  },
+  rhythmWordGroup(word, _h, slash) {
+    return { group: word.parse(), name: null, slash: slash.children.length > 0 };
+  },
+  MulExpr_wordNoOperator(left, word, _rest) {
+    const text = left.sourceString.trim();
+    throw atEntryError(word, `"${word.sourceString}" is a rhythm, and it follows "${text}" with no operator between them. Write an operator, as in "${text} . ${word.sourceString}".`);
+  },
+  wordInMot(_shape, word, rest) {
+    const text = word.sourceString;
+    const prop = /^\s*\.\s*(count|duration|length|indexes)(?![A-Za-z0-9_])/.exec(rest.sourceString);
+    if (prop) {
+      const read = `${text}.${prop[1]}`;
+      throw atEntryError(this, `Inside a mot, a property of a rhythm stands in parentheses: write "(${read})" for "${read}".`);
+    }
+    throw atEntryError(this, `"${text}" is a rhythm, and a pitch mot cannot hold a rhythm. Join them with ".", as in "[4, 2] . ${text}".`);
+  },
+
   PriExpr_ref(name) {
     return new Ref(name.sourceString, name.source.startIdx);
   },
@@ -1562,8 +1662,7 @@ const s = g.createSemantics().addOperation('parse', withFrameRefusals({
 
   // @N <x | 4>: a rhythm replaces the target.
   AtIndexEntry_replaceRhythm(targetNode, _h, lit, _end) {
-    const t = targetNode.parse();
-    return { first: t.first, last: t.last, between: t.between, target: t.text, expr: lit.parse(), text: this.sourceString.trim(), pos: targetNode.source.startIdx, replace: true };
+    return replaceWithRhythm(targetNode, lit, this);
   },
 
   // T.pips, T.acts: a half of a bon. _ and $ are the holes of a user operator.
@@ -1585,7 +1684,7 @@ const s = g.createSemantics().addOperation('parse', withFrameRefusals({
     return new HalfRead(e.parse(), suffix.sourceString.slice(1), '(...)');
   },
 
-  // Rhythm mots: <x, o, o, x | 8>.
+  // Rhythm mots: <x, o, o, x | 8>. A rhythm word is above, at rhythmWord.
   rhythmLiteral(_lt, _h1, first, _h2, _comma, _h3, rest, _h4, _gt) {
     return new RhythmLit([first.parse(), ...rest.children.map(c => c.parse())], this.sourceString);
   },
@@ -1594,10 +1693,8 @@ const s = g.createSemantics().addOperation('parse', withFrameRefusals({
     const sc = scale.children[0];
     item.scale = sc ? sc.parse() : null;
     item.pos = this.source.startIdx;
-    try {
-      const lc = this.source.getLineAndColumn();
-      item.where = `Line ${lc.lineNum}, col ${lc.colNum}: `;
-    } catch (e) { item.where = ''; }
+    const { line, col } = lineAndCol(this);
+    item.where = line ? `Line ${line}, col ${col}: ` : '';
     return item;
   },
   rhythmAct(letter) {
@@ -1927,8 +2024,9 @@ const s = g.createSemantics().addOperation('parse', withFrameRefusals({
     const arith = step.parse();
     const pos = step.source.startIdx;
     // A call is never part of mot arithmetic (14.0): when the mot reading
-    // holds one, keep the arithmetic, as 13.0 does.
-    if (!arithUsesName(arith) || mulExpr.source.endIdx !== step.source.endIdx || cstHasCall(mulExpr)) {
+    // holds one, keep the arithmetic, as 13.0 does. Nor is a rhythm word: x/o
+    // in a mot divides two names.
+    if (!arithUsesName(arith) || mulExpr.source.endIdx !== step.source.endIdx || cstHasCall(mulExpr) || cstHasWord(mulExpr)) {
       return new Pip(arith, 1, null, pos);
     }
     let where = '';
@@ -2531,6 +2629,12 @@ const tsSemantics = g.createSemantics().addOperation('collectTs', {
   AtIndexEntry_chain(_at, expr, _end) { return expr.collectTs(); },
   AtIndexEntry_replace(_target, _h, value, _end) { return value.collectTs(); },
   AtIndexEntry_replaceRhythm(_target, _h, _lit, _end) { return []; },
+  AtIndexEntry_replaceRhythmWord(_target, _h, _word, _end) { return []; },
+  AtIndexEntry_replaceDivision(_target, _h, _shape, value, _end) { return value.collectTs(); },
+  rhythmWord(_start, _first, _slashes, _rest) { return []; },
+  PriExpr_wordRead(_word, _dot, _prop) { return []; },
+  MulExpr_wordNoOperator(_left, _word, _rest) { return []; },
+  wordInMot(_shape, _word, _chars) { return []; },
   rhythmLiteral(_lt, _h1, _first, _h2, _comma, _h3, _rest, _h4, _gt) { return []; },
   halfRead(_obj, _dot, _prop) { return []; },
   PriExpr_parenHalf(_open, e, _close, _suffix) { return e.collectTs(); },
@@ -5192,14 +5296,15 @@ class MemberAccess {
       }
       return env.get(FRAME_KEY);
     }
-    if (!env.has(this.objName)) {
+    if (!this.literal && !env.has(this.objName)) {
       if (this.objName === GLOBAL_PLACEHOLDER_KEY) {
         throw new Error(`_.${this.propName} used outside of a global operation`);
       }
       if (this.objName === '$') throw new Error(HOLE_OUTSIDE);
       throw new Error('undeclared identifier: ' + this.objName);
     }
-    let obj = env.get(this.objName);
+    // xoox.count reads the word (16.0), and any other read a name.
+    let obj = this.literal ? this.literal.eval(env) : env.get(this.objName);
 
     // Handle MacroBinding - evaluate the stored expression first
     if (obj instanceof MacroBinding) {
@@ -5231,6 +5336,7 @@ class MemberAccess {
     const count = new MemberAccess(this.objName, 'count', this.displayName);
     Object.defineProperty(count, 'source', { value: this.source });
     Object.defineProperty(count, 'propRead', { value: this.propName });
+    if (this.literal) Object.defineProperty(count, 'literal', { value: this.literal });
     return count.eval(env);
   }
 }
@@ -6419,14 +6525,12 @@ class RhythmLit {
         continue;
       }
       if (it.name && (!env || !env.has(it.name))) {
-        const hint = /^[xor]+$/.test(it.name) ? ` To write acts, put commas between them: <${it.name.split('').join(', ')}>.` : '';
-        throw new Error(`${it.where || ''}"${it.name}" in a rhythm is not a name that the score defines.${hint}`);
+        throw new Error(`${it.where || ''}"${it.name}" in a rhythm is not a name that the score defines.`);
       }
       const value = it.group.eval(env);
       const acts = value instanceof Mot ? value.values : null;
       if (!acts || !acts.every(isActPip)) {
-        const hint = it.name && /^[xor]+$/.test(it.name) ? ` Write the acts with commas: <${it.name.split('').join(', ')}>.` : '';
-        throw new Error(`${it.where || ''}"${it.name ?? 'a group'}" in a rhythm must be a rhythm.${hint}`);
+        throw new Error(`${it.where || ''}"${it.name ?? 'a group'}" in a rhythm must be a rhythm.`);
       }
       let factor = scale;
       if (it.slash) {
@@ -7392,8 +7496,28 @@ function rangeFailureHint(source, pos) {
   return null;
 }
 
+// A rhythm word on the left of a definition (16.0). Read from the text before
+// the parse: the grammar stops at a use of the name (P * xx, [xx + 1]) or at the
+// definition with a general message, and this one says what to do.
+// The place is in the input as given: the source of the parse has a new line for
+// each ";".
+//
+// The same letters with capitals (Xoox, RO) are reserved: a later version may
+// give X, O and R a meaning in a rhythm word. They have none yet, so only a
+// definition is an error. X, O and R alone are names.
+function refuseWordDefinition(source, input, positionMap) {
+  const m = new RegExp(`(^|\\n)([ \\t]*)(${RHYTHM_WORD}|[xorXOR][xorXOR_]+)[ \\t]*(?::=|\\?=|=(?!=))`).exec(source);
+  if (!m) return;
+  const at = m.index + m[1].length + m[2].length;
+  const { line, column } = locateWarning({ position: at }, input, positionMap);
+  const word = m[3];
+  const why = isRhythmWord(word) ? 'is a rhythm' : 'is reserved for rhythms';
+  throw new Error(`Line ${line}, col ${column}: "${word}" ${why} and cannot be a name. Use another name, as in "Knock = xoox". tools/migrate-rhythm-words.js renames it in old programs.`);
+}
+
 function parseInternal(input, preprocess = true, seedEnv = null) {
   const { source, positionMap } = preprocess ? preprocessSource(input) : { source: input, positionMap: null };
+  refuseWordDefinition(source, input, positionMap);
   const matchResult = g.match(source);
   // A program that does not parse gives the message of the grammar with no
   // calls (13.0 with the pin of 14.0), which does not list the call forms.
@@ -7687,7 +7811,7 @@ golden._cruxInternals = {
   // Ornament marks and pitch slots (groundwork for rhythm mots).
   motSlots, clonePip,
   // Rhythm mots: the literal, and what a list of pips is.
-  RhythmLit, motKind, silenceActs, hasRhythm, joinRhythm, spreadOrnaments,
+  isRhythmWord, RhythmLit, motKind, silenceActs, hasRhythm, joinRhythm, spreadOrnaments,
   scaleRhythm, bonActs, halfPips, halfActs, HalfRead, Unpack, Rev, fanRhythm,
   // Time (12.0): the time of a pip or a mot, and the tolerance for equal times.
   TIME_EPSILON, sameTime, pipTime, motTime, cutAtTime, MAX_FILL_PIPS,

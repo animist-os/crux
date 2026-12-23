@@ -94,10 +94,10 @@ test('the shape of a call comes from the table', () => {
 // Review findings on PR 1 (2026-12-11).
 
 test('a hole written in a mot that the parse folds still makes the name deferred', () => {
-  const r = golden.crux_interp('[4]\nxx = [[_.count | 0]/]');
+  const r = golden.crux_interp('[4]\nqq = [[_.count | 0]/]');
   assert.deepEqual(steps(r), [[4]]);
   assert.deepEqual(r.warnings, []);
-  assert.deepEqual(holesOf(golden.parse('[4]\nxx = [[_.count | 0]/]'), 'xx'), ['_']);
+  assert.deepEqual(holesOf(golden.parse('[4]\nqq = [[_.count | 0]/]'), 'qq'), ['_']);
 });
 
 test('a name spelled as the key of _ is a name', () => {

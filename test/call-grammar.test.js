@@ -59,7 +59,7 @@ test('the errors of grouping', () => {
 });
 
 test('@N name with a closed name is the replace of 13.0; an open name is a call (14.0)', () => {
-  const r = golden.crux_interp('xx = [5]\n[1, 2, 3] @ [@1 xx]');
+  const r = golden.crux_interp('qq = [5]\n[1, 2, 3] @ [@1 qq]');
   assert.deepEqual(r.sections[0].values.map(p => p.step), [1, 5, 3]);
   const k = golden.crux_interp('keep = _\n[1, 2, 3]\n_ @ [@1 keep]');
   assert.deepEqual(k.sections[0].values.map(p => p.step), [1, 2, 3]);
@@ -114,7 +114,7 @@ function programs() {
 
 // Names that start with an operator letter or r, then _ or a letter or a
 // digit: a call word never starts inside them.
-const SPLIT_NAMES = ['r_x', 'a_b', 'd2x', 'k_1', 'p_q', 't_x', 'z_9', 's_x', 'f_x', 'j_x', 'l_x', 'm_x', 'rx', 'r2', 'a2'];
+const SPLIT_NAMES = ['r_key', 'a_b', 'd2x', 'k_1', 'p_q', 't_x', 'z_9', 's_x', 'f_x', 'j_x', 'l_x', 'm_x', 'rkey', 'r2', 'a2'];
 const splitPrograms = () => SPLIT_NAMES.flatMap(n => [
   `${n} = 4\n[${n} * 2]`, `${n} = 4\n[${n} - 1, 2]`, `${n} = 4\n[0...${n} - 1]`, `${n} = 4\n[2 * ${n} | 2]`,
   `${n} = [1, 2]\n${n}`, `${n} = [1, 2]\n[${n}]`, `${n} = [1]\n[0] * ${n}`, `${n} = [1]\n${n} t`,
@@ -129,13 +129,13 @@ test('a name that starts with an operator letter or r is never split into a call
       assert.equal(treeOf(g, src), before, src);
       parsed++;
     } else {
-      // 13.0 reads r in r_x as a rest in some places, so these do not
-      // parse (as [0, 1] @ [@0 r_x]). They stay errors.
+      // 13.0 reads r in r_key as a rest in some places, so these do not
+      // parse (as [0, 1] @ [@0 r_key]). They stay errors.
       assert.throws(() => golden.parse(src), undefined, src);
     }
   }
   assert.ok(parsed > 100, `parsed ${parsed}`);
-  assert.deepEqual(golden.crux_interp('r_x = 4\n[r_x * 2]').sections[0].values.map(p => p.step), [8]);
+  assert.deepEqual(golden.crux_interp('r_key = 4\n[r_key * 2]').sections[0].values.map(p => p.step), [8]);
   assert.deepEqual(golden.crux_interp('d2x = 3\n[d2x * 2, 1]').sections[0].values.map(p => p.step), [6, 1]);
 });
 

@@ -60,7 +60,6 @@ test('literal: errors', () => {
   fails('<x | /0>', /divided by zero/);
   fails('<>', /Line 1, col 2/);
   fails('<x-->', /Line 1, col 3/);
-  fails('<xoox>', /"xoox" in a rhythm is not a name that the score defines\. To write acts, put commas between them: <x, o, o, x>\./);
   fails('<pear>', /"pear" in a rhythm is not a name that the score defines\.$/);
   fails('P = [0, 1]\n<P, x>', /"P" in a rhythm must be a rhythm/);
   fails('n = [2]\n<x | n, x | m>', /undeclared identifier: m/);

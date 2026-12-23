@@ -12,11 +12,12 @@
 
 | | | | |
 |---|---|---|---|
-| `<x, o, r \| 2>` | A rhythm: attack the next pitch, attack again, rest. | `P . R` | Join: the rhythm repeats over the pitches. |
-| `<<x, x>/, x>` | A rhythm in one unit of a rhythm. | `R . P` | Join: the rhythm plays once. |
+| `xor_` | A rhythm: attack the next pitch, attack again, rest, hold. | `P . R` | Join: the rhythm repeats over the pitches. |
+| `x__x/xx/x` | A slash closes a beat of one unit. | `R . P` | Join: the rhythm plays once. |
 | `T.pips`, `T.acts` | The halves of a joined mot. | `R * P` | Start the rhythm at each pitch in turn. |
-| `R . S` | Scale the rhythm R by the durations of S. | `A rev` | Backward. |
-| `T unpack` | Every sounding note as its own pitch. | `T @ [@m <x \| 2>]` | Replace act m. |
+| `<x, o \| 2>` | Brackets: acts with timescales. | `A rev` | Backward. |
+| `R . S` | Scale the rhythm R by the timescales of S. | `T @ [@m x_]` | Replace act m. |
+| `T unpack` | Every sounding note as its own pitch. | `R.count` | The number of acts. |
 
 ## Arrangers
 

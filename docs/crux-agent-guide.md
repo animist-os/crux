@@ -77,7 +77,7 @@ the host sets.
 [0, 1, 2]              three pips, timeScale 1 each
 [0 | 2, 1 | 1/2]       timeScales 2 and 0.5
 [0 | /4]               timeScale 1/4
-r   r | 2   <r | 2>    a rest; a rest of length 2; the same as a rhythm (16.0: not inside a mot)
+r   r | 2   r_         a rest; a rest of length 2; the same as a rhythm (16.0: not inside a mot)
 [0...3]                range: [0, 1, 2, 3]
 [0..3]                 the notes between 0 and 3: [1, 2]
 [0...2...0]            chained range: [0, 1, 2, 1, 0]
@@ -438,11 +438,29 @@ Facts worth remembering:
   `tools/migrate-range.js` rewrites 12.2 programs and keeps a rewrite only
   when the pips stay the same.
 
-### 1.5a Rhythm mots (15.4 to 15.9)
+### 1.5a Rhythm mots (15.4 to 16.0)
 
-A rhythm is written in angle brackets and joined to pitches. Use it for every new program. `.j`, a negative timescale and a rest inside a pitch mot were removed in 16.0: each is an error that names the new form. Full rules: `GRAMMAR.md`, *Rhythm mots*.
+A rhythm is written as a word, or in angle brackets, and joined to pitches. Use it for every new program. `.j`, a negative timescale and a rest inside a pitch mot were removed in 16.0: each is an error that names the new form. Full rules: `GRAMMAR.md`, *Rhythm mots*.
+
+A word (16.0) is the short spelling. `x`, `o` and `r` are acts, `_` holds the act before it for one more place, and `/` closes a beat, whose places share one unit.
 
 ```
+xoox            <x, o, o, x>
+x__o            <x | 3, o>
+x__x/           <x | 3/4, x | /4>                  one beat
+x__x/xxx/x      <x | 3/4, x | /4, x | /3, x | /3, x | /3, x>
+x/_x/           <x | 3/2, x | /2>                  a hold over the beat
+xx/xx/          2 units.  (xx/xx)/ or xx/xx / is 1 unit
+```
+
+- A word has two or more places and no spaces. It cannot be a name: `xoox = [1]` is an error, and so is `Xoox = [1]` (reserved). `x`, `o` and one-act rhythms stay `x`, `o` and `<x>`.
+- Use brackets for a timescale that is a name (`<x | n>`), a long rest (`<r | 40>`) and a rhythm such as `<x, o, o, x | 8>`. A word can stand inside them: `<xoo, x | 8>`.
+- Inside a pitch mot, `[x/o]` divides two names, and a word is an error.
+
+The rules are the same for both spellings.
+
+```
+[4, 2] . xoox                      → [4, 4, 4, 2]
 [4, 2] . <x, o, o, x | 8>          → [4, 4, 4, 2 | 8]      x: next pitch, o: again, r: rest
 [0, 1, 2] . <x, o, o, x>           → 0001 222              the rhythm repeats over the pitches
 <x, o, o, x> . [0, 1, 2]           → 0001                  the rhythm plays once
@@ -464,7 +482,7 @@ T @ [@-1 7]                        → a new pitch; the length stays
 - The result of a join is a bon. It takes no second rhythm: change it through `.pips` and `.acts`.
 - `X.pips` and `X.acts` take no space around the point. For an expression write `(X).pips`.
 - A rhythm alone is silent. A rest goes in a rhythm (`<x, r>`), or stands alone (`r`, `r | 4`).
-- After a user operator a rhythm goes in parentheses: `K retime (<x | 2>)`.
+- After a user operator a bracket rhythm goes in parentheses: `K retime (<x | 2>)`. A word does not need them: `K retime x_`.
 - `rev` and `unpack` are words of the language. `hold`, `lean`, `fold` and `retime` are in `rhythm.crux`.
 - `@i 7` keeps the length of the note since 15.6. To set both halves: `@i ([7] . <x>)`.
 

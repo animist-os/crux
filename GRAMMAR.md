@@ -590,12 +590,37 @@ Built in 15.4 to 15.9 (plan: `docs/plans/rhythmic-mots.md`). There are three kin
 | Kind | Members | Written |
 |---|---|---|
 | pitch mot | pips: displacements, one unit for each pitch slot | `[4, 2]`, `[[1, 0]/, 0]` |
-| rhythm mot | acts, each with a duration | `<x, o, o, x \| 8>` |
+| rhythm mot | acts, each with a timescale | `xoox`, `<x, o, o, x \| 8>` |
 | bon | both | the result of a join; `[4 \| 3, 2]` is a short spelling of `[4, 2] . <x \| 3, x>` |
 
-**Acts.** `x` moves to the next pitch and attacks it. `o` attacks the last pitch again; with no pitch before it, it acts as an `x`. `r` rests and does not lose the place. An act lasts one unit, or its scale: `x | 3`, `x | /2`, `x | 3/2`, `x | 1.5`, `x | n` (a name), `x | $`. A duration is above zero.
+**Acts.** `x` moves to the next pitch and attacks it. `o` attacks the last pitch again; with no pitch before it, it acts as an `x`. `r` rests and does not lose the place.
 
-**Groups.** A group is a rhythm literal or the name of a rhythm inside a rhythm. It expands in place. With `/` it takes one unit, in proportion to its durations: `<<x, x>/, x>`, `<pair/, x>`. A scale after a group multiplies all of it. Inside a rhythm the letters `x`, `o` and `r` are always acts, also when the score defines those names. `<xoox>` is a name, never four letters.
+**Words** (16.0, plan: `docs/plans/compact-rhythm-words.md`). A rhythm word is a rhythm with no brackets and no commas. The parse builds the bracket form from it, so every rule below holds for both spellings.
+
+| Character | Meaning |
+|---|---|
+| `x` `o` `r` | An act, one place long |
+| `_` | Hold the act before it for one more place |
+| `/` | Close a beat: the places since the last slash share one unit |
+
+| Word | Bracket form |
+|---|---|
+| `xoox` | `<x, o, o, x>` |
+| `x__o` | `<x \| 3, o>` |
+| `xx/` | `<x \| /2, x \| /2>` |
+| `x__x/xxx/x` | `<x \| 3/4, x \| /4, x \| /3, x \| /3, x \| /3, x>` |
+| `x/_x/` | `<x \| 3/2, x \| /2>` |
+
+- A word starts with `x`, `o` or `r` and has two or more places. One letter is not a word: `x` can be a name, `x/` is that name with a postfix slash, and one act is `<x>`.
+- A word cannot be a name: `xoox = [1]` is an error. `rest`, `xor1` and `ox2` are names. `tools/migrate-rhythm-words.js` gives such a name a plain one (`foo`, `wut`) in an old program.
+- A place after the last slash is a whole unit. `_` after a slash holds the last act of the beat before it, and a beat can be all holds.
+- A space ends a word. `xx/xx/` lasts 2 units. `xx/xx /` and `(xx/xx)/` fit all of it into one unit. `//` starts a comment.
+- A word is an operand, a group of a bracket rhythm (`<xoox, x | 2>`), the value of an at-index entry (`@2 xo`), and the operand of a user operator with no parentheses (`A up xoox`). `xoox.count`, `.duration` and `.indexes` read the word.
+- Inside a pitch mot a word is an error, and `[x/o]` divides two names. So does `@0 x/o`, where the rhythm is `xo`. A property stands in parentheses there: `[(xoox.count)]`.
+
+**Brackets.** The bracket form is a list of acts and groups. Use it for a timescale that is a name or a hole, for a long rest (`<r | 40>`), and for one act. An act has a timescale of one, or the one written: `x | 3`, `x | /2`, `x | 3/2`, `x | 1.5`, `x | n` (a name), `x | $`. It is above zero. The duration of an act is its time after every timescale has multiplied: in `<x | 3> * |/4` the literal has a timescale of 3, and the act lasts 3/4.
+
+**Groups.** A group is a word, a rhythm literal or the name of a rhythm inside a bracket rhythm. It expands in place. With `/` it takes one unit, in proportion to its durations: `<<x, x>/, x>`, `<pair/, x>`. A scale after a group multiplies all of it. Inside a rhythm the letters `x`, `o` and `r` are always acts, also when the score defines those names. `<xoox>` is the word, so four acts.
 
 **Where a literal stands.** A rhythm literal is an operand. Between two operands angle brackets are an elision: `A <x> B` shares the phrase `x`, and `A <x, o> B` is an error. A call tail does not read `<`: write `A up (<x>)`. An at-index entry can hold one as its value: `@2 <x>`.
 
@@ -1016,6 +1041,7 @@ From highest to lowest binding:
 ### Identifiers
 
 - A name is either a single letter, or starts with a letter or `_` followed by one or more `(alnum | "_")` characters (`ident = (letter | "_") (alnum | "_")+ | letter`).
+- A name cannot be a rhythm word (16.0): two or more characters, only `x`, `o`, `r` and `_`, with a letter first, such as `xoox`, `rr` or `x_`. The same letters with capitals (`Xoox`, `RO`) are reserved for later and cannot be defined. One letter is a name: `X`, `O`, `R`. See *Rhythm mots*.
 - A bare `_` is **not** an identifier. It is the voice placeholder, the left hole of a user operator.
 - `$` is not an identifier. It is the right hole of a user operator (14.0). After a curly, `$` is the 13.0 pin and an error that names `==`.
 - A name of two or more characters can be a call word, in the place of an operator, when its definition has a free `_`. A name of one letter cannot be called. A call word needs a space before it.
@@ -1548,7 +1574,7 @@ CurlyPip
     = specialChar
 
   // Special characters only match when NOT followed by alphanumeric
-  // This allows identifiers like 'rr', 'rest', 'rhythm' to work
+  // This allows identifiers like 'r1', 'rest', 'rhythm' to work
   specialChar
     = "r" ~alnum
 
@@ -1682,6 +1708,23 @@ seedSuffix
   | "=="             -- frozen
   | "?" seedChar+    -- seeded
   | "$" seedChar*    -- oldPin
+```
+
+Rhythm words (`WORD_RULES`, 16.0). They are tried before a name, a rest and a single act. `callWord` refuses `rhythmNameShape` too.
+
+```text
+ident
+    := ~rhythmNameShape (letter | "_") (alnum | "_")+  -- withChars
+    | letter                                           -- single
+
+rhythmWord      = &wordStart wordBeat (~"//" "/" wordBeat?)*
+wordStart       = actLetter wordChar      -- letters
+                | actLetter "/" wordBeat  -- slash
+wordBeat        = wordChar+ ~nameEnd
+wordChar        = actLetter | "_"
+actLetter       = "x" | "o" | "r"
+nameEnd         = alnum | "_"
+rhythmNameShape = actLetter wordChar+ ~nameEnd
 ```
 
 Elision (`ELISION_RULES`, 14.1). Its own level between `,` and `z`. The two comma cases keep the tree of 13.0 for a program with no elision. A call tail does not read `<`.

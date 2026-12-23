@@ -8,6 +8,8 @@ Drafts 1 and 2 are in `docs/backups/` (`rhythmic-mots.2026-12-22.draft1.md`, `.d
 
 Pitch, attack and duration can each change independently. Metre and the downbeat are left for later.
 
+The number after `|` is a timescale. The duration of an act is its time after every timescale has multiplied.
+
 ## Keep the core small
 
 When a musical operation has a clear Crux definition, write it as a user operator.
@@ -29,7 +31,7 @@ A mot is a series. There are three kinds.
 | Mot | Its members | Written |
 |---|---|---|
 | pitch mot | pips: displacements, with no time | `[4,2]` |
-| rhythm mot | acts, each with a duration | `<x,o,o,x>` |
+| rhythm mot | acts, each with a timescale | `<x,o,o,x>` or `xoox` |
 | **bon** (bon mot) | both | the result of joining the two |
 
 ```crux
@@ -95,7 +97,7 @@ A rhythm can stand inside a rhythm. With `/` it takes one unit in total. With no
 [11,10,9,8] . <<x,o>,x,x|4,x>           // 11 11 10 9|4 8
 ```
 
-A name can supply the group. The slash divides the full group into one unit, in proportion to its durations.
+A name can supply the group. The slash divides the full group into one unit, in proportion to its timescales.
 
 ```crux
 pair = <x,o>
@@ -288,7 +290,7 @@ A rhythm alone cannot supply the pitches to expand.
 
 There is no operator that overwrites durations. Three forms cover the work that `.j` did.
 
-**`R . S` is Cog for two rhythms.** The result has one act for each act of R. S repeats over all the acts of R, rests included. Each duration of R is multiplied by a duration of S. The letters combine in the order `x`, `o`, `r`, and the later one wins. An empty mot has no kind, so an empty S reads as no pitches and gives the error of `R . []`.
+**`R . S` is Cog for two rhythms.** The result has one act for each act of R. S repeats over all the acts of R, rests included. Each timescale of R is multiplied by a timescale of S. The letters combine in the order `x`, `o`, `r`, and the later one wins. An empty mot has no kind, so an empty S reads as no pitches and gives the error of `R . []`.
 
 | R has | S has `x` | S has `o` | S has `r` |
 |---|---|---|---|
@@ -296,10 +298,10 @@ There is no operator that overwrites durations. Three forms cover the work that 
 | `o` | `o` | `o` | `r` |
 | `r` | `r` | `r` | `r` |
 
-So an `x` in S changes only the duration. An `o` turns an attack into a reattack. An `r` silences any act. A rest in R stays a rest. `<x>` leaves every rhythm unchanged, as `[0]` does for a pitch mot.
+So an `x` in S changes only the timescale. An `o` turns an attack into a reattack. An `r` silences any act. A rest in R stays a rest. `<x>` leaves every rhythm unchanged, as `[0]` does for a pitch mot.
 
 ```crux
-<x,o,o,x> . <x|3,x>          // <x|3,o,o|3,x>        durations only
+<x,o,o,x> . <x|3,x>          // <x|3,o,o|3,x>        timescales only
 <x,r,o> . <x|2,x>            // <x|2,r,o|2>
 <x,o,o,x|8> . <x|2>          // <x|2,o|2,o|2,x|16>   the same as * |2
 <x,x,x,x> . <x,o>            // <x,o,x,o>            each pitch twice
@@ -439,13 +441,13 @@ The earlier parsing trial covered literal groups, calls and elisions. Repeat it 
 - `CallItem` must refuse a bare literal. Without that, `A up <x> B` stops being an elision.
 - Add only `pips` and `acts` to `memberProp`. Leave `slots` and `notes` available as ordinary names.
 - Resolve `unpack` and `rev` through the existing postfix call rules. User definitions take priority. Neither primitive needs a new token or precedence rule.
-- Inside a rhythm, try the exact act letters first. Other names must resolve to rhythms. A name like `xoox` never expands into four letters. A score can still define `x`, `o` or `r` as a name, as the Beethoven reduction does with `x = -2`. Inside a rhythm those three letters are always acts.
+- Inside a rhythm, try the exact act letters first. Other names must resolve to rhythms. Draft 3 said that a name like `xoox` never expands into four letters. Since 23 December `xoox` is a rhythm and cannot be a name. See [Compact rhythm words](compact-rhythm-words.md). A score can still define `x`, `o` or `r` as a name, as the Beethoven reduction does with `x = -2`. Inside a rhythm those three letters are always acts.
 
 Between operands, angle brackets always mark an elision. Keep `<>`, `<2>`, `<?>` and `<Tail>` in this position. Reject `A <x,o> B`.
 
 - After a user operator, put a rhythm in parentheses: `A up (<x>)`.
-- Durations must be above zero. Reject a zero divisor.
-- Reject `<>` and `<x-->` as rhythms. For an undefined `<xoox>`, suggest `<x,o,o,x>`.
+- Timescales must be above zero. Reject a zero divisor.
+- Reject `<>` and `<x-->` as rhythms. `<xoox>` is `<x,o,o,x>`.
 
 ## What moves in the library
 

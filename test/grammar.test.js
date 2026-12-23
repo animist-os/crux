@@ -542,8 +542,8 @@ test('rest special accepts timeScale via pipe', () => {
 });
 
 test('identifiers starting with r are not confused with rest', () => {
-  // Single 'r' is rest, but 'rr', 'rest', 'rhythm' etc. are identifiers
-  assert.equal(evalToString('rr = [0, 1]; rr * [2]'), '[2, 3]');
+  // Single 'r' is rest, and 'rr' is a rhythm word (16.0), but 'r1', 'rest', 'rhythm' etc. are identifiers
+  assert.equal(evalToString('r1 = [0, 1]; r1 * [2]'), '[2, 3]');
   assert.equal(evalToString('rest = [0, 1]; rest * [2]'), '[2, 3]');
   assert.equal(evalToString('rhythm = [0, 1, 2]; rhythm'), '[0, 1, 2]');
   // Uppercase R is also fine

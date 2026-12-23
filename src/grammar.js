@@ -391,7 +391,7 @@ const BASE = String.raw`
       = specialChar
 
     // Special characters only match when NOT followed by alphanumeric
-    // This allows identifiers like 'rr', 'rest', 'rhythm' to work
+    // This allows identifiers like 'r1', 'rest', 'rhythm' to work
     specialChar
       = "r" ~alnum
 
@@ -462,8 +462,9 @@ const BASE = String.raw`
     dotTieOp = ".t" ~(alnum | "_")
     dotMirrorOp = ".m" ~(alnum | "_")
 
-    ident = (letter | "_") (alnum | "_")+  -- withChars
-          | letter                             -- single
+    ident
+      = (letter | "_") (alnum | "_")+  -- withChars
+      | letter                         -- single
 
 
     // A decimal has a digit on both sides of the point (13.0), so 0...5 is
@@ -630,8 +631,10 @@ const RHYTHM_RULES = String.raw`
   rhythmLiteral
       = "<" hspace* rhythmPip (hspace* "," hspace* rhythmPip)* hspace* ">"
 
+  // A word (xoox, in WORD_RULES) comes before a single act, which would take
+  // only its first letter.
   rhythmPip
-      = (rhythmAct | rhythmGroup) (hspace* "|" hspace* rhythmScale)?
+      = (rhythmWordGroup | rhythmAct | rhythmGroup) (hspace* "|" hspace* rhythmScale)?
 
   rhythmGroup
       = (rhythmLiteral | ident) (hspace* "/")?
@@ -650,9 +653,87 @@ const RHYTHM_RULES = String.raw`
 
 `;
 
+// Rhythm words (docs/plans/compact-rhythm-words.md): xoox is <x, o, o, x>. A
+// word is a second spelling of a rhythm literal, and its parse action builds
+// the same RhythmLit.
+//   _  hold the act before it for one more place
+//   /  close a beat: the places since the last slash share one unit
+// A word has two or more places, so x, o, r and x/ stay as they are. It is a
+// complete token: a name that goes on after the letters (xor1, rest) is never
+// split, so a slash before such a name ends the word.
+// "//" starts a comment, so it never belongs to a word.
+//
+// rhythmNameShape is a word with no slash. It cannot be a name, so ident and
+// callWord refuse it. x/o between square brackets is still a division: the
+// arithmetic of a mot reads names, not words.
+//
+// These rules come last, so that a word is tried before a name or a rest.
+const WORD_RULES = String.raw`
+
+  ident
+      := ~rhythmNameShape (letter | "_") (alnum | "_")+  -- withChars
+      | letter                                           -- single
+
+  rhythmWord
+      = &wordStart wordBeat (~"//" "/" wordBeat?)*
+
+  wordStart
+      = actLetter wordChar      -- letters
+      | actLetter "/" wordBeat  -- slash
+
+  wordBeat
+      = wordChar+ ~nameEnd
+
+  nameEnd
+      = alnum | "_"
+
+  wordChar
+      = actLetter | "_"
+
+  actLetter
+      = "x" | "o" | "r"
+
+  rhythmNameShape
+      = actLetter wordChar+ ~nameEnd
+
+  PriExpr
+      += rhythmWord  -- rhythmWord
+
+  // xoox.count: a property of the word itself.
+  PriExpr
+      += rhythmWord "." memberProp  -- wordRead
+
+  AtIndexEntry
+      += AtTarget hspaces? rhythmWord &(atIndexSep | "]")  -- replaceRhythmWord
+
+  // @0 x/o divides two names, as it did before 16.0 and as [x/o] does. As a
+  // rhythm it is xo. Tried first. @0 x/xr/ is not arithmetic, so it is a word.
+  AtIndexEntry
+      += AtTarget hspaces? &letterDivision SingleValue &(atIndexSep | "]")  -- replaceDivision
+
+  letterDivision
+      = actLetter "/" actLetter ~nameEnd
+
+  // A word as a group of a rhythm literal: <xoox | 2, x>. A slash after a
+  // space fits all of it into one unit.
+  rhythmWordGroup
+      = rhythmWord (hspace+ "/")?
+
+  // Parses only to give an error: a word as an item of a pitch mot.
+  Entry
+      += wordInMot  -- word
+
+  NestedElem
+      += wordInMot  -- word
+
+  wordInMot
+      = &rhythmNameShape rhythmWord (~("," | "]" | nl) any)*
+
+`;
+
 // With no calls: the grammar that gives the message of a program that does
 // not parse, so that the message does not list the call forms.
-export const gNoCalls = ohm.grammar(flatten(BASE, PIN_RULES + '\n\n' + ELISION_RULES + '\n\n' + RHYTHM_RULES));
+export const gNoCalls = ohm.grammar(flatten(BASE, PIN_RULES + '\n\n' + ELISION_RULES + '\n\n' + RHYTHM_RULES + '\n\n' + WORD_RULES));
 
 // 14.0: user operators. One new alternative reads a call word after a
 // complete MulExpr, and a flat tail after it: the operands, operators and
@@ -668,6 +749,12 @@ const CALL_RULES = String.raw`
   // the rest r and a call _x, and (A d)nb is not a call.
   MulExpr
       += MulExpr ~#nameChar callWord (~#(nameChar callWord) CallItem)*  -- call
+
+  // A word with no operator before it (P xoox). Parses only to give an error.
+  // Not in WORD_RULES: Ohm cannot write the message of a failure at ~#, and
+  // gNoCalls is the grammar that writes them.
+  MulExpr
+      += MulExpr ~#nameChar rhythmWord PostfixExpr*  -- wordNoOperator
 
   // @N name ...: the replace of 13.0 (13.0 tried chain first, but chain
   // never matched a name right after the target). Read first, so that a call
@@ -712,7 +799,8 @@ const CALL_RULES = String.raw`
   // A name of two or more characters in the place of an operator. Single
   // letters stay with the built-in operators. A property read (food.count)
   // is read as an operand before a name is read as a call word.
-  callWord = (letter | "_") (alnum | "_")+
+  // A rhythm word (xoox) is an operand, never a call.
+  callWord = ~rhythmNameShape (letter | "_") (alnum | "_")+
 
   // The operator letters that cannot be an operand in a call tail. The rest
   // r can.
@@ -773,4 +861,4 @@ const CALL_RULES = String.raw`
 
 `;
 
-export const g = ohm.grammar(flatten(BASE, PIN_RULES + '\n\n' + ELISION_RULES + '\n\n' + RHYTHM_RULES + '\n\n' + CALL_RULES));
+export const g = ohm.grammar(flatten(BASE, PIN_RULES + '\n\n' + ELISION_RULES + '\n\n' + RHYTHM_RULES + '\n\n' + CALL_RULES + '\n\n' + WORD_RULES));

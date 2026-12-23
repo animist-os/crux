@@ -32,4 +32,4 @@ A voice plays the value of its last statement that is not a `_` op, a frame op, 
 
 ## Names and operator letters
 
-`r` is the rest. `a d p t z` are operators. These should not be used as names. `rev` and `unpack` are words of the language: a score that defines one of them uses its own. Inside a rhythm, `x`, `o` and `r` are always acts. An operator letter must not touch a letter, digit, or `_` after it: `B p 3`, not `B p3`. After a dot, `count`, `duration`, `indexes`, `pips` and `acts` are properties.
+`r` is the rest. `a d p t z` are operators. These should not be used as names. `rev` and `unpack` are words of the language: a score that defines one of them uses its own. A word of two or more characters with only `x`, `o`, `r` and `_`, such as `xoox`, is a rhythm and cannot be a name. The same letters with capitals, such as `Xoox`, are reserved too. `X`, `O` and `R` alone are names. Inside a rhythm, `x`, `o` and `r` are always acts. An operator letter must not touch a letter, digit, or `_` after it: `B p 3`, not `B p3`. After a dot, `count`, `duration`, `indexes`, `pips` and `acts` are properties.

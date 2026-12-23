@@ -56,7 +56,7 @@ test('positions are in the original source, across semicolons and lines', () => 
 });
 
 test('ordinary names, and names that start with an operator letter, do not warn', () => {
-  for (const src of ['x = [0...-2]\nx', 'rr = [0]\nrr', 'rest = [0]\nrest', 'key = [0]\nkey',
+  for (const src of ['x = [0...-2]\nx', 'r1 = [0]\nr1', 'rest = [0]\nrest', 'key = [0]\nkey',
     'pip = [0]\npip', 'steps = [0]\nsteps', 'zeta = [0]\nzeta', 'jam = [0]\njam', 'lens = [0]\nlens', 'fold = [0]\nfold', 'tie = [0]\ntie', 'mm = [0]\nmm', 'c = [0]\nc', '[r, 1, 2]']) {
     assert.deepEqual(golden.CruxWarnings(src), [], src);
   }

@@ -105,37 +105,56 @@ A nested right mot can expand one left pip into several. Subdivision preserves t
 
 Rhythm is normally applied near the surface of a piece (the bottom lines of the program). This is because nested timescales are far less common than nested pitches.
 
-A rhythm is a mot of acts, written in angle brackets. An act has a duration, as a pip has: `x | 2`.
+A rhythm is a mot of acts, written as one word. Each character is one place.
 
-| Act | Meaning |
+| Character | Meaning |
 |---|---|
 | `x` | Move to the next pitch and attack it. |
 | `o` | Attack the last pitch again. |
 | `r` | Rest. |
+| `_` | Hold the act before it for one more place. |
+| `/` | Close a beat. The places since the last slash share one unit. |
 
 Cog (`.`) joins pitches and a rhythm. With the pitches on the left, the rhythm repeats until the pitches are used. With the rhythm on the left, it plays once and the pitches repeat. Fan (`*`) starts the rhythm at each pitch in turn.
 
 ```crux rows
-[4, 2] . <x, o, o, x | 4>
-[0...4] . <x, x | /2>
-[0...2] . <x, r>
-<x, o, r, x> . [0, 1]
-<x, o> * [0, 2, 4]
+[4, 2] . xoox___
+[0...2] . xr
+xorx . [0, 1]
+xo * [0, 2, 4]
 ```
 
-A rhythm can hold a rhythm. With `/` the inner rhythm takes one unit. A name can stand for it.
+A place is one unit until a slash closes a beat. A hold after a slash ties over the beat.
 
 ```crux rows
-pair = <x, o>
+[0, 1] . x__x/
+[0...4] . x__x/xx/x
+[0, 1] . x/_x/
+[0...2] . xx/_x/
+```
+
+A word has two or more places and no spaces. It cannot be a name. `xx/xx/` lasts two units, and `(xx/xx)/` lasts one.
+
+### Rhythms in brackets
+
+The long form of a rhythm is a list of acts in angle brackets. An act takes a timescale, as a pip does: `x | 2`. `xoox` and `<x, o, o, x>` are the same rhythm. Use brackets for one act, for a long rest such as `<r | 40>`, and for a timescale that is a name.
+
+A bracket rhythm can hold a word, a name, or another bracket rhythm. With `/` that part takes one unit.
+
+```crux rows
+pair = xo
+n = 3
 ---
-[0...3] . <<x, x>/, x>
+[0...4] . <x, x | /2>
+[0, 1] . <x | n, x>
+[4, 2] . <xoo, x | 4>
 [0, 1] . <pair/, x | 2>
 ```
 
 One `x` plays a whole ornament, and an `o` after it repeats the note the ornament lands on.
 
 ```crux rows
-[[1, 0]/, 0] . <x | 2, o | 2, x>
+[[1, 0]/, 0] . x_o_x
 ```
 
 ### The bon
@@ -145,26 +164,26 @@ The result of a join has both pitches and a rhythm. It is a bon. Each operator f
 `T.pips` and `T.acts` read the two halves. Write them with no space around the point. Joined again they give T, so a change to one half keeps the other.
 
 ```crux rows
-T = [4, 2] . <x, o, o, x | 4>
+T = [4, 2] . xoox___
 ---
 T
 T.pips
 (T.pips . [0, 1]) . T.acts
-T.pips . (T.acts . <x | 2>)
+T.pips . (T.acts . x_)
 T rev
 ```
 
 `rev` plays its left side backward: the pitches of a mot, the acts of a rhythm, or both for a bon. `unpack` makes every sounding note a pitch of its own, so `T unpack` has the pitches `[4, 4, 4, 2]`.
 
-A rhythm on the right of a rhythm scales it: the durations multiply, and the right side repeats. An `o` on the right turns an attack into a reattack, and an `r` silences it.
+A rhythm on the right of a rhythm scales it: the timescales multiply, and the right side repeats. An `o` on the right turns an attack into a reattack, and an `r` silences it.
 
 | Crux | Result |
 |---|---|
-| `<x, o, o, x> . <x \| 3, x>` | `<x \| 3, o, o \| 3, x>` |
-| `<x, x, x, x> . <x, o>` | `<x, o, x, o>` |
-| `<x, o, o, x> . <x, x, x, r>` | `<x, o, o, r>` |
+| `xoox . x__x` | `x__oo__x` |
+| `xxxx . xo` | `xoxo` |
+| `xoox . xxxr` | `xoor` |
 
-At-index replaces the half it is given: `T @ [@-1 7]` gives the last act a new pitch, `T @ [@-1 <x | 2>]` a new act, and `T @ [@-1 * | 2]` scales it.
+At-index replaces the half it is given: `T @ [@-1 7]` gives the last act a new pitch, `T @ [@-1 x_]` a new act, and `T @ [@-1 * | 2]` scales it.
 
 ## Stochasticism {.new-page}
 

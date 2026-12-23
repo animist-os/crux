@@ -38,12 +38,12 @@ turn = _ . [[1, 0, -1, 0]/]
 
 ```crux rows
 // #import rhythm.crux
-knock = <x, o, o, x>
+knock = xoox
 ---
 [4, 2] . (knock hold |4)
 [4, 2] lean |3
 [4, 2] fold 1
-([4] . <x, o, r>) retime (<x | 2>)
+([4] . xor) retime x_
 ```
 
 ## minimalist.crux {#minimalist-crux}

@@ -149,7 +149,17 @@ const NAME = /^[A-Za-z_]\w*$/;
 // X as the object of a property read: a name as it is, anything else in parentheses.
 const atom = text => (NAME.test(text) ? text : `(${text})`);
 // X before a postfix word: a name or one literal as it is.
-const wordAtom = text => (NAME.test(text) || /^\[[^\[\]]*\]$/.test(text) ? text : `(${text})`);
+// True when the text is one pair of parentheses around the rest.
+function wrapped(text) {
+  if (!text.startsWith('(') || !text.endsWith(')')) return false;
+  let depth = 0;
+  for (let i = 0; i < text.length; i++) {
+    if (text[i] === '(') depth++;
+    else if (text[i] === ')' && --depth === 0) return i === text.length - 1;
+  }
+  return false;
+}
+const wordAtom = text => (NAME.test(text) || /^\[[^\[\]]*\]$/.test(text) || wrapped(text) ? text : `(${text})`);
 // "3", "/2", "3/2", "1.5": a time as a rhythm writes it, or null.
 const timeText = t => (/^(\d+(\.\d+)?|\d*\s*\/\s*\d+)$/.test(t) ? t.replace(/\s+/g, '') : null);
 const actText = (letter, time) => (time === null || time === '' || time === '1' ? letter : `${letter} | ${time}`);
@@ -306,8 +316,32 @@ function* candidates(f, src, program) {
     }
     const one = p => {
       const left = p.rev ? `${wordAtom(x)} rev` : x;
-      return p.arg === '0' ? left : `${left} ${f.op} [${p.arg}]`;
+      // (X rev) before an operator: the next rewrite then finds its left side.
+      return p.arg === '0' ? left : `${p.rev ? `(${left})` : left} ${f.op} [${p.arg}]`;
     };
+    // The fold X * [0, k | -1]: X, then X backward and k steps up. Written out
+    // it names X twice, and a chain of folds doubles at each one. Where X is
+    // not a name, or the program folds more than once, call the user operator
+    // fold (the one of rhythm.crux), defined at the top of the program.
+    const FOLD_DEF = 'fold = _, _ rev * $';
+    const isFold = f.op === '*' && parts.length === 2 && !parts[0].rev && parts[0].arg === '0' && parts[1].rev && /^-?\d+(\/\d+)?$/.test(parts[1].arg);
+    const ownFold = /^[ \t]*fold[ \t]*:?\??=/m.test(program) && !program.includes(FOLD_DEF);
+    const folds = (program.match(/\[\s*0\s*,[^\]|]*\|\s*-\s*1\s*\]/g) || []).length;
+    if (isFold && !ownFold && f.at && (!NAME.test(x) || folds > 1 || program.includes(FOLD_DEF))) {
+      const k = parts[1].arg;
+      // In parentheses: a call takes all that follows it as its right side.
+      const call = `(${wordAtom(x)} fold ${/^\d+$/.test(k) ? k : `[${k}]`})`;
+      let next = program.slice(0, f.at(f.node.source.startIdx)) + call + program.slice(f.after(f.node.source.endIdx));
+      if (!program.includes(FOLD_DEF)) {
+        // Before the first line of code: after the comments at the top.
+        const lines = next.split('\n');
+        let i = 0;
+        while (i < lines.length && (lines[i].trim() === '' || /^\s*\/\//.test(lines[i]))) i++;
+        lines.splice(i, 0, FOLD_DEF);
+        next = lines.join('\n');
+      }
+      yield { program: next, after: `${call}, with ${FOLD_DEF}` };
+    }
     yield parts.length === 1 ? one(parts[0]) : `(${parts.map(one).join(', ')})`;
     return;
   }

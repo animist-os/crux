@@ -29,6 +29,9 @@ version switch.
   New in the tool: a rest in a mot inside a mot, a counted rest (`r: 23`), and a mot with ranges or names beside a
   rest (the runs of notes between the rests, joined by commas: `([0, A], <r>, [2...4])`). Its comparison fixes
   `Math.random`, so a program with unseeded counts can be checked.
+- The tool writes a fold (`X * [0, k | -1]`) as a call, `(X fold k)`, with `fold = _, _ rev * $` added once at
+  the top, where X is not a name or the program folds more than once. Written out, a chain of folds doubles at
+  each one (Etude 4). A score with its own `fold` keeps it. A backward copy before an operator is `(X rev) * [k]`.
 - The older tools (`migrate-jam.js`, `migrate-steps-fold-lens.js`, `migrate-range.js`, `migrate-glued-ops.js`) write
   the Crux of their time. Run their output through `migrate-rhythm.js`.
 - The message for the removed `f` (12.0) names `X, X rev * [k]`.

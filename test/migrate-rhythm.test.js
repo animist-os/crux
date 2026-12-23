@@ -52,12 +52,21 @@ test('hold with .j $: the definition and its calls', () => {
 });
 
 test('negative timescale: rev', () => {
-  moved('[0, 1, 2] * [3 | -1]', '[0, 1, 2] rev * [3]');
+  moved('[0, 1, 2] * [3 | -1]', '([0, 1, 2] rev) * [3]');
   moved('[0, 1 | 2] * [| -1]', '[0, 1 | 2] rev');
-  moved('[0, 1, 2] * [2 | -2]', '[0, 1, 2] rev * [2 | 2]');
-  moved('A = [0, 1, 2]\nA * [0, 7 | -1]', 'A = [0, 1, 2]\n(A, A rev * [7])');
-  moved('[0, 1] * [0, 7 | -1] * [0, 12]', '([0, 1], [0, 1] rev * [7]) * [0, 12]');
-  moved('A = [0, 1]\n(A, A * 2) * [5 | -1]', 'A = [0, 1]\n((A, A * 2)) rev * [5]');
+  moved('[0, 1, 2] * [2 | -2]', '([0, 1, 2] rev) * [2 | 2]');
+  moved('A = [0, 1, 2]\nA * [0, 7 | -1]', 'A = [0, 1, 2]\n(A, (A rev) * [7])');
+  moved('[0, 1] * [0, 7 | -1] * [0, 12]', 'fold = _, _ rev * $\n([0, 1] fold 7) * [0, 12]');
+  moved('A = [0, 1]\n(A, A * 2) * [5 | -1]', 'A = [0, 1]\n((A, A * 2) rev) * [5]');
+});
+
+test('the fold: a call of the user operator fold, defined once at the top', () => {
+  // Written out, a chain of folds doubles at each one.
+  moved('// a comment\nnug = [0, 3]\nnug * [0, 1 | -1] * [0, -1 | -1]', '// a comment\nfold = _, _ rev * $\nnug = [0, 3]\n((nug fold 1) fold [-1])');
+  // One fold of a name is written out.
+  moved('A = [0, 1, 2]\nA * [0, 0 | -1]', 'A = [0, 1, 2]\n(A, A rev)');
+  // A score with a fold of its own keeps it: the fold is written out.
+  moved('fold = _ ^ 2\n[0, 1] * [0, 2] * [0, 1 | -1]', 'fold = _ ^ 2\n([0, 1] * [0, 2], (([0, 1] * [0, 2]) rev) * [1])');
 });
 
 test('a rest in a pitch mot: a rhythm', () => {

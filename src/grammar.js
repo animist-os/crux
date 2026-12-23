@@ -706,7 +706,7 @@ const WORD_RULES = String.raw`
   AtIndexEntry
       += AtTarget hspaces? rhythmWord &(atIndexSep | "]")  -- replaceRhythmWord
 
-  // @0 x/o divides two names, as it did before 16.0 and as [x/o] does. As a
+  // @0 x/o divides two names, as it did before 16.1 and as [x/o] does. As a
   // rhythm it is xo. Tried first. @0 x/xr/ is not arithmetic, so it is a word.
   AtIndexEntry
       += AtTarget hspaces? &letterDivision SingleValue &(atIndexSep | "]")  -- replaceDivision

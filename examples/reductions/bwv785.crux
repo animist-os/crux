@@ -14,7 +14,7 @@
 // #keyLane 1 I, 1:4 IV, 3 I, 8 V, 9:3 vi, 10:3 IV, 11 ii, 12 I, 13 IV, 14 I, 15:-1 IV, 15 I, 17 IV, 18:3 I
 // #eval New('AnnotationImage', {uploadedURL: '/media/scores/Bach_Invention14_BWV785.png', goalWidth:700})
 // #core Subject Ascent Descent / Pair Thirds Echo / Theme Turn Triad
-Turn = [0...2...0] . <x,x,x,x,x|2> * |/8
+Turn = [0...2...0] . xxxxx_ * |/8
 Dip = Turn ^ -1
 Triad = (Turn \ 2) ^ 2 * |2
 Theme = Turn, [4,2,7,4,2] * |/4
@@ -26,8 +26,8 @@ Subject = Pair, Theme * -4, Echo, Thirds * -6, (Theme \ 1) * -3
 Up = Theme @ [@-1 * 7]
 Arc = [0,2,0,-2] * |/2
 Chord = (Triad, [7|/4]).pips
-Pedal = ([0], (Chord * -7 . <x,x,x,x|2>), r|2, r, Chord ^ -1 rev . <x,x,x,x|2>, r|2) * |/2
-pace = _ . <r,x,x,x,x|2,r|2> * |/2
+Pedal = ([0], (Chord * -7 . xxxx_), r|2, r, Chord ^ -1 rev . xxxx_, r|2) * |/2
+pace = _ . rxxxx_r_ * |/2
 Vault = Turn, [7|3/4,6|/4,5|/4]
 Ascent = Vault * [-6,-3,0]
 Lift = Turn, [3|/4]

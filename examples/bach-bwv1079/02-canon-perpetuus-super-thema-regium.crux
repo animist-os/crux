@@ -17,9 +17,9 @@ SkipBeat = [|/4, |3/4, |/4, |3/4]
 
 Counterpoint1 = [12...9] . SkipBeat.acts, [8|/4, 7|3/4], [6, 7] * |/8
 Counterpoint2 = [8, 9...6, 4...7, 6...8] * |/4
-Counterpoint2b = [9, 7...9]/, (([5, 8] . <x, r, x>)).pips . ((([5, 8] . <x, r, x>)).acts . Division.acts), [4...6] . LongShort.acts, [7|3/2, 8|/4]
-Counterpoint4 = [9|/4], [10, 11]/, [11|3/2, 12|/4, 13|/4, 14|5/2], ([13] . <x, r>)/, [10|5/4]
-Theme1 = [0, 2, 4], (([5, -1] . <x, x, r>)).pips . ((([5, -1] . <x, x, r>)).acts . Cadence.acts), [4, 4...2], [2, 1] . Dotted.acts
+Counterpoint2b = [9, 7...9]/, (([5, 8] . xrx)).pips . ((([5, 8] . xrx)).acts . Division.acts), [4...6] . LongShort.acts, [7|3/2, 8|/4]
+Counterpoint4 = [9|/4], [10, 11]/, [11|3/2, 12|/4, 13|/4, 14|5/2], ([13] . xr)/, [10|5/4]
+Theme1 = [0, 2, 4], (([5, -1] . xxr)).pips . ((([5, -1] . xxr)).acts . Cadence.acts), [4, 4...2], [2, 1] . Dotted.acts
 Theme4 = [1, 0]/, [-1, -2] * |/8, [-3], [-1, 0, 3] * |/4
 Theme5 = [2, 2|13/8], [1, 0, 1] * |/8, [1]
 

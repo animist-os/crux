@@ -13,7 +13,7 @@
 // #core Path / Cell
 window = _ p ([0...$ - 1] * [0..._.count - $])
 pulse = _.pips . (_.acts . <x,x|/2>)
-Cell = [2,-1,0] . <x,x,x,r>
+Cell = [2,-1,0] . xxxr
 Path = Cell * [0,1] * [0...-2] * [0...2]
 Ribbon = Path window 3 pulse
 Ribbon

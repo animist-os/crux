@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Rename the names that Crux 16.0 reads as rhythms (see
+// Rename the names that Crux 16.1 reads as rhythms (see
 // docs/plans/compact-rhythm-words.md). Text in, text out.
 //
 //   node tools/migrate-rhythm-words.js file...           print the changes, write nothing
@@ -19,7 +19,7 @@
 //   node tools/migrate-rhythm-words.js < in.crux > out.crux
 //
 // A name of two or more characters with only x, o, r and _, that starts with
-// a letter (xoox, rr, x_), is a rhythm since 16.0. With capitals (Xoox, RO) it
+// a letter (xoox, rr, x_), is a rhythm since 16.1. With capitals (Xoox, RO) it
 // is reserved, and a definition of it is an error. The tool gives each such
 // name a plain one that the program does not use: foo, wut, bar, and so on.
 // Comments are not touched. A seeded curly draws from its place in the text, so
@@ -33,7 +33,7 @@
 //
 // A name that neither the program nor an import defines is reported and left:
 // a host can define it. With no definition the old program was an error, and
-// in 16.0 the word is a rhythm. The same report comes for a score whose library
+// in 16.1 the word is a rhythm. The same report comes for a score whose library
 // was migrated in an earlier run, so give the score and its libraries together.
 //
 // Run this tool before migrate-rhythm.js and the other migration tools. They
@@ -44,7 +44,7 @@
 // does not run on its own (it needs a host, or an import is missing) cannot be
 // compared, so it is left too. --unchecked rewrites it without the check.
 //
-// @0 x/_x divided x by a name _x before 16.0, and is a rhythm now. The tool
+// @0 x/_x divided x by a name _x before 16.1, and is a rhythm now. The tool
 // leaves such a program for you: write @0 (x/_x).
 //
 // Old semantics: the 16.0.0 bundle from before the rhythm words (dist/crux.cjs
@@ -248,7 +248,7 @@ function rename(text, found, renames) {
   return out + text.slice(at);
 }
 
-// A name with a "/" and a hold after it, in the text as 16.0 reads it.
+// A name with a "/" and a hold after it, in the text as 16.1 reads it.
 const HELD_DIVISION = /@[^,\]]*[^A-Za-z0-9_][xor]\/_[xor_]*(?![A-Za-z0-9_])/;
 
 export function migrateRhythmWords(text, options = {}) {
@@ -285,7 +285,7 @@ export function migrateRhythmWords(text, options = {}) {
       // With capitals, a name that a host defines still works.
       const why = plan.missing.length ? `the import ${plan.missing.join(', ')} was not found`
         : 'no definition in the program or its imports';
-      report(n, `${why}. In 16.0 it is a rhythm. Rename it if a host defines it`, false);
+      report(n, `${why}. In 16.1 it is a rhythm. Rename it if a host defines it`, false);
     }
   }
   if (reports.some(r => r.blocking)) return { ...base, reports, status: 'left' };
@@ -308,8 +308,8 @@ export function migrateRhythmWords(text, options = {}) {
     }
     const after = outputOf(G, Math, out, { libraries: migrated, id }, seed);
     if (after.out !== before.out) {
-      const slash = heldDivision ? '. "x/_x" after an @ target is a rhythm in 16.0. Put a division in parentheses' : '';
-      return stop((after.out === null ? `the program does not run in 16.0: ${after.error}` : `the notes change (seed ${seed})`) + slash);
+      const slash = heldDivision ? '. "x/_x" after an @ target is a rhythm in 16.1. Put a division in parentheses' : '';
+      return stop((after.out === null ? `the program does not run in 16.1: ${after.error}` : `the notes change (seed ${seed})`) + slash);
     }
   }
   if (!renames.size) return { ...base, reports, status: 'unchanged' };

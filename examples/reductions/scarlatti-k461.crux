@@ -30,34 +30,34 @@ Wide = [-7,-3,-7] ., 0
 Shakes = ([0,2,0] * (Turn.pips * -4)) ., 0
 cross = (Shakes, Wide) * _, $, (Wide, Shakes, [-7,-2,-7] ., 0) * _
 Rock = Wide * 4, (Wide * 1, [-5,-3,-5] ., 0):3
-Break = 1 cross [-5,-3,0,-3,-5,0], [-5,-3,-5] ., 2, Wide * -1, Rock * -4, [-10,-3] . <x|2,x|2,r|2>
-Repeat = 4 cross ([-2,0,-2] ., 3), [-2,0,-2] ., 2, [-5,-1,-5] ., [2,2,0], Rock * -1, [-14,-7] . <x|2,x|2,r|2>
+Break = 1 cross [-5,-3,0,-3,-5,0], [-5,-3,-5] ., 2, Wide * -1, Rock * -4, [-10,-3] . x_x_r_
+Repeat = 4 cross ([-2,0,-2] ., 3), [-2,0,-2] ., 2, [-5,-1,-5] ., [2,2,0], Rock * -1, [-14,-7] . x_x_r_
 Drift = [0,-1]:2 * |6
 Last = First :|24 * -1, [1...-1] * |2, [0|6,0|6,-10|6], Drift * -9, 0 twice -14, -7 land -4, (-7 land -11) \1, [-10|2], -14 land -11, [-14|6]
 Opening, First, Break, Repeat, Last
 !
 Skip = Start.pips, -1
-Head = 1 call 0, (<r|8>, [7|2,6|2]):2, (Fall rev, [3|4,2|2]) * [-1,-1,-3,-3]
+Head = 1 call 0, (r_______, [7|2,6|2]):2, (Fall rev, [3|4,2|2]) * [-1,-1,-3,-3]
 Chain = Skip * ([3...-3] ^ 2), Skip * [1,-1,-3,-5], [-7,-4,-8,-5], Skip * -9, [-11,-4|2,-3,-5,-7,-8,-4|2,-3,-5,-7,-1,3|3,2,1,0|2]
 Climb = Fall rev * (Stages ^ 3 * -2), [0,6,5,4,5,3]
-answer = (<r|6>, _):3 \1
+answer = (r_____, _):3 \1
 link = Climb * _, $, [3,0,-2,0,-4,1] * _, Climb * _, $, [-2|2] * _, (Turn * 3 * _) answer, 5 * _
-roll = _ . <x|2,o|2,o|2>
+roll = _ . x_o_o_
 Triples = [0...-4] roll, Turn * -4, [0...-6] roll
 Ring = [-2,-1,0|2]
 Finish = [-9,-9,-8,-8,-7,-1] * |2, Ring, [0|2,-1|2,-1|4], Ring
-Middle = <r|2>, Triples, [-7,-8] roll, Finish, <r|2>, Triples * 3, [-4,-6,-5:4] * |2, Finish * 3
+Middle = r_, Triples, [-7,-8] roll, Finish, r_, Triples * 3, [-4,-6,-5:4] * |2, Finish * 3
 Reprise = Skip * [5,3,1,-1], [-3,-2,-4,-1,-2,-1,0,1,-5,2,1,0,3], Fall, -4, Drift * -1, [-1|8], Ring
 (Head, Chain, 0 link ([1...-1] ., [4...2]), (Relay * [0,-7]) \1, [-11|6], Middle, Reprise, 3 link ([2...0] ., [7...5]), (Relay * [3,-4,-11]) \1, [-15|6]) * 8
 !24
-Start, <r|6>, Start, <r|564>, Drift * -3, [-3|6]
+Start, r_____, Start, <r|564>, Drift * -3, [-3|6]
 !30
-Start * -2, <r|6>, Start * -2, <r|546>, Fall rev * -4 * |2
+Start * -2, r_____, Start * -2, <r|546>, Fall rev * -4 * |2
 !
 Tail = [0,2,1,0,0,1,0,-1] * |2
 Weave = Fall * -1, 0, ((Fall <> (Fall rev)) * -1, 0):2 \2, [-1,0|6]
 (<r|204>, [3...1] * |2, <r|42>, [3...1] * |2, <r|168>, Tail * -2, <r|104>, Tail * 1, <r|38>, Weave) * 4
 !
 Knock = Turn ~ -1
-Echo = 0:3 roll, Knock * -1, Knock ^ -1 * -3, <r|6>, 0:2 roll, [2...-1] roll, [-2|2], Knock * -4, Turn ^ -1 * -7, Knock * -4, [-1|2]
+Echo = 0:3 roll, Knock * -1, Knock ^ -1 * -3, r_____, 0:2 roll, [2...-1] roll, [-2|2], Knock * -4, Turn ^ -1 * -7, Knock * -4, [-1|2]
 (<r|258>, [3|2], (Tail :|6 * 4) answer, <r|38>, Echo, <r|26>, (Echo.pips * 3) . Echo.acts, <r|180>, [6|2], (Tail :|6 * 7) answer) * 8

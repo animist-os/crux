@@ -3,8 +3,9 @@
 [Back to the plan](compact-rhythm-words.md)
 
 Each link points to the original line. Read each pair as two alternatives.
-The first line uses the current syntax. The second uses the proposed literal.
-Long lines show one phrase from the score. The source files stay as they are.
+The first line is the bracket form. The second is the word.
+Long lines show one phrase from the score. The source files now use the words, except for the rhythms under
+"Where brackets still help".
 
 ## Beethoven and the rhythm library
 

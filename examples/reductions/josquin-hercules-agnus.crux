@@ -14,22 +14,22 @@
 // Adapted from Josquin Research Project scores, CC BY-NC 4.0.
 // #core Rise Leap Cadence / Turn Dot / Call Fall Dash
 Rise = [-2...1]
-Call = Rise . <x|3/2,x|/2,x,x>  // At bar 5 the leader doubles the length of Call as the third voice sings its original rhythm.
-Fall = Rise rev . <x|2,x|/2,x|/2,x|2>
+Call = Rise . x/_x/xx  // At bar 5 the leader doubles the length of Call as the third voice sings its original rhythm.
+Fall = Rise rev . <x_,xx/x_>
 Dash = Rise * |/2
 Dot = [0,-1] . (Call.acts \2)
 Turn = -1, Dot * 1
 Opening = Call, [-1,-2] * |2, [2|3,-2,-1,1,0|2], Call * 1|2, 1, Fall, r|2
 Answer = (Call * |2) \1, [1,-1,0,-2,0,1,2|2,-2,1,0], Fall * 1, r
 Reply = -2, Dot * 2, [-1,2,1,-1], Dot ^ -1, [-1,2], Turn ^ -1, [1,-3,2], Turn ^ -1, Dot * 1, -2
-Flight = Rise * 1 . <x|3/2,x|/2,x|/2,x|/2>, 1|2, Rise . <x,x,x,x|3>, [0,-1] * |/2, [-2,0,1,2,-2|4]
+Flight = Rise * 1 . x/_x/xx/, 1|2, Rise . xxxx__, [0,-1] * |/2, [-2,0,1,2,-2|4]
 Cadence = [2,-1,1,-2,0,-1]  // The figure from bars 30–32 takes longer to close at bars 48–50.
-Breaths = r, [2,1,-1,0,-2], Dot, -3|2, r, [1,2], Turn * 1, [-1,1,0,-2], r, Cadence . <x|2,x,x,x,x|2,x|2>
+Breaths = r, [2,1,-1,0,-2], Dot, -3|2, r, [1,2], Turn * 1, [-1,1,0,-2], r, Cadence . x_xxxx_x_
 Running = r, [-1,-2], Dot, Dash * -1, [1,-3,1,0,2|2,-1,1,-2,-1,-2,0,-1], r, [-1,-2,0,1]
 Leap = [0,2|2,1,-1,1,0]
-Close = Leap \-1 \1, Dot, -2, Dash * -1, 1|2, Dash, 2|2, Turn, Leap * -2, 1, Leap, -2, Cadence . <x|2,x,x|2,x,x|2,x|4>
+Close = Leap \-1 \1, Dot, -2, Dash * -1, 1|2, Dash, 2|2, Turn, Leap * -2, 1, Leap, -2, Cadence . x_xx_xx_x___
 Line = Opening, Answer, Reply, Flight, Breaths, Running, Close
-hold = _:|(Line.duration - 4), <x|4> . (_ > (4 - Line.duration)).pips
+hold = _:|(Line.duration - 4), x___ . (_ > (4 - Line.duration)).pips
 enter = Line > (_ ^ Call.duration) hold * $   // Each voice sustains the pitch it reaches at the start of bar 50.
 0 enter -2
 !

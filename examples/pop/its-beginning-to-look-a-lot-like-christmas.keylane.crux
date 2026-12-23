@@ -30,7 +30,7 @@ opening = pickup, title, reply, (pickup * [3]), (turn * [7])
 // Two pairs of repeated degrees climb chromatically from G to A-sharp.
 answer = (turn * [6]), ([4, 4] * eighth), [5 | 3/2, 5 | 1/2]
 arch = ([6...9], [8...5]) * eighth
-first = opening, ([5, 5] * eighth), [6 | 2], answer, arch, ([8] . <x | 2, r>)
+first = opening, ([5, 5] * eighth), [6 | 2], answer, arch, ([8] . x_r)
 
 // The second ending falls to A-flat, climbs to high G, then drops to G-sharp.
 fall = (pickup * [4]), [6], ([5, 5] * eighth)
@@ -46,7 +46,7 @@ bridgePickup = <r | 1/2>, ([6...8] * eighth)
 
 rock = [4 | 3/4, 3 | 1/4]
 descent = [11 | 3/4, 11 | 1/4], (rock * [6, 4, 2])
-parents = ([4] . <r | 1/2, x | 1/2>), descent, (rock : 2), [4]
+parents = ([4] . rx/), descent, (rock : 2), [4]
 bridge = bridgePickup, call, <r>, (call * [-1]), parents
 
 refrain = first, second

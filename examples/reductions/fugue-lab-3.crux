@@ -10,7 +10,7 @@
 // #theme S
 core = [0|4,2|2,0,-1]
 Under = core ^ -1
-S = core, Under, (Under.pips \ 1) * 2 . <x|2,x,x>
+S = core, Under, (Under.pips \ 1) * 2 . x_xx
 Inversion = S ^ -1
 after = r|$.duration, _
 within = _, r|($.duration - _.duration)

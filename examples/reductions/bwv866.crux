@@ -28,7 +28,7 @@ Cascade = Pair <Sweep> (Stair * [0...-2])
 entry = _ * |2, (Leap, Hinge * -1, [0,1], Pair * -1) * $
 Subject = Turn entry 3
 Answer = Wide entry 4
-Call = Rise . <x,x,x|2,o|2,o|2,o|2>
+Call = Rise . xxx_o_o_o_
 Pulses = Call, Rise rev <> Call
 Counter = [0|4], Turn ^ -1 * -4|2, [-1|2,1|4], Pulses * -5
 Twins = (r|4, Curl hold 2) : 2
@@ -44,7 +44,7 @@ S1, S13, S30, Opening * 3, [4|2], Twins * -1, [5|2,2|4,1|4,0|12]
 A5 = Answer * -7 hold 3, [-2...-5,-4,-3|2], Counter, [-3|4], r|5, (Skip \ -1) * -8, Twins * -11 hold 1, -8, Pulses * -7, [-5|2], r|36
 A22 = Subject * -5, 1, Turn * 2, [1...-2] hold 2, Counter * 1, [-2|2], (r|8, [3,4] * |2) * [0...-2], 1 walk * [-7,-8]
 Aside = Wide * -6|2, Leap * -2, Hinge * -5 hold 1, [-7,-6], Turn * -5, [-4,-3,-2|2], Counter * -4, [-7|2]
-A5, A22, Aside, Answer * -4 hold 2, [-10,-9], Pair * -8 hold 2, 0 . <x|2,o|4>, [-1|2,-4|2,-5|12]
+A5, A22, Aside, Answer * -4 hold 2, [-10,-9], Pair * -8 hold 2, 0 . x_o___, [-1|2,-4|2,-5|12]
 !98
 Stride = (0, Turn ^ -1 * -3, [-7,-2]) * |2
 B9 = Subject * -10 hold 2, [-12...-15...-12] hold 2, Counter * -10, [-17|2], Twins * -10 <> Stride * [-9...-11], [-12|2], -1 jumps -4 * [-9,-8], Twins * -17

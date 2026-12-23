@@ -5,9 +5,9 @@
 // #core Round / Rise Call
 Rise = [0...2]
 Call = Rise, 0
-Morning = Rise * 2 . <x,x,x,r>
-Ringing = ((Rise \ 1) * 4, Rise rev * 2, 0) . <<x,x>/,<x,x>/,x,x>
-Bells = [0,-3,0] . <x,x,x|2>
+Morning = Rise * 2 . xxxr
+Ringing = ((Rise \ 1) * 4, Rise rev * 2, 0) . xx/xx/xx
+Bells = [0,-3,0] . xxx_
 Round = Call:2, Morning:2, Ringing:2, Bells:2
 !8
 Round * -7

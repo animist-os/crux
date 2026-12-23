@@ -25,7 +25,7 @@ Bass:4
 Bell = Bar:8 . Chords
 Bell:4
 !128
-Web = ([0,4,2] . <x,r,x,x,r>):|128 . Chords
+Web = ([0,4,2] . xrxxr):|128 . Chords
 Web:3
 !128
 Pad = ([0&4&9] * Roots) . (Clave * |8) * -7

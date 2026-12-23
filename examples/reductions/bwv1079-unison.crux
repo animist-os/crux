@@ -15,10 +15,10 @@
 // #core Royal Violins / Descent Crown Chain
 Crown = [0,2,4,5,-1] * |2
 Descent = [9...1]
-Chain = Descent \ 3 . <r,x,o|2,x|2,x|2,o|3,x,o,x,x> * -5
+Chain = Descent \ 3 . <rxo_x_x_,o__xoxx> * -5
 Royal = (Crown, Chain, [-3,0,3|2,2|2,1]) * -7
-Head = [11,7|3/2,8|/4], Descent . <x,x,x,x,x,x|2,x|2,x|2,x|2> * |/4, [0|3/4,-1|/8,0|/8,1|5/2]
-Pairs = [3...1] . <x,x,x,o> * |/2 * [0,5]
+Head = [11,7|3/2,8|/4], Descent . <xxxxx,x_x_x_x_> * |/4, [0|3/4,-1|/8,0|/8,1|5/2]
+Pairs = [3...1] . xxxo * |/2 * [0,5]
 Tail = [11,12,10] * |/2, [11|3/2,6|/2], [7,14,8,13,14,0,2,4] * |/2, 7, r|2
 Leader = Head, Pairs, [12...10] * |/2, [11|5/2], [6,7,5,4,9,10,8,9] * |/2, Tail
 Violins = Leader:4 \ 1

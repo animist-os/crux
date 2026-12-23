@@ -19,8 +19,8 @@ Four = Fall \ 3
 Rise = Four ^ -1
 Head = Turn, [1,2,-3], Turn ^ -1 * -2, -4, Four * 3
 Run = -1, Fall * 5, 0
-Reply = Run, (Turn <> Turn) * 1 . <x,x,x,o|3,x|/2,x|/2>
-Sigh = [0,-1] . <x,o,x,r> * |2
+Reply = Run, (Turn <> Turn) * 1 . <xxxo__,xx/>
+Sigh = [0,-1] . xoxr * |2
 Echo = [2,1], Rise, Sigh * 4
 Walk = ([-5,-3,-1,0] z [-2,0,1,3]) <> (Fall \ 2) * 3, Turn * 2
 Tail = [1,0], (Fall \ 2) * 2, 0
@@ -30,13 +30,13 @@ spring = Turn ^ -1 * -1, _ * |5
 Middle = [-3|2,2|3,1,2,-1,0,2], (Fall,-4) * [5,4], [3,0,1|3,1,2], 4 spring, 5 spring
 Line = Song, Middle, Walk * 4
 Leader = Line, Steps
-Answer = Line @ [@45 <x|2,o>]
-Free = [1,4], ([1,2] * [0,-1,-2]) . (<x>:5,<x|5>), [4,3,5,0,-1,0|3,3,2,1,6|3,2,3|3,4]
+Answer = Line @ [@45 x_o]
+Free = [1,4], ([1,2] * [0,-1,-2]) . (<x>:5,x____), [4,3,5,0,-1,0|3,3,2,1,6|3,2,3|3,4]
 Link = Four * 1, Tail, [3|5], Walk * 2, [2,1]
 Close = [3|2,3|2,2,1,4,3,5,4,4|3,5,1|3,0,0|16]
 (r|2, Leader, Free, [4|2], Line * -3, Link, Head, Reply, Echo, Close) * 7
 !34
 Bridge = [-1,3...-7,-3|2,-10|2]
-Reprise = Rise . <x|3,x,x,x>, Sigh * 4, [3|2,3|2,2|3,3], Fall * 2, [-5...-3,-7|2]
+Reprise = Rise . x__xxx, Sigh * 4, [3|2,3|2,2|3,3], Fall * 2, [-5...-3,-7|2]
 End = Head, Run, [-3,-2,-4,-3|2,-3|2,-7|16]
 Answer, [4|2], Leader @ [@0 * -2] * -3, Walk * -1, Bridge, (Reprise, End) * -7

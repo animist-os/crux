@@ -13,14 +13,14 @@
 // #keyLane 1 I
 // Adapted from Josquin Research Project scores, CC BY-NC 4.0. Attribution uncertain.
 // #core Song / Opening Triple Answer Return / Knock Turn Rise
-Knock = -3 . <x,o|/2,o|/2>
-Rise = [-1...1] . <x|3/4,x|/4,x|/2>
+Knock = -3 . x/oo/
+Rise = [-1...1] . <x__x/,x|/2>
 Turn = Rise, -1|/2
 Opening = Knock, -2|/2, Rise * -3, -3:2, Turn * -3, -1|/2, Rise * -2, 0|2
-Triple = [0,1,-1,1,0] . <<x|2,o>,<x,x,x>,<x,o|2>> * |2/3, 3|2  // In bars 8–10 voice 1 groups the bar in threes while later voices are still in two.
+Triple = [0,1,-1,1,0] . x_oxxxxo_ * |2/3, 3|2  // In bars 8–10 voice 1 groups the bar in threes while later voices are still in two.
 Answer = Turn, 2:2, (Rise ^ -1) \1, [1,2|2]
 Return = Knock, 0:2, [-3,0] * |2
-Song = Opening, r|2, Triple, r|2, Answer * 2, r|2, Return, r|2, [0,1,0] . <x|2,x,o,x,o>, r, [-4,-1|2,-4|2]
+Song = Opening, r|2, Triple, r|2, Answer * 2, r|2, Return, r|2, [0,1,0] . x_xoxo, r, [-4,-1|2,-4|2]
 entry = (Song > (_ ^ Knock.duration)) * _   // Each voice enters one Knock later and one step higher.
 neutral = _.pips . _.acts   // The first four voices keep zero-valued rests in the source.
 0 entry

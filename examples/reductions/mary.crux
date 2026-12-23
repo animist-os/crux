@@ -5,7 +5,7 @@
 Third = [2...0]
 Arc = Third <> Third rev
 Reach = Third rev * 1
-Rock = Third \ 1 . <x,o,o,x,o>
-First = (Arc, Reach) . <x,x,x,x,x,o,o|2,x,o,o|2,x,x,o|2>
-Second = Arc, Rock, Third . <x,x,x|2>
+Rock = Third \ 1 . xooxo
+First = (Arc, Reach) . <xxxxxoo_,xoo_xxo_>
+Second = Arc, Rock, Third . xxx_
 First, Second

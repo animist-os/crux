@@ -20,15 +20,15 @@ Rise = Third ...
 Rock = Third, 0
 Dip = [0,-1,0]
 Hook = Third <> Dip * 2
-Opening = Rock, 4, (Rock,5) * (0, [-1...-6] . <x,o>)
+Opening = Rock, 4, (Rock,5) * (0, [-1...-6] . xo)
 Arch = [0...3...-3]
 Waves = 6, 2, Arch * 3, (Rise, Rise ^ -1 * 1) * [3,1], Rise * -1, Rise ^ 2 * -3, Rise ^ -1 * 3, [5...2,0,1], Arch \ 1 * 2
-Solo = r, Opening \ 1 * 7, Waves * |2/3, (Third:2 ., ([6,5] . <x,o>)) * [-1...-6]
+Solo = r, Opening \ 1 * 7, Waves * |2/3, (Third:2 ., ([6,5] . xo)) * [-1...-6]
 Line = (Dip, 1) ^ -1
 Stack = (Rise ^ 2)/
 Sixth = (Third, 5)/
 Mirror = Sixth rev ^ -1 * 5
-answer = _ . <x|2> ., ($ . <x|2>)
+answer = _ . x_ ., ($ . x_)
 Ladder = (Rise,3) . [Sixth,Stack,Mirror,Sixth] answer [6,4,5]/, Line * 2|4
 Broken = Line * -3 . [Mirror,Sixth,Mirror]
 exchange = _ . $ answer (_ . [[0,0,0]/] .^ [1,0,0] . [9,-1,0])
@@ -39,19 +39,19 @@ Flight = Line shadow [Sixth,Mirror,Sixth] * -2, (Rise,3) * -7 exchange [[0,4,7]/
 Run = [0...7]
 Scales = (2, Run \ 3 * 4, Arch * 9 <> Run * 6 <> Rise * 13, Rise ^ -1 * 12, 6, Rise * 8, 4, Run * 3, Rise ^ -1 * 8, 1, Rise * 3) * |/2
 roll = ((_ . (<x>, <o>:7)) ., $) * |/2
-pairs = ((Rise \ 1) * (0,($).pips)) * _ . (<x,x,x>, ($).acts)
+pairs = ((Rise \ 1) * (0,($).pips)) * _ . (xxx, ($).acts)
 Cross = Third ^ -1 * ((Stack unpack).pips, 6)
-beats = _ . (<x|2>, <o|2>:$ \ 1)
+beats = _ . (x_, o_:$ \ 1)
 rocks = (Rock, 3, Rock * $) * _
 Swell = Opening :|4, 0 rocks -1, 2, Rock * -2
-Pulses = ((Dip,-1):2, Line ^ -1) . <x|5,x,x,x>
+Pulses = ((Dip,-1):2, Line ^ -1) . x____xxx
 chime = r|_.duration, Dip * (_).pips, $
 thirds = (_ * |5) chime ((Third * Third, 3 beats 2) * $)
-Middle = 5 roll r, 4 . <x|24,o|2,r|59>, 4 pairs -2|8, r|24, ([-7,-3], Run \ 2) * |2, [4|8,3|2], r|55
+Middle = 5 roll r, 4 . <x|24,o_,r|59>, 4 pairs -2|8, r|24, ([-7,-3], Run \ 2) * |2, [4|8,3|2], r|55
 High = Rock * 5, 14, Rock * 5, 3|2, Rise \ 1 ^ -1 * 13 beats 3, [12|2,11], r|16, 7 pairs -1|4, [5|4,4|16]
-Solo, Study, Bridge, Flight, Scales, Middle, High, [3,2] . <r|12,x|2,o|2>, 3 thirds 1, r|30, 1 beats 3, 0|4, r|113, Rise ^ -1 * 3, 2|8
+Solo, Study, Bridge, Flight, Scales, Middle, High, [3,2] . <r|12,x_o_>, 3 thirds 1, r|30, 1 beats 3, 0|4, r|113, Rise ^ -1 * 3, 2|8
 !482/3
-rake = ((_ . <x,x,x,x,x,r>) \ 1) * |2/3
+rake = ((_ . xxxxxr) \ 1) * |2/3
 echo = (_ unpack).pips . [0,0,Rise] rake
 harp = ((Stack, Mirror, Stack) unpack).pips . [0,0,(_),0,0,Rise,0,0,[0,2,3]], Third * -1, Rise ^ -1 * 5
 First = (Rise ^ 2) harp rake, r|50/3, Broken echo, r|50/3, Line ^ -1 * -2 . [Sixth,[0,3,7]/,Sixth,[0,1,3]/] echo
@@ -72,16 +72,16 @@ Octaves = 7|5 chime [7,14], Third * 7, 8 beats 2, 8|5 chime [6,13], Third * 6, 7
 Passing = 7|5 chime [4,11], Third * 7, Rise \ 1 ^ -1 * 10|8, r, Dip * 8, r, [11,8,10,9|4], r|25, (Dip * 11, 9, Dip * 9, [8|5,5|/2,6|/2,7|3,8,6|2]) reprise 7
 Bell, Fast, Motion, Octaves, Passing, Pulses * 10, [12|5,11...13,14|5,15,13,14,12|5,12...10,13|4,14|8]
 !720
-7|4, r|29, (Dip * 7, 6, Dip * 6, 4|8) reprise (4|4,r), (7 . <x|6,o|2>):3, 10|5, (Arch,-2) * 9 . <x,x,x,x|2,x|2,x,x,x,x,x|4,x|4>, r, Rise ^ -1 * 12, 9|8
+7|4, r|29, (Dip * 7, 6, Dip * 6, 4|8) reprise (4|4,r), (7 . x_____o_):3, 10|5, (Arch,-2) * 9 . <xxxx_x_x,xxxx___,x|4>, r, Rise ^ -1 * 12, 9|8
 !840
 7|8
 !840
 11|8
 !144
-Bass = -7|225, Opening :|8 . (<x,o,o,o> * Third) * -7, Dip ^ -3 * -3, [2,-4,9,-3,-10|8], r, Opening :|32 * -3, [-5,-3,-7,-2,-5,-4,-8]
+Bass = -7|225, Opening :|8 . (xooo * Third) * -7, Dip ^ -3 * -3, [2,-4,9,-3,-10|8], r, Opening :|32 * -3, [-5,-3,-7,-2,-5,-4,-8]
 Answer = Cross * -5, [2,-1,0,-3,-2|17,-3,-2,-4,-1|24,0|21,-1,0,-3,-2|31], r, -1|13, Dip ^ 3 * -1
 Lift = Rise \ 1 * -3 beats 4, Rise \ 1 ^ -1 * -2 beats 2, r, -4 rocks -4, -5|4, r|12, -5|4, r|5, -6 rocks -4, -7|9
 Ground = Dip, [-3,2], Third * -3
-Fours = Ground, -2 beats 2, (Ground, [-2,-9]) * [-1,-2] . <r|5,x,x,x,x,x,x,x,x|2,x|2>, r|5, (Ground, -2 beats 2) * -3
+Fours = Ground, -2 beats 2, (Ground, [-2,-9]) * [-1,-2] . <r____xxx,xxxxx_x_>, r|5, (Ground, -2 beats 2) * -3
 ReturnBass = Rise ^ -1 * -5 beats 4, -8 beats 2, -7, Ground \ 1, 0, Hook * -5, Dip ^ -5 * -5, -3, Hook * -7, Dip ^ -4 * -7, [-5,-10|23], r, -7|20
 Bass, Answer, Lift, Fours, ReturnBass, (-4 chime [-7|2,0|2]):2, -2 chime [-4|2,0|2], 0 chime [-4|2,0|2], -2 chime [-2|2,3|2], r, Rock ^ -1 * 1, -7|15, r

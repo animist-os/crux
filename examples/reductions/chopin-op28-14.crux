@@ -16,7 +16,7 @@
 // Read alternate attacks as two lines. The top of bar 1 returns intact at 12. The lower line settles on a pedal at 17.
 // Two attacks in bar 3 and the last note break the parallel octaves.
 Arch = [0,1,0]
-Top = (Arch * 1) . <x,x,o,o,x,o>
+Top = (Arch * 1) . xxooxo
 Bar = (Arch ^ 2 * [-3,-4]) ., Top
 Climb = Bar :|6 * 2, [0,4,2,6,3,5], Bar * 4, Bar :|8 * 4, [3,2] ., 5
 Pair = (Arch ^ 2 * [0,-1], Arch * -2, Arch ^ 2 * -3) ., ((Top \1 ^ -2 * 7, 4) * [0,-2])

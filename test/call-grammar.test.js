@@ -143,6 +143,8 @@ test('every program of examples/ and the fixtures parses to the same tree as und
   let compared = 0;
   for (const [name, text] of programs()) {
     const { source } = I.preprocessSource(text);
+    // 13.0 reads a rhythm word (16.1) as a name.
+    if (/\brhythmWord\b/.test(treeOf(g, source) ?? '')) continue;
     const before = treeOf(g13, source);
     if (before === null) continue;
     assert.equal(treeOf(g, source), before, name);

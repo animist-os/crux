@@ -13,20 +13,20 @@
 // #voice 2-4 Sampler LOA_Piano octave -1
 // #core Lead Echo Bell / Knock Fall
 // All 108 answering attacks sound a fourth higher. The 1.5 anchor gives B♭ for F in both voices, first heard at 11.
-Lead = [0,3,-1,0,-1] . <x,o,x,o,x|2,x|2,x|2>
-Knock = [-1,0] . <x|2,x,o>
-bass = Lead, <r|2>, Knock, [-1|2], _ * |2, <r|2>, Lead :|4, Lead \-2 * 1
-ground = _ bass, <r|2>, _ bass, Knock * 4, _, [0,1|2,0|2]
+Lead = [0,3,-1,0,-1] . xoxox_x_x_
+Knock = [-1,0] . x_xo
+bass = Lead, r_, Knock, [-1|2], _ * |2, r_, Lead :|4, Lead \-2 * 1
+ground = _ bass, r_, _ bass, Knock * 4, _, [0,1|2,0|2]
 (2 ground, [-4|2]) * -6
 !
-Fall = [1,0] . <x|3/2,x|/2,o|2>
+Fall = [1,0] . x/_x/o_
 Echo = Fall * -1, [-2,-1|2]
-Bell = [0,1] . <x,o,x>, Echo, r, Echo, <r|2>
+Bell = [0,1] . xox, Echo, r, Echo, r_
 reply = [1,3], _, Fall, -0.5
-sing = Bell, _ . <x|3/2,o|/2,o,o>, _ reply
-treble = _ sing, [0|2], <r|2>, _ sing, 0, _, _ reply
+sing = Bell, _ . x/_o/oo, _ reply
+treble = _ sing, [0|2], r_, _ sing, 0, _, _ reply
 (2 treble, [0|4]) * 1
 !
-(<r|2>, 1.5 ground) * -3
+(r_, 1.5 ground) * -3
 !
-(<r|2>, 1.5 treble, [0|2]) * 4
+(r_, 1.5 treble, [0|2]) * 4

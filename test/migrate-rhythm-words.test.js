@@ -1,5 +1,5 @@
 // tools/migrate-rhythm-words.js (docs/plans/compact-rhythm-words.md, step 1):
-// a name that 16.0 reads as a rhythm gets a plain name, with every use of it.
+// a name that 16.1 reads as a rhythm gets a plain name, with every use of it.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

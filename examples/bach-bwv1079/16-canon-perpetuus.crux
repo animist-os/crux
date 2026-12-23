@@ -31,12 +31,12 @@ ViolinTurn = [2, 2, 1] . Cadence.acts, <r>
 
 Ground2 = [-7...-2, -4, -3, -3, -3...-1] * |/2
 Ground3 = [-2, -1]/, [-3|/2, -2, -6], [-3...-1, -3] * |/2
-Ground5 = ([0, -7] . <x, x, r | /2>), Fall1 * -8, [-5...-7] * |/2
+Ground5 = ([0, -7] . <xx, r | /2>), Fall1 * -8, [-5...-7] * |/2
 Ground7 = [-8...-10] . Pickup.acts, [-9, -7...-11, -10, -14] * |/2, [-11]
-Ground8 = [-4, -6] . Dotted.acts, [-5, -4]/, [-5, -7, -4], ([-3] . <r, x>)/, [-3, -10]
+Ground8 = [-4, -6] . Dotted.acts, [-5, -4]/, [-5, -7, -4], ([-3] . rx)/, [-3, -10]
 Ground11 = [-7], [0...-2] . Pickup.acts, [-3, -4, -3] * |/2
 
-FluteClose = [7...5, 5], ([4] . <x | 2, r | 9/2>), [12...10] * |/2, [9|2]
+FluteClose = [7...5, 5], ([4] . <x_, r | 9/2>), [12...10] * |/2, [9|2]
 
 ViolinClose22 = Figure1 ^ -1 * 18
 ViolinClose23 = [9...7] . Pickup.acts, [11|3, 12], [13, 13, 14] . Cadence.acts
@@ -56,4 +56,4 @@ ViolinLine = Entry ^ -1 * 18, ViolinSuspensions, Sequence ^ -1 * 18, ViolinTurn
 !
 <r | 9>, ViolinLine : | 75, ViolinClose
 !
-<r | 3>, [-7, -6, -5] * |/2, Ground : | 159/2, BassClose
+r__, [-7, -6, -5] * |/2, Ground : | 159/2, BassClose

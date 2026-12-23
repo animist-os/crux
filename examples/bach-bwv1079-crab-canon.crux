@@ -14,7 +14,7 @@ triad = third, [7]
 head = (triad, [8, -1]) * [| 4]
 descent = ([7...3] * [| 4]), ([2...0] * [| 2])
 turn = [-1, -5, 0, 5] * [| 2]
-theme = head, <r | 2>, descent, turn, ([3, 2] * [| 4]), (third * [| 4])
+theme = head, r_, descent, turn, ([3, 2] * [| 4]), (third * [| 4])
 
 // Bars 10-13. The eighth notes take over exactly halfway through the canon.
 b10 = [7, 5, 7, 12, 7, 3, 2, 3]

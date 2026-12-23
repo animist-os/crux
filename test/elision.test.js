@@ -143,6 +143,8 @@ test('old programs keep their trees under the message grammar', () => {
   let compared = 0;
   for (const [name, text] of programs()) {
     const { source } = I.preprocessSource(text);
+    // 13.0 reads a rhythm word (16.1) as a name.
+    if (/\brhythmWord\b/.test(treeOf(g, source) ?? '')) continue;
     const before = treeOf(g13, source);
     // The pin of a curly changed in 14.0.
     if (before === null || before.includes('seedSuffix')) continue;

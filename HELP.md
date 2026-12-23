@@ -59,7 +59,7 @@ Changes in 14.0:
 - Tile mul: `.^` — elementwise multiply with RHS cycled.
 - Tile zip: `.,` — elementwise interleave with RHS cycling (RHS mod/rotates through LHS length).
 - Rotate: `~` (fan), `.~` (cog) — rotate LHS by k positions for each k in RHS.
-- Rhythm (16.0): a rhythm is a mot of acts in angle brackets, `<x, o, r, x | 4>`. `x` takes the next pitch, `o` plays the last pitch again, `r` rests. `P . R` joins pitches and a rhythm. `.j` (jam), the negative timeScale and the rest inside a mot were removed: each is an error that names the form to write. See GRAMMAR.md, *Rhythm mots*.
+- Rhythm (16.1): a rhythm is a word of acts, `xoox`, `x__x/xx/`. `x` takes the next pitch, `o` plays the last pitch again, `r` rests, `_` holds one more place, `/` closes a beat of one unit. The long form is a list in angle brackets, `<x, o, r, x | 4>`. `P . R` joins pitches and a rhythm. `.j` (jam), the negative timeScale and the rest inside a mot were removed: each is an error that names the form to write. See GRAMMAR.md, *Rhythm mots*.
 - `j`, `d` and `.d` (older names of jam) are errors too. Write `@i value` to replace a pip.
 - Steps: `A * [0...k]` — A transposed by 0 to k, concatenated. k is a distance, not a target. Per pip: `A . [[0...k]]` makes each pip a run.
 - Inversion: `^ [-1]` turns a mot upside down about 0. About k: `X ^ [-1] * [2k]`. (`m` and `.m`, mirror, were removed in 7.0.)

@@ -15,12 +15,12 @@
 Neighbor = [0,-1,0]
 Rise = [0...3]
 Head = Neighbor <> Rise
-Call = Head . <x,x,x|2,x|2,x|4,x|4> * |/4
+Call = Head . <xxx_x_,x___x___> * |/4
 Pair = Call, r|/2, Call * 1
 Wing = (Head \ 1) ^ -1
 Drop = (Rise ^ -1) \ 1
-Turn = (Rise ^ -1 * 5, Wing * 3) . <x|2,x|2,x|2,x,x,x,x,x|2,x|2> * |/4
-Crest = (0, Wing rev) . <x|3,x,x,x,x|2,x|2> * |/4
+Turn = (Rise ^ -1 * 5, Wing * 3) . <x_x_x_xx,xxx_x_> * |/4
+Crest = (0, Wing rev) . x__xxxx_x_ * |/4
 Ascent = Pair, [2|/2], Turn, Drop ^ -2 * |/2
 Answer = Ascent, Crest * 6
 Approach = Neighbor \ -1

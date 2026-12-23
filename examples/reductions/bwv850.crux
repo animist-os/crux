@@ -19,12 +19,12 @@ Dip = [0,-1,0]
 Turn = Dip, -2
 Arch = 0, Dip ^ -1 * 1
 Head = Rise, Turn * 2
-Dot = <x|6,x|2>
-Ring = <x,o> . Dot
+Dot = x_____x_
+Ring = xo . Dot
 Subject = Head, Fall * 5 . (Ring, Dot)
 Call = Head, 3|8
 Break = (Head, 5|4, r|20) * [0,-1], Head * -2
-rush = (_, Fall ^ -1 * $) . <x|5,x,x,x>
+rush = (_, Fall ^ -1 * $) . x____xxx
 Hook = [0,-2,1] . <Dot,x|8>
 Snap = (Hook.pips,-6) . Dot
 Lean = Dip . <x|16,x|8,x|8>
@@ -32,9 +32,9 @@ Sigh = Fall . (Lean.acts ~ -1)
 Entry = Subject, [2,3] . Dot, Lean * 4
 Thirds = Fall ^ 2
 Cascade = Turn * Thirds * |2, -6|8
-Reply = Thirds . (<r|8>, <x,x,o,x> . Dot, <o|8>)
+Reply = Thirds . (r_______, xxox . Dot, o_______)
 Narrow = [0,-2,-3] . Reply.acts
-Knock = [0,1] . (<x,o,o,x> . Dot)
+Knock = [0,1] . (xoox . Dot)
 Race = 4|8, Call, Head * [-1,2,5]
 close = ((Rise * [0,-4], _) . (Dot rev), Fall * -4 . <x|8,x|8,x|32>) * $
 Bass = r|8, Subject * -7, (Dip,1) ^ -1 * -5 . Dot, [-7,-6] * |8, -10 rush -6, [-3|16,-4|14,-5,-6], [-5,-7] . Dot, Snap * -4
@@ -49,13 +49,13 @@ Stabs = Fall * 2 . (<x|8,r|8> : 2, <x|8,r|30>)
 Tenor, Return, r|16, Call * -3, Reply * 5, Knock * 2, 1|8, Stabs, [2,2,3] close 1
 !104
 Alto = Entry, [6,7] . <x|8,x|8,o|8>, (-6 rush -8) ^ -1, [7,6] . Dot, [5,1,4] * |8, Lean * 5, Narrow * [7,6]
-Held = r|32, Subject, [2,4] . Dot, [7,6] . (Lean.acts . <x,x,o>), Sigh * 5, [5|8,4|24], [3,1] . Dot, Dip * 1|8, Reply * Fall * 1
+Held = r|32, Subject, [2,4] . Dot, [7,6] . (Lean.acts . xxo), Sigh * 5, [5|8,4|24], [3,1] . Dot, Dip * 1|8, Reply * Fall * 1
 Quiet = Head * -2, [3|16,2|8], Narrow * 7, [4,5] . Ring, 4|8, Dip ^ -1 * 4 . Stabs.acts
-Alto, Held, Quiet, [0,2,3] * [4,0] . (<x,o,x,x> . (Dot rev)), Fall ^ -1 . (Dot rev), [0,-1,-3] . <x|8,x|8,x|32>
+Alto, Held, Quiet, [0,2,3] * [4,0] . (xoxx . (Dot rev)), Fall ^ -1 . (Dot rev), [0,-1,-3] . <x|8,x|8,x|32>
 !136
 Soprano = Subject * 4, 6 rush 8, 11 . Ring, 11 rush 7, 10 . Ring, 10|8, Arch ^ -1 * 9 . Dot, 6 . Ring, 6|8, Subject * 5, 7|8
-Crown = Cascade * [12,11], Entry * 3, Subject * 7, 9 rush 7, Knock * 10, 9 . Ring, Fall * 9 . <x|6,x,x>, (Dip,1) * 8 . <x|14,x|2,x|6,x|2>
-Swap = [5|6,6,4,5|6,6|2,3|8,2|8], Head * 1, 10|4, r|20, Break * 4, Knock * 7, Fall ^ -1 * 6 . <x|6,x,x>, 9|8, Cascade * 12
+Crown = Cascade * [12,11], Entry * 3, Subject * 7, 9 rush 7, Knock * 10, 9 . Ring, Fall * 9 . x_____xx, (Dip,1) * 8 . <x|14,x|2,x|6,x|2>
+Swap = [5|6,6,4,5|6,6|2,3|8,2|8], Head * 1, 10|4, r|20, Break * 4, Knock * 7, Fall ^ -1 * 6 . x_____xx, 9|8, Cascade * 12
 Soprano, Crown, Swap, Knock * 7, [6,7] . Dot, 7|8, Head * 5, Race * 4, 12|6, [-1...1] close 6
 !672
 -4|8

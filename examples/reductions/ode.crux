@@ -2,7 +2,7 @@
 // #useDefaults
 // #core Tune / Arc Close
 Arc = [2...4...0...2]
-Lift = <x,o,x>
-Tune = Arc . <Lift,Lift,x,x,Lift,x>
-Close = [2,1] . <x|3/2,x|/2,o|2>
+Lift = xox
+Tune = Arc . <Lift,Lift,xx,Lift,x>
+Close = [2,1] . x/_x/o_
 Tune, Close, Tune, Close * -1

@@ -24,7 +24,7 @@ strokes = [[0: 3], [0: 3], [0: 4], [0: 2], [0: 4]]
 chords = roots . strokes . [[0: 8]]
 
 // The clave as a bar of sixteenths. Begun at its third stroke it is a bass line.
-bar = ([0, 4, 7, 4, 6] . <x, r, r, x, r, r, x, r, r, r, x, r, x, r, r, r>)
+bar = ([0, 4, 7, 4, 6] . <xrrxrrxr, rrxrxrrr>)
 bass = (bar ~ 6) : 8 . chords * -14
 bass : 4
 !
@@ -32,7 +32,7 @@ bell = bar : 8 . chords
 bell : 4
 !128
 // Five notes against the four beats.
-web = ([0, 4, 2] . <x, r, x, x, r>) : | 128 . chords
+web = ([0, 4, 2] . xrxxr) : | 128 . chords
 web : 3
 !128
 pad = ([0 & 4 & 9] * roots) . ((clave * | 8)).acts * -7

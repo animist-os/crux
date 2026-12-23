@@ -2,7 +2,7 @@
 // #pitchRegime Major
 // #tonic 0
 // #core Home / Pairs Fall
-Pairs = <x,o,x,o,x,o,x|2>
+Pairs = xoxoxox_
 Fall = [3...0] . Pairs
 Home = [0,4,5,4] . Pairs, Fall
 Home, (Fall * 1):2, Home

@@ -19,16 +19,16 @@ Cell = -2, Rise, [-3,0]
 Drop = [0,-2,-3]
 Steps = Cell * Drop
 Swing = Drop rev ^ -1
-Last = <x,r,x,r,o,x|2>
+Last = xrxrox_
 (Cell * ([3,1,2], Swing * 2, 0, Swing * -7, [1,-1,-3,0,3,4]), Cell \1 * 5, 6, Steps * 2, Cell * [-4,-6,-10], Steps, r, [-5,-6,-6] . Last) * 3
 !
 Bell = [0,3,0]
-Point = <x|2,x,x,x|2>
-Call = Bell * 1 * |2, Rise . <x,x,x|2,r|2>, (Rise, 0) * 3 . Point, Drop * 3 * |2, Rise * -1 . <x|2,x,x,r|2>
-Answer = (Bell . <x,x,o|2,x|2>) * (Drop \1)
-Bridge = [-5|2], Bell * -6 . <x|2,x|2,x|4,r|8>, Answer, <r|10>, [1|2], [5,2,6,4] . Point, [3|4], <r|8>, Answer * 1
-End = Rise rev * -4 * |2, (Drop * -2, [-6,-4]) . <x,x,x|2,x|2,x|2>, <r|2>, [-8|3], Rise * -11, <r|2>
-(<r|12>, Call, Bridge, End, Steps * -1, Drop * -8 . <x|2,x|2,x|4>) * 11
+Point = x_xxx_
+Call = Bell * 1 * |2, Rise . xxx_r_, (Rise, 0) * 3 . Point, Drop * 3 * |2, Rise * -1 . x_xxr_
+Answer = (Bell . xxo_x_) * (Drop \1)
+Bridge = [-5|2], Bell * -6 . <x_x_x___,r|8>, Answer, <r|10>, [1|2], [5,2,6,4] . Point, [3|4], r_______, Answer * 1
+End = Rise rev * -4 * |2, (Drop * -2, [-6,-4]) . xxx_x_x_, r_, [-8|3], Rise * -11, r_
+(<r|12>, Call, Bridge, End, Steps * -1, Drop * -8 . x_x_x___) * 11
 !156
 [-19|8]
 !156

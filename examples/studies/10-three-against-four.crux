@@ -19,4 +19,4 @@ tresillo = [0 | 3] : | 8
 tresillo * roots : 2 * -14
 !
 // Off-beat chords mark the four beats.
-([0 & 2 & 4] . <r, x>) : 4 * roots : 2 * -7
+([0 & 2 & 4] . rx) : 4 * roots : 2 * -7

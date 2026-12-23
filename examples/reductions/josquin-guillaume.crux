@@ -19,10 +19,10 @@ Drone = [-2|52]
 !
 Drone
 !
-Fall = [1...-2] . <x,x|/2,o|/2,x|/2,o|/2,x>
+Fall = [1...-2] . x/xo/xo/x
 Call = 0, Fall
 Verse = Call, r, Call, -1, <r|/2>, [0|/2], Fall, r, Call
-Round = Verse, -1, <r|2>, Verse
+Round = Verse, -1, r_, Verse
 (r, Round, [-1|2]) * 2
 !
 ((Round \ Fall.count, Fall :|1 * |2) > Call.duration) * 2

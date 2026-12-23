@@ -253,7 +253,7 @@ function lineAndCol(node) {
   } catch (e) { return {}; }
 }
 
-// Rhythm words (16.0, WORD_RULES in grammar.js). A word starts with an act
+// Rhythm words (16.1, WORD_RULES in grammar.js). A word starts with an act
 // letter and has two or more places. A place is a letter or "_".
 const RHYTHM_WORD = '[xor](?:/?[xor_])(?:/?[xor_])*/?';
 const isRhythmWord = text => new RegExp(`^${RHYTHM_WORD}$`).test(text);
@@ -761,7 +761,7 @@ function cstHasCall(node) {
   return !node.isTerminal() && node.children.some(cstHasCall);
 }
 
-// True if a parse node holds a rhythm word (16.0).
+// True if a parse node holds a rhythm word (16.1).
 function cstHasWord(node) {
   if (node.ctorName === 'rhythmWord') return true;
   return !node.isTerminal() && node.children.some(cstHasWord);
@@ -1519,7 +1519,7 @@ const s = g.createSemantics().addOperation('parse', withFrameRefusals({
     _writtenHoles.add('%');
     return new FramePlaceholder();
   },
-  // A rhythm word (16.0): xoox is <x, o, o, x>. The parse action builds the
+  // A rhythm word (16.1): xoox is <x, o, o, x>. The parse action builds the
   // literal, so nothing after the parse knows which spelling was written.
   rhythmWord(_start, _first, _slashes, _rest) {
     return new RhythmLit(wordItems(this), this.sourceString);
@@ -5303,7 +5303,7 @@ class MemberAccess {
       if (this.objName === '$') throw new Error(HOLE_OUTSIDE);
       throw new Error('undeclared identifier: ' + this.objName);
     }
-    // xoox.count reads the word (16.0), and any other read a name.
+    // xoox.count reads the word (16.1), and any other read a name.
     let obj = this.literal ? this.literal.eval(env) : env.get(this.objName);
 
     // Handle MacroBinding - evaluate the stored expression first
@@ -7496,7 +7496,7 @@ function rangeFailureHint(source, pos) {
   return null;
 }
 
-// A rhythm word on the left of a definition (16.0). Read from the text before
+// A rhythm word on the left of a definition (16.1). Read from the text before
 // the parse: the grammar stops at a use of the name (P * xx, [xx + 1]) or at the
 // definition with a general message, and this one says what to do.
 // The place is in the input as given: the source of the parse has a new line for

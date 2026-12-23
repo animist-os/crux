@@ -9,14 +9,11 @@ Bump the version for any change a host can notice: grammar, evaluation, the
 `golden.*` API, or directives. Patch for fixes, minor for additions, major for
 changes that can break existing programs or hosts.
 
-## 16.0.0 (unreleased)
+## 16.1.0 (2026-12-23)
 
-Major: `.j`, the negative timescale and the rest inside a pitch mot are removed (step 8 of
-`docs/plans/rhythmic-mots.md`), and a rhythm can be written as one word, which takes some names
-(`docs/plans/compact-rhythm-words.md`). An old program gives an error until it is migrated. There is one grammar and
-no version switch.
-
-Rhythm words:
+Minor: a rhythm can be written as one word (`docs/plans/compact-rhythm-words.md`). The words take some names, which
+would make it a major version, but no program of the repository or of the library on unet.run uses one. The first
+builds with rhythm words, on 23 December 2026, still said 16.0.0. A host with a 16.0.0 may or may not have them.
 
 - `xoox` is `<x, o, o, x>`. `_` holds the act before it for one more place: `x__o` is `<x | 3, o>`. `/` closes a
   beat, whose places share one unit: `x__x/xxx/x` is `<x | 3/4, x | /4, x | /3, x | /3, x | /3, x>`. A hold after a
@@ -24,21 +21,27 @@ Rhythm words:
 - The parse action builds the same `RhythmLit` as the bracket form. Each act has the place of its own letter.
 - Breaking: a name of two or more characters with only `x`, `o`, `r` and `_`, a letter first (`xoox`, `rr`, `x_`),
   is a rhythm. As a definition it is an error: `"xoox" is a rhythm and cannot be a name`. `x`, `o`, `x/`, `rest` and
-  `xor1` are as before, and `[x/o]` and
-  `@0 x/o` still divide two names.
+  `xor1` are as before, and `[x/o]` and `@0 x/o` still divide two names.
 - Breaking: the same letters with capitals (`Xoox`, `RO`, `R_`) are reserved for later. A definition is an error. They
   have no meaning yet, and `X`, `O` and `R` alone are names.
 - A word is an operand, a group (`<xoox, x | 2>`), the value of an at-index entry (`@2 xo`) and the operand of a user
   operator with no parentheses (`A up xoox`). `xoox.count`, `.duration`, `.indexes` and `.length` read the word.
 - New messages: a word with no operator before it (`A xoox B`), a word between two phrases (`A <xoox> B`), and a word
   inside a pitch mot (`[xoox]`).
-- Migration: `tools/migrate-rhythm-words.js` renames each such name, with its uses, to a plain name that the program does not
-  use (`foo`, `wut`). Run it before `migrate-rhythm.js`, with a score and its libraries in one run. It leaves a program that
-  does not run on its own, unless `--unchecked` is given. No program of the repository or of the library on unet.run has such a name (checked on 23 December 2026).
+- Migration: `tools/migrate-rhythm-words.js` renames each such name, with its uses, to a plain name that the program
+  does not use (`foo`, `wut`). Run it before `migrate-rhythm.js`, with a score and its libraries in one run. It leaves
+  a program that does not run on its own, unless `--unchecked` is given.
 - Tests: `test/rhythm-words.test.js`, `test/migrate-rhythm-words.test.js`. Four older tests used `xx`, `rr`, `rx` or
   `r_x` as a name and use another one now.
+- New tool `tools/compact-rhythms.js`. It writes the bracket rhythms of a program as words, and keeps a rewrite only
+  when the notes and the acts are the same. The programs in `examples/` are rewritten with it. Rests and notes over 8
+  units, names, and rhythms that end inside a beat stay in brackets.
 
-Removed forms:
+## 16.0.0 (2026-12-23)
+
+Major: `.j`, the negative timescale and the rest inside a pitch mot are removed (step 8 of
+`docs/plans/rhythmic-mots.md`). An old program gives an error until it is migrated. There is one grammar and no
+version switch.
 
 - `X .j R` is an error that names the join: `[4, 2] . <x | 3, x>`, `T @ [@-1 <x | 4>]` for one act, and
   `T.pips . (T.acts . <x | 2>)` to scale a joined mot.

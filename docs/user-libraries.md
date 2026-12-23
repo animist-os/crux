@@ -43,7 +43,7 @@ Keep voices, section separators and frame declarations in the score. Playback se
 ```crux
 // #import rhythm.crux
 
-knock = <x, o, o, x>
+knock = xoox
 [4, 2] . (knock hold |8), [4, 2] fold 1
 ```
 

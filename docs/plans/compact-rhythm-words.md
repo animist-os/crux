@@ -1,8 +1,8 @@
 # Compact rhythm words
 
-Design plan · draft 3 · 23 December 2026 · Crux 16.0.0 (unreleased)
+Design plan · draft 3 · 23 December 2026 · Crux 16.1.0
 
-**Status.** Built in 16.0.0 on 23 December 2026, not released. The 202 programs and 27 mises on unet.run have none of the reserved names (read on 23 December). See [What the build changed](#what-the-build-changed).
+**Status.** Built on 23 December 2026. The version is 16.1.0: an earlier 16.0.0 without words was already in Golden. The 202 programs and 27 mises on unet.run have none of the reserved names (read on 23 December). See [What the build changed](#what-the-build-changed).
 
 A rhythm word is shorthand for an angle-bracket rhythm literal.
 The parser [expands the word](#parse-time-expansion) directly into the existing syntax tree.
@@ -214,7 +214,7 @@ Only source information records the spelling.
 
 ## Release and migration
 
-Ship the full notation in **16.0.0**. Name collisions and slash precedence share one compatibility boundary.
+Ship the full notation in one version (16.1.0; the plan said 16.0.0). Name collisions and slash precedence share one compatibility boundary.
 Keep the work in separate PRs. Hold publication until all checks pass.
 
 ### 1. Inventory and migration
@@ -269,7 +269,7 @@ Commit each repository separately. Get an external Codex review of the public gr
 - Names of two or more characters with only these letters in either case and `_` are reserved: `Xoox = [1]` is an error. They have no meaning yet. `X`, `O` and `R` alone stay names, and many scores use them.
 - Run it before the other migration tools. They read a program with the current grammar.
 - `@0 x/o` divides two names, as it did before. Read as a rhythm, it changed the notes of a valid program with no message. The rhythm there is `xo`. Found in the Codex review.
-- `@0 x/_x` is a rhythm. Before 16.0 it divided `x` by a name `_x`. The migration tool leaves such a program and says so.
+- `@0 x/_x` is a rhythm. Before 16.1 it divided `x` by a name `_x`. The migration tool leaves such a program and says so.
 - The migration tool leaves a program that does not run on its own, because it cannot compare the notes. `--unchecked` renames it anyway.
 - `[xoox.count]` is an error that gives `[(xoox.count)]`.
 
@@ -277,5 +277,5 @@ Commit each repository separately. Get an external Codex review of the public gr
 
 - **Digits, as in `x3oxr2`.** They are shorter for long notes. `r1` to `r8` are voice names in 12 files, and the length of the word would no longer show its time.
 - **`-` for a hold.** The first design used it. Outside brackets it reads as minus.
-- **Rewriting existing programs.** The bracket form stays valid.
+- **Rewriting existing programs** was left out here. `tools/compact-rhythms.js` now does it, and the scores in `examples` are rewritten. The bracket form stays valid.
 - **Tools that write Crux.** The decomposer and the migration tools keep writing brackets.

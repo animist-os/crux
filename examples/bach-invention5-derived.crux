@@ -88,7 +88,7 @@ r8 = [7 | 1/2], HH, s3, [0 | 1/2], (s3t * [3]), (S4 * [3]), [10 | 1/2], ([9, 8, 
 
 // Left hand, by passage
 // m1-4: two bass notes, then the countersubject
-l1 = ([-7, -14] . <x, x, r | 1/4>), CS, T4
+l1 = ([-7, -14] . <xx, r | 1/4>), CS, T4
 // m5-8: answer on B-flat
 l2 = [-3 | 1/2], (AN * [-10])
 // m9-11: rising bars

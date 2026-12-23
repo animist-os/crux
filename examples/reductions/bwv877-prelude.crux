@@ -27,9 +27,9 @@ Rill = Turn.pips * -1, (1:6 z ([-5...-3] z -1:2))
 Sequence = Rill * [1...-1]   // Both lines at bars 6–8 come back two steps lower at bars 25–27.
 Counter = (Sigh.pips * -1, [0,1,6,4,2]) * |2
 Thirds = [2,0,-2,-4]
-Spark = (Thirds, [-2,0,1,0,-1], Thirds ^ -1, [0,-1...2]) . <x,<x,x>/,x|3,Quick,x>
+Spark = (Thirds, [-2,0,1,0,-1], Thirds ^ -1, [0,-1...2]) . <x/xx/x__,Quick,x>
 Bridge = Thirds ^ -1 * [-1,1], [4|/2,3|/2,2,3|2]
-Cadence = [3|/2,2|/2,1], Turn, ([1,-3,0...-6,-5,-4...-6], Thirds ^ -1 * -5, [-1,0]) . (<x>, Quick, <x>:3, Quick, <x>:5, <x|2,x|2>)
+Cadence = [3|/2,2|/2,1], Turn, ([1,-3,0...-6,-5,-4...-6], Thirds ^ -1 * -5, [-1,0]) . (<x>, Quick, <x>:3, Quick, <x>:5, x_x_)
 Open = Subject * -2, [-3,-6,-5,2] * |2, [1,0,-1|2], r|2, 1|2, Reply, [-2,4...0,1,3,-3,3], Sequence, [-1,-3,-4,2] * [0,2], [3,2,1|2], r|4
 Trade = Subject * [0,2], [1,-2,-1,4] * |2, [-2|/2,-3|/2,-4,2|2], r, [-2...0,-4], Wave \1, 1, Wave * -2, Wave \1
 Close = [4,1,-2,-1,5|3,4|/2,5|/2,6,5|/2,4|/2,3...1,6,0,5,6,-1], Cadence * -1
@@ -38,9 +38,9 @@ Middle = [-4,-5,-6,-5|2,-1|2], Turn, [1,0,5,-1,4,5,3,2,1,2,-2,-3,1], Sequence * 
 Last = Subject * -2, -3, (Wave * [-2,-4]) \1, -5, (Wave * [-3,-5]) \1, [-8|2,-1|2,-2,-3,-4,-3], ShortLeap * -2, Spark, ShortLeap * 4, [2,3|/2,4|/2], Cadence * 2
 (Open, Trade, Close, Cross, Middle, Last) * 5
 !
-BassClose = [-6...-9,-2...0,-7] . <x|2,x|2,x|2,x|2,x,x,x|2,x|2>
+BassClose = [-6...-9,-2...0,-7] . <x_x_x_x_,xxx_x_>
 Ground = Counter * [1...-1], Subject
-Entry = [-1|4,-8|4], r|8, Subject * 2, [1,-2,-1,1] * |2, Bounce, Sigh.pips * [-1,-2] . <x|2,x|2,x|4>, Ground * -3
+Entry = [-1|4,-8|4], r|8, Subject * 2, [1,-2,-1,1] * |2, Bounce, Sigh.pips * [-1,-2] . x_x_x___, Ground * -3
 First = (Sigh.pips * -4, [2...5,-2,1,-1,0,-3...0,-7]) * |2, Subject * -1, -2, (Wave * [-1,-3,-5]) \1, [-8|2,-1|2], r, [1...-3,-2,-1...1,-1,0,1|2], BassClose, -4|8
 Return = ShortLeap * -1, Counter, Spark * 2, Rill * 2, Reply * -2, [-2,-3,-4,2,1,0,1,3,-1,-2], [-3,0,-2,-1,-5,-4,-3,-4] * |2, Ground * -5
 Skip = [0,1,3...0,2]

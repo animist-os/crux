@@ -12,7 +12,7 @@
 // #quanta 16n
 // #core Theme Answer Parallel Foam / Summit
 arch = _ <> _ rev
-Summit = (<x,x>, <x,o,x>:3, <x>) . (0:2 * [0,7,14,21,28]) // Reattack at every octave crossing.
+Summit = (xx, xox:3, <x>) . (0:2 * [0,7,14,21,28]) // Reattack at every octave crossing.
 bend = ((Summit \3 arch \1).pips : (_.count / 6)) . (_ ., $) . (Summit \3 arch \1).acts
 wave = (0:6 * _) bend (0:6 * $)
 half = (_ wave $) p ([0...5...3] * (_.indexes ^ 16)) // Turn after six attacks of each bar.

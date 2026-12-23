@@ -14,18 +14,18 @@ Pickup = [|/2, |/2, |]
 Division = [|, |/2, |/2]
 LongShort = [|/2, |/4, |/4]
 
-Round1 = [4...9] * |/2, ([3] . <x, r | 2>), [8, 8] . Dotted.acts, [5|/2, 6|/2, 7|5/2, 6|/2] * [0, -1]
+Round1 = [4...9] * |/2, ([3] . xr_), [8, 8] . Dotted.acts, [5|/2, 6|/2, 7|5/2, 6|/2] * [0, -1]
 Round5 = [5, 5]/, [5...3, 4...1, 2, 1, 3, 5, 7] * |/2
 Round7 = [6, 8, 10, 11, 5, 9...7] * |/2, [6...3, 4, 11...7] * |/4
-Round8 = [6, 5] * |/4, [4], ([5...8, 10, 9, 11] . <r, x, x, x, x, x, x, x>) * |/2
-Round10 = [10...8] . LongShort.acts, (([8, 9] . <x, r, x>)).pips . ((([8, 9] . <x, r, x>)).acts . Division.acts), [8, 10]/, [9...7] . LongShort.acts, (([6, 8] . <x, r, x>)).pips . ((([6, 8] . <x, r, x>)).acts . Division.acts), [8, 9]/
+Round8 = [6, 5] * |/4, [4], ([5...8, 10, 9, 11] . rxxxxxxx) * |/2
+Round10 = [10...8] . LongShort.acts, (([8, 9] . xrx)).pips . ((([8, 9] . xrx)).acts . Division.acts), [8, 10]/, [9...7] . LongShort.acts, (([6, 8] . xrx)).pips . ((([6, 8] . xrx)).acts . Division.acts), [8, 9]/
 Round12 = ([8...6] * |/2):2, [7, 4] . Dotted.acts, [3...5, 1] * |/2, [8|2], [7, 6]/, [7...5] . Division.acts
 Round15 = [6, 7...5]/, [4, 5] . Dotted.acts, [6...9, 8...4, 6] * |/2
-Round17 = [5|5/2, 4|/2, 3|/2, 5|/2] * [0, -1], [3], (([3, 7] . <r, x, x>)).pips . ((([3, 7] . <r, x, x>)).acts . Pickup.acts), ([9] . <r, x>)/
-Round20 = [8], (([4, 3] . <r, x, x>)).pips . ((([4, 3] . <r, x, x>)).acts . Pickup.acts), ([1] . <r, x>)/, [4, 2, 0, 1], [4, 11, 12] . LongShort.acts, [13, 14]/, [15|3/2], [14, 13] * |/4
-Round23 = [12, 10...12] * |/2, [8], (([9] . <r, x>)).pips . ((([9] . <r, x>)).acts . Dotted.acts), [10, 11]/, [12|2], ([8...10] . <r, x, x, x>) * |/2, [11|2]
-Round26 = ([8, 9, 5] . <r, x, x, x>), [12, 13] * |/4, [14, 13|/2], [14, 12, 10] . Pickup.acts
-Round28 = [11], (([6, 9] . <r, x, x>)).pips . ((([6, 9] . <r, x, x>)).acts . Pickup.acts), (([3, 4] . <r, x, x>)).pips . ((([3, 4] . <r, x, x>)).acts . Pickup.acts)
+Round17 = [5|5/2, 4|/2, 3|/2, 5|/2] * [0, -1], [3], (([3, 7] . rxx)).pips . ((([3, 7] . rxx)).acts . Pickup.acts), ([9] . rx)/
+Round20 = [8], (([4, 3] . rxx)).pips . ((([4, 3] . rxx)).acts . Pickup.acts), ([1] . rx)/, [4, 2, 0, 1], [4, 11, 12] . LongShort.acts, [13, 14]/, [15|3/2], [14, 13] * |/4
+Round23 = [12, 10...12] * |/2, [8], (([9] . rx)).pips . ((([9] . rx)).acts . Dotted.acts), [10, 11]/, [12|2], ([8...10] . rxxx) * |/2, [11|2]
+Round26 = ([8, 9, 5] . rxxx), [12, 13] * |/4, [14, 13|/2], [14, 12, 10] . Pickup.acts
+Round28 = [11], (([6, 9] . rxx)).pips . ((([6, 9] . rxx)).acts . Pickup.acts), (([3, 4] . rxx)).pips . ((([3, 4] . rxx)).acts . Pickup.acts)
 
 RoundA = Round1, Round5, Round7, Round8, Round10, Round12, Round15, Round17, Round20, Round23
 RoundB = Round26, Round28

@@ -1,7 +1,7 @@
 // Rhythm helpers. Each is a user operator: write it after its left side.
 //
 //   // #import rhythm.crux
-//   knock = <x, o, o, x>
+//   knock = xoox
 //   [4, 2] . (knock hold |8)       plays 4 4 4 2|8
 
 // Make the last act longer. Pass the time with its pipe: hold |4.
@@ -18,6 +18,6 @@ lean = _ @ [@0 * $]
 fold = _, _ rev * $
 
 // Scale the durations of a bon with a rhythm. The attacks and the rests keep
-// their places. Use only x in the rhythm: ([4] . <x, o, r>) retime (<x | 2>)
+// their places. Use only x in the rhythm: ([4] . xor) retime x_
 // plays 4|2 4|2 r|2. On a pitch mot it gives each pitch one x.
 retime = _.pips . (_.acts . $)

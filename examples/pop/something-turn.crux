@@ -16,9 +16,9 @@ Bend = Rise <> (Rise rev)
 Line = Bend <> Rise
 
 // Play the second ascent’s B twice. The lane flattens only the first attack.
-Pulse = ([0] . <x | 2, r | 2>)
+Pulse = ([0] . x_r_)
 Rhythm = [|2, |/2, |/2, |, |2, [Pulse, Pulse], |2]
-Turn = <r | 2>, Line . Rhythm
+Turn = r_, Line . Rhythm
 
 // The guitar lands on the first of six sung Cs.
 // Hold the fifth C for a beat. Let B carry over the barline.

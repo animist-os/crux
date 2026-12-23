@@ -12,7 +12,7 @@
 // #core Subject PedalTheme Counter / Head Crest Bend / Nug Small Step Turn Fall
 Nug = [0,4,2,1]
 Small = Nug ^ 0.49  // Nordberg uses [0,2,1,0], giving G in the alto at bar 51 beat 3.
-Head = (Nug, Small, (Nug \1) rev * -3) . (<x|2,x|2,x|3>, <x>:7, <x|2>)
+Head = (Nug, Small, (Nug \1) rev * -3) . (x_x_x__, <x>:7, x_)
 Fall = Nug \-2
 Down = Fall * [1,-1]
 Step = Fall rev * -1, Fall
@@ -21,7 +21,7 @@ Pair = (Step \2) ., -3
 Turn = Pair \2, Step \2
 Bend = (Fall ., -3) . [0,[4,3]/,0,0]
 PedalTheme = Head, Pair, Bend, Pair . [0,[0,3]/,0,[0,4]/], Bend
-Subject = PedalTheme.pips . (PedalTheme.acts \2, <x,x>/), (4, Down * [0,-1], 1) * |/2  // The hands halve the last pair to launch the run.
+Subject = PedalTheme.pips . (PedalTheme.acts \2, xx/), (4, Down * [0,-1], 1) * |/2  // The hands halve the last pair to launch the run.
 Mirror = Small rev ^ -1 * 2
 Trill = (Step \2):2
 Crest = Trill * 2|/2, 3|2, (Curl * 4, Down * 1) * |/2  // For Nordberg’s seven turns, replace 3|2 with [3|3/2,2|/4,3|/4].
@@ -30,8 +30,8 @@ exchange = (2, (Curl \1) ^ -1 * -1) braid 4, (Step * 2) braid _  // In the tenor
 Counter = Mirror * [0,-1] * |/2, Turn, Crest, 0 exchange
 entry = (Subject, (Turn, Down rev * 2) * |/2) * _, Counter * (_ * $)  // The tenor takes the entire soprano opening down an octave.
 stream = (Curl, _) * $ * |/2
-late = _ . <x,x,x,x|$>
-Susp = <x|5,x,x,x> * |/2
+late = _ . <xxx,x|$>
+Susp = x____xxx * |/2
 skip = 0, (Step \1) ^ -1 * _
 Vault = (Small, [4,1,-3,3]) * |/2
 Thirds = (Step \1) ^ -2, -1
@@ -39,31 +39,31 @@ descent = (Thirds . _ * [0,-1], Thirds late 2 * -2) * $, r|2
 Lead = ([2,-1,0], Step * 1, 3) * |/2
 Held = 0 . <x,o|33/2>, [-1...1] * |/2
 Zig = 9, (Step \2) ^ 2 * [7,5,2,3,3,1,-2]
-Soprano = 0 entry 4, 5 skip \2 * [1,0], (Step \2) ^ 2 * [-1,4], [0,3,0] . <x,x,r,x> * [5,4], (Curl * 3, (0, (Curl \1) * 5) * Down \1) * |/2
-Stand = 7|4, r|8, 0 exchange \16, Step * 2|2, [2,1,-3] . <r,x>, Small rev * |/2, [1,4,3,5], (Step rev * 7, Down * 3) * |/2, [4,9,5] . <x,r,x,r,x,r|2>, Held * 8, Down * 5|/2
+Soprano = 0 entry 4, 5 skip \2 * [1,0], (Step \2) ^ 2 * [-1,4], [0,3,0] . xxrx * [5,4], (Curl * 3, (0, (Curl \1) * 5) * Down \1) * |/2
+Stand = 7|4, r|8, 0 exchange \16, Step * 2|2, [2,1,-3] . rx, Small rev * |/2, [1,4,3,5], (Step rev * 7, Down * 3) * |/2, [4,9,5] . xrxrxr_, Held * 8, Down * 5|/2
 Gather = 6|4, r, 3 skip late 5 * 4, 3 skip late 5/2 * 3, (Curl \1) * 7|/2, Mirror . Susp * 1, Mirror * [0,-1] * |/2, (3 skip ^ -1, Turn, [2,0,2,3], (Turn \1) * 4, 3) * |/2
 Arch = Subject > -4, (-2 skip ^ -1, 5, Down \-1) * [0...-2] * |/2, (-2 skip ^ -1 * -3, Small * 2, -2 skip ^ -1 * 1, Step rev * 5, Small * 4, Mirror * 1) * |/2, Lead
-Duet = (Counter > -8) * 2, Small rev * 2|/2, Mirror * 3|/2, Mirror * -2 stream [4...2], [0,5,0] . <x,x,r,x> * [1...-1], ([-2,0,3,2], Down * -2, Down rev * -3, Small rev * 1) * |/2
+Duet = (Counter > -8) * 2, Small rev * 2|/2, Mirror * 3|/2, Mirror * -2 stream [4...2], [0,5,0] . xxrx * [1...-1], ([-2,0,3,2], Down * -2, Down rev * -3, Small rev * 1) * |/2
 Sequence = Lead, (Crest \4) * 2, 6, Held * 6, 3|3/2, (8, Curl * 9, Down * 6) * |/2, Down * -3 stream [5,8] * [0,-1], (Curl * 3, Small rev * 3) * |/2, Small . Susp * 6
 Return = 5|9/2, ((Step \1) * 3, Small rev * [6,2]) * |/2, 0, r, Subject * 3, (5, Zig) * -2|/2, (0, Zig) * [-3,-4] * |/2, 5 skip \2 * [-5,-6], 0|2, r|2
-Close = Vault * [0,2], Vault . (0:4, -1:4) * [4,5], Down rev * 6 . <x|2,x,x,x|6>, Curl rev * 7 . <x|4,x|4,x|2,x|2>, r|3, [4,7,8]
+Close = Vault * [0,2], Vault . (0:4, -1:4) * [4,5], Down rev * 6 . x_xxx_____, Curl rev * 7 . x___x___x_x_, r|3, [4,7,8]
 Soprano, Stand, Gather, Arch, Duet, Sequence, Return, Close, (Curl rev * 8, Trill * 6, Down * [5,1]) * |/2, 0 exchange, 5 skip \2 * [2,1], 7|8
 !40
-Alto = -3 entry [], Mirror * -2 stream [3,2], (Down \1) * -2, [-3,0|2], r|3, Turn \-1, Crest, (Fall * -5 . <x,r>):2, ((Curl \1) . <r,x,x,x> * |/2):4, (Down \1) * -6|2, r|39
-Reply = 3 skip late 5 * 1, 3 skip late 6, (Curl \1) . <x|4,x|2,x>, r|63, (Head \1) * -5, -1 . <r,x,o|20,r|65>
-Leap = 3 skip late 5 * -1, 5 skip late 5 * -4, 5 skip late 9/2 * -5, Down late 4 * -5|/2, [-4,1,-1] . <x|2,r|3,o,x,x|7/2>, ((Down \1) * -4, Mirror * [-4,-5]) * |/2
+Alto = -3 entry [], Mirror * -2 stream [3,2], (Down \1) * -2, [-3,0|2], r|3, Turn \-1, Crest, (Fall * -5 . xr):2, ((Curl \1) . rxxx * |/2):4, (Down \1) * -6|2, r|39
+Reply = 3 skip late 5 * 1, 3 skip late 6, (Curl \1) . x___x_x, r|63, (Head \1) * -5, -1 . <rx,o|20,r|65>
+Leap = 3 skip late 5 * -1, 5 skip late 5 * -4, 5 skip late 9/2 * -5, Down late 4 * -5|/2, [-4,1,-1] . <x_r__ox,x|7/2>, ((Down \1) * -4, Mirror * [-4,-5]) * |/2
 Stretch = (Turn * -4, Trill * -2, Small rev ^ -2, Mirror rev * -1, Step rev * -4) * |/2, (Step \2) ^ 2 * -5, [-7|17,0], Mirror * -3|/2, -2|2, r|3
-Answer = <x,x,x,x|5> descent -4, Vault * -7, [-5,-3,-6,-3|2,0,-4,-1|2,-1,-3,0|2,0,-2,1|3/2], (5, Mirror * 2, [1,4,0], Curl rev * 7) * |/2, Step ~ 2 late 8 * 4|/2
-Alto, Reply, Leap, Stretch, Answer, [4,3] * |4, ([2,4], Curl rev * 2) * |/2, Lead \-2, Step rev * 3|/2, Small * 2, [1,-3,-2,-3] . <x|2,r,x,o|17,x,o,x,o|8>
+Answer = xxxx____ descent -4, Vault * -7, [-5,-3,-6,-3|2,0,-4,-1|2,-1,-3,0|2,0,-2,1|3/2], (5, Mirror * 2, [1,4,0], Curl rev * 7) * |/2, Step ~ 2 late 8 * 4|/2
+Alto, Reply, Leap, Stretch, Answer, [4,3] * |4, ([2,4], Curl rev * 2) * |/2, Lead \-2, Step rev * 3|/2, Small * 2, [1,-3,-2,-3] . <x_rx,o|17,xox,o|8>
 !92
-Tenor = -7 entry 4, Down * -4 . <x,<x,x>/,x|3/2>, -3|/2, Down * -3 stream [-3,-7] * [0,-1], -12|/2, Down rev late 4 * -5|/2, r|/2, Down rev late 4 * -6|/2
+Tenor = -7 entry 4, Down * -4 . <x/xx/,x|3/2>, -3|/2, Down * -3 stream [-3,-7] * [0,-1], -12|/2, Down rev late 4 * -5|/2, r|/2, Down rev late 4 * -6|/2
 Echo = ((Head \7), (Small, Fall rev * [-2,-3], 3 skip ^ -1, Turn) * |/2, Counter > -8) * -7, (Step \2) ^ 2 * -7, Mirror * -6|/2, Small . Susp * [-5...-7]
-Bridge = [-8|3,-9], Down * -11, -12|2, r|3, Down late 4 * -7, -8 . <x|2,o|2>, (Subject > -16) * -5, [0,5,-2] . <x,x,r,x> * [-5,-6], [-7,-1,-4,-2], Mirror * -2 stream [-1...-4]
+Bridge = [-8|3,-9], Down * -11, -12|2, r|3, Down late 4 * -7, -8 . x_o_, (Subject > -16) * -5, [0,5,-2] . xxrx * [-5,-6], [-7,-1,-4,-2], Mirror * -2 stream [-1...-4]
 Swap = (Small rev * [-5,-4], Step ^ -1 * -3, Trill * -3) * |/2, Crest * -3, 7 exchange * -5, (Small * 2, Down * -2) * |/2, -3|5
-Delay = 3 skip late 5 * [-7,-8], 3 skip late 2 * -9, Small rev ~ 3 * -7 . Susp, Small rev * -4|/2, -6|4, Down rev * -7 . <x,x,x|2,x>, r|36
-Pursuit = <x,x,x,x|2,r|3> descent -7, Vault * -14, [-12,-10,-15,-10], (-7, Down rev * -8, [-5,-4,-4,-3]) * |2, Down rev * -2 . <x,x,x|2,x>, 2, (-3 skip, Step ^ -2) * [3...1] * |/2
-Tenor, Echo, Bridge, Swap, Delay, Pursuit, [-7,-5,-3,0,-1,0,-2,-1] * |/2, Curl . <x|3,x,x|2,x>, -3 . <x,o|2,r>, Fall rev * -9, Trill ^ -1 * [-4,-6] . <r,x>, [-5,-4,-6,-5|8]
+Delay = 3 skip late 5 * [-7,-8], 3 skip late 2 * -9, Small rev ~ 3 * -7 . Susp, Small rev * -4|/2, -6|4, Down rev * -7 . xxx_x, r|36
+Pursuit = xxxx_r__ descent -7, Vault * -14, [-12,-10,-15,-10], (-7, Down rev * -8, [-5,-4,-4,-3]) * |2, Down rev * -2 . xxx_x, 2, (-3 skip, Step ^ -2) * [3...1] * |/2
+Tenor, Echo, Bridge, Swap, Delay, Pursuit, [-7,-5,-3,0,-1,0,-2,-1] * |/2, Curl . x__xx_x, -3 . xo_r, Fall rev * -9, Trill ^ -1 * [-4,-6] . rx, [-5,-4,-6,-5|8]
 !132
-Pedal = PedalTheme * -10, [0,-4] * [-10,-13|2], r|35, -14, (Down \1) * -10, [-16,-17,-10] . <r,x,r,x,x>, Down * -13 . <x|24,x|4,x|4,x|2>, Down * -15 . <x,x,x|2,x|2>, r|66
-March = PedalTheme * -12, (Step \1) * -10, -15, ([-12,-11], [0,3] * [-15,-16]) . <x|2,r|2>, [-17,-14,-18] * |2, [-15,-14] . <r|2,x|2,r|2,x|8>, [-18,-14,-11,-10,-9|2,-8|2,-7|5/2]
+Pedal = PedalTheme * -10, [0,-4] * [-10,-13|2], r|35, -14, (Down \1) * -10, [-16,-17,-10] . rxrxx, Down * -13 . <x|24,x|4,x___x_>, Down * -15 . xxx_x_, r|66
+March = PedalTheme * -12, (Step \1) * -10, -15, ([-12,-11], [0,3] * [-15,-16]) . x_r_, [-17,-14,-18] * |2, [-15,-14] . <r_x_r_,x|8>, [-18,-14,-11,-10,-9|2,-8|2,-7|5/2]
 Pedal, March, (Curl \1) * -7|/2, (7 exchange) \4 * -11, [-7,-5,-6,-5] * |/2, -2 skip ^ -1 * -11, -11|2, r|66, PedalTheme * -7, (Thirds \1) * -7, [-10,-14|8]

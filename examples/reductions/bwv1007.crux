@@ -11,7 +11,7 @@
 // #core Bowing / Upper Inner
 // #eval New('AnnotationImage', {uploadedURL: '/media/scores/BachCelloSuite_BWV1007.png'})
 Nug = [0,1,0]
-Upper = Nug * 9 . <x,o,x,o,o,o,x,o>
-Inner = [4...7] . <x,o>
+Upper = Nug * 9 . xoxoooxo
+Inner = [4...7] . xo
 Bowing = 0:9 z Inner z Upper z Inner z Upper z Inner
 Bowing . [0,0,(Nug ^ -1),0,0,0]

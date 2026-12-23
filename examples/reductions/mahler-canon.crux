@@ -21,16 +21,16 @@
 // #pianoRoll 1336 243
 // #notation 1820 293
 // #core Song Oboe Toll / Head Bells
-Head = [0...2...0] . <x,x,x|/2,x|/2,x>
+Head = [0...2...0] . x/x/xx/x
 Rise = Head \ 2
 Fall = Head \ -2
-Steps = Rise.pips * 2 . <x,x,x|2>
-Bells = [4,5] . <x|3/4,x|/4>, (Fall \ 1) * 2, Fall
+Steps = Rise.pips * 2 . xxx_
+Bells = [4,5] . x__x/, (Fall \ 1) * 2, Fall
 Toll = (Rise \ 1) ^ -3
-Song = Head:2, Steps:2, Bells:2, ([4,0] . <x,o,x|2>):2
+Song = Head:2, Steps:2, Bells:2, ([4,0] . xox_):2
 Chime = Bells \ 3
-Knock = Chime.acts . <x,o,o,x>
-Oboe = [0,2] . Knock, Toll, [0,4] . Knock, [0|2], (Chime \ 1).pips . (Chime.acts . <x,x,x,o>)
+Knock = Chime.acts . xoox
+Oboe = [0,2] . Knock, Toll, [0,4] . Knock, [0|2], (Chime \ 1).pips . (Chime.acts . xxxo)
 Toll : |104
 !8
 Song

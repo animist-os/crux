@@ -12,7 +12,7 @@
 // #core Line / Royal Exchange / Triad Wave
 Triad = [0,2,4]
 Crown = Triad, 5, -1
-Chain = [4...-1] . <x|2,o|2,x|2,x|2,o|2,x,o,x,x>
+Chain = [4...-1] . <x_o_x_x_,o_xoxx>
 Royal = Crown * |2, r, Chain, [-3,0,3], ([2,1], Triad \ 1) * |2
 Wave = [0,1...-2...2]
 Climb = Wave \ -2, 3

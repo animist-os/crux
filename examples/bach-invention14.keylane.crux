@@ -41,10 +41,10 @@ X  = H, ([5, 3, 7, 5, 9] * [| 1/4])
 S  = T, (A * [4]), (T * [-4]), Y, (X * [-6]), (T9 * [-3])
 
 // Accompaniment to the first two theme entries (m1-2).
-B  = ([0, -7, -5, -3, 0, -7, -4, -2, 0] . <x, x, x, x, x | 2, r | 2, r, x, x, x, x | 2, r | 2>) * [| 1/2]
+B  = ([0, -7, -5, -3, 0, -7, -4, -2, 0] . <xxxxx_r_, rxxxx_r_>) * [| 1/2]
 
 // Episode cells, all built from the turn.
-U  = <r | 1/4>, H, ([3] . <x | 1/2, r | 1/2>)                 // m4, left hand
+U  = <r | 1/4>, H, ([3] . xr/)                                // m4, left hand
 W  = ([0] . <x | 1/2, r | 3/4>), (Hi * [3])                   // m4, right hand
 V  = H, [7 | 3/4, 6 | 1/4, 5 | 1/4]                   // m12-13
 K  = [0 | 1/4], (Hi * [2])                            // m14
@@ -54,9 +54,9 @@ Q  = [0 | 1/4], (H * [2]), [5 | 1/4], Hi              // m14-16 sequence
 // m1-3: the subject
 r1 = <r | 1/4>, S
 // m4-5: inverted turns answer the left hand
-r2 = (W * [2, 1, 0]), [-1 | 1/4], (Hi * [1]), ([-3] . <x | 1/2, r | 1/2>)
+r2 = (W * [2, 1, 0]), [-1 | 1/4], (Hi * [1]), ([-3] . xr/)
 // m6-8: the hands swap, the accompaniment moves to the right hand
-r3 = (B * [4]), (([-2, 0, 1, 3] . <r, x, x, x, x | 2, r | 2>) * [| 1/2])
+r3 = (B * [4]), (([-2, 0, 1, 3] . rxxxx_r_) * [| 1/2])
 // m9-11: theme in F, then modulating sevenths
 r4 = <r | 1/4>, (Tu * [-3]), (Y9 * [3]), ([0, 2, 0, -2, -1, 4, -1, -3] * [| 1/2]), [-2 | 1/4], (T9 * [-6]), [2 | 1/4], (Hi * [-1]), ([-5, -3, -7, -2] * [| 1/4])
 // m12-13: rising sequence, half a bar behind the left hand
@@ -70,9 +70,9 @@ r8 = [0 | 4]
 
 // Left hand, by passage
 // m1-3
-l1 = B, (([-7, -6, -4, -1] . <r, x, x, x, x | 2, r | 2>) * [| 1/2])
+l1 = B, (([-7, -6, -4, -1] . rxxxx_r_) * [| 1/2])
 // m4-5: turns rising to a cadence in F
-l2 = (U * [0, -1]), <r | 1/4>, (H * [-2]), [1 | 1/4], (H * [-6]), ([-3, -10] . <x | 1/2, x | 1/2, r | 1/4>), ([1, -1, -3] * [| 1/4])
+l2 = (U * [0, -1]), <r | 1/4>, (H * [-2]), [1 | 1/4], (H * [-6]), ([-3, -10] . <xx/, r | 1/4>), ([1, -1, -3] * [| 1/4])
 // m6-8: the subject in F, last note left to m9
 l3 = <r | 1/4>, (S * [-3])
 // m9-11

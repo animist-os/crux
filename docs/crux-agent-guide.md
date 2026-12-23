@@ -305,7 +305,7 @@ parentheses.
 | `* [\| k]` scale durations | `[0 \| 2, 1] * [\| 3]` | `[0 \| 6, 1 \| 3]` |
 | `@` edit at an index | `[0...5] @ [@2 * -7]` | `[0, 1, -5, 3, 4, 5]` |
 | `@` replace one pip | `[0 \| 2, 1] @ [@0 7 \| 2]` | `[7 \| 2, 1]` |
-| `@` set one duration | `[0...3] @ [@-1 <x \| 4>]` | `[0, 1, 2, 3 \| 4]` |
+| `@` set one duration | `[0...3] @ [@-1 x___]` | `[0, 1, 2, 3 \| 4]` |
 | `@` a range of pips | `[0, 1, 2, 3] @ [@1...2 ^ -1]` | `[0, -1, -2, 3]` |
 | `@` the pips between two indices | `[0, 1, 2, 3] @ [@0..-1 * 7]` | `[0, 8, 9, 3]` |
 | `t` tie equal neighbours | `[0, 0, 1]t` | `[0 \| 2, 1]` |
@@ -375,7 +375,7 @@ Facts worth remembering:
   on step 0, and `[5, 6, 7] . R` puts new pitches on that rhythm.
 - `@` edits pips in place. Each entry is `@index`, `@first...last` (both
   ends included) or `@first..last` (only the pips strictly between), then one
-  or more operators with their arguments: `X @ [@1 * -3, @4...6 ^ -1 * 4, @-1 <x | 2>]`.
+  or more operators with their arguments: `X @ [@1 * -3, @4...6 ^ -1 * 4, @-1 x_]`.
   The target (one pip, or the pips of the range) is a mot, and the operators
   apply to it as anywhere else, left to right. An argument with more than one
   value needs brackets: `@1 * [3] * [| 2]`. Indices are positions in the original
@@ -420,7 +420,7 @@ Facts worth remembering:
 - `.j` (jam) was removed in 16.0, with the negative timescale and the rest
   inside a mot. Each is an error that names the form to write. Join a rhythm:
   `melody . figure.acts` gives the melody the rhythm of the figure, and
-  `X . <x | 2>` sets every duration of a pitch mot. See 1.5a.
+  `X . x_` sets every duration of a pitch mot. See 1.5a.
 - Since 12.0.0, `j` (the old fan jam), `d` and `.d` (the 11.1 names of jam)
   are parse errors. `||` is deprecated: it
   runs, with a warning. Do not write it. `tools/migrate-rhythm.js` rewrites
@@ -438,11 +438,11 @@ Facts worth remembering:
   `tools/migrate-range.js` rewrites 12.2 programs and keeps a rewrite only
   when the pips stay the same.
 
-### 1.5a Rhythm mots (15.4 to 16.0)
+### 1.5a Rhythm mots (15.4 to 16.1)
 
 A rhythm is written as a word, or in angle brackets, and joined to pitches. Use it for every new program. `.j`, a negative timescale and a rest inside a pitch mot were removed in 16.0: each is an error that names the new form. Full rules: `GRAMMAR.md`, *Rhythm mots*.
 
-A word (16.0) is the short spelling. `x`, `o` and `r` are acts, `_` holds the act before it for one more place, and `/` closes a beat, whose places share one unit.
+A word (16.1) is the short spelling. `x`, `o` and `r` are acts, `_` holds the act before it for one more place, and `/` closes a beat, whose places share one unit.
 
 ```
 xoox            <x, o, o, x>
@@ -462,26 +462,26 @@ The rules are the same for both spellings.
 ```
 [4, 2] . xoox                      → [4, 4, 4, 2]
 [4, 2] . <x, o, o, x | 8>          → [4, 4, 4, 2 | 8]      x: next pitch, o: again, r: rest
-[0, 1, 2] . <x, o, o, x>           → 0001 222              the rhythm repeats over the pitches
-<x, o, o, x> . [0, 1, 2]           → 0001                  the rhythm plays once
-<x, o, o, x> * [0, 1, 2]           → 0001 1112 222         the fan
-[0...3] . <<x, x>/, x>             → a pair in one unit, then one
-[[1, 0]/, 0] . <x | 2, o | 2, x>   → [1, 0, 0 | 2, 0]      one x plays the ornament
-T = [4, 2] . <x, o, o, x | 8>
+[0, 1, 2] . xoox                   → 0001 222              the rhythm repeats over the pitches
+xoox . [0, 1, 2]                   → 0001                  the rhythm plays once
+xoox * [0, 1, 2]                   → 0001 1112 222         the fan
+[0...3] . xx/x                     → a pair in one unit, then one
+[[1, 0]/, 0] . x_o_x               → [1, 0, 0 | 2, 0]      one x plays the ornament
+T = [4, 2] . xoox_______
 T.pips                             → [4, 2]
 T.acts                             → <x, o, o, x | 8>
 (T.pips . [0, 1]) . T.acts         → [4, 4, 4, 3 | 8]      change the pitches, keep the rhythm
-T.pips . (T.acts . <x | 2>)        → the same attacks, twice as long
+T.pips . (T.acts . x_)             → the same attacks, twice as long
 T rev                              → [2 | 8, 4, 4, 4]      backward
 T unpack                           → pips [4, 4, 4, 2], acts <x, x, x, x | 8>
-T @ [@-1 <x | 4>]                  → a new act on the last pitch
+T @ [@-1 x___]                     → a new act on the last pitch
 T @ [@-1 7]                        → a new pitch; the length stays
-<x, o, o, x> . <x | 3, x>          → <x | 3, o, o | 3, x>  durations multiply
+xoox . x__x                        → x__oo__x              timescales multiply
 ```
 
 - The result of a join is a bon. It takes no second rhythm: change it through `.pips` and `.acts`.
 - `X.pips` and `X.acts` take no space around the point. For an expression write `(X).pips`.
-- A rhythm alone is silent. A rest goes in a rhythm (`<x, r>`), or stands alone (`r`, `r | 4`).
+- A rhythm alone is silent. A rest goes in a rhythm (`xr`), or stands alone (`r`, `r | 4`).
 - After a user operator a bracket rhythm goes in parentheses: `K retime (<x | 2>)`. A word does not need them: `K retime x_`.
 - `rev` and `unpack` are words of the language. `hold`, `lean`, `fold` and `retime` are in `rhythm.crux`.
 - `@i 7` keeps the length of the note since 15.6. To set both halves: `@i ([7] . <x>)`.

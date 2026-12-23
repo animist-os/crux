@@ -11,9 +11,9 @@
 idea = [4, 5, 4, 2]
 lilt = [| 3/2, | /2, |, |]
 
-stem = (idea * [0, -1], [2, 4, 3, 2]) .j lilt      // Three bars that both phrases share.
-question = stem, [1 | 3, r]
-answer = stem @ [@9...11 [3 | /2, 1, -1]], [0 | 3, r]
+stem = (idea * [0, -1], [2, 4, 3, 2]) . lilt.acts      // Three bars that both phrases share.
+question = stem, ([1] . <x | 3, r>)
+answer = stem @ [@9...11 [3 | /2, 1, -1]], ([0] . <x | 3, r>)
 
 question, answer
 !

@@ -24,7 +24,7 @@ const err = src => { try { golden.crux_interp(src); } catch (e) { return e.messa
 const WIN = 'win = _ p ([0...$ - 1] * [0..._.count - $])\n';
 
 test('win is the windows form, on several mots and sizes', () => {
-  for (const mot of ['[0...5]', '[3, 1, 4, 1, 5, 9, 2]', '[0 | 2, 1, 2 | 1/2, r, 4]', '[7, 8]']) {
+  for (const mot of ['[0...5]', '[3, 1, 4, 1, 5, 9, 2]', '([0, 1, 2, 4] . <x | 2, x, x | 1/2, r, x>)', '[7, 8]']) {
     for (const k of [1, 2, 3]) {
       same(`${WIN}run = ${mot}\nrun win ${k}`, `run = ${mot}\nrun p ([0...${k} - 1] * [0...run.count - ${k}])`);
     }
@@ -247,7 +247,7 @@ test('a defined one-letter name is the right operand of a binary call', () => {
   for (const letter of ['a', 'd', 'k', 'p', 't', 'z']) {
     assert.deepEqual(steps(`pair = _, $\n${letter} = [7]\n[1] pair ${letter}`), [[1, 7]], letter);
   }
-  same('pair = _, $\n[1] pair r', '[1], [r]');
+  same('pair = _, $\n[1] pair r', '[1], <r>');
 });
 
 test('a helper in an @ entry is the helper error', () => {
@@ -302,7 +302,7 @@ const CALL_PROGRAMS = [
   `${WIN}nb = _ * [0, 1, 0]\nR = [0, 1, 4, 3]\nR @ [@1 nb, @2 nb * [0, 7]], R @ [@0...2 win 2]`,
   `${WIN}[0...4]\n!\n[3, 4, 5]\n_ win 2`,
   'w = _ * [0, 7]\n[1]\n!\n[2]\nw',
-  'nb = _ * [0, 1, 0]; A = [0, 1 | 2, r]; A nb t, (A d) nb',
+  'nb = _ * [0, 1, 0]; A = [0, 1] . <x, x | 2, r>; A nb t, (A d) nb',
 ];
 
 test('the trace of a program with calls gives the pips of the run, with origins in the source', () => {

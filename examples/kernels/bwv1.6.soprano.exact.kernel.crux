@@ -8,7 +8,7 @@
 // fit: 100.0% of sounding time at the right pitch, 100.0% of notes struck right, 0.0% extra onsets
 // wiggle: 27 step numbers. Raising one moves 4 notes (median), 8.1 (mean), up to 61. 5 move 10 or more notes, 0 move more than one voice
 A1 = [0]
-A2 = [r]
+A2 = <r>
 A3 = [0 | 2]
 R1 = A1, (A1 * [-1])
 R2 = A1, R1

@@ -268,6 +268,34 @@ const JAM_ERRORS = {
 // Crux 11.1, to compare an old program with its rewrite.
 let _legacyJam = false;
 
+// 16.0 removed ".j", the negative timescale and the rest inside a pitch mot:
+// a rhythm mot and "rev" say each of them. They still parse, to give an error
+// that names the form to write. Read only by tools/migrate-rhythm.js: run the
+// three old forms as in Crux 15, to compare an old program with its rewrite.
+let _legacyRhythm = false;
+const MIGRATE_RHYTHM = ' tools/migrate-rhythm.js rewrites old programs.';
+const RHYTHM_ERRORS = {
+  jam: '".j" was removed in Crux 16.0. Join a rhythm to the pitches: "[4, 2] . <x | 3, x>". To change one act of a joined mot write "T @ [@-1 <x | 4>]", and to scale all of them "T.pips . (T.acts . <x | 2>)".' + MIGRATE_RHYTHM,
+  neg: 'A negative timescale was removed in Crux 16.0. To play a mot backward write "X rev": "X, X rev" for "X * [0, 0 | -1]".' + MIGRATE_RHYTHM,
+  rest: 'A rest inside a pitch mot was removed in Crux 16.0. Put the rest in a rhythm: "[4, 2] . <x, r, x>" for "[4, r, 2]", and "<r | 8>" for "[r | 8]". A rest alone is still "r" or "r | 8".' + MIGRATE_RHYTHM,
+};
+// An entry of a mot literal that is a rest: "r", "r | 2", "r: 3".
+const REST_ENTRY = /^r(?![A-Za-z0-9_])/;
+function refuseRestEntries(list) {
+  if (_legacyRhythm) return;
+  for (const child of list.asIteration().children) {
+    if (REST_ENTRY.test(child.sourceString.trim())) throw atEntryError(child, RHYTHM_ERRORS.rest);
+  }
+}
+function refuseNegative(pip) {
+  if (!_legacyRhythm && pip.timeScale < 0) throw new Error(RHYTHM_ERRORS.neg);
+}
+function refuseWrittenNegative(node, value) {
+  // A fill time is not a timescale: it has its own message.
+  if (!_legacyRhythm && !_inFillTarget && typeof value === 'number' && value < 0) throw atEntryError(node, RHYTHM_ERRORS.neg);
+  return value;
+}
+
 // 12.0 removed steps (s, .s), fold (f) and lens (l, .l): each is a short form
 // of the core operators. They still parse, to give an error that names the
 // form to write. Read only by tools/migrate-steps-fold-lens.js: parse and run
@@ -289,7 +317,7 @@ let _keepActs = false;
 const STEPS_FOLD_LENS_ERRORS = {
   s: '"X s [k]" (steps with a mot on the right) was removed in Crux 12.0. Write "X * [0...k]": [0, 3] * [0...2] plays [0, 3] 0, 1 and 2 steps up. Since 13.0, postfix "X ..." fills the leaps of X with steps: [0, 3] ... plays [0, 1, 2, 3].',
   '.s': '".s" (cog steps) was removed in Crux 12.0. Write "X . [[0...k]]": [0, 3] . [[0...2]] makes each pip a run of three.',
-  f: '"f" (fold) was removed in Crux 12.0. Write "X * [0, k | -1]": X, then X backwards k steps up.',
+  f: '"f" (fold) was removed in Crux 12.0. Write "X, X rev * [k]": X, then X backwards k steps up.',
   l: '"l" (lens) was removed in Crux 12.0. For the windows of k pips of a name N with at least k pips, write "N p ([0...k - 1] * [0...N.count - k])".',
   '.l': '".l" (cog lens) was removed in Crux 12.0. For a window of k pips from each pip of a name N, write "(N, N) p ([0...k - 1] * N.indexes)".',
 };
@@ -531,6 +559,7 @@ const BIN = {
   },
   dotJam(left, _dj, y) {
     if (_legacyJam) return new LegacyDotJam(left(), y.parse());
+    if (!_legacyRhythm) throw atEntryError(_dj, RHYTHM_ERRORS.jam);
     return new DotJam(left(), y.parse());
   },
   dur(left, d, y) {
@@ -1653,6 +1682,7 @@ const s = g.createSemantics().addOperation('parse', withFrameRefusals({
   },
 
   NestedElem_single(x) {
+    if (!_legacyRhythm && REST_ENTRY.test(x.sourceString.trim())) throw atEntryError(x, RHYTHM_ERRORS.rest);
     return x.parse();
   },
 
@@ -1688,6 +1718,7 @@ const s = g.createSemantics().addOperation('parse', withFrameRefusals({
   
 
   MotBody_absolute(values) {
+    refuseRestEntries(values);
     return { kind: 'absolute', values: values.parse() };
   },
   
@@ -2206,11 +2237,11 @@ const s = g.createSemantics().addOperation('parse', withFrameRefusals({
         holdsRead(num) || holdsRead(den) || (_inFillTarget && (holdsName(num) || holdsName(den)))) {
       return { _frac: true, num: num, den: den };
     }
-    return num / den;
+    return refuseWrittenNegative(this, num / den);
   },
 
   TimeScale_plain(n) {
-    return n.parse();
+    return refuseWrittenNegative(this, n.parse());
   },
 
   NonemptyListOf(x, _sep, xs) {
@@ -3650,6 +3681,7 @@ class Mul {
     if (fan) return fan;
     const values = [];
     for (let yi of yv.values) {
+      refuseNegative(yi);
       const reverse = yi.timeScale < 0;
       let absYi = yi;
       if (reverse) {
@@ -3680,6 +3712,7 @@ class Expand {
     rhythmGuard('^', xv, yv);
     const values = [];
     for (let yi of yv.values) {
+      refuseNegative(yi);
       const reverse = yi.timeScale < 0;
       let absYi = yi;
       if (reverse) {
@@ -4111,6 +4144,7 @@ class Steps {
       const k = Math.trunc(r.step);
       const dir = k >= 0 ? 1 : -1;
       const count = Math.abs(k);
+      refuseNegative(r);
       const ts = Math.abs(r.timeScale);
       const base = r.timeScale < 0 ? [...left.values].reverse() : left.values;
       for (let t = 0; t <= count; t++) {
@@ -7663,6 +7697,9 @@ golden._cruxInternals = {
   atEntryDepth: () => _atTargets.length,
   // tools/migrate-jam.js: parse and run j, .j, d and .d as in Crux 11.1.
   setLegacyJam: on => { _legacyJam = !!on; },
+  // tools/migrate-rhythm.js: run .j, a negative timescale and a rest inside a
+  // pitch mot as in Crux 15. Returns the previous setting.
+  setLegacyRhythm: on => { const was = _legacyRhythm; _legacyRhythm = !!on; return was; },
   // Returns the previous setting, so that a caller can put it back.
   setLegacyStepsFoldLens: on => { const was = _legacyStepsFoldLens; _legacyStepsFoldLens = !!on; return was; },
   // tools/migrate-user-operators.js: read the pin "$" of 13.0. Returns the

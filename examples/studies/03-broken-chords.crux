@@ -18,6 +18,6 @@ rows . [[0 | 3, 1, 0 | 4]] * 7
 alberti = [0, 4, 2, 4]
 open = [0, 4, 9, 4]
 hand = [0, 2, 4, 7, 9]
-wave = (hand <> hand * | -1) \ 1    // Up and back. <> plays the top note once.
+wave = (hand <> hand rev) \ 1    // Up and back. <> plays the top note once.
 
 (alberti : 2 * roots, open : 2 * roots, wave * roots) * -7

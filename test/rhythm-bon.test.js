@@ -72,8 +72,8 @@ test('the halves of a pitch mot, a rhythm and an old timed mot', () => {
   assert.equal(value('R = <x, o>\nR.acts'), '<x, o>');
   fails('R = <x, o>\nR.pips', /R\.pips: a rhythm has no pitches/);
   // [4 | 3, 2] is a short spelling of [4, 2] . <x | 3, x>.
-  assert.equal(value('L = [4 | 3, r, 2]\nL.pips'), '[4, 2]');
-  assert.equal(value('L = [4 | 3, r, 2]\nL.acts'), '<x | 3, r, x>');
+  assert.equal(value('L = [4, 2] . <x | 3, r, x>\nL.pips'), '[4, 2]');
+  assert.equal(value('L = [4, 2] . <x | 3, r, x>\nL.acts'), '<x | 3, r, x>');
 });
 
 test('the halves of a bon with an ornament', () => {

@@ -1,5 +1,6 @@
 // Bounded vocabulary search. No filesystem or MIDI dependency: usable by an editor.
 import './index.js';
+import { restLiteral } from './rhythm-write.js';
 
 const near = (a, b) => Math.abs(a - b) < 1e-9;
 
@@ -14,8 +15,9 @@ function reprNumber(value) {
 }
 
 function reprLiteral(pips) {
-  return '[' + pips.map(p => (p.tag === 'r' ? 'r' : reprNumber(p.step)) +
-    (p.timeScale === 1 ? '' : ` | ${reprNumber(p.timeScale)}`)).join(', ') + ']';
+  // 16.0: a rest goes in a rhythm.
+  return restLiteral(pips.map(p => (p.tag === 'r' ? 'r' : reprNumber(p.step)) +
+    (p.timeScale === 1 ? '' : ` | ${reprNumber(p.timeScale)}`)).join(', '));
 }
 
 function reprNormalize(voices) {

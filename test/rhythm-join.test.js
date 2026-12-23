@@ -124,7 +124,7 @@ test('a second rhythm is an error that names the way out', () => {
   fails('T = [4, 2] . <x, o>\nT . <x, o>', way);
   fails('T = [4, 2] . <x, o>\n<x, o> . T', way);
   fails('[4 | 3, 2] . <x, o>', way);
-  fails('[0, r, 2] . <x, x>', way);
+  fails('([0, 2] . <x, r, x>) . <x, x>', way);
 });
 
 test('hasRhythm tells a bon from a pitch mot', () => {
@@ -134,7 +134,7 @@ test('hasRhythm tells a bon from a pitch mot', () => {
   assert.equal(hasRhythm(v('[[1, 0]/, 0] p [0, 2]')), false);
   assert.equal(hasRhythm(v('[4 | 3, 2]')), true);
   assert.equal(hasRhythm(v('[4 | /2, 2]')), true);
-  assert.equal(hasRhythm(v('[0, r]')), true);
+  assert.equal(hasRhythm(v('[0] . <x, r>')), true);
   assert.equal(hasRhythm(v('[4, 2] . <x, x>')), true);
 });
 

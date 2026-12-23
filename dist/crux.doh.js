@@ -16,8 +16,8 @@
 // the result back here. See docs/crux-rebuild.md in the disrupterbox repo.
 //
 // Source:    crux/src/{grammar,index,decompose}.js, crux/src/fold/{trace,thematic,model}.js
-// Version:   15.9.0 (source 13c33445e5ee)
-// Generated: 2026-12-23T00:05:30.957Z
+// Version:   16.0.0 (source 152dd9e2b45a)
+// Generated: 2026-12-23T02:06:46.151Z
 // =============================================================================
 Doh.Module('crux', [
   'ohm',
@@ -1066,6 +1066,34 @@ const JAM_ERRORS = {
 // Crux 11.1, to compare an old program with its rewrite.
 let _legacyJam = false;
 
+// 16.0 removed ".j", the negative timescale and the rest inside a pitch mot:
+// a rhythm mot and "rev" say each of them. They still parse, to give an error
+// that names the form to write. Read only by tools/migrate-rhythm.js: run the
+// three old forms as in Crux 15, to compare an old program with its rewrite.
+let _legacyRhythm = false;
+const MIGRATE_RHYTHM = ' tools/migrate-rhythm.js rewrites old programs.';
+const RHYTHM_ERRORS = {
+  jam: '".j" was removed in Crux 16.0. Join a rhythm to the pitches: "[4, 2] . <x | 3, x>". To change one act of a joined mot write "T @ [@-1 <x | 4>]", and to scale all of them "T.pips . (T.acts . <x | 2>)".' + MIGRATE_RHYTHM,
+  neg: 'A negative timescale was removed in Crux 16.0. To play a mot backward write "X rev": "X, X rev" for "X * [0, 0 | -1]".' + MIGRATE_RHYTHM,
+  rest: 'A rest inside a pitch mot was removed in Crux 16.0. Put the rest in a rhythm: "[4, 2] . <x, r, x>" for "[4, r, 2]", and "<r | 8>" for "[r | 8]". A rest alone is still "r" or "r | 8".' + MIGRATE_RHYTHM,
+};
+// An entry of a mot literal that is a rest: "r", "r | 2", "r: 3".
+const REST_ENTRY = /^r(?![A-Za-z0-9_])/;
+function refuseRestEntries(list) {
+  if (_legacyRhythm) return;
+  for (const child of list.asIteration().children) {
+    if (REST_ENTRY.test(child.sourceString.trim())) throw atEntryError(child, RHYTHM_ERRORS.rest);
+  }
+}
+function refuseNegative(pip) {
+  if (!_legacyRhythm && pip.timeScale < 0) throw new Error(RHYTHM_ERRORS.neg);
+}
+function refuseWrittenNegative(node, value) {
+  // A fill time is not a timescale: it has its own message.
+  if (!_legacyRhythm && !_inFillTarget && typeof value === 'number' && value < 0) throw atEntryError(node, RHYTHM_ERRORS.neg);
+  return value;
+}
+
 // 12.0 removed steps (s, .s), fold (f) and lens (l, .l): each is a short form
 // of the core operators. They still parse, to give an error that names the
 // form to write. Read only by tools/migrate-steps-fold-lens.js: parse and run
@@ -1087,7 +1115,7 @@ let _keepActs = false;
 const STEPS_FOLD_LENS_ERRORS = {
   s: '"X s [k]" (steps with a mot on the right) was removed in Crux 12.0. Write "X * [0...k]": [0, 3] * [0...2] plays [0, 3] 0, 1 and 2 steps up. Since 13.0, postfix "X ..." fills the leaps of X with steps: [0, 3] ... plays [0, 1, 2, 3].',
   '.s': '".s" (cog steps) was removed in Crux 12.0. Write "X . [[0...k]]": [0, 3] . [[0...2]] makes each pip a run of three.',
-  f: '"f" (fold) was removed in Crux 12.0. Write "X * [0, k | -1]": X, then X backwards k steps up.',
+  f: '"f" (fold) was removed in Crux 12.0. Write "X, X rev * [k]": X, then X backwards k steps up.',
   l: '"l" (lens) was removed in Crux 12.0. For the windows of k pips of a name N with at least k pips, write "N p ([0...k - 1] * [0...N.count - k])".',
   '.l': '".l" (cog lens) was removed in Crux 12.0. For a window of k pips from each pip of a name N, write "(N, N) p ([0...k - 1] * N.indexes)".',
 };
@@ -1329,6 +1357,7 @@ const BIN = {
   },
   dotJam(left, _dj, y) {
     if (_legacyJam) return new LegacyDotJam(left(), y.parse());
+    if (!_legacyRhythm) throw atEntryError(_dj, RHYTHM_ERRORS.jam);
     return new DotJam(left(), y.parse());
   },
   dur(left, d, y) {
@@ -2451,6 +2480,7 @@ const s = g.createSemantics().addOperation('parse', withFrameRefusals({
   },
 
   NestedElem_single(x) {
+    if (!_legacyRhythm && REST_ENTRY.test(x.sourceString.trim())) throw atEntryError(x, RHYTHM_ERRORS.rest);
     return x.parse();
   },
 
@@ -2486,6 +2516,7 @@ const s = g.createSemantics().addOperation('parse', withFrameRefusals({
   
 
   MotBody_absolute(values) {
+    refuseRestEntries(values);
     return { kind: 'absolute', values: values.parse() };
   },
   
@@ -3004,11 +3035,11 @@ const s = g.createSemantics().addOperation('parse', withFrameRefusals({
         holdsRead(num) || holdsRead(den) || (_inFillTarget && (holdsName(num) || holdsName(den)))) {
       return { _frac: true, num: num, den: den };
     }
-    return num / den;
+    return refuseWrittenNegative(this, num / den);
   },
 
   TimeScale_plain(n) {
-    return n.parse();
+    return refuseWrittenNegative(this, n.parse());
   },
 
   NonemptyListOf(x, _sep, xs) {
@@ -4448,6 +4479,7 @@ class Mul {
     if (fan) return fan;
     const values = [];
     for (let yi of yv.values) {
+      refuseNegative(yi);
       const reverse = yi.timeScale < 0;
       let absYi = yi;
       if (reverse) {
@@ -4478,6 +4510,7 @@ class Expand {
     rhythmGuard('^', xv, yv);
     const values = [];
     for (let yi of yv.values) {
+      refuseNegative(yi);
       const reverse = yi.timeScale < 0;
       let absYi = yi;
       if (reverse) {
@@ -4909,6 +4942,7 @@ class Steps {
       const k = Math.trunc(r.step);
       const dir = k >= 0 ? 1 : -1;
       const count = Math.abs(k);
+      refuseNegative(r);
       const ts = Math.abs(r.timeScale);
       const base = r.timeScale < 0 ? [...left.values].reverse() : left.values;
       for (let t = 0; t <= count; t++) {
@@ -8461,6 +8495,9 @@ golden._cruxInternals = {
   atEntryDepth: () => _atTargets.length,
   // tools/migrate-jam.js: parse and run j, .j, d and .d as in Crux 11.1.
   setLegacyJam: on => { _legacyJam = !!on; },
+  // tools/migrate-rhythm.js: run .j, a negative timescale and a rest inside a
+  // pitch mot as in Crux 15. Returns the previous setting.
+  setLegacyRhythm: on => { const was = _legacyRhythm; _legacyRhythm = !!on; return was; },
   // Returns the previous setting, so that a caller can put it back.
   setLegacyStepsFoldLens: on => { const was = _legacyStepsFoldLens; _legacyStepsFoldLens = !!on; return was; },
   // tools/migrate-user-operators.js: read the pin "$" of 13.0. Returns the
@@ -8656,10 +8693,10 @@ golden.findAllPipsWithPositions = function(source) {
 
 
 // === Version (stamped by crux/build.js from crux/package.json) ===
-golden.cruxExampleLibraries = new Map([["ornaments.crux","// Each ornament divides the time of the note it decorates.\n// Use [4] au for one note, or [0,2,4] au for a whole phrase.\nappoggiatura_upper = _ . [[1,0]/]\nappoggiatura_lower = _ . [[-1,0]/]\nau = appoggiatura_upper\nal = appoggiatura_lower\n\n// Return to the main note and hold it for half the time.\nmordent_upper = _ . [[0,1,0|2]/]\nmordent_lower = _ . [[0,-1,0|2]/]\n\n// Circle the main note, starting above or below it.\nturn = _ . [[1,0,-1,0]/]\nturn_inverted = _ . [[-1,0,1,0]/]\n\n// Two alternations, then settle on the main note.\ntrill = _ . [[0,1,0,1,0|2]/]\n\n// Short names for the mordents, as au and al.\nmu = mordent_upper\nml = mordent_lower\n\n// A grace note: a quick note from above or below, then the main note.\ngrace_upper = _ . [[1,0|3]/]\ngrace_lower = _ . [[-1,0|3]/]\n\n// Slide up into the main note from a third below.\nslide = _ . [[-2,-1,0|2]/]\n\n// Hold the main note for half the time, then turn.\nturn_after = _ . [[0|4,1,0,-1,0]/]\n\n// Start the trill on the step above.\ntrill_upper = _ . [[1,0,1,0]/]\n\n// A trill that ends with a turn below, into the next note.\ntrill_turn = _ . [[0,1,0,1,0,-1,0|2]/]\n\n// A trill of $ alternations, then the main note. [0|2] trills 2 is [0|2] trill.\ntrills = _ . [(([0,1] : $, [0|2])/)]\n"],["minimalist.crux","// Sliding windows. ABCD lens 2 plays AB BC CD. A negative width\n// visits the same windows from the other end, CD BC AB.\n// Count the pips between zero and the requested width.\n// Start with one pip even at zero, then clip to the length of the cell.\nlens_span = [0, 0..($)]\nlens_offsets = _.indexes p lens_span.indexes\nlens_last = [_.count - lens_offsets.count]\n\n// The first step toward $ is 1 or -1. At zero use 1.\n// Pick index 1 for the first window or -1 for the last.\nlens_direction = [0...($), 1] p [1]\nlens_start = [0, 0, lens_last] p lens_direction\nlens = _ p (lens_offsets * [lens_start...lens_last - lens_start] .j $)\n\n// Start a window at every pip. ABCD lens_wrap 2 plays AB BC CD DA.\nlens_wrap = (_, _) p (lens_offsets * _.indexes .j $)\n\n// Step phasing. Repeat each rotation $ times before moving left one pip.\nphase = _ ~ ([0] : $ * _.indexes)\n\n// Change the length of the cell. Picks past the end drop out.\n// ABC shed plays ABC BC C. ABC grow plays A AB ABC.\nshed = _ p ([_.indexes] * _.indexes)\ngrow = (_ * [|-1] shed) * [|-1]\n\n// Keep the length of the cell. Reveal or mute one position per pass.\n// ABC build plays A-- AB- ABC. ABC thin plays ABC AB- A--.\ncycle_mask = ([0] : _.count, [r] : _.count)\nbuild = _ : _.count . (cycle_mask p ([_.indexes] * (_.indexes * [|-1])))\nthin = _ : _.count . (cycle_mask p ([_.indexes] * _.indexes))\n\n// Go out and back without doubling either end when the cell repeats.\npendulum = _, (_ p [_.count - 1..0])\n"],["rhythm.crux","// Rhythm helpers. Each is a user operator: write it after its left side.\n//\n//   // #import rhythm.crux\n//   knock = <x, o, o, x>\n//   [4, 2] . (knock hold |8)       plays 4 4 4 2|8\n\n// Make the last act longer. Pass the time with its pipe: hold |4.\n// It scales the act, so it is four times as long as it was.\n// A rest at the end gets longer too. Without the pipe, hold 4 moves the\n// last note up by 4.\nhold = _ @ [@-1 * $]\n\n// The same for the first act: lean |3.\nlean = _ @ [@0 * $]\n\n// The phrase, then the phrase backward and $ steps up.\n// [4, 2] fold 1 plays 4 2 3 5.\nfold = _, _ rev * $\n\n// Scale the durations of a bon with a rhythm. The attacks and the rests keep\n// their places. Use only x in the rhythm: ([4] . <x, o, r>) retime (<x | 2>)\n// plays 4|2 4|2 r|2. On a pitch mot it gives each pitch one x.\nretime = _.pips . (_.acts . $)\n"]]);
-golden.cruxVersion = "15.9.0";
-golden.cruxBuiltAt = "2026-12-23T00:05:30.957Z";
-golden.cruxSourceHash = "13c33445e5ee";
+golden.cruxExampleLibraries = new Map([["ornaments.crux","// Each ornament divides the time of the note it decorates.\n// Use [4] au for one note, or [0,2,4] au for a whole phrase.\nappoggiatura_upper = _ . [[1,0]/]\nappoggiatura_lower = _ . [[-1,0]/]\nau = appoggiatura_upper\nal = appoggiatura_lower\n\n// Return to the main note and hold it for half the time.\nmordent_upper = _ . [[0,1,0|2]/]\nmordent_lower = _ . [[0,-1,0|2]/]\n\n// Circle the main note, starting above or below it.\nturn = _ . [[1,0,-1,0]/]\nturn_inverted = _ . [[-1,0,1,0]/]\n\n// Two alternations, then settle on the main note.\ntrill = _ . [[0,1,0,1,0|2]/]\n\n// Short names for the mordents, as au and al.\nmu = mordent_upper\nml = mordent_lower\n\n// A grace note: a quick note from above or below, then the main note.\ngrace_upper = _ . [[1,0|3]/]\ngrace_lower = _ . [[-1,0|3]/]\n\n// Slide up into the main note from a third below.\nslide = _ . [[-2,-1,0|2]/]\n\n// Hold the main note for half the time, then turn.\nturn_after = _ . [[0|4,1,0,-1,0]/]\n\n// Start the trill on the step above.\ntrill_upper = _ . [[1,0,1,0]/]\n\n// A trill that ends with a turn below, into the next note.\ntrill_turn = _ . [[0,1,0,1,0,-1,0|2]/]\n\n// A trill of $ alternations, then the main note. [0|2] trills 2 is [0|2] trill.\ntrills = _ . [(([0,1] : $, [0|2])/)]\n"],["minimalist.crux","// Sliding windows. ABCD lens 2 plays AB BC CD. A negative width\n// visits the same windows from the other end, CD BC AB.\n// Count the pips between zero and the requested width.\n// Start with one pip even at zero, then clip to the length of the cell.\nlens_span = [0, 0..($)]\nlens_offsets = _.indexes p lens_span.indexes\nlens_last = [_.count - lens_offsets.count]\n\n// The first step toward $ is 1 or -1. At zero use 1.\n// Pick index 1 for the first window or -1 for the last.\nlens_direction = [0...($), 1] p [1]\nlens_start = [0, 0, lens_last] p lens_direction\nlens = _ p (lens_offsets * [lens_start...lens_last - lens_start] . ($).acts)\n\n// Start a window at every pip. ABCD lens_wrap 2 plays AB BC CD DA.\nlens_wrap = (_, _) p (lens_offsets * _.indexes . ($).acts)\n\n// Step phasing. Repeat each rotation $ times before moving left one pip.\nphase = _ ~ ([0] : $ * _.indexes)\n\n// Change the length of the cell. Picks past the end drop out.\n// ABC shed plays ABC BC C. ABC grow plays A AB ABC.\nshed = _ p ([_.indexes] * _.indexes)\ngrow = ((_ rev shed)) rev\n\n// Keep the length of the cell. Reveal or mute one position per pass.\n// ABC build plays A-- AB- ABC. ABC thin plays ABC AB- A--.\ncycle_mask = ([0] : _.count, <r> : _.count)\nbuild = _ : _.count . (cycle_mask p ([_.indexes] * ((_.indexes) rev)))\nthin = _ : _.count . (cycle_mask p ([_.indexes] * _.indexes))\n\n// Go out and back without doubling either end when the cell repeats.\npendulum = _, (_ p [_.count - 1..0])\n"],["rhythm.crux","// Rhythm helpers. Each is a user operator: write it after its left side.\n//\n//   // #import rhythm.crux\n//   knock = <x, o, o, x>\n//   [4, 2] . (knock hold |8)       plays 4 4 4 2|8\n\n// Make the last act longer. Pass the time with its pipe: hold |4.\n// It scales the act, so it is four times as long as it was.\n// A rest at the end gets longer too. Without the pipe, hold 4 moves the\n// last note up by 4.\nhold = _ @ [@-1 * $]\n\n// The same for the first act: lean |3.\nlean = _ @ [@0 * $]\n\n// The phrase, then the phrase backward and $ steps up.\n// [4, 2] fold 1 plays 4 2 3 5.\nfold = _, _ rev * $\n\n// Scale the durations of a bon with a rhythm. The attacks and the rests keep\n// their places. Use only x in the rhythm: ([4] . <x, o, r>) retime (<x | 2>)\n// plays 4|2 4|2 r|2. On a pitch mot it gives each pitch one x.\nretime = _.pips . (_.acts . $)\n"]]);
+golden.cruxVersion = "16.0.0";
+golden.cruxBuiltAt = "2026-12-23T02:06:46.151Z";
+golden.cruxSourceHash = "152dd9e2b45a";
 
 // === Decomposition Engine ===
 // Crux Decomposition Engine
@@ -8722,6 +8759,21 @@ class DBinOp {
     return `${l} ${this.opStr} ${r}`;
   }
   get isPrimary() { return false; }
+}
+
+// X rev: X backward (16.0; before, a negative timescale on the right of *).
+class DRev {
+  constructor(left) { this.left = left; }
+  toString() {
+    const l = this.left.isPrimary ? this.left.toString() : `(${this.left.toString()})`;
+    return `${l} rev`;
+  }
+  get isPrimary() { return false; }
+}
+// X backward and moved by `offset` steps.
+function retrograde(ref, offset) {
+  const rev = new DRev(ref);
+  return offset === 0 ? rev : new DBinOp('*', rev, new DLiteral([{ step: offset, timeScale: 1 }]));
 }
 
 class DConcat {
@@ -9036,7 +9088,7 @@ function evalExpr(code) {
 }
 
 // After hoisting, try to express variables in terms of each other.
-// Detects transposition (aa * [N]) and retrograde (aa * [N | -1]).
+// Detects transposition (aa * [N]) and retrograde (aa rev * [N]).
 // Returns the number of inter-variable relationships found.
 function findVariableRelationships(assignments) {
   // Evaluate each variable's expression to get pip values
@@ -9085,8 +9137,7 @@ function findVariableRelationships(assignments) {
         if (Math.abs(laterPips[k].timeScale - earlierPips[rev].timeScale) > 1e-10) { isRetrograde = false; break; }
       }
       if (isRetrograde) {
-        assignments[i].expr = new DBinOp('*', new DRef(earlierName),
-          new DLiteral([{ step: retroOffset, timeScale: -1 }]));
+        assignments[i].expr = retrograde(new DRef(earlierName), retroOffset);
         assignments[i].derivedFrom = earlierName;
         count++;
         break;
@@ -9442,7 +9493,7 @@ function matchRetrograde(K, T) {
   return {
     transform: 'retrograde',
     params: { offset },
-    buildAST: (ref) => new DBinOp('*', ref, new DLiteral([{ step: offset, timeScale: -1 }])),
+    buildAST: (ref) => retrograde(ref, offset),
   };
 }
 

@@ -150,9 +150,7 @@ test('motKind', () => {
   try {
     assert.equal(motKind(v('<x, r>')), 'rhythm');
     assert.equal(motKind(v('<r, o>')), 'rhythm');
-    assert.equal(motKind(v('[0, r]')), 'pitch');
     assert.equal(motKind(v('<r, r | 2>')), 'rhythm');
-    assert.equal(motKind(v('[r, r | 2]')), '');
     assert.equal(motKind(v('[0], <r>')), 'pitch');
     assert.equal(motKind(v('[]')), '');
   } finally {

@@ -30,7 +30,7 @@ a5 = [0, 2, 0, 4, 0]                     // broken chord, after the first eighth
 rn = [6, 5], (q * [4, 2])                // run, after the first eighth of a bar
 
 // The subject, three bars: a broken chord, a run, a wider broken chord.
-a  = ([r], a5)/
+a  = (<r>, a5)/
 b  = ([7 | 2], rn)/
 c  = [0, 2, 4, 2, 7, 4]/
 S  = a, b, c
@@ -55,7 +55,7 @@ EL = (c * [-7]), (Dq * [-7]), ([-4, -6, -3, -6, -1, -3]/), (G * [-8]), (((q * [-
 // m1-11: subject, then ER. The left hand follows in canon at the octave until m7.
 r1 = S, ER
 // m12-18: cadence in C. The subject answers the left hand, then returns on G.
-r2 = ([4, r | 2]/), (a * [4]), (b * [4]), (P * [4]), (([3], (a5 * [1]))/), (b * [1]), (c * [1])
+r2 = (([4] . <x, r | 2>)/), (a * [4]), (b * [4]), (P * [4]), (([3], (a5 * [1]))/), (b * [1]), (c * [1])
 // m19-25: sequences
 r3 = (O * [10]), ([5, 2, 7, 5, 9, 7]/), (F * [8, 7, 6]), (Y * [7, 6])
 // m26-34: m4-11 a fifth lower, and the last chord
@@ -63,7 +63,7 @@ r4 = (ER * [-4]), [-5 | 1/3]
 
 // Left hand, by passage
 // m1-11: a bar of rest, the subject an octave lower, then EL
-l1 = [r], (a * [-7]), (b * [-7]), EL
+l1 = <r>, (a * [-7]), (b * [-7]), EL
 // m12-18: subject in C, then its run and head on other degrees
 l2 = (S * [-10]), (O * [-1]), (b * [-13]), (([-13], (a5 * [-6]))/), (b * [-6])
 // m19-25: sequences
@@ -78,6 +78,6 @@ l4 = (EL * [-4]), [-14 | 1/3]
 (l1, l2, l3, l4) * [7 | 3]
 !
 // Last chord, two more notes
-[r | 99, 4]
+([4] . <r | 99, x>)
 !
-[r | 99, 7]
+([7] . <r | 99, x>)

@@ -34,11 +34,10 @@ test('fill: a T shorter than one pass cuts the mot', () => {
   assert.equal(str('[0 | 2, 1 | 2] : | 3'), '[0 | 2, 1]');
 });
 
-test('fill: the cut pip keeps its step, tag, diad, key and the sign of its timeScale', () => {
+test('fill: the cut pip keeps its step, tag, diad and key', () => {
   const v = voice('[0, 4 & 7 | 2] : | 2').values;
   assert.deepEqual([v[1].step, v[1].diad, v[1].timeScale], [4, [7], 1]);
-  assert.deepEqual(voice('[0, r | 3] : | 2').values.map(p => [p.tag ?? null, p.timeScale]), [[null, 1], ['r', 1]]);
-  assert.deepEqual(voice('[0 | -3] : | 2').values.map(p => p.timeScale), [-2]);
+  assert.deepEqual(voice('([0] . <x, r | 3>) : | 2').values.map(p => [p.tag ?? null, p.timeScale]), [[null, 1], ['r', 1]]);
   const keyed = voice('([0 | 3] k [V]) : | 2').values[0];
   assert.deepEqual(keyed.key, voice('[0 | 3] k [V]').values[0].key);
   assert.equal(keyed.timeScale, 2);

@@ -27,7 +27,6 @@ const PINNED = [
   ["[| {1, 2}, {0...99}]", "[0, 15]", "[0, 91]", "[0, 47]"],
   ["[| * {1, 2}, {0...99}]", "[0, 15]", "[0, 91]", "[0, 47]"],
   ["[| / {2, 4}, {0...99}]", "[0 | /2, 15]", "[0 | /2, 91]", "[0 | /2, 47]"],
-  ["[r | / {2, 4}, {0...99}]", "[r | /2, 15]", "[r | /2, 91]", "[r | /2, 47]"],
   ["[{0, 1} | {1, 2}, {0...99}]", "[0, 73]", "[0 | 2, 63]", "[0, 27]"],
   ["[{0, 1} | / {2, 4}, {0...99}]", "[0 | /2, 73]", "[0 | /4, 63]", "[0 | /2, 27]"],
   ["[{0 | 2, 1 | 3} | {1, 2}, {0 -> 99}]", "ERR Unsupported RandNum", "ERR Unsupported RandNum", "ERR Unsupported RandNum"],
@@ -79,10 +78,9 @@ test('step 8.3: a cut voice ends on F too', () => {
   assert.deepEqual(r.warnings.map(w => w.kind), ['voice-cut']);
 });
 
-test('step 8.4: a frame op cannot bring signed time back', () => {
-  assert.deepEqual(strs('[0]\n!\n[1]\n% , [0 | -1]\n% t'), ['[0 | 2]', '[1, 0]']);
-  assert.deepEqual(strs('[0]\n!\n[1]\n% , [0 | -1]\n% /'), ['[0 | /2, 0 | /2]', '[1 | /2, 0 | /2]']);
-  assert.ok(run('[0]\n!\n[1]\n% , [0 | -1]').sections.every(v => v.values.every(p => p.timeScale > 0)));
+test('step 8.4: signed time cannot be written (16.0 removed the negative timescale)', () => {
+  assert.throws(() => run('[0]\n!\n[1]\n% , [0 | -1]'), /A negative timescale was removed in Crux 16\.0/);
+  assert.deepEqual(strs('[0]\n!\n[1]\n% , [0]\n% t'), ['[0 | 2]', '[1, 0]']);
 });
 
 test('step 8.5: the pipe-only forms take a property read', () => {

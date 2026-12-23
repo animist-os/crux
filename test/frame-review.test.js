@@ -31,7 +31,11 @@ test('review 1: the env keys of the frame are not names', () => {
   assert.equal(typeof golden._cruxInternals.FRAME_VOICE_KEY, 'symbol');
 });
 
-test('review 2: a placed voice holds positive time', () => {
+test('review 2: a placed voice holds positive time (legacy: 16.0 removed the negative timescale)', () => {
+  golden._cruxInternals.setLegacyRhythm(true);
+  try { review2(); } finally { golden._cruxInternals.setLegacyRhythm(false); }
+});
+function review2() {
   for (const op of ['% /', '% t', '% > [-1]']) {
     const r = run(`[0, 0 | -1]\n!\n[1, 2]\n${op}`);
     const times = r.sections.map(motTime);
@@ -41,7 +45,7 @@ test('review 2: a placed voice holds positive time', () => {
   assert.ok(run('%.duration = 2\n[0, 1 | -1]').sections[0].values.every(p => p.timeScale > 0));
   // Not placed: the sign stays, as before 12.0.
   assert.equal(run('[0, 1 | -1]').sections[0].values[1].timeScale, -1);
-});
+}
 
 test('review 3: a voice that ends within the tolerance of F ends on F', () => {
   const r = run('%.duration = 1\n[0 | 0.9999999992]\n!\n[10]\n% : 3');
@@ -96,7 +100,7 @@ test('review 7: a property read as a timeScale, in every position', () => {
     ['[{0 | 2, 1 | 2} | %.duration]', '[0 | 8]', '[1 | 8]'],
     ['[0 | / %.duration]', '[0 | /4]'],
     ['[0 | / %.duration, 1 | / %.duration]', '[0 | /4, 1 | /4]'],
-    ['[r | / %.duration]', '[r | /4]'],
+    ['r | / %.duration', '[r | /4]'],
     ['[0] : | {%.duration, %.duration}/2', '[0, 0]'],
     ['[0, 1, 2, 3] \\ %.duration', '[]'],
   ];
@@ -178,10 +182,9 @@ test('review 11: a rest that placement added keeps no origin through frame ops',
 });
 
 test('duration in the result is time, with the frame in use or not', () => {
-  assert.equal(run('[0 | -3] : | 2').duration, 2);
-  assert.equal(run('[0 | 3, 1 | -2]').duration, 5);
-  assert.equal(run('[0, 1, 1 | -1, 0 | -1]').duration, 4);
-  assert.equal(run('[0 | 3, 1 | -2]').quanta_count, 5);
+  assert.equal(run('[0 | 3] : | 2').duration, 2);
+  assert.equal(run('[0 | 3, 1 | 2]').duration, 5);
+  assert.equal(run('[0 | 3, 1 | 2]').quanta_count, 5);
   assert.equal(run('[0, 1]\n!4\n[2]').duration, 5);
   assert.equal(run('%.duration = 1\n[0 | 1/10] : 10').duration, 1);
 });

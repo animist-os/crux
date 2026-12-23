@@ -39,7 +39,7 @@ test('lens walks complete windows in either direction and lens_wrap circles the 
 });
 
 test('lens keeps diads and rests, scaling the original durations by the width pip', () => {
-  const pips = play('[0 & 4 | 2, r, 5] lens [2 | 1/2]');
+  const pips = play('([0 & 4 | 2], <r>, [5]) lens [2 | 1/2]');
   assert.deepEqual(pips.map(p => p.timeScale), [1, 0.5, 0.5, 0.5]);
   assert.deepEqual(pips[0].diad, play('[0 & 4]')[0].diad);
   assert.equal(pips[1].tag, 'r');

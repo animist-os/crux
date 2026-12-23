@@ -81,9 +81,12 @@ test('the plain rest r, and a program with nothing old, stay as they are', () =>
 });
 
 test('what it cannot move is left and listed', () => {
+  // A rest in a mot inside a mot moves with the whole literal.
   const nested = migrateRhythm('[[0, r]/, 1]');
-  assert.equal(nested.text, '[[0, r]/, 1]');
-  assert.match(nested.flagged[0].reason, /a rest in a mot inside a mot/);
+  assert.equal(nested.text, '[(([0] . <x, r>)/), 1]');
+  assert.equal(nested.flagged.length, 0);
+  // Items that are not plain pitches: the runs of notes between the rests.
+  assert.equal(migrateRhythm('A = [5]\n[0, A, r, 2...4]').text, 'A = [5]\n([0, A, 2...4] . <x, x, r, x, x, x>)');
   const formula = migrateRhythm('P = [1]\nH = [2 | 3]\n[r | (P.duration + H.duration)]');
   assert.equal(formula.flagged.length, 0);
   assert.equal(formula.text.split('\n')[2], '(<r> * |(P.duration + H.duration))');

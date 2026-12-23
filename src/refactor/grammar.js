@@ -23,7 +23,8 @@
 //
 // Every returned program is checked by the real Crux interpreter.
 import '../index.js';
-import { cruxNumber, pipText } from '../score/to-crux.js';
+import { cruxNumber, pipText, literalText } from '../score/to-crux.js';
+import { restLiteral } from '../rhythm-write.js';
 import { integerBits, programBits } from './cost.js';
 import { generatorCandidates, specText, specBits, specBare, shiftSpec } from './generators.js';
 
@@ -712,14 +713,37 @@ export function mergeFans(state) {
 }
 
 // ---------------------------------------------------------------- rendering
+// 16.0: a retrograde is `X rev`, not a negative timescale. The entries here
+// are all forward, or the caller has taken `rev` out first.
 function renderTransformList(ts) {
-  return '[' + ts.map(t => hasTimeEntry(t)
-    ? `${cruxNumber(t.offset)} | ${cruxNumber(t.retro ? -t.scale : t.scale)}`
+  return '[' + ts.map(t => !near(t.scale, 1)
+    ? `${cruxNumber(t.offset)} | ${cruxNumber(t.scale)}`
     : cruxNumber(t.offset)).join(', ') + ']';
 }
+const plainEntry = t => t.offset === 0 && near(t.scale, 1);
+// One copy of `base` under t: (base * [k]), (base rev), ((base rev) * [k | s]).
+function renderCopy(base, t) {
+  const from = t.retro ? `(${base} rev)` : base;
+  return plainEntry(t) ? from : `(${from} * ${renderTransformList([t])})`;
+}
+// The copies of a fan, in order. Forward copies that follow each other stay
+// one fan; each backward copy is written alone.
+function renderFan(base, ts) {
+  const parts = [];
+  let run = [];
+  const flush = () => {
+    if (!run.length) return;
+    parts.push(run.every(plainEntry) ? (run.length === 1 ? base : `${base}:${run.length}`) : `(${base} * ${renderTransformList(run)})`);
+    run = [];
+  };
+  for (const t of ts) {
+    if (t.retro) { flush(); parts.push(renderCopy(base, t)); } else run.push(t);
+  }
+  flush();
+  return parts;
+}
 function renderRef(name, t) {
-  let expr = t.invert ? `(${name} ^ [-1])` : name;
-  if (hasTimeEntry(t) || t.offset !== 0) expr = `(${expr} * ${renderTransformList([t])})`;
+  let expr = renderCopy(t.invert ? `(${name} ^ [-1])` : name, t);
   if (t.edits?.length) expr = `(${expr} @ [${t.edits.map(editText).join(', ')}])`;
   return expr;
 }
@@ -731,8 +755,9 @@ function renderItems(items, names) {
   const flush = () => {
     if (!run.length) return;
     if (run.every(i => i.kind === 'gen')) parts.push(...run.map(i => specText(i.spec)));
-    else parts.push('[' + run.map(i => i.kind === 'pip' ? pipText(i.pip)
-      : specBare(i.spec) ? specText(i.spec) : `(${specText(i.spec)})`).join(', ') + ']');
+    // 16.0: a rest goes in a rhythm (restLiteral).
+    else parts.push(restLiteral(run.map(i => i.kind === 'pip' ? pipText(i.pip)
+      : specBare(i.spec) ? specText(i.spec) : `(${specText(i.spec)})`).join(', ')));
     run = [];
   };
   for (const item of items) {
@@ -741,8 +766,7 @@ function renderItems(items, names) {
     const name = names.get(item.def);
     if (item.kind === 'ref') { parts.push(renderRef(name, item.t)); continue; }
     const base = item.invert ? `(${name} ^ [-1])` : name;
-    const allZero = item.ts.every(t => t.offset === 0 && !hasTimeEntry(t));
-    parts.push(allZero ? `${base}:${item.ts.length}` : `(${base} * ${renderTransformList(item.ts)})`);
+    parts.push(...renderFan(base, item.ts));
   }
   flush();
   return { text: parts.join(', '), count: parts.length };
@@ -960,7 +984,7 @@ export function refactorVoices(voices, settings = {}) {
     }
   }
   const plain = voices.map((v, i) => (options.voiceLabels ? `// ${options.voiceLabels[i]}\n` : '') +
-    `[${v.map(pipText).join(', ')}]`).join('\n!\n');
+    literalText(v)).join('\n!\n');
   const literalBits = programBits(plain).bits;
   const anchored = initialState(voices, 'joint', { ...options, anchors: true });
   const anchoredBits = programBits(renderState(anchored.state, anchored.layout).code).bits;

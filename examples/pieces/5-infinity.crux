@@ -32,7 +32,7 @@ half p [32...127] * | 4, [0 | 32]
 // The first enters alone, full of holes. Four bars later the second fills them.
 one = half ^ -1 * 5
 two = half * 1 * 5
-gap = [r]
-[r | 192], one \ -96 ., gap, [5 | 32]
+gap = <r>
+<r | 192>, one \ -96 ., gap, [5 | 32]
 !
-[r | 256], (gap : 128) ., (two \ -128), [5 | 32]
+<r | 256>, (gap : 128) ., (two \ -128), [5 | 32]

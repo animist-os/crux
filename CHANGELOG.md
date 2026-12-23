@@ -9,6 +9,44 @@ Bump the version for any change a host can notice: grammar, evaluation, the
 `golden.*` API, or directives. Patch for fixes, minor for additions, major for
 changes that can break existing programs or hosts.
 
+## 16.0.0 (unreleased)
+
+Major: `.j`, the negative timescale and the rest inside a pitch mot are removed (step 8 of
+`docs/plans/rhythmic-mots.md`). An old program gives an error until it is migrated. There is one grammar and no
+version switch.
+
+- `X .j R` is an error that names the join: `[4, 2] . <x | 3, x>`, `T @ [@-1 <x | 4>]` for one act, and
+  `T.pips . (T.acts . <x | 2>)` to scale a joined mot.
+- A negative timescale, written (`| -1`, `| -1/2`) or computed on the right of `*`, `^` or `...`, is an error that
+  names `X rev`. A fill time below zero keeps its own message.
+- A rest as an entry of a mot literal (`[4, r, 2]`, `[r | 8]`, `[r: 3]`, also in a mot inside a mot) is an error
+  that names the rhythm: `[4, 2] . <x, r, x>`, `<r | 8>`. A rest alone (`r`, `r | 8`), a rest as an `@` entry
+  (`@0 r | 4`) and the rest of a voice offset (`!4`) are as before.
+- A printed mot is as before: it shows a rest as an item (`[4, r, 2]`). That text is not a 16.0 program.
+  `restsToRhythms(text)` and `restLiteral(body)` in the new `src/rhythm-write.js` turn such text into 16.0 text.
+- Migration: `tools/migrate-rhythm.js` runs the old forms through an internal switch
+  (`golden._cruxInternals.setLegacyRhythm`), as the older migration tools do for their forms. Nothing else reads it.
+  New in the tool: a rest in a mot inside a mot, a counted rest (`r: 23`), and a mot with ranges or names beside a
+  rest (the runs of notes between the rests, joined by commas: `([0, A], <r>, [2...4])`). Its comparison fixes
+  `Math.random`, so a program with unseeded counts can be checked.
+- The older tools (`migrate-jam.js`, `migrate-steps-fold-lens.js`, `migrate-range.js`, `migrate-glued-ops.js`) write
+  the Crux of their time. Run their output through `migrate-rhythm.js`.
+- The message for the removed `f` (12.0) names `X, X rev * [k]`.
+- Writers: the decomposer writes `aa rev * [k]` for a retrograde. `findRepresentations`, the kernel, the score lens,
+  `refactor/grammar.js` and `midi-to-crux` write a rest in a rhythm. `refactor/grammar.js` writes a backward copy
+  as `(M rev)` and splits a fan at its backward copies. The random generator writes no rest on the right of `*`
+  or `.`.
+- Cost model and generators: the fold `* [0, k | -1]` had four free tokens and was a generator family. Both are
+  gone. `A, A rev * [k]` costs what its tokens cost, and it is not a suffix, so the dictionary has no fold. A fan
+  of backward copies is the suffix `rev * B`.
+- Every `.crux` file of the repository, the corpus and the explainer storyboards are migrated, with the same
+  notes. Two stay to fix by hand: `examples/studies/11-twelve-bar-blues.crux` (a `.j` that sets durations on voices
+  with rests and written durations has no 16.0 form yet) and `examples/chorales/passion-chorale-family.crux` (not
+  a program). In `examples/pieces/6-departures.crux` a run of rests is one rhythm now, so `t` joins it: the sound is
+  the same and the rests are fewer.
+- The explainer reads `rev` from the trace as a flip (`explainer/lib/keyframes.js`).
+- Tests: `test/rhythm-removed.test.js`. Tests of an old form run it through the switch, or use the new form.
+
 ## 15.9.0 (unreleased)
 
 Minor: the rhythm library, the migration tool and the documents (step 7 of `docs/plans/rhythmic-mots.md`). No

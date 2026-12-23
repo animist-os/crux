@@ -38,7 +38,7 @@ const grouped = src => {
 // ---- PR 1: grammar and trees ----
 
 test('the grouping table of the plan', () => {
-  assert.equal(grouped('A <> B * |-1'), '(<> A (Mul B Mot))');
+  assert.equal(grouped('A <> B rev'), '(<> A (rev B))');
   assert.equal(grouped('A z B <> C z D'), '(<> ZipInfix ZipInfix)');
   assert.equal(grouped('I, A <> B, C'), '(, (, I (<> A B)) C)');
   assert.equal(grouped('A <> B <?> C'), '(<?> (<> A B) C)');
@@ -149,7 +149,8 @@ test('old programs keep their trees under the message grammar', () => {
     assert.equal(treeOf(gNoCalls, source), before, name);
     compared++;
   }
-  assert.ok(compared > 150, `compared ${compared}`);
+  // Since 16.0 most examples hold rhythm mots, which 13.0 does not parse.
+  assert.ok(compared > 25, `compared ${compared}`);
   for (const src of ['A, B', 'A, B, C', 'A z B, C', '(A, B) z C', '[0], [1] * [0, 2]']) {
     assert.equal(treeOf(g, src), treeOf(g13, src), src);
   }
@@ -169,8 +170,8 @@ const runErr = (src, seed) => { try { values(src, seed); } catch (e) { return e.
 const duration = v => v.reduce((t, p) => t + Math.abs(p.timeScale), 0);
 
 test('a shared pip is played once', () => {
-  assert.deepEqual(text('A = [0...5]\nA <> A * |-1'), ['0, 1, 2, 3, 4, 5, 4, 3, 2, 1, 0']);
-  assert.deepEqual(text('A = [0...5]\nA, A * |-1'), ['0, 1, 2, 3, 4, 5, 5, 4, 3, 2, 1, 0']);
+  assert.deepEqual(text('A = [0...5]\nA <> A rev'), ['0, 1, 2, 3, 4, 5, 4, 3, 2, 1, 0']);
+  assert.deepEqual(text('A = [0...5]\nA, A rev'), ['0, 1, 2, 3, 4, 5, 5, 4, 3, 2, 1, 0']);
   assert.deepEqual(text('[0, 0, 1] <> [1, 2, 2]'), ['0, 0, 1, 2, 2']);
   assert.deepEqual(text('[0, 1] <1> [1, 2]'), ['0, 1, 2']);
   // The count is left + right - n, the time is left plus the unshared right.
@@ -229,7 +230,6 @@ test('the message of a strict miss', () => {
   assert.match(runErr('[0, 1] <3> [1, 2]'), /^Line 1, col 8: <3> needs three shared pips\. left has two pips and right has two pips\.\nUse <3\?> to keep/);
   assert.match(runErr('[0 | 2] <> [0]'), /left\[0\] and right\[0\] are both 0, but their lengths differ: 2 and 1\.\nUse <\?>/);
   assert.match(runErr('[0] <1> [0 | 1/3]'), /lengths differ: 1 and 1\/3\.\nUse <1\?>/);
-  assert.match(runErr('[0] <> [0 | -1]'), /their times differ in sign: 1 and -1\./);
   // A message never suggests drawing again.
   assert.doesNotMatch(runErr('A = [0...4]\nB = [5...0]\nA <> B'), /seed|again|retry/i);
 });
@@ -250,12 +250,12 @@ test('short and empty sides', () => {
 });
 
 test('rests compare by time; a rest and a note differ', () => {
-  assert.deepEqual(text('[0, r | 2] <> [r | 2, 3]'), ['0, r | 2, 3']);
+  assert.deepEqual(text('([0] . <x, r | 2>) <> ([3] . <r | 2, x>)'), ['0, r | 2, 3']);
   // The step of a rest is not heard.
-  assert.deepEqual(text('([0, r] * [5]) <> [r, 3]'), ['5, r, 3']);
-  assert.match(runErr('[0, r] <> [r | 2]'), /lengths differ: 1 and 2/);
-  assert.match(runErr('[0, r] <> [0]'), /left\[1\] ends on r and right\[0\] starts on 0\./);
-  assert.match(runErr('[0] <> [r]'), /ends on 0 and right\[0\] starts on r\./);
+  assert.deepEqual(text('(([0] . <x, r>) * [5]) <> ([3] . <r, x>)'), ['5, r, 3']);
+  assert.match(runErr('([0] . <x, r>) <> <r | 2>'), /lengths differ: 1 and 2/);
+  assert.match(runErr('([0] . <x, r>) <> [0]'), /left\[1\] ends on r and right\[0\] starts on 0\./);
+  assert.match(runErr('[0] <> <r>'), /ends on 0 and right\[0\] starts on r\./);
 });
 
 test('diads compare every step, in order', () => {
@@ -269,10 +269,10 @@ test('diads compare every step, in order', () => {
 test('key contexts compare by sound, not by the k that made them', () => {
   const v = values('X := [0, 1, 2] k [I]\nX p [0, 1] <> X p [1, 2]')[0];
   assert.equal(v.length, 3);
-  assert.deepEqual(text('A := [0...3] k [I]\nA <> A * |-1'), ['0, 1, 2, 3, 2, 1, 0']);
+  assert.deepEqual(text('A := [0...3] k [I]\nA <> A rev'), ['0, 1, 2, 3, 2, 1, 0']);
   assert.deepEqual(text('([0, 1] <> [1, 2]) k [I]'), ['0, 1, 2']);
   // Two evaluations of k [I] give the same key; the left pip is kept.
-  const [w] = values('A = [0...3] k [I]\nA <> A * |-1');
+  const [w] = values('A = [0...3] k [I]\nA <> A rev');
   assert.deepEqual(w.map(p => p.step), [0, 1, 2, 3, 2, 1, 0]);
   assert.ok(w.every(p => p.key && p.key.area.name === 'I'));
   assert.deepEqual(text('([0, 1] k [ii~]) <> ([1, 2] k [ii~])'), ['0, 1, 2']);
@@ -307,7 +307,7 @@ test('keys compare by sound: the same pitches under every home scale', () => {
   assert.ok(!joins('([0] k c) <> (([-7] k c) * [7])'));
   // Keyed and unkeyed differ; rests ignore keys.
   assert.ok(!joins('[0] <> ([0] k [0])'));
-  assert.ok(joins('(([0] k [V]) * [r]) <> ([r] k [I])'));
+  assert.ok(joins('(<r> k [V]) <> (<r> k [I])'));
 });
 
 test('fractional times agree within the tolerance; the left value is kept', () => {
@@ -351,7 +351,7 @@ test('a frame mark on either side is refused, through a helper too', () => {
 
 test('a user operator: join = _ <> $', () => {
   assert.deepEqual(text('join = _ <> $\n[0, 1] join [1, 2]'), ['0, 1, 2']);
-  assert.deepEqual(text('join = _ <> $\nA = [0...5]\nA join (A * |-1)'), ['0, 1, 2, 3, 4, 5, 4, 3, 2, 1, 0']);
+  assert.deepEqual(text('join = _ <> $\nA = [0...5]\nA join (A rev)'), ['0, 1, 2, 3, 4, 5, 4, 3, 2, 1, 0']);
   assert.equal(runErr('join = _ <> $\n[0, 1] join [2]'),
     'Line 1, col 10: <> needs one shared pip. _[1] ends on 1 and $[0] starts on 2.\nUse <?> to keep both phrases when the boundary differs.\nIn the body of "join" (defined at line 1, col 1), called at line 2, col 8.');
 });
@@ -369,15 +369,15 @@ test('the inputs are unchanged after a join', () => {
 
 // ---- Acceptance scores ----
 
-const BACH = `hold = _ @ [@-1 .j $]
+const BACH = `hold = _ @ [@-1 * $]
 R = [0, 1, 4, 3]
 T = R ...
-F = (T * |-1) ~ -1
+F = (T rev) ~ -1
 Leap = F p [0, 1]
 Tail = F p [2...5] * 1
 H = [|2 : 3, |3]
 Flick = [|/2 : 2]
-Body = (T, Leap * [2, 1]) .j (H, Flick, H)
+Body = (T, Leap * [2, 1]) . ((H, Flick, H)).acts
 Subject = Body, Tail
 ThreeFourths = Tail * [0, -2, -4] hold |2
 `;
@@ -443,7 +443,7 @@ test('a locked choice shared by both phrases always joins', () => {
     const [v] = values('Peak = {4,5}\nA = [0...Peak]\nB = [Peak...0]\nA <> B', seed);
     const peak = Math.max(...v.map(p => p.step));
     assert.equal(v.length, 2 * peak + 1, seed);
-    const [w] = values('A = [0...{5,4}]\nA <> A * |-1', seed);
+    const [w] = values('A = [0...{5,4}]\nA <> A rev', seed);
     assert.equal(w.length, 2 * Math.max(...w.map(p => p.step)) + 1, seed);
   }
 });
@@ -701,10 +701,10 @@ test('fold: one sound, two analyses', () => {
 // ---- Review fixes ----
 
 test('review: a rest compares no key', () => {
-  const v = golden.crux_interp('(([0] k [V]) * [r]) <> [r]').sections[0].values;
+  const v = golden.crux_interp('(<r> k [V]) <> <r>').sections[0].values;
   assert.deepEqual(v.map(p => [p.tag, p.timeScale]), [['r', 1]]);
-  // The shared rest is the rest of the left side, with its key.
-  assert.equal(v[0].key.area.name, 'V');
+  // Since 16.0 a rest comes from a rhythm and holds no key.
+  assert.equal(v[0].key, undefined);
   // A note still compares its key.
   assert.match(runErr('([0] k [V]) <> [0]'), /under different keys/);
 });
@@ -732,7 +732,7 @@ test('review: the dictionary builds a phrase from all its pips', () => {
   // Bach: the Subject's tail is one more statement of Tail's R and T.
   const b = fold(BACH + 'Subject <4> ThreeFourths'), c = fold(BACH + 'Body, ThreeFourths');
   const counts = M => Object.fromEntries(M.dictionary.map(e => [e.id, [e.count, e.pips]]));
-  assert.deepEqual(counts(b), { ...counts(c), R: [3, 2], T: [4, 2] });
+  assert.deepEqual(counts(b), { ...counts(c), 'R#3': [3, 2], T: [5, 2] });
   assert.equal(b.counts.notes, c.counts.notes);
 });
 
@@ -785,7 +785,7 @@ test('named: both sides must be the phrase, and must agree', () => {
   const wrong = BACH.replace('Tail = F p [2...5] * 1', 'Tail = F p [2...5] * 1\nWrong = Tail * [1]');
   assert.match(runErr(wrong + 'Subject <Wrong> ThreeFourths'), /<Wrong> needs the four pips of Wrong at the end of Subject and the start of ThreeFourths\. Subject\[10\] is 5 and Wrong\[0\] is 6\./);
   // Rests ignore keys, as in the numeric forms.
-  assert.deepEqual(text('T = [r]\n(([0] k [V]) * [r]) <T> [r]'), ['r']);
+  assert.deepEqual(text('T = <r>\n(<r> k [V]) <T> <r>'), ['r']);
 });
 
 test('named: what the brackets can hold', () => {

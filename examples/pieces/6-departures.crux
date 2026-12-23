@@ -38,20 +38,20 @@ air = low z middle z high
 // 2 high, r silence. "loop tape 20" starts at second 20 and repeats to the end.
 // (_ * 0 lays the loop out as single seconds.) t joins the seconds into one note,
 // so a note that is held while the air changes rises with it.
-tape = ([0...$ - 1] * [r], (air p ([$...479] ^ 3 . (_ * 0)))) t
+tape = ((<r> : $), (air p ([$...479] ^ 3 . (_ * 0)))) t
 
-[2, 1, 1, 0: 5, r: 23] tape 2 * 7                       // Piano, 31
+([2, 1, 1, 0: 5], (<r> : 23)) tape 2 * 7                       // Piano, 31
 !
-[2: 5, r: 18] tape 21                                   // Voice, 23
+([2: 5], (<r> : 18)) tape 21                                   // Voice, 23
 !
-[1: 5, r: 24] tape 47                                   // Voice, 29
+([1: 5], (<r> : 24)) tape 47                                   // Voice, 29
 !
-[0: 6, r: 31] tape 75                                   // Voice, 37
+([0: 6], (<r> : 31)) tape 75                                   // Voice, 37
 !
-[0: 8, r: 35] tape 11 * -14                             // Low piano, 43
+([0: 8], (<r> : 35)) tape 11 * -14                             // Low piano, 43
 !
-[0: 9, r: 52] tape 95 * -7                              // A held tone, 61
+([0: 9], (<r> : 52)) tape 95 * -7                              // A held tone, 61
 !
-[1, 1, 2, 2, 2, 2, r: 35] tape 163                      // Flute, 41
+([1, 1, 2, 2, 2, 2], (<r> : 35)) tape 163                      // Flute, 41
 !
-[1, 2, 0, 0, 0, r: 48] tape 226 * 7                     // Harp, 53
+([1, 2, 0, 0, 0], (<r> : 48)) tape 226 * 7                     // Harp, 53

@@ -18,7 +18,7 @@ program: |
   // #bpm 140
   // #tonic 71
   // #meter 12/8
-  clapping = [0,0,0,r,0,0,r,0,r,0,0,r] : 4
+  clapping = ([0,0,0,0,0,0,0,0] . <x,x,x,r,x,x,r,x,r,x,x,r>) : 4
   clapping : 13
   !
   clapping ~ [0...12]

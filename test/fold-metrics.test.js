@@ -84,7 +84,7 @@ test('trivial 1-note core A = [0] earns zero structural or core credit', () => {
     '// #core A',
     'A = [0]',
     'nug = A * [0, 4, 2, 1]',
-    'nugb = (nug * |-1) ~ -1 @[@3 * -3]',
+    'nugb = (nug rev) ~ -1 @[@3 * -3]',
     'nug, nugb, nugb * 2',
   ].join('\n');
   const w = hostMetrics(wrapped);
@@ -100,7 +100,7 @@ test('constant-pitch pedal mot (hold = [0 : 4]) is placed in the smaller tier wh
     '// #core nug',
     'nug = [0, 4, 2, 1]',
     'hold = [0 : 4]',
-    'ped = nug * |-1 z hold * 4',
+    'ped = nug rev z hold * 4',
     'ped, ped * 2',
   ].join('\n');
   const h = hostMetrics(honest);
@@ -149,7 +149,7 @@ test('per-hop fidelity gate rejects heavy @ rewrites and rewards faithful chains
   const chain = [
     '// #core nug',
     'nug = [0, 4, 2, 1]',
-    'nugb = (nug * |-1) ~ -1 @[@3 * -3]',
+    'nugb = (nug rev) ~ -1 @[@3 * -3]',
     'nugd = nugb * 1 ~ 2 @[@3 * -2]',
     'nugf = nugb ~ -1',
     'nugb, nugd, nugf',

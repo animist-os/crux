@@ -16,13 +16,13 @@ const beat = expr => tl.beats.find(b => sb.beats[b.i].expr === expr);
 test('beat expressions give the expected steps', () => {
   const steps = e => evalExpr(sb.program, e, 'nug').map(p => p.step);
   assert.deepEqual(steps('nug ^ (0.49)'), [0, 1.96, 0.98, 0.49]);
-  assert.deepEqual(steps('(nug \\1) * -3 | -1'), [-1, 1, -3]);
-  assert.deepEqual(steps('(nug * |-1) ~ -1'), [0, 1, 2, 4]);
+  assert.deepEqual(steps('(nug \\1) rev * -3'), [-1, 1, -3]);
+  assert.deepEqual(steps('(nug rev) ~ -1'), [0, 1, 2, 4]);
   assert.deepEqual(steps('nugb ., [-3]'), [0, -3, 1, -3, 2, -3, 1, -3]);
 });
 
 test('pip identity follows the root pip through the operators', () => {
-  const turned = evalExpr(sb.program, '(nug \\1) * -3 | -1', 'nug');
+  const turned = evalExpr(sb.program, '(nug \\1) rev * -3', 'nug');
   assert.deepEqual(turned.map(p => p.key), ['2', '1', '0']);
   assert.ok(turned.every(p => p.reversed));
 });
@@ -51,10 +51,10 @@ test('score notes: pitches of bars 1 to 4, rounded steps, and the pip each came 
 test('motions: squash, drop, flip, rotate, interleave and split are found from the trace', () => {
   assert.deepEqual(beat('nug ^ (0.49)').ops, ['^']);
   assert.equal(beat('nug \\1').verbs['nug_turned:3'].kind, 'fade');
-  const flip = beat('(nug \\1) * -3 | -1');
+  const flip = beat('(nug \\1) rev * -3');
   assert.ok(Object.values(flip.verbs).every(v => v.kind === 'flip'));
   assert.equal(flip.flipCenter, tl.copies.nug_turned.offset + 1.5);
-  const rot = beat('(nug * |-1) ~ -1');
+  const rot = beat('(nug rev) ~ -1');
   assert.deepEqual(Object.keys(rot.verbs).filter(k => rot.verbs[k].arc), ['br:0']);
   const inter = beat('nugb ., [-3]');
   assert.deepEqual(Object.keys(inter.verbs).filter(k => inter.verbs[k].kind === 'appear'), ['br:L-3', 'br:L-3.1', 'br:L-3.2', 'br:L-3.3']);

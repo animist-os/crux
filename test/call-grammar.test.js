@@ -148,5 +148,6 @@ test('every program of examples/ and the fixtures parses to the same tree as und
     assert.equal(treeOf(g, source), before, name);
     compared++;
   }
-  assert.ok(compared > 150, `compared ${compared}`);
+  // Since 16.0 most examples hold rhythm mots, which 13.0 does not parse.
+  assert.ok(compared > 40, `compared ${compared}`);
 });

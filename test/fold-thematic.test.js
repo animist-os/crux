@@ -326,7 +326,7 @@ test('cells: an edited statement (A @ [@1 * 5]) is A with a bent note', () => {
 });
 
 test('cells: reverse and rotate between the cell and the edit', () => {
-  const m = fold('A = [0, 4, 2, 1]\nT = A, ((A * |-1) ~ -1 @[@3 * -3])\nT, (T * [2]), (T * [4])');
+  const m = fold('A = [0, 4, 2, 1]\nT = A, ((A rev) ~ -1 @[@3 * -3])\nT, (T * [2]), (T * [4])');
   const ed = m.notes.slice(4, 8);
   // (A * |-1) ~ -1 is [0, 1, 2, 4]. The edit moves A's 4 (its note 1) down 3.
   assert.deepEqual(ed.map(n => n.step), [0, 1, 2, 1]);

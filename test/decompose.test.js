@@ -330,7 +330,7 @@ test('decompose: kernel with retrograde match', () => {
   const result = decompose(crux);
   const kernelCand = result.candidates.find(c => c.kind === 'kernel');
   assert.ok(kernelCand, 'Should find kernel candidate');
-  assert.ok(kernelCand.code.includes('| -1'), 'Should use retrograde (negative timeScale)');
+  assert.ok(/\brev\b/.test(kernelCand.code), 'Should use retrograde (rev)');
   allCandidatesVerify(result, crux);
 });
 

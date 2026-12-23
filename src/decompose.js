@@ -62,6 +62,21 @@ class DBinOp {
   get isPrimary() { return false; }
 }
 
+// X rev: X backward (16.0; before, a negative timescale on the right of *).
+class DRev {
+  constructor(left) { this.left = left; }
+  toString() {
+    const l = this.left.isPrimary ? this.left.toString() : `(${this.left.toString()})`;
+    return `${l} rev`;
+  }
+  get isPrimary() { return false; }
+}
+// X backward and moved by `offset` steps.
+function retrograde(ref, offset) {
+  const rev = new DRev(ref);
+  return offset === 0 ? rev : new DBinOp('*', rev, new DLiteral([{ step: offset, timeScale: 1 }]));
+}
+
 class DConcat {
   constructor(parts) {
     // parts: AST[]
@@ -374,7 +389,7 @@ function evalExpr(code) {
 }
 
 // After hoisting, try to express variables in terms of each other.
-// Detects transposition (aa * [N]) and retrograde (aa * [N | -1]).
+// Detects transposition (aa * [N]) and retrograde (aa rev * [N]).
 // Returns the number of inter-variable relationships found.
 function findVariableRelationships(assignments) {
   // Evaluate each variable's expression to get pip values
@@ -423,8 +438,7 @@ function findVariableRelationships(assignments) {
         if (Math.abs(laterPips[k].timeScale - earlierPips[rev].timeScale) > 1e-10) { isRetrograde = false; break; }
       }
       if (isRetrograde) {
-        assignments[i].expr = new DBinOp('*', new DRef(earlierName),
-          new DLiteral([{ step: retroOffset, timeScale: -1 }]));
+        assignments[i].expr = retrograde(new DRef(earlierName), retroOffset);
         assignments[i].derivedFrom = earlierName;
         count++;
         break;
@@ -780,7 +794,7 @@ function matchRetrograde(K, T) {
   return {
     transform: 'retrograde',
     params: { offset },
-    buildAST: (ref) => new DBinOp('*', ref, new DLiteral([{ step: offset, timeScale: -1 }])),
+    buildAST: (ref) => retrograde(ref, offset),
   };
 }
 

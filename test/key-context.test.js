@@ -26,8 +26,8 @@ test('k: a mot-form context keys every note of its figure', () => {
 });
 
 test('k: rests stay unkeyed, and a rest in the key leaves that stretch to the enclosing context', () => {
-  assert.deepEqual(keys('[0, r, 2] k [V]'), [['V', '-', 'V']]);
-  assert.deepEqual(keys('[0, 1, 2, 3] k [0 | 2, r, 4]'), [['0', '0', '-', '4']]);
+  assert.deepEqual(keys('([0, 2] . <x, r, x>) k [V]'), [['V', '-', 'V']]);
+  assert.deepEqual(keys('[0, 1, 2, 3] k ([0, 4] . <x | 2, r, x>)'), [['0', '0', '-', '4']]);
   assert.deepEqual(keys('[0, 1, 2, 3] k [I | 2, r | 1, vi~]'), [['I', 'I', '-', 'vi~']]);
 });
 
@@ -121,9 +121,9 @@ test('key contexts: a cross-relation, two voices on one degree at once', () => {
 
 test('key contexts: a note mark binds only to notes outside contexts', () => {
   // Without the context the mark would land on voice 1, the first F at or after bar 1.
-  const code = '// #keyLane 1 I, 1 #4\n[3] k [0]\n!\n[r, 3]';
+  const code = '// #keyLane 1 I, 1 #4\n[3] k [0]\n!\n[3] . <r, x>';
   assert.deepEqual(pitches(code), [[5], [6]]);
-  assert.deepEqual(pitches('// #keyLane 1 I, 1 #4\n[3]\n!\n[r, 3]'), [[6], [5]]);
+  assert.deepEqual(pitches('// #keyLane 1 I, 1 #4\n[3]\n!\n[3] . <r, x>'), [[6], [5]]);
 });
 
 test('key contexts: Josquin, En l\'ombre, the Altus cross-relation', () => {

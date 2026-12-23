@@ -59,13 +59,13 @@ Changes in 14.0:
 - Tile mul: `.^` — elementwise multiply with RHS cycled.
 - Tile zip: `.,` — elementwise interleave with RHS cycling (RHS mod/rotates through LHS length).
 - Rotate: `~` (fan), `.~` (cog) — rotate LHS by k positions for each k in RHS.
-- Jam: `.j` (cog only) — set each timeScale to the timeScale of the RHS pip at that position (RHS cycles). The steps of the RHS are not read, so `X .j B` gives X the rhythm of B. A rest on the right sets the timeScale only; the sign is ignored. One RHS pip sets every timeScale. (Since 12.0.)
-- Before 12.0, `.j` also set steps and `j` was its fan form; 11.1 called the new jam `.d` and `d`. `j`, `d` and `.d` are now errors. Write `@i value` to replace a pip.
+- Rhythm (16.0): a rhythm is a mot of acts in angle brackets, `<x, o, r, x | 4>`. `x` takes the next pitch, `o` plays the last pitch again, `r` rests. `P . R` joins pitches and a rhythm. `.j` (jam), the negative timeScale and the rest inside a mot were removed: each is an error that names the form to write. See GRAMMAR.md, *Rhythm mots*.
+- `j`, `d` and `.d` (older names of jam) are errors too. Write `@i value` to replace a pip.
 - Steps: `A * [0...k]` — A transposed by 0 to k, concatenated. k is a distance, not a target. Per pip: `A . [[0...k]]` makes each pip a run.
 - Inversion: `^ [-1]` turns a mot upside down about 0. About k: `X ^ [-1] * [2k]`. (`m` and `.m`, mirror, were removed in 7.0.)
 - Windows: `N p ([0...k - 1] * [0...N.count - k])` plays each window of k pips of the name N in turn. With the user operator `win` above, write `N win k`. With `// #import minimalist.crux`, write `N lens k`, or `N lens -k` for the windows from the other end, and `N lens_wrap k` for the windows that wrap. `(N, N) p ([0...k - 1] * N.indexes)` takes one window from each pip, wrapping.
 - Tie: `t` (postfix unary) merges adjacent equal-step pips. (`.t`, the cog tie, was removed in 15.0.)
-- Fold: `A * [0, k | -1]` — the mot followed by its reverse, k steps up.
+- Fold: `A, A rev * [k]` — the mot followed by its reverse, k steps up. `A rev` is A backward (16.0; a negative timeScale before).
 - Passing steps: postfix `...` fills each leap between neighbouring pips with steps of 1, and `..` gives only those steps: `[0, 4, 1] ...` is `[0, 1, 2, 3, 4, 3, 2, 1]`, `[0, 4, 1] ..` is `[1, 2, 3, 3, 2]`. Each new pip copies the duration of the pip on its left. (Since 13.0; postfix `s` of 12.1 is now an error.)
 - Removed in 12.0: steps `s` and `.s`, fold `f`, lens `l` and `.l`. Each is an error that gives the form to write. `tools/migrate-steps-fold-lens.js` rewrites old programs.
 - Pick: `p` — `X p I` takes the pips of X at the indices in I, in I's order. Negative counts from the end, out of range is skipped, a rest in I is a rest. (Since 8.1.)
@@ -107,7 +107,7 @@ Pips:
 | Drop `\` | `[0,1,2,3,4] \ 1` | `[0, 1, 2, 3]` |
 | Drop `\` (from start) | `[0,1,2,3,4] \ -2` | `[2, 3, 4]` |
 | Zip `z` | `[0,0,0] z [1,1,1]` | `[0,1,0,1,0,1]` |
-| Spread add `*` | `[1,2,3] * [0\|-1]` | `[3, 2, 1]` |
+| Reverse `rev` | `[1,2,3] rev` | `[3, 2, 1]` |
 | Spread mul `^` | `[1, 2] ^ [2]` | `[2, 4]` |
 | Tile add `.` | `[0,1,2] . [10,20]` | `[10, 21, 12]` |
 | Tile add `.*` | `[0,1,2] .* [10,20]` | `[10, 21, 12]` |
@@ -122,12 +122,12 @@ Pips:
 | Inversion about 2 | `[0, 2, 4] ^ [-1] * [4]` | `[4, 2, 0]` |
 | Windows `p` | `A = [0,1,2,3]` then `A p ([0...1] * [0...A.count - 2])` | `[0,1, 1,2, 2,3]` |
 | Windows that wrap | `A = [0,1,2]` then `(A, A) p ([0...1] * A.indexes)` | `[0,1, 1,2, 2,0]` |
-| Jam (cog) `.j` | `[0,1,2,3] .j [\|, \|/2]` | `[0, 1\|/2, 2, 3\|/2]` |
-| Rhythm of another mot `.j` | `[0,2,4] .j [7\|2, 5\|/2]` | `[0\|2, 2\|/2, 4\|2]` |
-| One timeScale for all `.j` | `[0,1,2] .j [\|2]` | `[0\|2, 1\|2, 2\|2]` |
+| Join a rhythm `.` | `[0,1,2,3] . <x, x\|/2>` | `[0, 1\|/2, 2, 3\|/2]` |
+| Rhythm of another mot `.acts` | `[0,2,4] . ([7\|2, 5\|/2]).acts` | `[0\|2, 2\|/2, 4\|2]` |
+| One duration for all | `[0,1,2] . <x\|2>` | `[0\|2, 1\|2, 2\|2]` |
 | Scale durations `*` | `[0\|2, 1] * [\|3]` | `[0\|6, 1\|3]` |
 | Tie (postfix) `t` | `[0, 0\|/2, 0\|/2, 1] t` | `[0\|2, 1]` |
-| Fold `* [0, k \| -1]` | `[0,1,2] * [0, 0\|-1]` | `[0, 1, 2, 2, 1, 0]` |
+| Fold `A, A rev` | `A = [0,1,2]`, then `A, A rev` | `[0, 1, 2, 2, 1, 0]` |
 | Pick `p` | `[5, 6, 7, 8] p [3, 0, -2]` | `[8, 5, 7]` |
 | At-index `@` | `[0...5] @ [@2 * -7]` | `[0, 1, -5, 3, 4, 5]` |
 | At-index range `@` | `[0,1,2,3] @ [@1...2 ~ 1]` | `[0, 2, 1, 3]` |
@@ -184,8 +184,8 @@ Pips:
 
 - **Random timeScale for special/tagged pips (e.g., rest `r`)**
 ```text
-[r | * {2,4}]
-[r | / {2,4}]
+r | * {2,4}
+r | / {2,4}
 ```
 
 - **Range with a random divide timeScale** (a range takes no `|`; one choice for the range)

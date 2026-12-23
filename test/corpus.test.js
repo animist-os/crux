@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { parse as parseYaml } from 'yaml';
 import '../src/index.js';
+import { restsToRhythms } from '../src/rhythm-write.js';
 import { REGIME_PITCH_CLASSES, diatonicToChromatic } from '../tools/find-regime.js';
 
 const { parse } = golden;
@@ -113,7 +114,8 @@ test('corpus: round-trip toString matches original', () => {
     const mot = result.sections[result.sections.length - 1];
     const roundTrip = mot.toString();
     // Parse the round-trip string to verify it also parses
-    const prog2 = parse(roundTrip);
+    // A printed mot shows a rest as an item; 16.0 reads a rest in a rhythm.
+    const prog2 = parse(restsToRhythms(roundTrip));
     const result2 = prog2.interp();
     const mot2 = result2.sections[result2.sections.length - 1];
     assert.equal(mot2.values.length, mot.values.length,

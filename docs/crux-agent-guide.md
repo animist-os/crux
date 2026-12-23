@@ -77,7 +77,7 @@ the host sets.
 [0, 1, 2]              three pips, timeScale 1 each
 [0 | 2, 1 | 1/2]       timeScales 2 and 0.5
 [0 | /4]               timeScale 1/4
-[r]   [r | 2]          a rest; a rest of length 2
+r   r | 2   <r | 2>    a rest; a rest of length 2; the same as a rhythm (16.0: not inside a mot)
 [0...3]                range: [0, 1, 2, 3]
 [0..3]                 the notes between 0 and 3: [1, 2]
 [0...2...0]            chained range: [0, 1, 2, 1, 0]
@@ -151,7 +151,7 @@ span of time that all voices share. Full rules: "The frame" in `GRAMMAR.md`.
 - On the left of an operator, only `*`, `^`, `>`, `k`, `,` and the postfix
   `:`, `: |`, `: %`, `/` and `t` can work on `%`, so that the voices keep one
   length. Steps and fold are `*` forms, so `% * [0...2]` and
-  `% * [0, 0 | -1]` work. The check follows the placed voice through names
+  `(%) rev` work. The check follows the placed voice through names
   and calls: `% win 2` is refused at the `p` in the body of `win`, and the
   error names the call. On the right, `%` is the pattern, pad rests
   included, so `[7, 9] p %` gives each voice its own notes.
@@ -272,7 +272,7 @@ parentheses.
 
 | Operator | Example | Result |
 |---|---|---|
-| `,` concatenate | `[0, 1], [2 \| 1/2, r]` | `[0, 1, 2 \| 1/2, r]` |
+| `,` concatenate | `[0, 1], [2 \| 1/2], r` | `[0, 1, 2 \| 1/2, r]` |
 | `<>` elide one shared pip | `[0, 1, 2] <> [2, 1, 0]` | `[0, 1, 2, 1, 0]` |
 | `<n>` elide n shared pips | `[0, 1, 2] <2> [1, 2, 3]` | `[0, 1, 2, 3]` |
 | `<?>`, `<n?>` elide, or concatenate on a miss | `[0, 1] <?> [3, 2]` | `[0, 1, 3, 2]` |
@@ -283,7 +283,7 @@ parentheses.
 | `: \| T` cut at a time | `[0 \| 2, 1 \| 2] : \| 3` | `[0 \| 2, 1]` |
 | `: %` fill the frame | `%.duration = 5` then `[0, 1] : %` | `[0, 1, 0, 1, 0]` |
 | `*` fan add (transpose) | `[0, 1, 2] * [0, 3]` | `[0, 1, 2, 3, 4, 5]` |
-| `*` with negative timeScale (reverse) | `[0, 1, 2] * [0 \| -1]` | `[2, 1, 0]` |
+| `rev` (reverse; a negative timeScale before 16.0) | `[0, 1, 2] rev` | `[2, 1, 0]` |
 | `*` with a timeScale (stretch) | `[0, 1, 2] * [0 \| 2]` | `[0 \| 2, 1 \| 2, 2 \| 2]` |
 | `^` fan multiply steps | `[0, 1, 2] ^ [2]` | `[0, 2, 4]` |
 | `.` cog add | `[0, 1, 2, 3] . [10, 20]` | `[10, 21, 12, 23]` |
@@ -297,15 +297,15 @@ parentheses.
 | `p` pick by index | `[5, 6, 7, 8] p [3, 0, -2]` | `[8, 5, 7]` |
 | steps: `*` with a range (k is a distance) | `[0, 3] * [0...2]` | `[0, 3, 1, 4, 2, 5]` |
 | steps per pip: a nested range | `[0, 3] . [[0...2]]` | `[0, 1, 2, 3, 4, 5]` |
-| fold (palindrome) | `[0, 1, 2] * [0, 0 \| -1]` | `[0, 1, 2, 2, 1, 0]` |
+| fold (palindrome) | `A, A rev` with `A = [0, 1, 2]` | `[0, 1, 2, 2, 1, 0]` |
 | windows of 3 (N a name) | `N p ([0...2] * [0...N.count - 3])` | with `N = [0...5]`: `[0, 1, 2, 1, 2, 3, 2, 3, 4, 3, 4, 5]` |
 | windows, as a user operator (14.0) | `win = _ p ([0...$ - 1] * [0..._.count - $])` then `N win 3` | the same |
-| `.j` jam (apply a rhythm) | `[0, 1, 2, 3] .j [\|, \| /2]` | `[0, 1 \| 1/2, 2, 3 \| 1/2]` |
-| `.j` the rhythm of another mot | `[0, 2, 4] .j [7 \| 2, 5 \| /2]` | `[0 \| 2, 2 \| 1/2, 4 \| 2]` |
+| `.` with a rhythm (apply a rhythm) | `[0, 1, 2, 3] . <x, x \| /2>` | `[0, 1 \| 1/2, 2, 3 \| 1/2]` |
+| the rhythm of another mot | `[0, 2, 4] . ([7 \| 2, 5 \| /2]).acts` | `[0 \| 2, 2 \| 1/2, 4 \| 2]` |
 | `* [\| k]` scale durations | `[0 \| 2, 1] * [\| 3]` | `[0 \| 6, 1 \| 3]` |
 | `@` edit at an index | `[0...5] @ [@2 * -7]` | `[0, 1, -5, 3, 4, 5]` |
 | `@` replace one pip | `[0 \| 2, 1] @ [@0 7 \| 2]` | `[7 \| 2, 1]` |
-| `@` set one duration | `[0...3] @ [@-1 .j \| 4]` | `[0, 1, 2, 3 \| 4]` |
+| `@` set one duration | `[0...3] @ [@-1 <x \| 4>]` | `[0, 1, 2, 3 \| 4]` |
 | `@` a range of pips | `[0, 1, 2, 3] @ [@1...2 ^ -1]` | `[0, -1, -2, 3]` |
 | `@` the pips between two indices | `[0, 1, 2, 3] @ [@0..-1 * 7]` | `[0, 8, 9, 3]` |
 | `t` tie equal neighbours | `[0, 0, 1]t` | `[0 \| 2, 1]` |
@@ -375,7 +375,7 @@ Facts worth remembering:
   on step 0, and `[5, 6, 7] . R` puts new pitches on that rhythm.
 - `@` edits pips in place. Each entry is `@index`, `@first...last` (both
   ends included) or `@first..last` (only the pips strictly between), then one
-  or more operators with their arguments: `X @ [@1 * -3, @4...6 ^ -1 * 4, @-1 .j | 2]`.
+  or more operators with their arguments: `X @ [@1 * -3, @4...6 ^ -1 * 4, @-1 <x | 2>]`.
   The target (one pip, or the pips of the range) is a mot, and the operators
   apply to it as anywhere else, left to right. An argument with more than one
   value needs brackets: `@1 * [3] * [| 2]`. Indices are positions in the original
@@ -417,18 +417,17 @@ Facts worth remembering:
   error that says so). `X d [..]` is still the 11.1 jam error.
 - `t` (tie) is a postfix: `X t` joins neighbouring pips with the same step.
   `.t`, the cog tie, was removed in 15.0 and is an error.
-- `.j` (jam) sets timeScales: each left pip takes the timeScale of the right
-  pip at its position, the right side cycling. The right steps are not read,
-  so `melody .j figure` gives the melody the rhythm of the figure. A rest on
-  the right sets the timeScale only; the sign of a timeScale is ignored. One
-  right pip sets every timeScale (`X .j [| 2]`). There is no fan form.
+- `.j` (jam) was removed in 16.0, with the negative timescale and the rest
+  inside a mot. Each is an error that names the form to write. Join a rhythm:
+  `melody . figure.acts` gives the melody the rhythm of the figure, and
+  `X . <x | 2>` sets every duration of a pitch mot. See 1.5a.
 - Since 12.0.0, `j` (the old fan jam), `d` and `.d` (the 11.1 names of jam)
-  are parse errors. Before 12.0, `.j` also set steps. `||` is deprecated: it
-  runs, with a warning. Do not write it. `tools/migrate-jam.js` rewrites old
-  programs and keeps a rewrite only when the pips stay the same.
+  are parse errors. `||` is deprecated: it
+  runs, with a warning. Do not write it. `tools/migrate-rhythm.js` rewrites
+  programs from before 16.0 and keeps a rewrite only when the pips stay the same.
 - Since 12.0.0, the old steps (`X s [k]`, `.s`), fold (`f`) and lens (`l`,
   `.l`) are parse errors that give the form to write: `X * [0...k]`, `X . [[0...k]]`,
-  `X * [0, k | -1]`, and `N p ([0...k - 1] * [0...N.count - k])` for the
+  `X, X rev * [k]`, and `N p ([0...k - 1] * [0...N.count - k])` for the
   windows of a name N. `f` and `l` dropped diads; the core forms keep them.
   `tools/migrate-steps-fold-lens.js` rewrites old programs and reports any
   change in the notes.
@@ -441,7 +440,7 @@ Facts worth remembering:
 
 ### 1.5a Rhythm mots (15.4 to 15.9)
 
-A rhythm is written in angle brackets and joined to pitches. Use it for every new program. `.j`, a negative timescale and a rest inside a pitch mot still run until 16.0; do not write them. Full rules: `GRAMMAR.md`, *Rhythm mots*.
+A rhythm is written in angle brackets and joined to pitches. Use it for every new program. `.j`, a negative timescale and a rest inside a pitch mot were removed in 16.0: each is an error that names the new form. Full rules: `GRAMMAR.md`, *Rhythm mots*.
 
 ```
 [4, 2] . <x, o, o, x | 8>          → [4, 4, 4, 2 | 8]      x: next pitch, o: again, r: rest

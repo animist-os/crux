@@ -16,6 +16,7 @@ import '../index.js';
 import { cruxNumber } from '../score/to-crux.js';
 import { meterAt } from '../score/to-crux.js';
 import { stepNumbers } from './wiggle.js';
+import { restLiteral } from '../rhythm-write.js';
 
 export const SLOTS = 24; // grid slots per quarter note
 const num = cruxNumber;
@@ -546,11 +547,12 @@ function patternGrid(pattern, childGrids) {
 
 // ---------------------------------------------------------------- rendering
 function figureText(fig) {
-  return '[' + fig.map(f => {
+  // 16.0: a rest goes in a rhythm.
+  return restLiteral(fig.map(f => {
     const head = f.rel === null ? 'r' : num(f.rel);
     const q = f.len / SLOTS;
     return q === 1 ? head : `${head} | ${num(q)}`;
-  }).join(', ') + ']';
+  }).join(', '));
 }
 
 // A reference: B3, (B3 * [2]), (B3 ^ [-1]) upside down, (B3 ^ [-1] * [2]).

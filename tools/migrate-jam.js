@@ -44,6 +44,10 @@ import '../src/index.js';
 // (crux/dist/crux.cjs) puts its own functions on the same golden object.
 const G = globalThis.golden;
 const { preprocessSource, LegacyJamOp, setLegacyJam } = G._cruxInternals;
+// This tool reads and writes the Crux of its time, which has .j, the negative
+// timescale and the rest inside a mot. Crux 16.0 removed them: run its output
+// through tools/migrate-rhythm.js. The switch lets this process run both.
+G._cruxInternals.setLegacyRhythm?.(true);
 const interp = G.crux_interp;
 
 const OPS = { MulExpr_jam: 'j', MulExpr_dotJam: '.j', MulExpr_motTimeScale: '||', MulExpr_dur: 'd', MulExpr_dotDur: '.d' };

@@ -38,7 +38,7 @@ test('tiers: core, levels and the rest', () => {
     'h = [0, 1, 2]',
     'y = [3], h',
     'x = [5, 5]',
-    'y, x, [7], [r]',
+    'y, x, [7], <r>',
   ].join('\n');
   const notes = tierNotes(globalThis.golden.crux_trace(code), code);
   assert.equal(notes.length, 7); // the rest is not a note

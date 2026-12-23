@@ -37,7 +37,7 @@ test('n: 0 changes nothing, larger n moves further, names and curlies work', () 
 });
 
 test('rests, diads, one pip, no pips', () => {
-  same('[r, 0] d', '[r | 3/2, 0 | /2]');
+  same('([0] . <r, x>) d', '([0] . <r | 3/2, x | /2>)');
   same('[0 & 4, 1] d', '[0 & 4 | 3/2, 1 | /2]');
   same('[5] d', '[5]');
   assert.equal(ev('[] a'), '[]');

@@ -18,7 +18,7 @@ opening = pickup, title, reply, ([9, 11] * eighth)
 highTurn = turn * [5]
 answer = ([11, 12, 11] * triplet), ([7, 8] * eighth), [9 | 3/2, 10 | 1/2]
 arch = [11, 12, 14, 16, 14, 12, 11, 9] * eighth
-first = opening, highTurn, ([9, 10] * eighth), [11 | 2], answer, arch, [14 | 2, r]
+first = opening, highTurn, ([9, 10] * eighth), [11 | 2], answer, arch, ([14] . <x | 2, r>)
 
 // Bars 13–16. The same turn leads down to A-flat, then up to high G.
 fall = ([11, 12] * eighth), [11], ([9, 8] * eighth)
@@ -32,13 +32,13 @@ boots = (narrow * [16]), (patter * [14, 12]), (narrow * [11])
 dolls = (patter * [14, 12]), (narrow * [11]), (patter * [9])
 wish = [16 | 3/4, 16 | 1/4], ([14, 12, 11] * triplet), [9]
 hope = [14 | 3/4, 14 | 1/4], ([12, 11, 9] * triplet), [7]
-bridgePickup = [r | 1/2], ([11, 12, 14] * eighth)
+bridgePickup = <r | 1/2>, ([11, 12, 14] * eighth)
 
 // Bars 21–22. Dotted eighths and sixteenths give way to the pickup.
 descent = [19 | 3/4, 18 | 1/4, 17 | 3/4, 16 | 1/4, 14 | 3/4, 12 | 1/4, 11 | 3/4, 9 | 1/4]
 rock = [7 | 3/4, 6 | 1/4]
-parents = [r | 1/2, 7 | 1/2], descent, (rock : 2), [7]
-bridge = bridgePickup, boots, wish, [r], dolls, hope, parents
+parents = ([7] . <r | 1/2, x | 1/2>), descent, (rock : 2), [7]
+bridge = bridgePickup, boots, wish, <r>, dolls, hope, parents
 
 // Bars 23–38 repeat the opening pair. The final half note fills two beats.
 first, second, bridge, first, second

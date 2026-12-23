@@ -36,6 +36,9 @@ import { g13 as g } from '../src/grammar.js';
 import '../src/index.js';
 
 const { preprocessSource } = golden._cruxInternals;
+// This tool writes the Crux of its time, which has .j (removed in 16.0): run
+// its output through tools/migrate-rhythm.js.
+golden._cruxInternals.setLegacyRhythm?.(true);
 
 const GLUED_OP_REASON = 'Expected not (an alpha-numeric character or "_")';
 const MAX_EDITS = 500;

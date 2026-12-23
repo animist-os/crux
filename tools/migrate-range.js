@@ -126,6 +126,8 @@ function outputOf(golden, text, seed, loose = false) {
   // This tool writes 13.0 text: the pin of a curly is still "$" there (14.0
   // writes "==", see tools/migrate-user-operators.js).
   const pins = golden === G ? G._cruxInternals.setLegacyPins(true) : null;
+  // And it has the rest inside a mot and the negative timescale of its time (removed in 16.0).
+  const rhythm = golden === G ? G._cruxInternals.setLegacyRhythm(true) : null;
   try {
     const r = golden.crux_interp(text);
     const key = k => (k ? [k.ctx ?? null, k.area ?? null, k.base ?? null] : null);
@@ -139,6 +141,7 @@ function outputOf(golden, text, seed, loose = false) {
     golden.CRUX_SEED = saved;
     math.random = random;
     if (pins !== null) G._cruxInternals.setLegacyPins(pins);
+    if (rhythm !== null) G._cruxInternals.setLegacyRhythm(rhythm);
   }
 }
 export const oldOutput = (text, seed = SEEDS[0]) => outputOf(old().golden, text, seed).out;

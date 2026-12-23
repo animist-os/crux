@@ -50,7 +50,7 @@ test('cost model: integers, fractions, names, operators', () => {
   assert.equal(integerBits(7), 6);
   assert.equal(programBits('[0, 1, 2]').bits, 11);
   assert.equal(programBits('[0 | 1/2]').bits, 1 + 1 + 2 + 4 + 2);
-  const t = tokenize('M = [0, -1]\n(M ^ [-1]) * [3 | -1]');
+  const t = tokenize('M = [0, -1]\n((M ^ [-1])) rev * [3]');
   assert.ok(t.some(x => x.type === 'op' && x.text === '^'));
   assert.ok(t.some(x => x.type === 'num' && x.text === '-1'));
   assert.throws(() => programBits('[0] * Q'), /undefined name/);
@@ -61,7 +61,7 @@ test('cost model: integers, fractions, names, operators', () => {
 test('transforms compose as Crux evaluates them', () => {
   const pips = [{ step: 0, timeScale: 1 }, { step: 2, timeScale: 1 / 2 }, { step: 1, timeScale: 2 }];
   const t = { invert: true, retro: true, offset: 5, scale: 2 };
-  const code = 'M = [0, 2 | 1/2, 1 | 2]\n(M ^ [-1]) * [5 | -2]';
+  const code = 'M = [0, 2 | 1/2, 1 | 2]\n((M ^ [-1])) rev * [5 | 2]';
   assert.equal(verifyProgram(code, [applyTransform(pips, t)]), true);
 });
 
@@ -88,7 +88,7 @@ test('inversion and retrograde are used when they pay', () => {
   const m = [0, 2, 1, 4, 3, 7];
   const inv = m.map(x => 9 - x), retro = [...m].reverse().map(x => x + 2);
   const r = check([voice([...m, ...inv, ...retro, ...m])], { streams: 'joint' });
-  assert.match(r.code, / m \[0\]|\| -1/);
+  assert.match(r.code, / m \[0\]|\brev\b/);
 });
 
 test('rests, durations and factored pitch/rhythm streams verify', () => {

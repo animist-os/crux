@@ -1,6 +1,6 @@
 # Crux Reference Manual
 
-Version 15.9.0. Built from docs/manual/ by tools/manual/build.mjs. The outputs (// =>) are what Crux gives with the run seed s1.
+Version 16.0.0. Built from docs/manual/ by tools/manual/build.mjs. The outputs (// =>) are what Crux gives with the run seed s1.
 
 # Pips and mots
 

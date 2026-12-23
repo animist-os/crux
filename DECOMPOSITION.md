@@ -25,10 +25,10 @@ The decomposer takes a flat evaluated Mot (a sequence of Pips with step and time
 |------|--------|-----|
 | `DLiteral` | `[0, 1, 2]` | Raw pip sequence |
 | `DRange` | `[0...4]` | Ascending/descending scalar runs |
-| `DBinOp` | `expr * [N]` | Binary operators (`.j`, `*`, `^`) |
+| `DBinOp` | `expr * [N]` | Binary operators (`.`, `*`, `^`) |
 | `DConcat` | `a, b, c` | Sequencing multiple expressions |
 | `DRepeat` | `expr : N` | Repeat N times |
-| `DRhythmMask` | `[\|, \|2, \|/2]` | TimeScale-only pips for `.j` |
+| `DRhythmMask` | `<x, x \| 2, x \| /2>` | A rhythm mot, joined with `.` (16.0; a mask for `.j` before) |
 | `DAssign` | `aa = expr` | Variable assignment |
 | `DRef` | `aa` | Variable reference |
 | `DProgram` | Multi-line | Assignments + final expression |
@@ -48,9 +48,9 @@ When a pip sequence has non-uniform timeScales, the engine:
 1. Strips rhythm to get step-only pips (all ts=1)
 2. Runs discoverers on the step-only sequence
 3. Builds a rhythm mask from the original timeScales
-4. Recombines via `.j`: `stepExpr .j rhythmMask`
+4. Recombines with a join: `stepExpr . rhythm`
 
-The rhythm mask is extracted into a named `rhythm` variable for readability. The flattened comment in the corpus output also uses `.j rhythm` so the step structure is directly comparable.
+The rhythm mask is extracted into a named `rhythm` variable for readability. The flattened comment in the corpus output also uses `. rhythm` so the step structure is directly comparable.
 
 ## Scoring
 
@@ -58,7 +58,7 @@ Scoring combines compression (character reduction of step expression vs. literal
 
 ### Compression
 
-Measures only the step expression (left of `.j`), compared against a step-only literal baseline. Rhythm masks are excluded since they're boilerplate reconstruction of timeScales.
+Measures only the step expression (left of the join `.`), compared against a step-only literal baseline. Rhythm masks are excluded since they're boilerplate reconstruction of timeScales.
 
 ### Structure Score
 
@@ -85,7 +85,7 @@ After a candidate is verified, the engine searches for repeated sub-expressions 
 After hoisting, the engine tries to express later variables in terms of earlier ones:
 
 - **Transposition**: If `ab` is `aa` shifted by a constant step offset, rewrite as `ab = aa * [offset]`.
-- **Retrograde**: If `ab` is `aa` reversed (with optional transposition), rewrite as `ab = aa * [offset | -1]`.
+- **Retrograde**: If `ab` is `aa` reversed (with optional transposition), rewrite as `ab = aa rev * [offset]` (`aa rev` when the offset is 0).
 
 This is the highest-value structural insight. Example from Frere Jacques:
 ```
@@ -137,14 +137,14 @@ The host reads them (Crux does not; see `docs/crux-agent-guide.md` 1.6). They te
 
 For melodies with rhythm factoring, the generated program looks like:
 ```
-// Frere Jacques — flattened: [0, 1, 2, 0, 0, 1, 2, 0, ...] .j rhythm
+// Frere Jacques — flattened: [0, 1, 2, 0, 0, 1, 2, 0, ...] . rhythm
 // #pitchRegime Major
 // #tonic 0
 aa = [0...2]
 ab = aa * [2]
 ac = [5...2]
 rhythm = [|, |, |, |, |, |, |, |, |, |, |2]   // shortened here
-(aa, [0], aa, [0], ab, ab, [4], ac, [0, 4], ac, [0, 0, -3, 0, 0, -3, 0]) .j rhythm
+(aa, [0], aa, [0], ab, ab, [4], ac, [0, 4], ac, [0, 0, -3, 0, 0, -3, 0]) . rhythm
 ```
 
 The flattened comment strips timeScales to show step-only values, making it easy to compare the compressed step expression against the original.
@@ -171,6 +171,6 @@ The flattened comment strips timeScales to show step-only values, making it easy
 
 1. **Structure over compression.** Naming a motif used three times is more valuable than saving characters. The scoring reflects this.
 2. **Relationships are the biggest win.** Showing that one motif is a transposition of another reveals deep musical structure. These are rewarded heavily (+0.40 per relationship).
-3. **Rhythm is factored out.** The `.j` operator separates step content from timeScale content. This isolates the melodic structure for analysis while preserving rhythmic accuracy.
+3. **Rhythm is factored out.** The join with a rhythm mot (`.`) separates step content from timeScale content. This isolates the melodic structure for analysis while preserving rhythmic accuracy.
 4. **Every candidate is verified.** Round-trip through `golden.crux_interp()` ensures the decomposed program produces exactly the same pips as the original.
 5. **Hoisting reveals, it doesn't optimize.** There is no minimum character savings threshold. If a sub-expression appears twice and is at least 5 characters, it gets a name.

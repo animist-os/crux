@@ -71,7 +71,11 @@ export function evalExpr(program, expr, root) {
   const keys = keyPips(frames, root);
   let onset = 0;
   return values.map((p, i) => {
-    const ops = frames[i].filter(f => f.kind === 'op').map(f => ({ op: f.op, reverse: !!f.reverse, changed: !!f.out || !!f.from }));
+    // 16.0: `X rev` plays X backward. The trace shows the primitive word as a
+    // call, so its frame is a ref named rev.
+    const ops = frames[i].filter(f => f.kind === 'op' || (f.kind === 'ref' && f.name === 'rev'))
+      .map(f => (f.kind === 'ref' ? { op: 'rev', reverse: true, changed: false }
+        : { op: f.op, reverse: !!f.reverse, changed: !!f.out || !!f.from }));
     const w = Math.abs(p.timeScale);
     const pip = {
       key: keys[i], step: p.step, onset, w, rest: p.tag === 'r',

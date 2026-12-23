@@ -83,7 +83,9 @@ function levelOneSuffixes() {
     for (const t of tsChoices) {
       if (n === 1 && t === 1) continue; // A * [k] is plain transposition
       const B = steps.map(s => P(s, t));
-      out.push({ family: 'A * B', text: ` * ${pipsText(B)}`, apply: A => OPS.fan(A, B) });
+      // 16.0: a backward copy is `A rev`, not a negative timescale.
+      const text = t < 0 ? ` rev * ${pipsText(steps.map(x => P(x, -t)))}` : ` * ${pipsText(B)}`;
+      out.push({ family: 'A * B', text, apply: A => OPS.fan(A, B) });
     }
   }
   // Steps, fold and lens in the core forms (their operators s, .s, f and l
@@ -91,7 +93,9 @@ function levelOneSuffixes() {
   for (const k of [...range(-5, -1), ...range(1, 5)]) out.push({ family: 'A * [0...k]', text: ` * [0...${k}]`, apply: A => OPS.steps(A, k) });
   for (const k of [...range(-3, -1), ...range(1, 3)]) out.push({ family: 'A . [[0...k]]', text: ` . [[0...${k}]]`, apply: A => OPS.dotSteps(A, [k]) });
   for (const ks of tuples([...range(-3, -1), ...range(1, 3)], 2)) out.push({ family: 'A . [[0...j], [0...k]]', text: ` . [${ks.map(k => `[0...${k}]`).join(', ')}]`, apply: A => OPS.dotSteps(A, ks) });
-  for (const k of range(-3, 3)) out.push({ family: 'A * [0, k | -1]', text: ` * [0, ${k} | -1]`, apply: A => OPS.fold(A, k) });
+  // The fold (A, then A backward and moved by k) was the suffix * [0, k | -1].
+  // 16.0 removed the negative timescale. The fold is now `A, A rev * [k]`,
+  // which names A twice and is not a suffix, so it is not a family here.
   // Windows of n on an atom of a known length L: `A p [0, 1, 1, 2]`.
   for (const n of [2, 3]) for (const L of [n + 1, n + 2]) {
     const idx = []; for (let i = 0; i + n <= L; i++) for (let j = 0; j < n; j++) idx.push(i + j);

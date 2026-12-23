@@ -2,6 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import '../src/index.js';
 
+// Crux 16.0 removed .j (test/rhythm-removed.test.js). tools/migrate-rhythm.js
+// still runs it, to compare an old program with its rewrite: these tests hold
+// that reading in place.
+globalThis.golden._cruxInternals.setLegacyRhythm(true);
+
 const golden = globalThis.golden;
 const run = src => golden.crux_interp(src);
 const pips = src => String(run(src).sections.at(-1));

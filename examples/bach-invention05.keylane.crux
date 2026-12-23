@@ -26,7 +26,7 @@
 
 // The subject: the head twice, a step apart, then two closing bars.
 h   = [0 | 1/4, -1 | 1/4, 0 | 1/2, 1 | 1/2, 2 | 1, 3 | 1]
-HH  = h, [r | 1/2], (h * [1])
+HH  = h, <r | 1/2>, (h * [1])
 // Bars 3 and 4 come from the subject's two halves. tet is its rising
 // tetrachord and fig its head cell inverted. Each bar is the tetrachord at
 // some contour scale (^ -1 in bar 3, ^ 2 in bar 4), then a form of fig.
@@ -35,11 +35,11 @@ tet = h \ -2                      // rising tetrachord [0,1,2,3]
 fig = (h \ 1) ^ -1                // head cell inverted [0,1,0,-1,-2]
 q   = ([0 | 1/4], h \ 2) ^ 0      // tail rhythm: the head with its contour scaled to zero
 fr  = (q * [| 2]) \ 2              // three eighths: q augmented
-s3t = (tet ^ -1 * 5, fig * 3) .j [|1] . (fr, [|1/4], q)
+s3t = ((tet ^ -1 * 5, fig * 3)).pips . <x> . (fr, [|1/4], q)
 s3  = [2 | 1/2], s3t
 q4  = fr, [|3/4], q                                     // rhythm of bar 4
-A4  = (tet ^ 2, fig * |-1 * 6) .j [|1] . q4             // answer: tetrachord in thirds, then RI
-S4  = (tet ^ 2 @ [@-1 * 1], fig * |-1 * 7) .j [|1] . q4   // subject: the same, top raised to the octave
+A4  = ((tet ^ 2, fig rev * 6)).pips . <x> . q4             // answer: tetrachord in thirds, then RI
+S4  = ((tet ^ 2 @ [@-1 * 1], fig rev * 7)).pips . <x> . q4   // subject: the same, top raised to the octave
 SJ  = HH, s3, S4                 // subject, four bars less the first eighth
 AN  = HH, s3, A4                 // answer: the last bar is a step lower
 
@@ -53,16 +53,16 @@ D   = tet ^ -1                    // [0,-1,-2,-3] the tetrachord falling
 // The countersubject, in sixteenths. Three seven-note cells, each after one
 // free note. Collapse the neighbors and each cell is the falling tetrachord
 // cut short: w reduces to D, v to D \ 1, u to D \ 2.
-v   = ([0], la * (D \ 1)) .j [|1/4]      // each step of the third approached from below
-u   = (D \ 1, dn * -1) .j [|1/4]         // the third, then a double neighbor back on -1
-w   = (D \ 1, dn * -3) .j [|1/4]         // the third, then a double neighbor on -3
+v   = (([0], la * (D \ 1))).pips . <x | 1/4>      // each step of the third approached from below
+u   = ((D \ 1, dn * -1)).pips . <x | 1/4>         // the third, then a double neighbor back on -1
+w   = ((D \ 1, dn * -3)).pips . <x | 1/4>         // the third, then a double neighbor on -3
 CSb = [-4 | 1/4], (v * [-2]), [-6 | 1/4], u, [-7 | 1/4], u, [-3 | 1/4], w, [-5 | 1/4], (w * [-2])
 CS  = v, CSb                     // three bars less the first sixteenth
 T4  = [-9 | 1/4], (u * [-3])     // its last half bar in the left hand
 
 // Other cells.
-x   = (un, nb, dn \ -1) .j [|1/4]         // reduces to [0]: 0 with every kind of neighbor
-y   = (un, la * (D \ 1)) .j [|1/4]        // v with an upper-neighbor start. Reduces to D \ 1
+x   = ((un, nb, dn \ -1)).pips . <x | 1/4>         // reduces to [0]: 0 with every kind of neighbor
+y   = ((un, la * (D \ 1))).pips . <x | 1/4>        // v with an upper-neighbor start. Reduces to D \ 1
 lk  = x * [6]                                                     // link into the countersubject
 CR  = lk, [4 | 1/4], (CS * [11]), [1 | 1/4], (u * [7])            // countersubject in the right hand, m5-8
 E1  = (x * [-5]), [-7 | 1/4], v
@@ -70,11 +70,11 @@ B2  = [10 | 1/4], (u * [6]), [3 | 1/4], (u * [9])
 
 // Right hand, by passage
 // m1-4: subject
-r1 = [r | 1/2], SJ
+r1 = <r | 1/2>, SJ
 // m5-8: countersubject over the answer
 r2 = CR
 // m9-11: the head rises by step
-r3 = [7 | 1/2], (HH * [4]), [r | 1/2], (h * [6])
+r3 = [7 | 1/2], (HH * [4]), <r | 1/2>, (h * [6])
 // m12-15: m5-8 a step higher
 r4 = CR * [1]
 // m16-19: answer form on F
@@ -88,7 +88,7 @@ r8 = [7 | 1/2], HH, s3, [0 | 1/2], (s3t * [3]), (S4 * [3]), [10 | 1/2], ([9, 8, 
 
 // Left hand, by passage
 // m1-4: two bass notes, then the countersubject
-l1 = [-7 | 1, -14 | 1, r | 1/4], CS, T4
+l1 = ([-7, -14] . <x, x, r | 1/4>), CS, T4
 // m5-8: answer on B-flat
 l2 = [-3 | 1/2], (AN * [-10])
 // m9-11: rising bars
@@ -98,7 +98,7 @@ l4 = [-9 | 1/2], (AN * [-9])
 // m16-19: countersubject a step higher, same last half bar
 l5 = (x * [-4]), [-6 | 1/4], (CS * [1]), T4
 // m20-22: the head falls by step
-l6 = [-3 | 1/2], (h * [-10]), [r | 1/2], (h * [-11]), [r | 1/2], (h * [-12])
+l6 = [-3 | 1/2], (h * [-10]), <r | 1/2>, (h * [-11]), <r | 1/2>, (h * [-12])
 // m23-26: cells, then the head twice
 l7 = [-13 | 1/4], (v * [-2]), [-6 | 1/4], (v * [-4]), [-8 | 1/4], (v * [-6]), [-10 | 1/4], (u * [-4]), [-4 | 1/2], (HH * [-7])
 // m27-32: countersubject in the home key, extended, cadence

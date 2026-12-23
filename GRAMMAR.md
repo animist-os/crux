@@ -83,7 +83,7 @@ Returns `[[0, 2, 4, 1, 3, 5], [0, 2, 4, 2, 4, 6]]` (assignments persist across s
 
 ### Mots and values
 
-- **Mot**: square-bracket list of values, separated by commas: `[0, 1 | 2, r]`
+- **Mot**: square-bracket list of values, separated by commas: `[0, 1 | 2]`. A rest is not a value of a mot (16.0): it is an act of a rhythm, `[0, 1] . <x, x | 2, r>`, or stands alone, `r` (see *Rhythm mots*)
 - **Nested Mot**: double-bracket list for hierarchical grouping: `[[0, 1], 2]`
   - Nested mots now preserve unit duration by default (no automatic subdivision)
   - Use the `/` postfix operator to subdivide: `[[0,1,2]]/` → `[0|/3, 1|/3, 2|/3]`. The result always lasts one unit in total (see *Postfix subdivide*).
@@ -187,7 +187,7 @@ Operators are left-associative unless otherwise noted.
 [[0,1,2]]/               → [0 | /3, 1 | /3, 2 | /3]
 [4...7]/                 → [4 | /4, 5 | /4, 6 | /4, 7 | /4]
 [[0, 1 | 2]]/            → [0 | /3, 1 | 0.666667]   // total 3, so 1/3 and 2/3
-[0 | 2, r, 1]/           → [0 | /2, r | /4, 1 | /4] // total 4
+([0, 1] . <x | 2, r, x>)/ → [0 | /2, r | /4, 1 | /4] // total 4
 ```
 
 **Zip** `A z B`: round-robin interleave of its operands, pip by pip. When a mot runs out, it drops out and the others go on.
@@ -244,7 +244,7 @@ b1 z b1 * -2          → [0, -2, 1, -1, 2, 0]
 [0, 1, 2, 3] a               → [0 | /2, 1, 2, 3 | 3/2]    // every inner boundary earlier
 ```
    - Every boundary is worked out from the durations before the operator. n = 0 changes nothing; a negative n is an error.
-   - Rests are pips like any other (`[r, 0] d → [r | 3/2, 0 | /2]`). Steps, diads and keys are kept. A boundary with a nested pip on either side is not moved.
+   - Rests are pips like any other (`([0] . <r, x>) d → [r | 3/2, 0 | /2]`). Steps, diads and keys are kept. A boundary with a nested pip on either side is not moved.
    - In an `@` entry the operator sees only its target, so the target must be a range: `@0...1 d`, not `@1 d`. `d` or `a` right on a single pip is an error that names the range to write.
    - A bracket or a pipe after `d` is the 11.1 jam name (`X d [..]`), which gives an error. `% d` and `% a` are errors: they would move the boundary after a pad rest.
 
@@ -286,8 +286,8 @@ n = 3
    - `*` fan-add (cartesian/outer application):
      - For each value in the right mot, combine it with every value in the left mot; concatenate.
      - Steps add; timeScales multiply.
-     - If the right value has a negative timeScale, the left mot is reversed for that right value.
-     - Example: `[1, 2, 3] * [0 | -1] → [3, 2, 1]`
+     - To play the left mot backward write `X rev`. A negative timeScale on the right did this before 16.0; it is an error that names `rev` now.
+     - Example: `[1, 2, 3] rev → [3, 2, 1]`
    - `^` fan-mul (expand steps):
      - Same outer pairing as `*`, but steps multiply instead of add.
      - Example: `[0, 1] ^ [2] → [0, 2]`, `[1, 2] ^ [2] → [2, 4]`
@@ -310,20 +310,7 @@ n = 3
    - `.^` cog-mul (elementwise expand):
      - Same cycling as `.`, but steps multiply instead of add.
      - Example: `[1, 2] .^ [2] → [2, 4]`
-   - `.j` jam (cog only, since 12.0.0):
-     - Sets the timeScale of each left pip to the timeScale of the right pip at that position. The right side cycles, as for every cog operator.
-     - The steps of the right side are not read, so `X .j B` gives X the rhythm of any mot B.
-     - A rest on the right sets the timeScale only. The sign of a right timeScale is ignored.
-     - Each left pip keeps its step, tag (a rest stays a rest), diad and key.
-     - An empty right side leaves X as it is. With one pip on the right, every timeScale is set.
-     - There is no fan form. `j` is a parse error that names `.j`, and `@i value` to replace a pip. `d` and `.d` (the 11.1 names of this operator) are parse errors that name `.j`.
-```text
-[0, 1, 2, 3] .j [|, | /2]            → [0, 1 | /2, 2, 3 | /2]          // apply a rhythm
-[0, 2, 4] .j [7 | 2, 5 | /2]         → [0 | 2, 2 | /2, 4 | 2]          // the rhythm of another mot
-[0 & 4, r, 2] .j [| 2]               → [0 & 4 | 2, r | 2, 2 | 2]
-[0, 1] .j [r | 2, | -3]              → [0 | 2, 1 | 3]                  // a rest and a sign are ignored
-[0...5] @ [@-1 .j | 4]               → [0, 1, 2, 3, 4, 5 | 4]          // one duration
-```
+   - `.j` jam was removed in 16.0. It set the timeScale of each left pip from the right side. Join a rhythm instead: `[0, 1, 2, 3] . <x, x | /2>`, `T @ [@-1 <x | 4>]` for one act, `T.pips . (T.acts . <x | 2>)` to scale a joined mot. `X .j R` is an error that says so. See *Rhythm mots*.
    - Jam before 12.0: `.j` set steps from the right side too (a right timeScale of 1 kept the left duration, a `|` entry kept the left step), dropped diads and took the key from the right; `j` was its fan form. 11.1 called the 12.0 jam `.d` and `d`. `tools/migrate-jam.js` rewrites old programs and keeps a rewrite only when the pips stay the same.
    - `m` and `.m` (mirror) were removed in 7.0.0. They still parse, to give an error. Write `X ^ [-1] * [2k]` for `X m [k]`, and `X ^ [-1] . [2k]` for `X .m [k]`. `tools/migrate-mirror.js` rewrites old programs.
    - Steps (`X s [k]`, `.s`), fold (`f`) and lens (`l`, `.l`) were removed in 12.0.0. (In 12.1.0 `s` came back as a postfix that fills leaps; since 13.0 that is postfix `...`: see *Postfix dots*.) Each was a short form of the core operators; see *Steps, fold and windows* below. They still parse, to give an error that gives the form to write. `tools/migrate-steps-fold-lens.js` rewrites old programs.
@@ -344,7 +331,7 @@ n = 3
    - **Steps, fold and windows** (the operators `s`, `.s`, `f`, `l` and `.l` before 12.0.0):
      - Steps: `X * [0...k]` plays X transposed by 0, 1, and so on up to k. k is a distance: `[2] * [0...3] → [2, 3, 4, 5]`. Several runs: `X * [0...a, 0...b]`.
      - Steps per pip: `X . [[0...k]]` makes each pip a run: `[0, 3] . [[0...4]] → [0, 1, 2, 3, 4, 3, 4, 5, 6, 7]`.
-     - Fold: `X * [0, k | -1]` plays X, then X backwards k steps up: `[0, 1, 2] * [0, 0 | -1] → [0, 1, 2, 2, 1, 0]`. Several folds: `X * [0, a | -1, b | -1]`. The cost model prices the fold form as the old `f [k]`.
+     - Fold: `X, X rev * [k]` plays X, then X backwards k steps up: `A, A rev` gives `[0, 1, 2, 2, 1, 0]` for `A = [0, 1, 2]`. Before 16.0 the fold was `X * [0, k | -1]`, and the cost model priced it as the old `f [k]`; the negative timescale is gone, and the fold costs what its tokens cost. `rhythm.crux` has `X fold k`.
      - Windows: with a name N, `N p ([0...k - 1] * [0...N.count - k])` plays each window of k pips in turn; `[N.count - k...0]` as the starts gives the windows in reverse order. `(N, N) p ([0...k - 1] * N.indexes)` gives one window from each pip, wrapping past the end. See `examples/lens.crux`. The library `minimalist.crux` (15.1) has both as user operators, `N lens k` and `N lens_wrap k` (see *Libraries*):
 ```text
 run = [0...5]
@@ -362,7 +349,7 @@ toon p [7...0]               → toon reversed
 toon p toon.indexes          → toon
 toon p [0, 0, 7]             → [2, 2, -1]
 toon p ([4...7] * [0 | 2])   → [-2 | 2, -3 | 2, -2 | 2, -1 | 2]
-toon p [0, r, 2]             → [2, r, 0]
+toon p ([0, 2] . <x, r, x>)  → [2, r, 0]
 toon p [0, 9, 1]             → [2, 1]                     // index 9 is skipped
 [0...5] @ [@2...5 p [-1...-4]] → [0, 1, 5, 4, 3, 2]      // reverse pips 2 to 5 in place
 ```
@@ -396,7 +383,7 @@ toon p [0, 9, 1]             → [2, 1]                     // index 9 is skippe
      - **Edges**: a range is cut at the ends of the mot. An entry wholly outside the mot is skipped (`[8, 9] @ [@4...6 * 7] → [8, 9]`). An entry whose result is empty removes its target. No selection is an error for being empty. A `..` entry that selects no pip (`@1..2`, `@1..1`, or `@0..-1` on two pips) is skipped with an `empty-between-selection` warning that names the `...` form. So an `@1..2` from before 13.0 changes nothing and says why; an old `@1..3` selects only pip 2, with no warning.
      - **Errors**: `first` after `last` (after negative ends are resolved), two entries that share a pip, and an entry that is only a target, with no operator and no value (`@2...3`, `@2 ... 3`). A value cannot follow postfix dots: `@2...3 ... 7` is an error.
      - **Replacement** (since 11.1.0): an entry with no operator replaces its target, the one pip or the whole range, with the value: any value a mot can hold. `@6 7` is a pip of duration 1 (the whole pip is replaced; write `@6 7 | 2` for another duration). `@2 [5, 4]` puts two pips in the place of one, `@1...3 [7 | 3]` puts one pip in the place of three, `@4 []` removes the pip. `@0 r`, `@0 2 & 4`, `@0 {0, 2}` and `@0 A` (a name) work too. Before 11.1 an entry with no operator was a parse error (in 3.x it added the value). `[@3 .5]` is refused as ambiguous: write `@3 0.5`, `@3 * 0.5` or `@3 . 5`.
-     - **Durations**: `@i * | 2` multiplies the duration, `@i .j | 2` sets it, and `@i 7 | 2` replaces the pip.
+     - **Durations**: `@i * | 2` multiplies the duration, `@i <x | 2>` sets it, and `@i 7 | 2` replaces the pip.
      - **Calls** (14.0): an entry takes a user operator as it takes an operator. The target is `_`. With `nb = _ * [0, 1, 0]`, `@1 nb` is `@1 * [0, 1, 0]`. A call can start a chain (`@1 nb * [0, 7]`, `@1 nb * 2`, `@1 nb win 2`), and a binary call takes its right operand (`@0...2 win 2`). With an open name, `@1 nb * 2` is the call and then `* 2`. Other shapes with an open name are errors: `@1 nb | 2` names `@1 [nb]`, and `@1 win` with a binary `win` names `@1 win 2`. A closed name still replaces the target: `@1 A`, `@1 beat * [2]`. A name glued to the target (`@1hi`) keeps the replace reading. See *User operators*.
      - **Break in 14.0**: an open name in an entry is a call. With `keep = _`, `@1 keep` replaced the target with the voice in 13.0. That reading is now written `@1 [keep]`, which gives the same notes in 13.0.
      - **`@N %`** (14.0): in a frame op, `%` as the value of an entry puts the placed voice in the place of the target: `[1, 2] @ [@0 %]`. `[1] @ %` is the error of a right side that is not a list of entries.
@@ -413,7 +400,7 @@ toon p [0, 9, 1]             → [2, 1]                     // index 9 is skippe
 [0...5] @ [@1...3 [7 | 3]]             → [0, 7 | 3, 4, 5]                    // a range replaced by one pip
 [0, 1, 2] @ [@1 * | 2]                 → [0, 1 | 2, 2]                       // twice as long
 [0...5] @ [@1...3 ^ -1 * 4]            → [0, 3, 2, 1, 4, 5]                  // pips 1 to 3 upside down about 2
-[0...5] @ [@1...3 * | -1]              → [0, 3, 2, 1, 4, 5]                  // reverse pips 1 to 3
+[0...5] @ [@1...3 rev]                 → [0, 3, 2, 1, 4, 5]                  // reverse pips 1 to 3
 [0...5] @ [@2...-1 * 7]                → [0, 1, 9, 10, 11, 12]               // pip 2 to the end
 [0...5] @ [@0..-1 * 7]                 → [0, 8, 9, 10, 11, 5]                // all but the first and the last
 [0, 1, 4, 3] @ [@1...2 ...]            → [0, 1, 2, 3, 4, 3]                  // fill one leap
@@ -509,7 +496,7 @@ Use <?> to keep both phrases when the boundary differs.
 ```
    - Precedence: below `z`, above `,`. A chain folds from the left, and the next join compares against the result so far.
 ```text
-A <> B * |-1         reads as  A <> (B * |-1)
+A <> B rev           reads as  A <> (B rev)
 A z B <> C z D       reads as  (A z B) <> (C z D)
 I, A <> B, C         reads as  I, (A <> B), C
 A <> B <?> C         reads as  (A <> B) <?> C
@@ -520,8 +507,8 @@ join = _ <> $        a user operator: [0, 1] join [1, 2] is [0, 1, 2]
    - Examples:
 ```text
 A = [0...5]
-A <> A * |-1                 → [0, 1, 2, 3, 4, 5, 4, 3, 2, 1, 0]
-A, A * |-1                   → [0, 1, 2, 3, 4, 5, 5, 4, 3, 2, 1, 0]
+A <> A rev                   → [0, 1, 2, 3, 4, 5, 4, 3, 2, 1, 0]
+A, A rev                     → [0, 1, 2, 3, 4, 5, 5, 4, 3, 2, 1, 0]
 [0, 0, 1] <> [1, 2, 2]       → [0, 0, 1, 2, 2]
 [0, 1, 2, 3] <3> [1, 2, 3, 4] → [0, 1, 2, 3, 4]
 [0, 1] <?> [3, 2]            → [0, 1, 3, 2]
@@ -554,7 +541,7 @@ A, A * |-1                   → [0, 1, 2, 3, 4, 5, 5, 4, 3, 2, 1, 0]
 !
 [7, 6, 5, 4]
 !
-_ .j [|, |/2, |/2]
+_ . <x, x | /2, x | /2>
 
 // Repeat every section 3 times
 [0, 1]
@@ -583,7 +570,7 @@ R = [|, |/2, |/2]
 !
 [3, 4, 5]
 !
-_ .j R
+_ . R
 
 // Per-voice values: a walking window, each window played 4 times
 window  = [0...2]
@@ -648,7 +635,7 @@ One `x` takes a whole ornament and fits it into the time of the act. An `o` afte
 
 **Hidden marks.** A rhythm is a Mot of pips with step 0 and the tag `x`, `o` or `r`. A note of a bon is an ordinary pip. Marks that are not enumerable hold the rest: `_orn` (the ornament a note belongs to), `_act` (`x`, `o`, or `r` on a rest written in a rhythm), `_notes` (the notes of an ornament that one `x` took) and `_from` (for the trace). A host's copy of a pip, JSON and a deep compare do not show them. The result of a run has each ornament as notes again.
 
-**Still running until 16.0:** `.j`, a negative timescale, and a rest inside a pitch mot. `tools/migrate-rhythm.js` rewrites them.
+**Removed in 16.0:** `.j`, the negative timescale, and the rest inside a pitch mot. Each still parses and gives an error that names the form to write: a join with a rhythm for `.j`, `X rev` for a negative timescale, and a rhythm for the rest (`[4, 2] . <x, r, x>`, `<r | 8>`). A rest alone (`r`, `r | 8`) and a rest as an `@` entry (`@0 r | 4`) stay. `tools/migrate-rhythm.js` rewrites old programs and keeps a rewrite only when the notes stay the same. A printed mot still shows a rest as an item (`[4, r, 2]`); `restsToRhythms` in `src/rhythm-write.js` turns such text into 16.0 text.
 
 ### Properties: `.count`, `.duration` and `.indexes`
 
@@ -837,7 +824,7 @@ The frame is *in use* when the program declares it or has a frame op. Only then 
 | random choices on the right | again for each voice | once for all voices |
 
 `_` keeps jobs that `%` cannot do:
-- `_ .j R` puts a rhythm on each voice's notes.
+- `_ . R`, with R a rhythm, puts a rhythm on each voice's notes.
 - `_ p _.indexes` needs the pip count of the voice.
 - `_ : 3` repeats each voice at its own length, so voices of different lengths drift apart.
 
@@ -946,9 +933,9 @@ Where `%` can stand (14.0). Before 14.0 it was the leftmost operand only.
 
 What works on `%` on the left of an operator:
 
-- Binary operators: `*`, `^`, `>`, `k` and `,`. So steps (`% * [0...k]`) and fold (`% * [0, k | -1]`) work on `%`.
+- Binary operators: `*`, `^`, `>`, `k` and `,`. So steps (`% * [0...k]`) and fold (`%, (%) rev * [k]`) work on `%`.
 - Postfix operators: `:`, `: |`, `: %`, `/` and `t`.
-- The cog operators (`.`, `.*`, `.^`, `.j`, `.,`), `\`, postfix `...` and `..`, `p` and `@` would give voices of different lengths. They are errors.
+- The cog operators (`.`, `.*`, `.^`, `.,`), `\`, postfix `...` and `..`, `p` and `@` would give voices of different lengths. They are errors.
 - `~`, `.~` and `z` keep the length, but they move notes by the pad rests. They are errors.
 - The deprecated `||` is an error on `%`. `j`, `d` and `.d` are errors anywhere.
 - Each error names `_`, which has none of these limits.
@@ -990,10 +977,10 @@ The same program with `_` has no `%`, so it runs as before 12.0. Nothing is padd
 [0, 1, 2, 3]
 !4
 [4, 5]
-% * [0 | -1]                      → [r | 4, 3, 2, 1, 0] and [r | 2, 5, 4, r | 4]
+(%) rev                           → [r | 4, 3, 2, 1, 0] and [r | 2, 5, 4, r | 4]
 ```
 
-`% * [0 | -1]` plays the whole frame backward. `% k [I | 4, V | 4]` puts one key path over all voices.
+`(%) rev` plays the whole frame backward. `% k [I | 4, V | 4]` puts one key path over all voices.
 
 #### Random choices in a frame op
 
@@ -1019,7 +1006,7 @@ The run gives a `frame-random` warning when three things hold. The frame is in u
 
 From highest to lowest binding:
 1. Postfix operators: drop (`\`), subdivide (`/`), tie (`t`), postfix dots (`...`, `..`), delay (`d`), anticipation (`a`), repeat (`:`), fill (`: |`, `: %`). A range (`a...b`, `a..b`) is a value, not an operator: it binds tighter than all of these.
-2. Binary operators: `.*`, `.^`, `.j`, `.,`, `.~`, `p`, `*`, `^`, `.`, `~`, `k`, `@`, `>`, and the deprecated `||` (all left-associative). A call of a user operator, binary or postfix, binds at this level, left to right (14.0)
+2. Binary operators: `.*`, `.^`, `.,`, `.~`, `p`, `*`, `^`, `.`, `~`, `k`, `@`, `>`, and the deprecated `||` (all left-associative). A call of a user operator, binary or postfix, binds at this level, left to right (14.0)
 3. Binary zip: `z` (a chain `A z B z C` is one zip)
 4. Elision: `<>`, `<n>`, `<?>`, `<n?>`, `<Name>` (left-associative)
 5. Concatenation: `,` (left-associative)
@@ -1116,7 +1103,7 @@ them from `// #theme` and `// #core` lines. See `docs/crux-agent-guide.md`
 T = [1, 2] then [0, 1, 2] <T> [1, 2, 3]  → [0, 1, 2, 3]
 
 // Multiplicative family
-[1, 2, 3] * [0 | -1]         → [3, 2, 1]
+[1, 2, 3] rev                → [3, 2, 1]
 [1, 2] ^ [2]                 → [2, 4]
 [0, 1, 2] . [10, 20]         → [10, 21, 12]
 [0, 1, 2] .* [10, 20]        → [10, 21, 12]
@@ -1150,7 +1137,7 @@ A = [0 | 2, 1]\n[A.count, A.duration]   → [2, 3]
 // Durations
 [0, 1, 2] * [| 2]            → [0 | 2, 1 | 2, 2 | 2]
 [0, 1, 2] * [| 1/2]          → [0 | /2, 1 | /2, 2 | /2]
-[0, 1, 2, 3] .j [|, | /2]    → [0, 1 | /2, 2, 3 | /2]
+[0, 1, 2, 3] . <x, x | /2>   → [0, 1 | /2, 2, 3 | /2]
 
 // Diads (pip-level chords)
 [0 & 4, 2 & 5]               → [0 & 4, 2 & 5]

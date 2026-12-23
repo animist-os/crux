@@ -11,7 +11,7 @@
 line = [4 | 4, 3 | 4, 2 | 2, 1 | 2, 0 | 4]
 
 skip = [0, -2]/                               // Down a third, in the time of one note.
-pass = (([0, -2] ...) .j [|, |, | 2])/        // The same third with its passing note.
+pass = (([0, -2] ...) . <x, x, x | 2>)/        // The same third with its passing note.
 
 thirds = line . [skip, skip, skip, skip, 0]
 passing = line . [pass, pass, pass, pass, 0]
@@ -20,5 +20,5 @@ held = line d                                 // Each note is held into the next
 line, thirds, passing, held
 !
 // The bass takes its rhythm from the line.
-bass = [2, 1, 0, -3, 0] .j line
+bass = [2, 1, 0, -3, 0] . line.acts
 bass : 4 * -7

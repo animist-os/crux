@@ -21,11 +21,11 @@ program: |
   T = A, B \ -1
   up = (A \ 1) ^ 2
   ped = (A \ 2) ^ 0 * P
-  C = (up z ped) * [P + 1] @ [@-1 .j |/2]
+  C = (up z ped) * [P + 1] @ [@-1 * |/2]
   S = T, C * |2
   S2 = (S \ 1) * 4
 
-score: "[r], S, S2"
+score: "r, S, S2"
 bars: 2
 through: [S]
 scoreWidth: 1700
@@ -121,8 +121,8 @@ beats:
   - do: apply
     copy: C
     expr: "C"
-    code: "C = (up z ped) * [P + 1] @ [@-1 .j |/2]"
-    caption: "@-1 selects the last pip. .j |/2 sets its duration to half a sixteenth."
+    code: "C = (up z ped) * [P + 1] @ [@-1 * |/2]"
+    caption: "@-1 selects the last pip. * |/2 halves its duration, to half a sixteenth."
     dur: 1.4
     hold: 1.6
 
@@ -174,7 +174,7 @@ beats:
     hold: 1.4
 
   - do: play
-    code: "[r], S, (S \\ 1) * 4"
+    code: "r, S, (S \\ 1) * 4"
     caption: "Bars 1 and 2: the subject, then the subject without its last note, a fifth higher."
     dur: 0.8
     hold: 1.8

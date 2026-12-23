@@ -25,6 +25,12 @@ function sflEval(input) {
   golden._cruxInternals.setLegacyStepsFoldLens(true);
   try { return evalToString(input); } finally { golden._cruxInternals.setLegacyStepsFoldLens(false); }
 }
+// 16.0 removed the negative timescale and the rest inside a mot. The migration
+// tools still run them: a test of an old form turns the old reading on.
+function legacyRhythm(t) {
+  const was = golden._cruxInternals.setLegacyRhythm(true);
+  t.after(() => golden._cruxInternals.setLegacyRhythm(was));
+}
 function legacyAllSections(input) {
   golden._cruxInternals.setLegacyJam(true);
   try { return evalAllSections(input); } finally { golden._cruxInternals.setLegacyJam(false); }
@@ -51,8 +57,8 @@ test('implicit multiply sugar after pipe for number', () => {
 });
 
 test('implicit multiply sugar after pipe for special', () => {
-  assert.equal(evalToString('[r | 2]'), '[r | 2]');
-  assert.equal(evalToString('[r | 4]'), '[r | 4]');
+  assert.equal(evalToString('<r | 2>'), '[r | 2]');
+  assert.equal(evalToString('<r | 4>'), '[r | 4]');
 });
 
 test('curly before pipe with implicit multiply', () => {
@@ -180,7 +186,7 @@ test('adjacency does not cross newlines', () => {
 });
 
 test('trailing blank line is ignored', () => {
-  const program = '[0, r, 1, 2]\n';
+  const program = '([0, 1, 2] . <x, r, x, x>)\n';
   assert.equal(evalToString(program), '[0, r, 1, 2]');
 });
 
@@ -210,7 +216,7 @@ test('comments after section separator are allowed', () => {
 });
 
 test('mul combines steps and respects reverse when right has negative timeScale', () => {
-  assert.equal(evalToString('[1, 2, 3] * [0 | -1]'), '[3, 2, 1]');
+  assert.equal(evalToString('[1, 2, 3] rev'), '[3, 2, 1]');
 });
 
 test('expand multiplies steps elementwise', () => {
@@ -248,7 +254,8 @@ test('legacy (migration tool): dotSteps tile operator builds per-pip runs', () =
   assert.equal(sflEval('[0, 3] .s [4]'), '[0, 1, 2, 3, 4, 3, 4, 5, 6, 7]');
 });
 
-test('legacy (migration tool): s is * with a run of steps on the right (8.0.0)', () => {
+test('legacy (migration tool): s is * with a run of steps on the right (8.0.0)', (t) => {
+  legacyRhythm(t);
   // Diads move with the copy, as with *.
   assert.equal(sflEval('[0 & 4] s [1]'), '[0 & 4, 1 & 5]');
   assert.equal(sflEval('[0 & 4] s [1]'), evalToString('[0 & 4] * [0, 1]'));
@@ -260,10 +267,11 @@ test('legacy (migration tool): s is * with a run of steps on the right (8.0.0)',
   assert.equal(sflEval('[0, 1] s [1 | 2]'), '[0 | 2, 1 | 2, 1 | 2, 2 | 2]');
   assert.equal(sflEval('[0, 1] s [-3/2]'), '[0, 1, -1, 0]');
   assert.equal(sflEval('[0, 1] s [r]'), '[0, 1]');
-  assert.equal(sflEval('[0 | 2, r] s [1]'), '[0 | 2, r, 1 | 2, r]');
+  assert.equal(sflEval('([0] . <x | 2, r>) s [1]'), '[0 | 2, r, 1 | 2, r]');
 });
 
-test('legacy (migration tool): .s keeps diads; a negative timeScale only sets the duration (8.0.0)', () => {
+test('legacy (migration tool): .s keeps diads; a negative timeScale only sets the duration (8.0.0)', (t) => {
+  legacyRhythm(t);
   assert.equal(sflEval('[0 & 2, 5] .s [1]'), '[0 & 2, 1 & 3, 5, 6]');
   assert.equal(sflEval('[0, 3] .s [1 | -2]'), sflEval('[0, 3] .s [1 | 2]'));
   assert.equal(sflEval('[0, 3] .s [1 | -2]'), '[0 | 2, 1 | 2, 3 | 2, 4 | 2]');
@@ -283,11 +291,12 @@ test('a name may start with s', () => {
   assert.throws(() => evalToString('s = [1, 4]\ns s'), /Postfix "s" was replaced by postfix "\.\.\."/);
 });
 
-test('s, .s, f, l and .l were removed in 12.0: each is an error that gives the form to write', () => {
+test('s, .s, f, l and .l were removed in 12.0: each is an error that gives the form to write', (t) => {
+  legacyRhythm(t);
   const cases = [
     ['[0, 3] s [2]', /Line 1, col 8: "X s \[k\]" \(steps with a mot on the right\) was removed in Crux 12\.0\. Write "X \* \[0\.\.\.k\]"/],
     ['[0, 3] .s [2]', /"\.s" \(cog steps\) was removed in Crux 12\.0\. Write "X \. \[\[0\.\.\.k\]\]"/],
-    ['[0, 1] f 2', /"f" \(fold\) was removed in Crux 12\.0\. Write "X \* \[0, k \| -1\]"/],
+    ['[0, 1] f 2', /"f" \(fold\) was removed in Crux 12\.0\. Write "X, X rev \* \[k\]"/],
     ['A = [0, 1, 2]\nA l [2]', /Line 2, col 3: "l" \(lens\) was removed in Crux 12\.0\. .*N p \(\[0\.\.\.k - 1\] \* \[0\.\.\.N\.count - k\]\)/],
     ['A = [0, 1, 2]\nA .l [2]', /"\.l" \(cog lens\) was removed in Crux 12\.0\. .*\(N, N\) p/],
     ['[0, 1, 2] @ [@0 f [0]]', /"f" \(fold\) was removed/],
@@ -424,13 +433,13 @@ test('11.1 jam (legacy reading): a step with a bare pipe sets the step and keeps
 });
 
 test('11.1 jam (legacy reading): a rest makes a rest and keeps the duration', () => {
-  assert.equal(legacyEval('[1 | 2, 2 | /2] j [r]'), '[r | 2, r | /2]');
-  assert.equal(legacyEval('[1 | 2, 2 | /2] .j [r]'), '[r | 2, r | /2]');
+  assert.equal(legacyEval('[1 | 2, 2 | /2] j <r>'), '[r | 2, r | /2]');
+  assert.equal(legacyEval('[1 | 2, 2 | /2] .j <r>'), '[r | 2, r | /2]');
 });
 
 test('11.1 jam (legacy reading): a rest with a duration makes a rest and sets the duration', () => {
-  assert.equal(legacyEval('[1 | 2, 2 | /2] j [r | 3]'), '[r | 3, r | 3]');
-  assert.equal(legacyEval('[1 | 2, 2 | /2] .j [r | 3]'), '[r | 3, r | 3]');
+  assert.equal(legacyEval('[1 | 2, 2 | /2] j <r | 3>'), '[r | 3, r | 3]');
+  assert.equal(legacyEval('[1 | 2, 2 | /2] .j <r | 3>'), '[r | 3, r | 3]');
 });
 
 test('11.1 jam (legacy reading): | 1 on the right cannot be told from no duration; twice to force 1', () => {
@@ -444,7 +453,7 @@ test('11.1 jam (legacy reading): a random duration that resolves to 1 keeps the 
 });
 
 test('11.1 jam (legacy reading): a cog mask mixes the rows', () => {
-  assert.equal(legacyEval('[0 | 2, 1 | 2, 2 | 2, 3 | 2] .j [7, | /2, 5 | 3, r]'), '[7 | 2, 1 | /2, 5 | 3, r | 2]');
+  assert.equal(legacyEval('[0 | 2, 1 | 2, 2 | 2, 3 | 2] .j ([7, | /2, 5 | 3], <r>)'), '[7 | 2, 1 | /2, 5 | 3, r | 2]');
 });
 
 test('11.1 jam (legacy reading): a global follows the same rule', () => {
@@ -520,16 +529,16 @@ test('curly refs followed by :N multiplies by zero-mot', () => {
 // '_' tag removed
 
 test('rest special accepts timeScale via pipe using / (fraction)', () => {
-  assert.equal(evalToString('[0, r | /2, 1]'), '[0, r | /2, 1]');
+  assert.equal(evalToString('([0, 1] . <x, r | /2, x>)'), '[0, r | /2, 1]');
 });
 
 test('rest special accepts timeScale via pipe with spaces', () => {
-  assert.equal(evalToString('[0, r |  /  2 , 1]'), '[0, r | /2, 1]');
+  assert.equal(evalToString('([0, 1] . <x, r | /2, x>)'), '[0, r | /2, 1]');
 });
 
 // legacy special * form removed; use pipe instead
 test('rest special accepts timeScale via pipe', () => {
-  assert.equal(evalToString('[r | 2]'), '[r | 2]');
+  assert.equal(evalToString('<r | 2>'), '[r | 2]');
 });
 
 test('identifiers starting with r are not confused with rest', () => {
@@ -540,11 +549,11 @@ test('identifiers starting with r are not confused with rest', () => {
   // Uppercase R is also fine
   assert.equal(evalToString('R = [0, 1]; R * [2]'), '[2, 3]');
   // 'r' alone is still rest
-  assert.equal(evalToString('[r, 0, 1]'), '[r, 0, 1]');
+  assert.equal(evalToString('([0, 1] . <r, x, x>)'), '[r, 0, 1]');
 });
 
 test('findAllTimescaleIndices finds timescale literals across forms', () => {
-  const src = '[0 | 2, 1 | /4, 2 | 3/2, 3 | {2,4}, 4 | / {2,4}, {1,2} | 2, r | 3]';
+  const src = '([0 | 2, 1 | /4, 2 | 3/2, 3 | {2,4}, 4 | / {2,4}, {1,2} | 2], <r | 3>)';
   const idxs = findAllTimescaleIndices(src);
   // Should include the starts of: 2 (in *2), 4 (in /4), 3 and 2 (in 3/2),
   // 2 and 4 in curly after *, 2 and 4 in curly after /, 2 after pipe implicit, and 3 after pipe for special
@@ -703,7 +712,7 @@ test('spread operations with nested mots now preserve unit duration', () => {
 });
 
 test('nested with tags and ranges (with / postfix)', () => {
-  assert.equal(evalToString('[[0, r]]/'), '[0 | /2, r | /2]');
+  assert.equal(evalToString('[(([0] . <x, r>))]/'), '[0 | /2, r | /2]');
   assert.equal(evalToString('[[0...2]]/'), '[0 | /3, 1 | /3, 2 | /3]');
 });
 
@@ -712,7 +721,7 @@ test('identifier inside mot literal with explicit timescales', () => {
     'ef = [2 | /2, 3 | /2]',
     'inc01 = [2,2,2]',
     'inc02 = [ef, 2]',
-    'inc03 = [r |/2, ef, 2 |/2]',
+    'inc03 = <r | /2>, [ef, 2 |/2]',
     'inc02',
   ].join('\n');
   // ef = [2|/2,3|/2] so [ef,2] uses ef's timescales: [2/2, 3/2, 2]
@@ -1447,16 +1456,12 @@ test('@ operator: chained with other operators', () => {
 
 test('@ operator: pipe-only timescale |N preserves step', () => {
   // |4 should preserve the step but apply timescale 4
-  assert.equal(evalToString('[0...4] @ [@2 .j |4]'), '[0, 1, 2 | 4, 3, 4]');
+  assert.equal(evalToString('[0...4] @ [@2 * |4]'), '[0, 1, 2 | 4, 3, 4]');
 });
 
 test('@ operator: pipe-only divide |/N preserves step', () => {
   // |/2 should preserve the step but divide timescale by 2
-  assert.equal(evalToString('[0...4] @ [@2 .j |/2]'), '[0, 1, 2 | /2, 3, 4]');
-});
-
-test('@ operator: jam with a bare pipe sets the duration to 1', () => {
-  assert.equal(evalToString('[0...4] @ [@2 .j |]'), '[0, 1, 2, 3, 4]');
+  assert.equal(evalToString('[0...4] @ [@2 * |/2]'), '[0, 1, 2 | /2, 3, 4]');
 });
 
 // @ in 4.0: each entry names an operator; a range is one mot.
@@ -1469,7 +1474,7 @@ test('@ 4.0: the examples of the plan', () => {
   assert.equal(evalToString(`${X} @ [@1 * | 2]`), '[0 | 2, 1 | 2, 2 | /2, 3, 4, 5, 6]');
   assert.equal(evalToString(`${X} @ [@5 * [4, 3]/]`), '[0 | 2, 1, 2 | /2, 3, 4, 9 | /2, 8 | /2, 6]');
   assert.equal(evalToString(`${X} @ [@1...3 ^ -1 * 4]`), '[0 | 2, 3, 2 | /2, 1, 4, 5, 6]');
-  assert.equal(evalToString(`${X} @ [@1...3 * | -1]`), '[0 | 2, 3, 2 | /2, 1, 4, 5, 6]');
+  assert.equal(evalToString(`${X} @ [@1...3 rev]`), '[0 | 2, 3, 2 | /2, 1, 4, 5, 6]');
   // An argument with more than one value needs brackets, as outside @: [3] || 2.
   assert.equal(evalToString(`${X} @ [@1 * [3] * [| 2], @-1 r]`), '[0 | 2, 4 | 2, 2 | /2, 3, 4, 5, r]');
 });
@@ -1489,7 +1494,7 @@ test('@ 4.0: ranges with negative ends, cut at the end, out of range', () => {
 });
 
 test('@ 4.0: indices are original positions when an entry changes the length', () => {
-  assert.equal(evalToString('[0, 1, 2, 3, 4] @ [@0 * [0, 0 | -1], @2 * [0, 1], @4 * 10]'), '[0, 0, 1, 2, 3, 3, 14]');
+  assert.equal(evalToString('[0, 1, 2, 3, 4] @ [@0 * [0, 0], @2 * [0, 1], @4 * 10]'), '[0, 0, 1, 2, 3, 3, 14]');
   assert.equal(evalToString('[0, 1, 2, 3, 4] @ [@4 * 10, @0...1 * []]'), '[2, 3, 14]');
   assert.equal(evalToString('[0, 1, 2, 3, 4] @ [@1 * [], @2 * 10]'), '[0, 12, 3, 4]');
 });
@@ -1497,14 +1502,14 @@ test('@ 4.0: indices are original positions when an entry changes the length', (
 test('@ 4.0: chains run left to right; dotted operators work', () => {
   assert.equal(evalToString('[0, 1, 2] @ [@1 * 3 ^ -1]'), '[0, -4, 2]');
   assert.equal(evalToString('[0, 1, 2] @ [@1 ^ -1 * 3]'), '[0, 2, 2]');
-  assert.equal(evalToString('[0, 1, 2, 3] @ [@0...3 .j [|, | 2]]'), '[0, 1 | 2, 2, 3 | 2]');
+  assert.equal(evalToString('[0, 1, 2, 3] @ [@0...3 . <x, x | 2>]'), '[0, 1 | 2, 2, 3 | 2]');
   assert.equal(evalToString('[0, 1, 2] @ [@1 z [7]]'), '[0, 1, 7, 2]');
 });
 
-test('@ 12.0: a replacement sets the whole pip; .j sets only the duration', () => {
+test('@ 12.0: a replacement sets the whole pip; an act sets only the duration', () => {
   assert.equal(evalToString('[0 | 2, 1 | /2] @ [@0 7 | 2, @1 r | /2]'), '[7 | 2, r | /2]');
   assert.equal(evalToString('[0 | 2, 1] @ [@0 7 | 3]'), '[7 | 3, 1]');
-  assert.equal(evalToString('[0 | 2, 1] @ [@0 .j | 3]'), '[0 | 3, 1]');
+  assert.equal(evalToString('[0 | 2, 1] @ [@0 <x | 3>]'), '[0 | 3, 1]');
 });
 
 test('@ 4.0: @ and k inside an entry', () => {
@@ -1643,7 +1648,7 @@ test('displace chains with other operators', () => {
 });
 
 test('displace preserves pip tags', () => {
-  assert.equal(evalToString('[r, 0, 1] > [1]'), '[r, r, 0, 1]');
+  assert.equal(evalToString('([0, 1] . <r, x, x>) > [1]'), '[r, r, 0, 1]');
 });
 
 test('displace with expression as RHS', () => {
@@ -1677,7 +1682,7 @@ test('mot timescale with 1 is identity', () => {
 });
 
 test('mot timescale preserves tags', () => {
-  assert.equal(evalToString('[r, 0, 1] || [2]'), '[r | 2, 0 | 2, 1 | 2]');
+  assert.equal(evalToString('([0, 1] . <r, x, x>) || [2]'), '[r | 2, 0 | 2, 1 | 2]');
 });
 
 test('mot timescale works with variables', () => {
@@ -1878,7 +1883,7 @@ test('global: binary op applied to all sections', () => {
 });
 
 test('global: .j jam applied to all sections', () => {
-  const sections = evalAllSections('[0, 1, 2, 3]\n!\n[7, 6, 5, 4]\n!\n_ .j [|, |/2, |/2]');
+  const sections = evalAllSections('[0, 1, 2, 3]\n!\n[7, 6, 5, 4]\n!\n_ . <x, x | /2, x | /2>');
   assert.equal(sections.length, 2);
   assert.equal(sections[0], '[0, 1 | /2, 2 | /2, 3]');
   assert.equal(sections[1], '[7, 6 | /2, 5 | /2, 4]');
@@ -1933,7 +1938,7 @@ test('global: section with only global op produces no output', () => {
 });
 
 test('global: references variables from env', () => {
-  const sections = evalAllSections('R = [|, |/2, |/2]\n[0, 1, 2]\n!\n[3, 4, 5]\n!\n_ .j R');
+  const sections = evalAllSections('R = [|, |/2, |/2]\n[0, 1, 2]\n!\n[3, 4, 5]\n!\n_ . R.acts');
   assert.equal(sections.length, 2);
   assert.equal(sections[0], '[0, 1 | /2, 2 | /2]');
   assert.equal(sections[1], '[3, 4 | /2, 5 | /2]');
@@ -2279,18 +2284,18 @@ test('p: fractional indices are cut toward zero', () => {
   assert.equal(evalToString('[5, 6, 7] p [3/2, -1/2, -3/2]'), '[6, 5, 7]');
 });
 
-test('p: the I timeScale stretches the picked pip; its sign is ignored', () => {
+test('p: the I timeScale stretches the picked pip', () => {
   assert.equal(evalToString(TOON + 'toon p ([4...7] * [0 | 2])'), '[-2 | 2, -3 | 2, -2 | 2, -1 | 2]');
-  assert.equal(evalToString('[0 | 2, 1] p [0 | 3, 1 | -1]'), '[0 | 6, 1]');
+  assert.equal(evalToString('[0 | 2, 1] p [0 | 3, 1]'), '[0 | 6, 1]');
 });
 
 test('p: a rest in I gives a rest of its duration', () => {
-  assert.equal(evalToString(TOON + 'toon p [0, r, 2]'), '[2, r, 0]');
-  assert.equal(evalToString(TOON + 'toon p [0, r | 2]'), '[2, r | 2]');
+  assert.equal(evalToString(TOON + 'toon p ([0, 2] . <x, r, x>)'), '[2, r, 0]');
+  assert.equal(evalToString(TOON + 'toon p ([0] . <x, r | 2>)'), '[2, r | 2]');
 });
 
 test('p keeps tags, diads and keys of the picked pip', () => {
-  assert.equal(evalToString('[0 & 4, r | 2, 1] p [1, 0]'), '[r | 2, 0 & 4]');
+  assert.equal(evalToString('([0 & 4, 1] . <x, r | 2, x>) p [1, 0]'), '[r | 2, 0 & 4]');
   const keyed = golden.crux_interp('([0, 1, 2] k [3]) p [2, 0]').sections[0].values;
   const src = golden.crux_interp('[0, 1, 2] k [3]').sections[0].values;
   assert.deepEqual(keyed.map(p => p.key), [src[2].key, src[0].key]);
@@ -2366,8 +2371,8 @@ test('a deferred name outside a global op gives a clear error', () => {
 // timeScales. Both read only.
 
 test('.duration is the time of a mot, with the absolute value of each timeScale', () => {
-  assert.equal(evalToString('x = [0 | 2, 1 | -3, r | /2]\n[x.duration]'), '[5.5]');
-  assert.equal(evalToString('x = [0 | 2, 1 | -3, r | /2]\n[x.count]'), '[3]');
+  assert.equal(evalToString('x = ([0, 1] . <x | 2, x | 3, r | /2>)\n[x.duration]'), '[5.5]');
+  assert.equal(evalToString('x = ([0, 1] . <x | 2, x | 3, r | /2>)\n[x.count]'), '[3]');
   assert.equal(evalToString('x = [[0, 1], 2]\n[x.duration]'), '[3]');
   assert.equal(evalToString('x = []\n[x.duration, x.count]'), '[0, 0]');
   // The read is the plain sum. Compare times with sameTime.

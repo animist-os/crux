@@ -1,6 +1,6 @@
 # Invention No. 14 in B-flat, BWV 785: the subject, bars 1 to 3 of the right hand.
 # The rhythm is part of the material from the start: the turn is made fast by
-# || [1/8], and .j sets new durations in the middle of a derivation.
+# || [1/8], and a rhythm joined to the pitches sets new durations in the middle of a derivation.
 # Build:   node build.js videos/invention-14
 # Render:  node capture.js videos/invention-14
 
@@ -23,8 +23,8 @@ program: |
   T9 = H, tt
   T  = T9, [2 | 1/4]
   Hi = H ^ -1
-  th = (H \ 2) ^ 2 .j [|1/4]
-  A  = Hi, ((tt \ 1) ^ -1), ((H \ -3) * -6 .j [|1/4])
+  th = ((H \ 2) ^ 2).pips . <x | 1/4>
+  A  = Hi, ((tt \ 1) ^ -1), (((H \ -3) * -6).pips . <x | 1/4>)
   XT = ((th * 5) z (th * 3)) \ 1
   X  = H, XT
   Y  = Hi, (XT ^ -1 * 1)
@@ -34,7 +34,7 @@ program: |
   T93 = T9 * [-3]
   S  = T, A4, Tl, Y, X6, T93
 
-score: "[r | 1/4], S"
+score: "r | 1/4, S"
 bars: 3
 through: [S]
 scoreWidth: 1720
@@ -138,8 +138,8 @@ beats:
   - do: apply
     copy: A4
     expr: A
-    code: "A = Hi, (tt \\ 1) ^ -1, (H \\ -3) * -6 .j [|1/4]"
-    caption: ".j [|1/4] jams new time scales onto those two pips: both become sixteenths."
+    code: "A = Hi, (tt \\ 1) ^ -1, ((H \\ -3) * -6).pips . <x | 1/4>"
+    caption: ".pips takes the pitches, and . <x | 1/4> joins a new rhythm to them: both become sixteenths."
     dur: 1.6
     hold: 1.6
 
@@ -195,8 +195,8 @@ beats:
   - do: apply
     copy: Y
     expr: "Hi, th"
-    code: "th = (H \\ 2) ^ 2 .j [|1/4]"
-    caption: ".j [|1/4] slows the thirds to sixteenths."
+    code: "th = ((H \\ 2) ^ 2).pips . <x | 1/4>"
+    caption: ".pips . <x | 1/4> slows the thirds to sixteenths."
     dur: 1.6
     hold: 1.4
 

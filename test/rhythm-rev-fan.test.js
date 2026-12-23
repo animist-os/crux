@@ -48,7 +48,7 @@ test('rev of a bon: equal pitches can belong to different groups', () => {
   assert.equal(value('A = ([4, 2] . <x, r, o, x | 3>) rev\nA'), '[2 | 3, 4, r, 4]');
   assert.equal(value('A = ([4, 2] . <x, r, o, x | 3>) rev\nA.acts'), '<x | 3, x, r, o>');
   // A mot with durations and no acts: each note is its own attack.
-  assert.equal(value('[4 | 3, r, 2] rev'), '[2, r, 4 | 3]');
+  assert.equal(value('([4, 2] . <x | 3, r, x>) rev'), '[2, r, 4 | 3]');
 });
 
 test('rev: ornaments turn around inside their act', () => {
@@ -120,5 +120,5 @@ test('the result of a fan is a bon', () => {
 test('fan errors', () => {
   fails('[0, 1, 2] * <x, o, o, x>', /"\*" with a rhythm on the right has no meaning yet.*put the rhythm on the left: R \* P/);
   fails('<x, o> * <x>', /two rhythms has no meaning/);
-  fails('<x, o> * [0, r]', /cannot hold a rest/);
+  fails('<x, o> * ([0] . <x, r>)', /cannot hold a rest/);
 });

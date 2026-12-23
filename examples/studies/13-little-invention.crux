@@ -22,9 +22,9 @@ R5 = subject * [7, 3], head * -1    // 9-11   Stretto.
 R1, R2, R3, R4, R5, [2...-1], [0 | 8]
 !
 // Left hand
-L1 = [r | 8], subject * -7
+L1 = <r | 8>, subject * -7
 L2 = (counter \ 2) * ladder * -7
 L3 = counter * -3, subject * -3
 L4 = flip * -7, subject * -7        // In bar 8 the subject meets its inversion.
-L5 = [r | 4], subject * [-2, -6]    // Enters half a bar after the right hand.
+L5 = <r | 4>, subject * [-2, -6]    // Enters half a bar after the right hand.
 L1, L2, L3, L4, L5, [-10 | 4, -7 | 8]

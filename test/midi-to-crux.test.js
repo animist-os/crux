@@ -163,7 +163,7 @@ test('formatMot: rests', () => {
     { step: 0, timeScale: 1, tag: 'r' },
     { step: 2, timeScale: 1 },
   ];
-  assert.equal(formatMot(pips), '[0, r, 2]');
+  assert.equal(formatMot(pips), '([0, 2] . <x, r, x>)');
 });
 
 test('formatMot: rest with timeScale', () => {
@@ -172,7 +172,7 @@ test('formatMot: rest with timeScale', () => {
     { step: 0, timeScale: 2, tag: 'r' },
     { step: 2, timeScale: 0.5 },
   ];
-  assert.equal(formatMot(pips), '[0, r | 2, 2 | /2]');
+  assert.equal(formatMot(pips), '([0, 2] . <x, r | 2, x | /2>)');
 });
 
 test('formatMot: negative steps', () => {
@@ -230,7 +230,7 @@ test('round-trip: with rest gap', () => {
 
   const buffer = Buffer.from(midi.toArray());
   const result = midiToMot(buffer);
-  assert.equal(result, '[0, r, 4]');
+  assert.equal(result, '([0, 4] . <x, r, x>)');
 });
 
 test('round-trip: descending melody', () => {

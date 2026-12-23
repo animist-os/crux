@@ -33,9 +33,9 @@ florid = body divide, cadence
 plain, [7, 9 | 3], florid, [7, 9 | 3]
 !1
 // The same line a fifth lower, one note later.
-(plain, [8 | 3, r], florid, [8 | 3]) t * -4
+(plain, ([8] . <x | 3, r>), florid, [8 | 3]) t * -4
 !2
 // And another fifth lower, two notes later.
-(plain, [8 | 2, r | 2], florid, [8 | 2]) t * -8
+(plain, ([8] . <x | 2, r | 2>), florid, [8 | 2]) t * -8
 !
 _ * -7

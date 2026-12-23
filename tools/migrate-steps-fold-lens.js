@@ -67,6 +67,10 @@ import '../src/index.js';
 // the legacy switch below is this checkout's.
 const G = globalThis.golden;
 const { preprocessSource, setLegacyStepsFoldLens } = G._cruxInternals;
+// This tool reads and writes the Crux of its time, which has .j, the negative
+// timescale and the rest inside a mot. Crux 16.0 removed them: run its output
+// through tools/migrate-rhythm.js. The switch lets this process run both.
+G._cruxInternals.setLegacyRhythm?.(true);
 const interp = G.crux_interp;
 
 // Run fn with the old operators on, and put the switch back as it was.

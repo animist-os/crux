@@ -60,7 +60,7 @@ test('frame duration: declared, else host, else the longest voice', () => {
   // Offset included, after the _ ops, measured as time.
   assert.deepEqual(run('[0, 1, 2, 3]\n!8\n[4, 5]').frame, { duration: 10, source: 'voice 2', used: false });
   assert.deepEqual(run('[0, 1]\n!\n[4]\n_ : 3').frame, { duration: 6, source: 'voice 1', used: false });
-  assert.deepEqual(run('[0 | -3]\n!\n[1]').frame, { duration: 3, source: 'voice 1', used: false });
+  assert.deepEqual(run('[0 | 3]\n!\n[1]').frame, { duration: 3, source: 'voice 1', used: false });
   // A tie goes to the first voice, within 1e-9.
   assert.equal(run('[0 | 1/10] : 10\n!\n[1]').frame.source, 'voice 1');
   assert.equal(run('[0]\n!\n[1 | 1/3] : 3').frame.source, 'voice 1');
@@ -184,8 +184,8 @@ test('placement: a voice that goes past F is cut, with a voice-cut warning', () 
   const w = r.warnings[0];
   assert.deepEqual([w.kind, w.name, w.voice, w.lost, w.line], ['voice-cut', 'voice 2', 2, 1, 3]);
   assert.equal(w.message, 'Voice 2 lasts 4, past the end of the frame at 3. It is cut at 3. Time lost: 1.');
-  // The cut pip keeps its step and diad. A placed voice holds positive time.
-  const v = run('%.duration = 3\n[0 | 2, 4 & 7 | -2]').sections[0].values;
+  // The cut pip keeps its step and diad.
+  const v = run('%.duration = 3\n[0 | 2, 4 & 7 | 2]').sections[0].values;
   assert.deepEqual([v[1].step, v[1].diad, v[1].timeScale], [4, [7], 1]);
 });
 
@@ -205,7 +205,7 @@ test('placement: every voice lasts F', () => {
     '%.duration = 7\n[0...9]\n!2\n[0 | 3]\n!\n[]\n!6.5\n[1, 2]',
     '%.duration = 17/2\n[0, 1] : %\n!1/3\n[0 | 1/3] : 30\n!8\n[0]',
     '%.duration = 5\n[{0...9} | {1, 2}] : 4\n!\n[0 | 1/10] : 49\n!\n_ , [0]',
-    '%.duration = 3\n[0 | -2, 1 | 2] : 3',
+    '%.duration = 3\n[0 | 2, 1 | 2] : 3',
   ]) {
     golden.CRUX_SEED = 'place';
     try {

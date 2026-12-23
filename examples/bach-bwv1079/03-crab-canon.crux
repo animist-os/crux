@@ -12,7 +12,7 @@
 Triad = [0...2] ^ 2
 Head = (Triad, [5, -1]) * |2
 Descent = [4, 4...2, 2] * |2, [1, 1...-1]
-RoyalTheme = Head, [r], Descent, [-3, 0, 3], ([2, 1], Triad \ 1) * |2
+RoyalTheme = Head, <r>, Descent, [-3, 0, 3], ([2, 1], Triad \ 1) * |2
 Turn = [4, 3, 4, 7, 4, 2, 1, 2]
 Scale = [3...7, 2...4]
 Wave = [5, 1...4...1, 2...6...3]
@@ -21,9 +21,9 @@ Arches = Arch * [0, 1]
 Peak = (Arch \ 2) * 2, [4, 8]
 Return = [7...10...6]
 Passage = (Turn, Scale, Wave, Arches, Peak, Return) * |/2
-Cadence = (Triad, [7]) * | -1
+Cadence = ((Triad, [7])) rev
 Line = RoyalTheme, Passage, Cadence
 
 Line
 !
-Line * | -1
+Line rev

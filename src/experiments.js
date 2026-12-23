@@ -73,11 +73,9 @@ golden.generateRandomCruxString = function() {
         const addPips = rand(2, 4);
         const vals = [];
         for (let i = 0; i < addPips; i++) {
-          if (Math.random() < 0.15) {
-            vals.push('r');
-          } else {
-            vals.push(rand(-3, 5));
-          }
+          // Before 16.0 a rest stood here now and then. A rest is an act of a
+          // rhythm now, and the right side of * or . is a pitch mot.
+          vals.push(rand(-3, 5));
         }
         return `[${vals.join(', ')}]`;
 

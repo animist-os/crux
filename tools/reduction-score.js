@@ -25,7 +25,7 @@
 import { readCruxFile } from '../src/files.js';
 import { parseArgs } from 'node:util';
 import { tokenize, programBits, integerBits } from '../src/refactor/cost.js';
-import { pipText } from '../src/score/to-crux.js';
+import { pipText, literalText } from '../src/score/to-crux.js';
 
 function countPips(tokens, defined) {
   let pips = 0, refs = 0;
@@ -48,7 +48,7 @@ function countPips(tokens, defined) {
  * timeScale by gridFactor to put the music on that grid.
  */
 export function literalOnBestGrid(voices) {
-  const literalAt = factor => programBits(voices.map(v => `[${v.map(p => pipText({ step: p.step, timeScale: Math.abs(p.timeScale) * factor, tag: p.tag === 'r' ? 'r' : undefined })).join(', ')}]`).join('\n!\n')).bits;
+  const literalAt = factor => programBits(voices.map(v => literalText(v.map(p => ({ step: p.step, timeScale: Math.abs(p.timeScale) * factor, tag: p.tag === 'r' ? 'r' : undefined })))).join('\n!\n')).bits;
   const literalBitsAsWritten = literalAt(1);
   let literalBits = literalBitsAsWritten, gridFactor = 1;
   for (const d of new Set(voices.flatMap(v => v.map(p => Math.abs(p.timeScale)).filter(d => d > 0)))) {

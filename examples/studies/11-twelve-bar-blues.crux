@@ -13,11 +13,11 @@ form = [0: 4, 5: 2, 0: 2, 7, 5, 0, 7]
 boogie * form * -24
 !
 // Melody: a line, the same line again, then the line that answers it.
-lick = [r, 7, 10, 12, 10, 7, 6, 5]
-tail = [3, 0, 0, 0, r, r, r, r]
-echo = [r, r, 3, 0, 0, 0, r, r]
+lick = ([7, 10, 12, 10, 7, 6, 5] . <r, x, x, x, x, x, x, x>)
+tail = ([3, 0, 0, 0] . <x, x, x, x, r, r, r, r>)
+echo = ([3, 0, 0, 0] . <r, r, x, x, x, x, r, r>)
 call = lick, tail, (echo * -12) : 2    // The echo answers an octave lower.
-turnback = [r, r, r, r, 10, 9, 8, 7]
+turnback = ([10, 9, 8, 7] . <r, r, r, r, x, x, x, x>)
 
 call : 2, lick * [7, 5], tail, turnback
 !

@@ -106,10 +106,10 @@ const PINNED_NAMES = [
   ["N = 2\nM = 3\nA = [r | / N]\nA, [{0 -> 99}]", "ERR Line 3, col 13:", "ERR Line 3, col 13:", "ERR Line 3, col 13:"],
   ["N = 2\nM = 3\nA ?= [r | / N]\nA, A, [{0 -> 99}]", "ERR Line 3, col 14:", "ERR Line 3, col 14:", "ERR Line 3, col 14:"],
   ["N = 2\nM = 3\n([r | / N]), [{0 -> 99}]", "ERR Line 3, col 10:", "ERR Line 3, col 10:", "ERR Line 3, col 10:"],
-  ["N = 2\nM = 3\nA := [r | / {N, M}]\n[{0 -> 99}]", "[26]", "[20]", "[7]"],
-  ["N = 2\nM = 3\nA = [r | / {N, M}]\nA, [{0 -> 99}]", "[r | NaN, 26]", "[r | NaN, 20]", "[r | NaN, 7]"],
-  ["N = 2\nM = 3\nA ?= [r | / {N, M}]\nA, A, [{0 -> 99}]", "[r | NaN, r | NaN, 26]", "[r | NaN, r | NaN, 20]", "[r | NaN, r | NaN, 7]"],
-  ["N = 2\nM = 3\n([r | / {N, M}]), [{0 -> 99}]", "[r | NaN, 26]", "[r | NaN, 20]", "[r | NaN, 7]"],
+  ["N = 2\nM = 3\nA := (<r> * |/ {N, M})\n[{0 -> 99}]", "[26]", "[20]", "[7]"],
+  ["N = 2\nM = 3\nA = (<r> * |/ {N, M})\nA, [{0 -> 99}]", "[r | NaN, 26]", "[r | NaN, 20]", "[r | NaN, 7]"],
+  ["N = 2\nM = 3\nA ?= (<r> * |/ {N, M})\nA, A, [{0 -> 99}]", "[r | NaN, r | NaN, 26]", "[r | NaN, r | NaN, 20]", "[r | NaN, r | NaN, 7]"],
+  ["N = 2\nM = 3\n((<r> * |/ {N, M})), [{0 -> 99}]", "[r | NaN, 26]", "[r | NaN, 20]", "[r | NaN, 7]"],
   ["N = 2\nM = 3\nA := [r | / (N + 1)]\n[{0 -> 99}]", "ERR Line 3, col 16:", "ERR Line 3, col 16:", "ERR Line 3, col 16:"],
   ["N = 2\nM = 3\nA = [r | / (N + 1)]\nA, [{0 -> 99}]", "ERR Line 3, col 15:", "ERR Line 3, col 15:", "ERR Line 3, col 15:"],
   ["N = 2\nM = 3\nA ?= [r | / (N + 1)]\nA, A, [{0 -> 99}]", "ERR Line 3, col 16:", "ERR Line 3, col 16:", "ERR Line 3, col 16:"],
@@ -285,18 +285,21 @@ test('step 9.3: the subdivide check sees nested mots, and a range of reads resol
 });
 
 test('step 9.4: no operator on the frame path sees a negative timeScale', () => {
-  assert.deepEqual(strs('[0]\n!\n[1]\n(% , [0 | -1]) t'), ['[0 | 2]', '[1, 0]']);
-  assert.deepEqual(strs('[0]\n!\n[1]\n(% , [0 | -1]) /'), ['[0 | /2, 0 | /2]', '[1 | /2, 0 | /2]']);
+  // 16.0 removed the negative timescale; the migration tools still run it (legacy).
+  golden._cruxInternals.setLegacyRhythm(true);
   // f was removed in 12.0; the migration tool still runs it (legacy).
   golden._cruxInternals.setLegacyStepsFoldLens(true);
   try {
+    assert.deepEqual(strs('[0]\n!\n[1]\n(% , [0 | -1]) t'), ['[0 | 2]', '[1, 0]']);
+    assert.deepEqual(strs('[0]\n!\n[1]\n(% , [0 | -1]) /'), ['[0 | /2, 0 | /2]', '[1 | /2, 0 | /2]']);
     assert.deepEqual(strs('[0]\n!\n[1]\n% f [0 | -1] t'), ['[0, 0]', '[1, 1]']);
     assert.deepEqual(strs('[0]\n!\n[1]\n(% f [0 | -1]) /'), ['[0 | /2, 0 | /2]', '[1 | /2, 1 | /2]']);
   } finally {
     golden._cruxInternals.setLegacyStepsFoldLens(false);
+    golden._cruxInternals.setLegacyRhythm(false);
   }
-  // The right side keeps its sign: % * [0 | -1] still plays the frame backward.
-  assert.deepEqual(strs('%.duration = 2\n[0, 1]\n% * [0 | -1]'), ['[1, 0]']);
+  // rev plays the frame backward.
+  assert.deepEqual(strs('%.duration = 2\n[0, 1]\n(%) rev'), ['[1, 0]']);
 });
 
 test('step 9.5: the frame op check allows drift that grows with the time', () => {

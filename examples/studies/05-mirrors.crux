@@ -9,13 +9,13 @@
 // #loop 8m
 // #notationTransposition 12
 
-theme = [0, 1, 2, 0, -1, 1, 0] .j [| 3/2, | /2, |, |, |, |, | 2]
+theme = [0, 1, 2, 0, -1, 1, 0] . <x | 3/2, x | /2, x, x, x, x, x | 2>
 flip = theme ^ -1
-back = theme * | -1
-both = flip * | -1
+back = theme rev
+both = flip rev
 
 // Bars 1-2 theme, bars 3-4 its inversion, bars 5-6 the two together,
 // bars 7-8 the two together backward.
-theme, [r | 8], theme, back
+theme, <r | 8>, theme, back
 !
-([r | 8], flip, flip, both) * -7
+(<r | 8>, flip, flip, both) * -7

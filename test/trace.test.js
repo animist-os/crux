@@ -45,7 +45,8 @@ test('trace: pips equal crux_interp for every example without unseeded random ch
         // The right operand of an operator is a pip with the step that applied (15.3).
         for (const f of frames(p)) {
           const o = f.right && f.right.origin;
-          if (!o || o.kind !== 'lit') continue;
+          // The right of a bon frame is its act, which has no step.
+          if (!o || o.kind !== 'lit' || f.bon) continue;
           assert.ok(Math.abs(o.step - f.arg.step) < 1e-9, `${path.basename(file)}: ${f.op} ${o.step} for ${f.arg.step}`);
           rights++;
         }
@@ -105,8 +106,11 @@ test('trace: a macro used twice gives two use ids', () => {
   assert.equal(mul.exact, true);
 });
 
-test('trace: fan with two operands, one reversed', () => {
-  const t = golden.crux_trace('[0, 1, 2] * [4, 7 | -1]');
+test('trace: fan with two operands, one reversed (legacy: 16.0 removed the negative timescale)', () => {
+  // tools/migrate-rhythm.js still runs the old form; the trace of a reversed copy stays right.
+  const was = golden._cruxInternals.setLegacyRhythm(true);
+  let t;
+  try { t = golden.crux_trace('[0, 1, 2] * [4, 7 | -1]'); } finally { golden._cruxInternals.setLegacyRhythm(was); }
   const v = t.sections[0].values;
   assert.deepEqual(v.map(p => p.step), [4, 5, 6, 9, 8, 7]);
   const ops = v.map(p => frames(p).find(f => f.op === '*'));
@@ -217,7 +221,7 @@ test('trace: unseeded random choice is flagged, seeded is not', () => {
 });
 
 test('trace: pick is exact and records the index it took', () => {
-  const v = golden.crux_trace('[5, 6, 7] p [2, r | 2, 0 | 3, 9]').sections[0].values;
+  const v = golden.crux_trace('[5, 6, 7] p ([2, 0, 9] . <x, r | 2, x | 3, x>)').sections[0].values;
   assert.deepEqual(v.map(p => [p.tag ?? p.step, p.timeScale]), [[7, 1], ['r', 2], [5, 3]]);
   const ops = v.map(p => frames(p).find(f => f.op === 'p'));
   assert.deepEqual(ops.map(f => [f.exact, f.index]), [[true, 2], [false, -1], [true, 0]]);

@@ -64,7 +64,7 @@ test('height from leaves: chain has height 2', () => {
 });
 
 test('indices at depth: numeric-only detection with concat returns range endpoints', () => {
-  const src = '[0...1, {2,3}] * [4...5], [r, {6,7,8}]';
+  const src = '[0...1, {2,3}] * [4...5], <r>, [{6,7,8}]';
   // Compute expected starts by direct string search
   const pos0 = src.indexOf('0');
   const pos1 = src.indexOf('1');
@@ -82,7 +82,7 @@ test('indices at depth: numeric-only detection with concat returns range endpoin
 });
 
 test('indices at depth or above: aggregates depth 1 and 0 layers', () => {
-  const src = '[0...1, {2,3}] * [4...5], [r, {6,7}]';
+  const src = '[0...1, {2,3}] * [4...5], ([{6,7}] . <r, x>)';
   const pos0 = src.indexOf('0');
   const pos1 = src.indexOf('1');
   const pos2 = src.indexOf('2');

@@ -33,7 +33,7 @@ test('frame op: the _ twin of the plan example runs as before 12.0', () => {
 });
 
 test('frame op: the whole frame backward, and one key path over all voices', () => {
-  assert.deepEqual(strs('%.duration = 4\n[0, 1]\n!\n[5]\n% * [0 | -1]'), ['[r | 2, 1, 0]', '[r | 3, 5]']);
+  assert.deepEqual(strs('%.duration = 4\n[0, 1]\n!\n[5]\n(%) rev'), ['[r | 2, 1, 0]', '[r | 3, 5]']);
   const k = run('%.duration = 4\n[0, 1, 2, 3]\n!\n[4, 5 | 3]\n% k [I | 2, V | 2]');
   const names = v => v.values.map(p => p.key.area.name);
   assert.deepEqual(k.sections.map(names), [['I', 'I', 'V', 'V'], ['I', 'I']]);
@@ -41,7 +41,7 @@ test('frame op: the whole frame backward, and one key path over all voices', () 
 
 test('frame op: each allowed operator keeps the voices the same length', () => {
   const voices = '%.duration = 6\n[0, 1 | 2]\n!2\n[5, 6, 7 | /2]\n';
-  for (const op of ['% * [3, 0]', '% ^ [1, -1]', '% * [0...2]', '% * [0, 0 | -1, 1 | -1]', '% > [1]', '% > [-1]', '% k [I | 3, V | 3]',
+  for (const op of ['% * [3, 0]', '% ^ [1, -1]', '% * [0...2]', '(%) rev', '% > [1]', '% > [-1]', '% k [I | 3, V | 3]',
     '% , [0 | 2]', '% : 3', '% : {2, 3}', 'n = 2\n% : n', '% : | 9', '% : %', '% : | %.duration', '% /', '% t',
     '(% * [3, 0]) : 2', '%']) {
     const r = run(voices + op);
@@ -103,7 +103,7 @@ test('frame op: % stands in any operand position (14.0)', () => {
   const v = '%.duration = 2\n[0, 1]\n!\n[5]\n';
   // The frame, then the frame 2 steps up: the notes of % * [0, 2].
   assert.deepEqual(strs(v + '%, % * 2'), strs(v + '% * [0, 2]'));
-  assert.deepEqual(strs(v + '%, % * [0 | -1]'), ['[0, 1, 1, 0]', '[5, r, r, 5]']);
+  assert.deepEqual(strs(v + '%, (%) rev'), ['[0, 1, 1, 0]', '[5, r, r, 5]']);
   assert.deepEqual(strs(v + '[0, 7] * %'), ['[0, 7, 1, 8]', '[5, 12, r, r]']);
   assert.deepEqual(strs(v + '[1, 2] @ [@0 %]'), ['[0, 1, 2]', '[5, r, 2]']);
   assert.deepEqual(strs('pair = _, $\n' + v + '[1] pair %'), ['[1, 0, 1]', '[1, 5, r]']);
@@ -119,7 +119,6 @@ test('frame op: refused operators, each with its reason, from the run (14.0)', (
   const cases = {
     '.': 'it would give voices of different lengths', '.*': 'it would give voices of different lengths',
     '.^': 'it would give voices of different lengths',
-    '.j': 'it would give voices of different lengths',
     '.,': 'it would give voices of different lengths',
     p: 'it would give voices of different lengths',
     '@': 'it would give voices of different lengths',
@@ -191,11 +190,14 @@ test('frame op: %.duration in a frame op is the frame duration', () => {
   assert.deepEqual(strs('[0, 1]\n% : 2\n% , [%.duration]'), ['[0, 1, 0, 1, 2]']);
 });
 
-test('frame op: the invariant is checked after each op', () => {
+test('frame op: the invariant is checked after each op', (t) => {
   // No allowed form breaks it. A hole would throw this error, so test the
   // check itself by running a frame op the parse would refuse.
   const prog = golden.parse('[0 | 2]\n!\n[1, 2]\n%');
   const op = prog.sections.flat().find(st => st instanceof golden._cruxInternals.FrameOpStmt);
+  // .j is the one operator that can: 16.0 removed it, and it runs here as the migration tool runs it.
+  const wasLegacy = golden._cruxInternals.setLegacyRhythm(true);
+  t.after(() => golden._cruxInternals.setLegacyRhythm(wasLegacy));
   op.expr = golden.parse('[0]\n_ .j [| 1]').sections[0][1].expr;
   const fakeEnv = new Map();
   assert.throws(() => {
@@ -298,14 +300,19 @@ test('frame mark: .count of a marked operand is the error of %.count, .duration 
     assert.throws(() => run(src), /^Error: Line 1, col \d+: The frame has no pip count, so "%\.indexes" is an error/, src);
   }
   // _.duration is the time of the operand; %.duration stays the frame duration.
-  assert.deepEqual(strs('len = _, [r | _.duration], [7 | %.duration]\n%.duration = 2\n[0, 1]\n% : 2\n% len'), ['[0, 1, 0, 1, r | 4, 7 | 2]']);
+  assert.deepEqual(strs('len = _, (<r> * |_.duration), [7 | %.duration]\n%.duration = 2\n[0, 1]\n% : 2\n% len'), ['[0, 1, 0, 1, r | 4, 7 | 2]']);
 });
 
 test('frame mark: a marked result has no negative time when the next operator reads it', () => {
+  // 16.0 removed the negative timescale; it runs here as the migration tool runs it.
+  const was = golden._cruxInternals.setLegacyRhythm(true);
+  try { noNegativeTime(); } finally { golden._cruxInternals.setLegacyRhythm(was); }
+});
+function noNegativeTime() {
   const src = '%.duration = 4\n[0, 1]\n!\n[5]\n';
   assert.deepEqual(strs('bk = _ , [0 | -1]\n' + src + '% bk t'), strs(src + '(% , [0 | -1]) t'));
   assert.deepEqual(strs('bk = _ * [0 | -1]\n' + src + '% bk , [9]'), strs(src + '% * [0 | -1] , [9]'));
-});
+}
 
 test('frame mark: a fill on the frame keeps its exact trace', () => {
   const t = golden.crux_trace('[0, 1]\n% : | 4.5');
@@ -320,7 +327,7 @@ test('frame on the right: voices of the same time with different pips, for each 
   const cases = {
     '*': ['[7, 9, 8, 10]', '[8, 10, 7, 9]'], '^': ['[0, 0, 7, 9]', '[7, 9, 0, 0]'], '.': ['[7, 10]', '[8, 9]'],
     '.*': ['[7, 10]', '[8, 9]'], '.^': ['[0, 9]', '[7, 0]'], '.,': ['[7, 0, 9, 1]', '[7, 1, 9, 0]'],
-    '.~': ['[7, 7]', '[9, 9]'], '.j': ['[7, 9]', '[7, 9]'], p: ['[7, 9]', '[9, 7]'], '~': ['[7, 9, 9, 7]', '[9, 7, 7, 9]'],
+    '.~': ['[7, 7]', '[9, 9]'], p: ['[7, 9]', '[9, 7]'], '~': ['[7, 9, 9, 7]', '[9, 7, 7, 9]'],
     z: ['[7, 0, 9, 1]', '[7, 1, 9, 0]'], ',': ['[7, 9, 0, 1]', '[7, 9, 1, 0]'], k: ['[7, 9]', '[7, 9]'],
   };
   for (const [op, want] of Object.entries(cases)) assert.deepEqual(strs(`${v}[7, 9] ${op} %`), want, op);

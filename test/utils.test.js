@@ -598,7 +598,7 @@ test('findNumericValueIndicesAtDepth: plain pips in complex expression', () => {
 });
 
 test('findNumericValueIndicesAtDepth: plain pips with operations', () => {
-  const src = 'A = [-3, 1, 7, 1] * [2, 10] .j [| 1, | /2, | /2]';
+  const src = 'A = [-3, 1, 7, 1] * [2, 10] . <x, x | /2, x | /2>';
   // The * and .j operations create depth 2 (two binary transforms)
   const indices = findNumericValueIndicesAtDepth(src, 2);
   assert.ok(indices.length >= 4);
@@ -609,10 +609,10 @@ test('findNumericValueIndicesAtDepth: plain pips with operations', () => {
 });
 
 test('findNumericValueIndicesAtDepth: user example case', () => {
-  const src = `A = [-3, 1, 7, 1] * [2, 10] .j [| 1, | /2, | /2] .j [| 1, | /2, | /2]
+  const src = `A = ([-3, 1, 7, 1] * [2, 10] . <x, x | /2, x | /2>).pips . <x, x | /2, x | /2>
 A * [0, 0, 0, 0, 0]
 !
-[r,r,r,r,r,r], A * [7] * [0, 0, 0]`;
+<r, r, r, r, r, r>, A * [7] * [0, 0, 0]`;
 
   // Should find pips in the final section
   const indices = findNumericValueIndicesAtDepth(src, 2);
@@ -624,7 +624,7 @@ A * [0, 0, 0, 0, 0]
 });
 
 test('findNumericValueIndicesAtDepth: excludes tagged pips like r', () => {
-  const src = '[r, 1, 2, r, 3]';
+  const src = '<r>, [1, 2], <r>, [3]';
   const indices = findNumericValueIndicesAtDepth(src, 0);
   // Should only find 1, 2, 3 (not r)
   assert.equal(indices.length, 3);

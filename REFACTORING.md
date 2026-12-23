@@ -101,7 +101,7 @@ Golden rounds fractional steps down, so it plays `7/2` as F, not F♯.
 A program is a set of streams (one per voice, or a pitch stream and a rhythm
 stream per voice) plus named definitions. An item in a stream is a literal pip,
 a reference to a definition, or a fan of references (`M * [0, -1, -2]`, a
-sequence). A reference may transpose, invert (`m [0]`), reverse (`* [o | -1]`),
+sequence). A reference may transpose, invert (`m [0]`), reverse (`rev`, then `* [o]`; before 16.0 `* [o | -1]`),
 augment (`* [o | 2]`) or, optionally, edit single notes (`@ [@5 * 1]`).
 
 One search step does the following.
@@ -265,8 +265,10 @@ way (`src/refactor/generators.js`).
 "atom, operator, operand", and one more operator on top. Atoms have 1 to 3 pips
 with steps −3 to 3. They come as even quarters, as uneven beats (`[a | 3, b]/`),
 or as chromatic pairs (`[0, -1/2]/`). The operators are `/`, `* [| s]`, `* B`,
-steps (`* [0...k]`, `. [[0...k]]`), fold (`* [0, k | -1]`), windows
-(`p [0, 1, 1, 2]`), `:k` and cog-add with nested subdivisions. (Before Crux
+steps (`* [0...k]`, `. [[0...k]]`), backward copies (`rev * B`), windows
+(`p [0, 1, 1, 2]`), `:k` and cog-add with nested subdivisions. The fold was
+`* [0, k | -1]` before 16.0. It is `A, A rev * [k]` now, which names A twice
+and is not a suffix, so it is no longer an operator of the dictionary. (Before Crux
 12.0 these were `s`, `.s`, `f` and `l`; the counts below are from then.) Expressions that make the same surface keep only the cheapest
 text. The result is 273,092 distinct surfaces, built in about 6 seconds. A small
 evaluator proposes the surfaces. 20,000 random entries were checked against the
@@ -381,7 +383,7 @@ measurements above.
 3. **Templates with parameters (anti-unification).** The generator dictionary
    and the fan/cog factorizations are a first, enumerated version of this: an atom
    is the template, a path or skeleton is the argument. Crux macros have no
-   parameters, but cog operators act like them. `T . [p1, p2, …]` and `R .j P` are
+   parameters, but cog operators act like them. `T . [p1, p2, …]` and, before 16.0, `R .j P` are
    templates applied to argument mots. Anti-unifying two near-repeats yields the
    template and the arguments. This generalizes the note-edit variants and would
    cover phrases that keep a rhythm and change pitches.
@@ -449,7 +451,7 @@ transpositions on the voice line, one per figure or phrase reference.
 
 ## Crux notes found along the way
 
-- Pipe-only pips lose their pipe-only status through operators. `[0, 1] .j
+- (Before 16.0, which removed `.j`: a rhythm is a rhythm mot now.) Pipe-only pips lose their pipe-only status through operators. `[0, 1] .j
   [| 2, |]` keeps the steps, but `[0, 1] .j (R * [0 | 2])` replaces them with 0,
   and so does `R:2`. Rhythm motifs therefore cannot be applied with `.j`. The
   engine applies rhythm with cog-add `.` instead, which works because rhythm pips

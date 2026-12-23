@@ -43,16 +43,19 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { g } from '../src/grammar.js';
 import '../src/index.js';
+import { restLiteral, hasRest as hasRestDeep } from '../src/rhythm-write.js';
 
 const G = globalThis.golden;
-const { preprocessSource, setKeepActs } = G._cruxInternals;
+const { preprocessSource, setKeepActs, setLegacyRhythm } = G._cruxInternals;
 const interp = G.crux_interp;
 
 export const SEEDS = ['rhythm-1', 'rhythm-2', 'rhythm-3', 'rhythm-4'];
 
 // The pips of every voice under a seed, as a string, or null if the program
 // does not run.
-export function outputOf(text, seed) {
+// `legacy` runs the forms that 16.0 removed, as Crux 15 did.
+export function outputOf(text, seed, legacy = true) {
+  const wasLegacy = setLegacyRhythm(legacy);
   const saved = G.CRUX_SEED;
   const savedRandom = Math.random;
   G.CRUX_SEED = seed;
@@ -75,11 +78,12 @@ export function outputOf(text, seed) {
     return null;
   } finally {
     Math.random = savedRandom;
+    setLegacyRhythm(wasLegacy);
     G.CRUX_SEED = saved;
   }
 }
 // A program with no curly makes no choice: one run tells its notes.
-const outputs = text => (text.includes('{') ? SEEDS : SEEDS.slice(0, 1)).map(seed => outputOf(text, seed));
+const outputs = (text, legacy = true) => (text.includes('{') ? SEEDS : SEEDS.slice(0, 1)).map(seed => outputOf(text, seed, legacy));
 const same = (a, b) => a.every((x, i) => x !== null && x === b[i]);
 
 // The old forms of a program, each with the place of its text.
@@ -103,6 +107,8 @@ const sem = g.createSemantics().addOperation('old', {
   PriExpr_mot(_open, body, _close) {
     const found = body.old();
     if (hasRestItem(body.sourceString)) found.push({ kind: 'rest', node: this });
+    // A rest only in a mot inside this one: the whole literal moves at once.
+    else if (hasRestDeep(body.sourceString, true)) found.push({ kind: 'rest', deep: true, node: this });
     return found;
   },
   // A mot inside a mot: the tool does not rewrite a rest there.
@@ -137,7 +143,7 @@ function splitTop(text) {
   return out.map(s => s.trim());
 }
 
-const REST_ITEM = /^r(?![A-Za-z0-9_])\s*(\|\s*(.+))?$/;
+const REST_ITEM = /^r(?![A-Za-z0-9_])\s*(\|\s*([^:]+?))?\s*(:\s*(.+))?$/;
 const hasRestItem = body => splitTop(body).some(item => REST_ITEM.test(item));
 const NAME = /^[A-Za-z_]\w*$/;
 // X as the object of a property read: a name as it is, anything else in parentheses.
@@ -195,6 +201,7 @@ function writtenRhythm(letters, times) {
 // { letter, time }, or null. Only a hint: every rewrite is checked by its notes.
 function probeActs(program, expr) {
   const was = setKeepActs(true);
+  const wasLegacy = setLegacyRhythm(true);
   try {
     const env = G.crux_env(program);
     const r = interp(`(${expr}).acts`, env);
@@ -204,6 +211,7 @@ function probeActs(program, expr) {
   } catch (e) {
     return null;
   } finally {
+    setLegacyRhythm(wasLegacy);
     setKeepActs(was);
   }
 }
@@ -242,6 +250,11 @@ function beforePipe(item) {
 function* candidates(f, src, program) {
   const text = n => src(n).trim();
   if (f.inner) return;
+  if (f.deep) {
+    const moved = restLiteral(text(f.node).slice(1, -1));
+    if (moved !== null) yield moved;
+    return;
+  }
   if (f.kind === 'jam') {
     const x = text(f.x), y = text(f.y);
     const mask = maskRhythm(y);
@@ -300,28 +313,40 @@ function* candidates(f, src, program) {
   }
   if (f.kind === 'rest') {
     const body = text(f.node).slice(1, -1);
-    const pitches = [], acts = [];
-    for (const item of splitTop(body)) {
-      const rest = REST_ITEM.exec(item);
-      if (rest) {
-        const time = rest[2] === undefined ? '' : timeText(rest[2].trim());
-        if (time === null) {
-          // One rest with a computed time: a rhythm takes no expression, so
-          // scale one rest by the time.
-          if (splitTop(body).length === 1) yield `(<r> * |${rest[2].trim()})`;
-          return;
-        }
-        acts.push(actText('r', time));
-        continue;
-      }
-      const m = /^(-?\d+(?:\.\d+)?)\s*(?:\|\s*(.+))?$/.exec(item);
-      const time = !m ? null : m[2] === undefined ? '' : timeText(m[2].trim());
-      if (time === null) { yield* evaluatedRest(body, program); return; }
-      pitches.push(m[1]);
-      acts.push(actText('x', time));
-    }
-    yield pitches.length === 0 ? `<${acts.join(', ')}>` : `([${pitches.join(', ')}] . <${acts.join(', ')}>)`;
+    // The runs of notes between the rests, joined by commas: it holds any item.
+    const moved = restLiteral(body);
+    // A counted rest ("r: 23") reads best as a repeated rest: that form first.
+    const counted = splitTop(body).some(item => { const m = REST_ITEM.exec(item); return m && m[4] !== undefined; });
+    if (counted && moved !== null) yield moved;
+    yield* restCandidates(body, program);
+    if (!counted && moved !== null) yield moved;
   }
+}
+
+function* restCandidates(body, program) {
+  const pitches = [], acts = [];
+  for (const item of splitTop(body)) {
+    const rest = REST_ITEM.exec(item);
+    if (rest) {
+      // A counted rest ("r: 3"): the chain form of the caller writes it.
+      if (rest[4] !== undefined) return;
+      const time = rest[2] === undefined ? '' : timeText(rest[2].trim());
+      if (time === null) {
+        // One rest with a computed time: a rhythm takes no expression, so
+        // scale one rest by the time.
+        if (splitTop(body).length === 1) yield `(<r> * |${rest[2].trim()})`;
+        return;
+      }
+      acts.push(actText('r', time));
+      continue;
+    }
+    const m = /^(-?\d+(?:\.\d+)?)\s*(?:\|\s*(.+))?$/.exec(item);
+    const time = !m ? null : m[2] === undefined ? '' : timeText(m[2].trim());
+    if (time === null) { yield* evaluatedRest(body, program); return; }
+    pitches.push(m[1]);
+    acts.push(actText('x', time));
+  }
+  yield pitches.length === 0 ? `<${acts.join(', ')}>` : `([${pitches.join(', ')}] . <${acts.join(', ')}>)`;
 }
 
 // A mot with rests whose items are not plain numbers (fractions, ranges,
@@ -463,7 +488,8 @@ export default migrateRhythm;
 export function migrateAndCheck(input) {
   const res = migrateRhythm(input);
   if (!res.edits.length) return { ...res, changed: false, runs: true };
-  const before = outputs(String(input)), now = outputs(res.text);
+  // With nothing left as written, the result must run in Crux 16 as it is.
+  const before = outputs(String(input)), now = outputs(res.text, res.flagged.length > 0);
   return { ...res, runs: now.every(o => o !== null), changed: !same(before, now) };
 }
 

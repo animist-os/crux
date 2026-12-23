@@ -13,7 +13,7 @@ const pips = src => String(run(src).sections.at(-1));
 test('a duration after the last step of a diad is the duration of the diad', () => {
   assert.equal(pips('[12 & 15 & 19 | 4]'), '[12 & 15 & 19 | 4]');
   assert.equal(pips('[12 & 15 | /2, 3]'), '[12 & 15 | /2, 3]');
-  assert.equal(pips('[0 & 4 | 2, r | 2, 2 | 2]'), '[0 & 4 | 2, r | 2, 2 | 2]');
+  assert.equal(pips('([0 & 4, 2] . <x | 2, r | 2, x | 2>)'), '[0 & 4 | 2, r | 2, 2 | 2]');
 });
 
 test('a duration on the first step still works, and wins when both are written', () => {

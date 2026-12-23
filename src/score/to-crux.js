@@ -1,6 +1,7 @@
 // Score -> Crux pips under a pitch lens, literal program emission, and exact decoding.
 import '../index.js';
 import { selectVoices } from './musicxml.js';
+import { restLiteral } from '../rhythm-write.js';
 
 const LETTERS = 'CDEFGAB';
 const LETTER_PC = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
@@ -27,7 +28,8 @@ export function pipText(p) {
   const head = p.tag === 'r' ? 'r' : cruxNumber(p.step);
   return near(p.timeScale, 1) ? head : `${head} | ${cruxNumber(p.timeScale)}`;
 }
-export const literalText = pips => `[${pips.map(pipText).join(', ')}]`;
+// 16.0: a rest goes in a rhythm.
+export const literalText = pips => restLiteral(pips.map(pipText).join(', '));
 
 /** Alteration the key signature gives a letter (-1, 0, +1). */
 export function keyAlter(fifths, letter) {

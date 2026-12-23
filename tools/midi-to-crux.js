@@ -13,6 +13,7 @@
 
 import fs from 'node:fs';
 import pkg from '@tonejs/midi';
+import { restLiteral } from '../src/rhythm-write.js';
 const { Midi } = pkg;
 
 // Common musical fractions for timeScale quantization
@@ -149,7 +150,8 @@ export function formatMot(pips) {
     const stepStr = pip.tag === 'r' ? 'r' : String(pip.step);
     return stepStr + formatTimeScale(pip.timeScale);
   });
-  return '[' + parts.join(', ') + ']';
+  // 16.0: a rest goes in a rhythm.
+  return restLiteral(parts.join(', ')) ?? '[' + parts.join(', ') + ']';
 }
 
 /**

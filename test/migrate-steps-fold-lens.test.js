@@ -221,11 +221,10 @@ test('library: Multi Choice Fill keeps its notes for every fixed choice', () => 
   }
 });
 
-test('cost: the fold form costs what f [k] cost, and a property read is one operator', () => {
-  assert.equal(programBits('A = [0]\nA * [0, 2 | -1]').bits, 16);
-  assert.equal(programBits('A = [0]\nA * [0, -3 | -1]').bits, programBits('A = [0]\nA * [0, 3 | -1]').bits);
-  // Only the exact form is free: a timeScale of -2 is not the fold.
-  assert.ok(programBits('A = [0]\nA * [0, 2 | -2]').bits > 16);
+test('cost: the fold has no price of its own since 16.0, and a property read is one operator', () => {
+  // 16.0 removed the negative timescale, and with it the form * [0, k | -1] that
+  // cost what f [k] cost. The fold is A, A rev * [k]: its tokens cost what they cost.
+  assert.equal(programBits('A = [0]\nA, A rev * [-3]').bits, programBits('A = [0]\nA, A rev * [3]').bits);
   assert.equal(programBits('A = [0]\nA * [A.count]').bits - programBits('A = [0]\nA * [A]').bits, 4);
 });
 

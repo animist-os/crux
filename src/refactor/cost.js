@@ -14,9 +14,9 @@
 //   postfix '...', '..'  4 bits  (13.0: X ..., X ..; as postfix s of 12.1 was)
 //   delay 'd', antic 'a' 4 bits  (12.2 postfix: X d n, X a n; n costs as a number)
 //   inversion            ^ -1 and ^ [-1]: the -1 is free (0 bits)
-//   fold                 * [0, k | -1]: the 0, the comma, the '|' and the -1 are
-//                        free, so it costs what f [k] cost before 12.0 (6 bits
-//                        and k)
+//   fold                 no price of its own since 16.0. It was * [0, k | -1],
+//                        which went with the negative timescale; A, A rev * [k]
+//                        costs what its tokens cost
 //   '|' and rest 'r'     1 bit   (a duration follows / a rest)
 //   key numeral          5 bits  (in a key context path, X k [I | 4, V]: 3 for the
 //                                 degree, 2 for the mode, as a key lane entry's key)
@@ -199,18 +199,6 @@ function isInversion(tokens, k) {
     && tokens[k + 1]?.type === 'struct' && tokens[k + 1].text === ']';
 }
 
-// The fold: `* [0, k | -1]`, a copy of the left side and then its reversal
-// displaced by k (the form of the removed `f [k]`, Crux 12.0). k is one number.
-// Returns the indices of the free tokens (the 0, the comma, the '|' and the
-// -1) of a fold that starts at the '*' of index k, or null.
-function foldFreeTokens(tokens, k) {
-  const t = i => tokens[k + i];
-  const is = (i, type, text) => t(i)?.type === type && (text === undefined || t(i).text === text);
-  if (!(is(0, 'op', '*') && is(1, 'struct', '[') && is(2, 'num', '0') && is(3, 'struct', ',')
-    && is(4, 'num') && is(5, 'pipe') && is(6, 'num', '-1') && is(7, 'struct', ']'))) return null;
-  return [k + 2, k + 3, k + 5, k + 6];
-}
-
 /**
  * Bits for a whole program. Returns { bits, breakdown }.
  * options.external: names defined elsewhere (a shared library); options.extraNames:
@@ -229,8 +217,8 @@ export function programBits(code, options = {}) {
   const nameBits = Math.log2(Math.max(2, defined.size + (options.extraNames ?? 0) + 1));
   // `acts` (the acts of a rhythm, 15.8) is there only when the program has one.
   const breakdown = { numbers: 0, names: 0, operators: 0, structure: 0, durations: 0, rests: 0, keys: 0 };
+  // No token is free since 16.0: the fold `* [0, k | -1]` had four, and it is gone.
   const free = new Set();
-  tokens.forEach((t, k) => { for (const i of foldFreeTokens(tokens, k) ?? []) free.add(i); });
   tokens.forEach((t, k) => {
     if (free.has(k)) return;
     if (t.type === 'num') breakdown.numbers += isInversion(tokens, k) ? 0 : numberBits(t.text);

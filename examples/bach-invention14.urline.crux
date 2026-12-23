@@ -49,12 +49,12 @@ Y9 = Y \ 1                              // Y without its last note (m10)
 S  = T, (A * [4]), (T * [-4]), Y, (X * [-6]), (T9 * [-3])
 
 // Accompaniment to the first two theme entries (m1-2).
-B  = [0, -7, -5, -3, 0 | 2, r | 2, r, -7, -4, -2, 0 | 2, r | 2] * [| 2]
+B  = ([0, -7, -5, -3, 0, -7, -4, -2, 0] . <x, x, x, x, x | 2, r | 2, r, x, x, x, x | 2, r | 2>) * [| 2]
 
 // Episode cells, all built from the turn.
 E  = H, [3]                                     // turn, then up a fourth (m5, m14-16, m19)
-U  = [r], H, [3 | 2, r | 2]                 // m4, left hand
-W  = [0 | 2, r | 3], (Hi * [3])                   // m4, right hand
+U  = <r>, H, ([3] . <x | 2, r | 2>)                 // m4, left hand
+W  = ([0] . <x | 2, r | 3>), (Hi * [3])                   // m4, right hand
 V  = H, [7 | 3, 6, 5]                   // m12-13
 K  = [0], (Hi * [2])                            // m14
 Q  = [0], (E * [2]), Hi                        // m14-16 sequence
@@ -65,29 +65,29 @@ G  = [-3 | 2, -10 | 2]                            // cadence, F and the F an oct
 
 // Right hand, by passage
 // m1-3: the subject
-r1 = [r], S
+r1 = <r>, S
 // m4-5: inverted turns answer the left hand
-r2 = (W * [2, 1, 0]), [-1], (Hi * [1]), [-3 | 2, r | 2]
+r2 = (W * [2, 1, 0]), [-1], (Hi * [1]), ([-3] . <x | 2, r | 2>)
 // m6-8: the hands swap, the accompaniment moves to the right hand
-r3 = (B * [4]), ([r, -2, 0, 1, 3 | 2, r | 2] * [| 2])
+r3 = (B * [4]), (([-2, 0, 1, 3] . <r, x, x, x, x | 2, r | 2>) * [| 2])
 // m9-11: theme in F, then modulating sevenths
-r4 = [r], (Tu * [-3]), (Y9 * [3]), N, ([-1, 4, -1, -3] * [| 2]), [-2], (T9 * [-6]), [2], (Hi * [-1]), [-5, -3, -7, -2]
+r4 = <r>, (Tu * [-3]), (Y9 * [3]), N, ([-1, 4, -1, -3] * [| 2]), [-2], (T9 * [-6]), [2], (Hi * [-1]), [-5, -3, -7, -2]
 // m12-13: rising sequence, half a bar behind the left hand
-r5 = [-4 | 2, r | 3], (V * [-6, -3, 0]), (Hi * [7])
+r5 = ([-4] . <x | 2, r | 3>), (V * [-6, -3, 0]), (Hi * [7])
 // m14-16: falling sequence in parallel with the left hand
 r6 = (K * [3, 1]), (Q * [-1, -2, -3, -4]), [-5 | 4]
 // m16-19: return, theme in canon at the octave, half a bar after the left hand
-r7 = [r], T, (Hi * [4]), [0, 3, 0, 3, -2], (T * [-4]), Hi, [-4 | 2, 3 | 3], (Hi * [3]), [-3 | 2, 3 | 3], (E * [1]), (Hi * [2]), [-3, 0, 1, -1]
+r7 = <r>, T, (Hi * [4]), [0, 3, 0, 3, -2], (T * [-4]), Hi, [-4 | 2, 3 | 3], (Hi * [3]), [-3 | 2, 3 | 3], (E * [1]), (Hi * [2]), [-3, 0, 1, -1]
 // m20
 r8 = [0 | 16]
 
 // Left hand, by passage
 // m1-3
-l1 = B, ([r, -7, -6, -4, -1 | 2, r | 2] * [| 2])
+l1 = B, (([-7, -6, -4, -1] . <r, x, x, x, x | 2, r | 2>) * [| 2])
 // m4-5: turns rising to a cadence in F
-l2 = (U * [0, -1]), [r], (E * [-2]), (H * [-6]), G, [r, 1, -1, -3]
+l2 = (U * [0, -1]), <r>, (E * [-2]), (H * [-6]), G, ([1, -1, -3] . <r, x, x, x>)
 // m6-8: the subject in F, last note left to m9
-l3 = [r], (S * [-3])
+l3 = <r>, (S * [-3])
 // m9-11: N in sequence before and after the theme
 l4 = (N * [-1, -3]), [-2], (Tu * [-9]), (Y9 * [-1]), (N * [-4, -7])
 // m12-13: rising sequence

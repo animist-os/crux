@@ -109,7 +109,7 @@ test('fold model, metrics and tiers run on rhythms and bons', () => {
 });
 
 test('fold model: a voice with no sounding note (fixed in 15.8)', () => {
-  assert.ok(foldModel(cruxTrace('A = [r, r | 2]\nA, A')));
+  assert.ok(foldModel(cruxTrace('A = <r, r | 2>\nA, A')));
   assert.ok(foldModel(cruxTrace('R = <x, o>\nR')));
 });
 

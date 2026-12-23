@@ -20,6 +20,6 @@ B = nug, ap_nug, nug * 5
 C = (nug ^ 1.5) * x, ap_nug, nug * 6
 
 D = ((dna z (dna * y)) . [[|,|],|,|4,|]) * 7
-up = (dn ^ x) . [|4,|] * 7
+up = (dn ^ x) . x___x * 7
 
 T, r, B, r:4, C, r:4, D:2, (D \ 1), up

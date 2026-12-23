@@ -8,12 +8,12 @@
 // #quanta 4n
 // #bpm 120
 
-Dotted = [|3/2, |/2]
-Pickup = [|/2, |/2, |]
-Division = [|, |/2, |/2]
-ShortLong = [|/4, |/4, |/2]
-Suspension = [|2, |, |]
-Cadence = [|, |, |2]
+Dotted = x/_x/
+Pickup = xx/x
+Division = x/xx/
+ShortLong = xxx_/
+Suspension = x_xx
+Cadence = xxx_
 RoyalHead = [0, 3, 7, 8, -1] * |2
 TonalHead = [0, 3, 5, 8, -1] * |2
 Descent = ([7] . rx), [6...4] * |2, [3|3, 2...-1]

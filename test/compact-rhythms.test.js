@@ -37,6 +37,25 @@ test('a long rhythm is a list of words, cut where it can be at 4 units', () => {
   becomes(`[0...15] . <${Array(16).fill('x').join(', ')}>`, '[0...15] . <xxxxxxxx, xxxxxxxx>');
 });
 
+test('a mot of times alone becomes a rhythm where it is one', () => {
+  becomes('A = [0...4] . [|2,|,|,|,|6]\nA', 'A = [0...4] . x_xxxx_____\nA');
+  becomes('R = [|, |2]\n[4, 2] . R', 'R = xx_\n[4, 2] . R');
+  becomes('[0...3] . [|, |, |, |5/2]', '[0...3] . <xxx, x | 5/2>');
+  becomes('join = _ . $\n[4, 2] join [|, |12]', 'join = _ . $\n[4, 2] join (<x, x | 12>)');
+  becomes('[4, 2] . [|,|/2] // [|,|]', '[4, 2] . <x,x|/2> // [|,|]');
+});
+
+test('a mot of times that is not a rhythm stays', () => {
+  stays('[|, |2]');                                    // it plays notes on 0
+  stays('A = [4, 2]\nA, [|, |2]');                     // joined with a comma
+  stays('[4, 2] * [|, |2]');                           // a fan of copies
+  stays('[4, 2] . x_x . [|, |2]');                     // the line has a rhythm
+  stays('R = [|, |2]\n[4, 2]');                        // not heard
+  stays('[4, 2] . [|2]');
+  // Of two lists on one line only one can be the rhythm.
+  becomes('[4, 2] . [|, |2] . [|3, |]', '[4, 2] . xx_ . [|3, |]');
+});
+
 test('parentheses go when they hold only the word, and stay for a fit', () => {
   becomes('join = _ . $\n[4, 2] join (<x, o>)', 'join = _ . $\n[4, 2] join xo');
   becomes('[0, 1], (<r, r>), [2]', '[0, 1], rr, [2]');

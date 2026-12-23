@@ -8,13 +8,13 @@
 // #quanta 4n
 // #bpm 42
 
-Dotted = [|3/2, |/2]
-Snap = [|3/4, |/4]
-Pickup = [|/2, |/2, |]
-Division = [|, |/2, |/2]
-ShortLong = [|/4, |/4, |/2]
-LongShort = [|/2, |/4, |/4]
-DottedPair = [|3/4, |/4, |3/4, |/4]
+Dotted = x/_x/
+Snap = x__x/
+Pickup = xx/x
+Division = x/xx/
+ShortLong = xxx_/
+LongShort = x_xx/
+DottedPair = x__x/x__x/
 Trill1 = ([17, 15] * |/16):3, [17|/16]
 Trill2 = ([14, 12] * |/16):3
 Trill3 = ([10, 12] * |/16):2

@@ -35,7 +35,8 @@ builds with rhythm words, on 23 December 2026, still said 16.0.0. A host with a 
   `r_x` as a name and use another one now.
 - New tool `tools/compact-rhythms.js`. It writes the bracket rhythms of a program as words, and keeps a rewrite only
   when the notes and the acts are the same. The programs in `examples/` are rewritten with it. Rests and notes over 8
-  units, names, and rhythms that end inside a beat stay in brackets.
+  units, names, and rhythms that end inside a beat stay in brackets. A mot of times alone (`A . [|2, |, |]`) becomes a
+  rhythm too (`A . x_xx`) where the notes stay the same. The line is a bon then, and takes no second rhythm.
 
 ## 16.0.0 (2026-12-23)
 

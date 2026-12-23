@@ -9,11 +9,11 @@
 // #bpm 72
 // #keyLane 1 i~, 3 #6, 3 b5, 3:3 #3, 4 I, 4:2 b2, 4:2:3 b5, 5:2 i~, 5:2:3 b5, 8 #6, 8 b5, 8:3 #3, 9 I, 9:2 b2, 9:2:3 b5, 10:2 i~, 10:2:3 b5, 13 #6, 13 b5, 13:3 #3, 14 I, 14:2 b2, 14:2:3 b5, 15:2 i~, 15:2:3 b5, 18 #6, 18 b5, 18:3 #3, 19 I, 19:2 b2, 19:2:3 b5
 
-Dotted = [|3/2, |/2]
-Division = [|, |/2, |/2]
-LongShort = [|/2, |/4, |/4]
-Cadence = [|, |, |2]
-SkipBeat = [|/4, |3/4, |/4, |3/4]
+Dotted = x/_x/
+Division = x/xx/
+LongShort = x_xx/
+Cadence = xxx_
+SkipBeat = xx__/xx__/
 
 Counterpoint1 = [12...9] . SkipBeat.acts, [8|/4, 7|3/4], [6, 7] * |/8
 Counterpoint2 = [8, 9...6, 4...7, 6...8] * |/4

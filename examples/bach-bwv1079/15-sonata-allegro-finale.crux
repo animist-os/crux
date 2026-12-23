@@ -8,14 +8,14 @@
 // #quanta 4n
 // #bpm 120
 
-Dotted = [|3/2, |/2]
-Snap = [|3/4, |/4]
-Pickup = [|/2, |/2, |]
-Division = [|, |/2, |/2]
-ShortLong = [|/4, |/4, |/2]
-LongShort = [|/2, |/4, |/4]
-TurnBeat = [|/4, |/8, |/8]
-TwoIntoShort = [|/8, |/8, |/4]
+Dotted = x/_x/
+Snap = x__x/
+Pickup = xx/x
+Division = x/xx/
+ShortLong = xxx_/
+LongShort = x_xx/
+TurnBeat = <x | /4, x | /8, x | /8>
+TwoIntoShort = <x | /8, x | /8, x | /4>
 Trill1 = [17, 16, 17, 16, 17] * |/8
 Trill2 = [17, 15, 17, 15, 17] * |/8
 Phrase1 = ([18, 17, 17, 16, 15] . <x | /2, r/xx/_x/x_>), [14|/2, 13] * [0, -2], [9, 7, 12] . Pickup.acts

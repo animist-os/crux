@@ -8,7 +8,7 @@ nug = [0,4,2,1]
 nug_squashed = nug ^ 1/2 @[@3 * [-1/2]]
 nug_turned = ((nug \1)) rev * [-3]
 a = nug, nug_squashed, nug_turned
-ar = a . [|2,|2,|3,|,|,|,|,|,|,|,|2] // apply the rhythm
+ar = a . <x_x_x__x,xxxxxxx_> // apply the rhythm
 
 nugb = (nug rev) ~ -1 @[@3 * -3]
 b = nugb ., [-3]
@@ -86,7 +86,7 @@ s9 = (sixup, ([0] . rx)) * [1,0,-1], ([-2,0,3,2], nugd * -2, nugd rev * -3, nugg
 s10 = (crest \4) * 2, [6], held * 6, [3 | 3/2], ([8], nugf * 8, nugd * 6) * |/2
 s11 = dive * [5,8,4,7], (nugf * 2, nugg * 3) * |/2, sigh * 6, [5 | 9/2], ([3,4,5], nugg * 6, nugg * 2) * |/2, ([0] . xr)
 s12 = subject * 3, (zig * -2 @[@0 * 5], zig * [-3,-4]) * |/2, sixup * [-5,-6], ([0] . x_r_)
-s13 = vault * [0,2], vault2 * [4,5], nugd rev * 6 . [|2,|,|,|6], nugf rev * 6 . [|4,|4,|2,|2], r__
+s13 = vault * [0,2], vault2 * [4,5], nugd rev * 6 . x_xxx_____, nugf rev * 6 . x___x___x_x_, r__
 s14 = [4, 7, 8], (nugf rev * 7, trill * 6, nugd * 5, nugd * 1) * |/2, ped1, ped2, sixup * [2,1], [7 | 8]
 
 // alto
@@ -101,7 +101,7 @@ a8 = ([5], nuge * 2, [1,4,0], nugf rev * 6) * |/2, nugb ~ 2 * 4 .* ((even, [|8])
 a9 = nugg rev * 2, ([1, -3, -3, -2, -2, -3, -3] . <x_rx, x | 17, xxx, x | 8>)
 
 // tenor
-t1 = <r | 92>, (subject, link) * -7, cs * -3, nugd * -4 . [|,|/2,|/2,|3/2], [-3 | /2]
+t1 = <r | 92>, (subject, link) * -7, cs * -3, nugd * -4 . <x/xx/,x|3/2>, [-3 | /2]
 t2 = dive * [-3,-7,-4,-8], [-12 | /2], nugd rev * -5 .* run, <r | /2>, nugd rev * -6 .* run
 t3 = (ar \7) * -7, (nugg rev * -7, [-8,-7,-9,-8], nugh ^ -1 * -7, turn * -7) * |/2, (crest, ped1, ped2) * -7
 t4 = [-7, -5], nuge * -6 * |/2, sigh * [-5,-6,-7], [-8 | 3], [-9], nugd * -11, ([-12] . x_r__), nugd * -7 .* to4, [-8 | 2, -8 | 2]
@@ -114,7 +114,7 @@ t10 = ([0, -1, 0, 1, -3, -3, -8, -7, -4, -5, -4, -5, -6, -7, -6, -7, -5, -4, -6,
 
 // pedal
 p1 = <r | 132>, (ar, br, nugp) * -10, ([-10, -14, -13, -17] . <xxx_x_, r | 35>)
-p2 = ([-14, -7, -8, -9, -16, -17, -10] . xxxxrxrxx), nugd * -13 . [|24,|4,|4,|2], nugd * -15 . [|,|,|2,|2], <r | 66>
+p2 = ([-14, -7, -8, -9, -16, -17, -10] . xxxxrxrxx), nugd * -13 . <x|24,x|4,x___x_>, nugd * -15 . xxx_x_, <r | 66>
 p3 = (ar, br, nugp) * -12, ([-10, -9, -8, -15, -12, -11, -15, -12, -16, -13, -17, -14, -18, -15, -14] . <xxxxx_r_, x_r_x_r_, x_r_x_r_, x_r_x_x_, x_r_x_r_, x | 8>)
 p4 = [-18, -14, -11, -10, -9 | 2, -8 | 2, -7 | 5/2], [-7, -8, -7] * |/2, ped1 * -11, (ped3 * [-11]) \4, [-7, -5, -6, -5] * |/2, climb * -11, ([-11] . <x_, r | 66>)
 p5 = (ar, br, nugp) * -7, [-7, -9, -11, -10, -14 | 8]

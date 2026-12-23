@@ -9,7 +9,7 @@
 // #notationTransposition 12
 
 idea = [4, 5, 4, 2]
-lilt = [| 3/2, | /2, |, |]
+lilt = x/_x/xx
 
 stem = (idea * [0, -1], [2, 4, 3, 2]) . lilt.acts      // Three bars that both phrases share.
 question = stem, ([1] . x__r)

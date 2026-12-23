@@ -8,12 +8,12 @@
 // #quanta 4n
 // #bpm 160
 
-Dotted = [|3/2, |/2]
-Pickup = [|/2, |/2, |]
-Division = [|, |/2, |/2]
-Suspension = [|2, |, |]
-DottedRun = [|5/4, |/4, |/4, |/4]
-Cadence = [|, |, |2]
+Dotted = x/_x/
+Pickup = xx/x
+Division = x/xx/
+Suspension = x_xx
+DottedRun = x/_xxx/
+Cadence = xxx_
 Head = [0, 3, 7, 8, -1] * |2
 Descent = ([7] . rx), [6...4] * |2, [3|3, 2...-1]
 Turn = [-3, -5]/, [0, 5]

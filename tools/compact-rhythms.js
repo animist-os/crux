@@ -14,6 +14,16 @@
 //   <x, o, o, x | 12>      <xoo, x | 12>
 //   <Tap, x, x, r>         <Tap, xxr>
 //
+// A mot of times alone, the older way to give a line a rhythm, becomes a rhythm:
+//
+//   A . [|2, |, |, |6]     A . x_xxx_____
+//
+// This changes what it is, not only how it is written: A . x_x is a joined mot
+// (a bon), with .acts, and it takes no second rhythm. So each such list is tried
+// alone. It is kept as it was when the notes change, when the line already has a
+// rhythm, when it is joined to notes with a comma, and when it is not heard, so
+// that nothing can be compared.
+//
 // What stays in brackets: one act of one unit (<x>), a name or a hole ($), an
 // act longer than 8 units, a rhythm that ends inside a beat, a beat that is
 // all hold in the middle of a rhythm (x/_/_x/), and a beat in more than 8 parts.
@@ -61,11 +71,27 @@ function readScale(text) {
   return m ? frac(Number(m[1] + (m[2] || '')), 10 ** (m[2] || '').length) : null;
 }
 
+// An entry of a mot that is a time alone (|, |2, |/2), as an act of a
+// rhythm, or null.
+function readTime(entry) {
+  const m = /^\|\s*([^:|*{}-]*?)$/.exec(entry.trim());
+  if (!m) return null;
+  const time = m[1] === '' ? [1, 1] : readScale(m[1]);
+  return time && time[0] > 0 ? { act: 'x', time, text: null } : null;
+}
+
 // ---- Reading the tree ----
 // Each literal that is not inside another one, and each pair of parentheses.
 const sites = g.createSemantics().addOperation('rhythmSites', {
   rhythmLiteral(_lt, _h1, _first, _h2, _comma, _h3, _rest, _h4, _gt) {
     return [{ kind: 'literal', node: this, start: this.source.startIdx, end: this.source.endIdx }];
+  },
+  PriExpr_mot(open, body, close) {
+    const entries = body.child(0).asIteration().children.map(c => c.sourceString);
+    const times = entries.map(readTime);
+    const here = entries.length > 1 && times.every(Boolean)
+      ? [{ kind: 'times', items: times, start: open.source.startIdx, end: close.source.endIdx }] : [];
+    return [...here, ...body.rhythmSites()];
   },
   PriExpr_parens(open, e, close) {
     return [{ kind: 'parens', start: open.source.startIdx, end: close.source.endIdx, inner: e.sourceString.trim() }, ...e.rhythmSites()];
@@ -179,7 +205,8 @@ function render(items, before) {
 }
 
 export const SEEDS = ['cr-1', 'cr-2', 'cr-3', 'cr-4'];
-function outputOf(text, libraries, id, seed) {
+// acts: compare the hidden x and o of each note too.
+function outputOf(text, libraries, id, seed, acts = true) {
   const saved = [G.CRUX_SEED, Math.random];
   const keep = I.setKeepActs(true);
   let x = [...seed].reduce((h, c) => Math.imul(h ^ c.charCodeAt(0), 16777619), 2166136261) >>> 0 || 1;
@@ -190,7 +217,7 @@ function outputOf(text, libraries, id, seed) {
     const r = G.crux_interp(text, env);
     const key = k => (k ? [k.ctx ?? null, k.area ?? null, k.base ?? null] : null);
     const time = t => Math.round(t * 1e9) / 1e9;
-    const pip = p => [p.step, time(p.timeScale), p.tag ?? null, p._act ?? null, p.diad ?? null, key(p.key)];
+    const pip = p => [p.step, time(p.timeScale), p.tag ?? null, acts ? p._act ?? null : null, p.diad ?? null, key(p.key)];
     return { out: JSON.stringify([time(r.duration ?? 0), r.sections.map(s => s.values.map(pip))]) };
   } catch (e) {
     return { out: null, error: String(e && e.message || e).split('\n').pop() };
@@ -203,6 +230,30 @@ function outputOf(text, libraries, id, seed) {
 // The column of the comment after code on a line, or -1.
 const commentAt = line => { const i = line.indexOf('//'); return i > 0 && line.slice(0, i).trim() ? i : -1; };
 
+// The text with the edits, line by line, so that the comments can keep their
+// column.
+function applyEdits(text, unsorted) {
+  const edits = [...unsorted].sort((a, b) => a.start - b.start);
+  const lines = text.split('\n');
+  let offset = 0;
+  let k = 0;
+  return lines.map((line, n) => {
+    const here = [];
+    while (k < edits.length && edits[k].start < offset + line.length) here.push(edits[k++]);
+    let now = line;
+    for (const e of [...here].reverse()) now = now.slice(0, e.start - offset) + e.after + now.slice(e.end - offset);
+    const col = here.length ? commentAt(line) : -1;
+    if (col > 0) {
+      const code = now.slice(0, now.length - (line.length - col)).trimEnd();
+      const inColumn = [lines[n - 1], lines[n + 1]].some(l => l !== undefined && commentAt(l) === col);
+      const gap = col - line.slice(0, col).trimEnd().length;
+      now = code.padEnd(inColumn ? col : code.length + gap).padEnd(code.length + 1) + line.slice(col);
+    }
+    offset += line.length + 1;
+    return now;
+  }).join('\n');
+}
+
 export function compactRhythms(text, { libraries = null, id = null } = {}) {
   const same = { text, edits: [], status: 'unchanged' };
   const { source, positionMap } = I.preprocessSource(text);
@@ -213,14 +264,9 @@ export function compactRhythms(text, { libraries = null, id = null } = {}) {
   const parens = new Map(all.filter(s => s.kind === 'parens').map(s => [s.inner + '@' + s.end, s]));
   const byStart = new Map();
   for (const s of all) if (s.kind === 'literal') byStart.set(s.start, s);
-  const edits = [];
-  for (const s of byStart.values()) {
-    const before = source.slice(s.start, s.end);
-    let after = render(s.node.rhythmItems(), before);
-    if (after === before) continue;
-    let { start, end } = s;
-    const isWord = !after.startsWith('<');
-    if (isWord) {
+  // The edit that puts a rhythm in place of source[start, end).
+  const editFor = (start, end, before, after) => {
+    if (!after.startsWith('<')) {
       // (<x, o>) needs no parentheses as a word, but for a fit (.../) of a
       // word that has a slash of its own.
       const close = /^\s*\)/.exec(source.slice(end));
@@ -231,39 +277,51 @@ export function compactRhythms(text, { libraries = null, id = null } = {}) {
       if (/[A-Za-z0-9_]/.test(source[start - 1] || '')) after = ' ' + after;
       if (/[A-Za-z0-9_]/.test(source[end] || '')) after += ' ';
     }
-    edits.push({ start: place(start), end: place(end - 1) + 1, after });
+    return { start: place(start), end: place(end - 1) + 1, after };
+  };
+  const spelled = [];
+  for (const s of byStart.values()) {
+    const before = source.slice(s.start, s.end);
+    const after = render(s.node.rhythmItems(), before);
+    if (after !== before) spelled.push(editFor(s.start, s.end, before, after));
+  }
+  const lists = new Map(all.filter(s => s.kind === 'times').map(s => [s.start, s]));
+  if (!spelled.length && !lists.size) return same;
+
+  const play = (src, acts) => SEEDS.map(seed => outputOf(src, libraries, id, seed, acts));
+  const equal = (a, b) => a.every((x, i) => x.out !== null && x.out === b[i].out);
+  const old = play(text, true);
+  if (old[0].out === null) {
+    return spelled.length ? { ...same, status: 'left', reason: `does not run on its own: ${old[0].error}` } : same;
+  }
+  let edits = spelled;
+  if (spelled.length) {
+    const now = play(applyEdits(text, spelled), true);
+    if (!equal(old, now)) {
+      return { ...same, status: 'left', reason: now[0].error ? `the new text does not run: ${now[0].error}` : 'the notes change' };
+    }
+  }
+  // The lists of times, one at a time on top of the edits so far.
+  const notes = lists.size ? play(text, false) : null;
+  for (const s of lists.values()) {
+    const before = source.slice(s.start, s.end);
+    const gap = /, /.test(before) || !before.includes(',') ? ', ' : ',';
+    const bar = gap === ', ' ? ' | ' : '|';
+    const brackets = `<${s.items.map(a => (a.time[0] === a.time[1] ? 'x' : `x${bar}${timeText(a.time)}`)).join(gap)}>`;
+    const after = render(s.items, brackets);
+    // Heard: another rhythm in its place gives other notes or an error.
+    const other = play(applyEdits(text, [...edits, { ...editFor(s.start, s.end, before, before), after: '[|7/5, |11/5]' }]), false);
+    if (equal(notes, other)) continue;
+    // A bracket rhythm after a user operator needs parentheses.
+    for (const text2 of after.startsWith('<') ? [after, `(${after})`] : [after]) {
+      const next = [...edits, text2 === after ? editFor(s.start, s.end, before, after) : { ...editFor(s.start, s.end, before, before), after: text2 }];
+      if (equal(notes, play(applyEdits(text, next), false))) { edits = next; break; }
+    }
   }
   if (!edits.length) return same;
-  edits.sort((a, b) => a.start - b.start);
-
-  // Line by line, so that the comments can keep their column.
-  const lines = text.split('\n');
-  const out = [];
-  let offset = 0;
-  let k = 0;
-  lines.forEach((line, n) => {
-    const here = [];
-    while (k < edits.length && edits[k].start < offset + line.length) here.push(edits[k++]);
-    let now = line;
-    for (const e of here.reverse()) now = now.slice(0, e.start - offset) + e.after + now.slice(e.end - offset);
-    const col = here.length ? commentAt(line) : -1;
-    if (col > 0) {
-      const code = now.slice(0, now.length - (line.length - col)).trimEnd();
-      const inColumn = [lines[n - 1], lines[n + 1]].some(l => l !== undefined && commentAt(l) === col);
-      const gap = col - line.slice(0, col).trimEnd().length;
-      now = code.padEnd(inColumn ? col : code.length + gap).padEnd(code.length + 1) + line.slice(col);
-    }
-    out.push(now);
-    offset += line.length + 1;
-  });
-  const result = out.join('\n');
-  for (const seed of SEEDS) {
-    const a = outputOf(text, libraries, id, seed);
-    if (a.out === null) return { ...same, status: 'left', reason: `does not run on its own: ${a.error}` };
-    const b = outputOf(result, libraries, id, seed);
-    if (a.out !== b.out) return { ...same, status: 'left', reason: b.error ? `the new text does not run: ${b.error}` : 'the notes change' };
-  }
-  const changed = lines.map((l, i) => ({ line: i + 1, before: l, after: out[i] })).filter(e => e.before !== e.after);
+  const result = applyEdits(text, edits);
+  const [was, now] = [text.split('\n'), result.split('\n')];
+  const changed = was.map((l, i) => ({ line: i + 1, before: l, after: now[i] })).filter(e => e.before !== e.after);
   return { text: result, edits: changed, status: 'rewritten' };
 }
 

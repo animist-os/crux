@@ -1,0 +1,97 @@
+// J. S. Bach, BWV 543 in A minor | Prelude
+// #useDefaults
+// #voice * Sampler-1 Hammond C1
+// #transposition -24
+// #notationTransposition 24
+// #minVel 20
+// #maxVel 40
+// #reverb 0.3
+// #pitchRegime Minor
+// #tonic 9
+// #tonicMidi 57
+// #meter 4/4
+// #quanta 16n
+// #bpm 62
+// Source https://tobis-notenarchiv.de/bach/09-Orgelwerke/02-Praeludien_Fugen/BWV_0543.mid
+// Manual lines inferred from the combined track. Releases rounded to score values.
+// Zero is A3. The key lane encodes accidentals and does not assert modulations.
+// #keyLane 1 i-, 1:3:2 I, 1:4 v-, 2:2:2 i, 2:4 v, 3:2 iv+, 3:4:2 n3, 3:4:4 n3, 4:2 #7, 4:4:4 i, 6:4 n7, 7 #6, 7:4:3 n7, 8 #4, 8:1:3 #6, 8:3 #3, 14:3:4 iv, 14:4:3 #7, 19:2:4 n2, 20:2:4 I, 20:4:4 i, 22:1:2 #6, 22:3:3 #6, 23:1:2 #6, 24:4:2 #4, 25 V, 26 n3, 26:2 iv+, 26:4 i, 27:1:3 #4, 27:3 iv, 27:4:4 #7, 29:4 i, 32:3 v-, 34:1:3 #4, 34:3:3 #4, 35:3 i-, 38:2 b2, 39 v-, 39:3:2 i, 40:3:4 v-, 41:1:3 #7, 41:4:3 iv-, 43:3 i+, 44:3:3 i-, 44:3:4 #6, 45:4 i+, 46:3:3 #4, 49:1:2 iv+, 52:2:4 i, 52:4:4 iv+, 53:2 #7
+// #core Opening Ladder Broken Hook / Rock Line Arch / Third Dip
+
+Third = [0,2]
+Rise = (Third ...)/
+Rock = Third, 0
+Dip = [0,-1,0]
+Hook = Third <> Dip * 2
+Reach = Rock, 5
+Opening = Rock, 4, Reach, Reach:2 * [-1...-3]
+Arch = [0...3...-3]
+Waves = 6, 2, Arch * 3, [0...2...-1] * [3,1], [-1...1,-3,-1,1,3...1,5...2,0,1], Arch \ 1 * 2
+Solo = r, Opening * 7, (Reach:2 * [3...1]) \ 1, Waves * |2/3, (Third:2 ., ([6,5] . <x,o>)) * [-1...-6]
+
+Line = (Dip, 1) ^ -1
+Stack = Rise ^ 2
+Sixth = [0,2,5]/
+Mirror = Sixth rev ^ -1 * 5
+answer = _ . <x|2> ., ($ . <x|2>)
+Ladder = [0...3] . [Sixth,Stack,Mirror,Sixth] answer [6,4,5]/, Line * 2|4
+Broken = Line * -3 . [Mirror,Sixth,Mirror]
+Chords = [-7...-5,-5] . [[0,4,7]/,[0,3,6]/,Sixth,Stack] answer ([2,-1,0]/,[3,-1,0]/,[4,-1,0]/,[4,-1,0]/)
+Parallel = Line * -2 . [Sixth,Mirror,Sixth] answer (Line * 5 . [Rise])
+Contrary = Line ^ -1 . [Stack,Sixth,Stack] answer (Line * 7 . [Rise])
+Steps = [-4...-1] . [[0,4,7]/,Stack,Stack,Stack] answer ([5,2,3]/,[6,2,3]/,[7,2,3]/,[8,2,3]/)
+Study = [-7,-6] . [Stack,[0,2,3]/] answer [1,-1,0]/, Ladder * -5, Broken answer [4,-1,0]/, Line * -5|4, Chords, Line ^ -1 * -4|4
+Flight = Ladder * -2, Line . [Mirror,Rise,Mirror] answer ([7,2,3]/,[6,2,3]/,[7,2,3]/), Parallel, Steps, Contrary
+Run = [0...9]
+Scales = ([2,4...8], Arch * 9 <> Run * 6, [12...10,6,8...10,4,3...10,8...6,1,3...5]) * |/2
+
+Knock = (<x,r>, <o,r>:7) * |/2
+Pairs = [0,1] * (Third ^ -1)
+Cross = Third ^ -1 * ([0...3] ^ 2)
+beats = _ . (<x|2>, <o|2>:$ \ 1)
+Swell = Rock, 4, (Rock, 3) * [0,-1], Rock * -2
+Pulses = ((Dip,-1):2, Dip, 1) . <x|5,x,x,x>
+chime = r|5, Dip * _, $
+Middle = Knock . 5, 4 . <x|24,o|2,r|59>, Pairs * 4 . <x,x,x,x|8>, r|24, [-7,-3,0...5] * |2, [4|8,3|2], r|55
+High = Rock * 5, 14, Rock * 5, 3|2, [13,12] beats 3, [12|2,11], r|16, [7,8,6,7|4,5|4,4|16]
+Solo, Study, Flight, Scales, Middle, High, [3,2] . <r|12,x|2,o|2>, 3 chime (Third * [1,3]), 4 beats 2, r|30, 1 beats 3, 0|4, r|113, [3...1,2|8]
+
+!482/3
+rake = ((_ . <x,x,x,x,x,r>) \ 1) * |2/3
+echo = (_ unpack).pips . [0,0,[0...2]] rake
+Harp = [0,3,5...7,0,2,4,6,7,-1,1,5...3]
+First = ([0...4] ^ 2, Harp) rake, r|50/3, Broken echo, r|50/3, Line ^ -1 * -2 . [Sixth,[0,3,7]/,Sixth,[0,1,3]/] echo
+Second = r|50/3, ([0,2,4,6,7], Harp) * 3 rake, r|88, Knock . 8, [7|17,7...5,6,5,6,3], r|57, [7,8,6,7|12], r|97
+Echo = Rock * 9, [13,6,9,6,7], Rock * 10, [10,7,10,7,8|2,10|2], [11,10] beats 3, 9, Swell * 9, [10|8,10|9,10,9], r, 9|8
+Chime = 9 chime (Third * [3,5]), 6 beats 2, 6 chime (Third * [2,4]), 5 beats 2, r|29, Dip * 5, [6|2,5|2], Hook * 4, 2, Dip * 7, [3,4] beats 2, 4|4, r|33
+Cadence = Dip, [-2|3,-3|/2,-4|/2,-3|3,-1]
+First, Second, Echo, Chime, Cadence * 4, [2,2,3] * |2, r|3, Cadence * 7, Pulses * 5, [7|8,10|2,9|2,7|3], r|2, [5...3,2|2,3,4,5|4,4|8]
+!360
+rocks = (Rock, 3, Rock * $) * _
+Ring = ([2,-1]:8) * |/2, 0|15, r, 1|8, r|65, [0,1,-1,0|4], r, [1,4,1], Cross * 6, Third * [8,6], [3,6], Third * [1,-1], [-3,3,2]
+Arc = ([0...-2,-1,1,4,3,4] * [3,10]) \ 1, [14|10,14|2], r|69, -2 rocks 3, 2, r|24, -4 rocks 3, 0|12, r|44
+Ring, Arc, 1 beats 2, 2 chime (Third * Third), r, Dip, [-4,3,-1,1,2], Dip * -3, -2 beats 4, -3 beats 2, -3|4, r|116, 0|8
+!360
+Bell = ([10,11]:8) * |/2, [9|15,10,8|5,10,11|2], r|53, Pairs * 11 . <x,x,x,x|16>, r|41, Pairs * 10 . <x,x,x,x|4>
+Fast = ((r,Dip * 9):2, Hook * [7,5], 3, Dip * 7, 9, Dip * 7, Hook * [5,3,0], 3, Dip * 2, Hook * [0,-2], [-4,-2,0,2,3], Run ^ -1 * 3) * |/2
+Motion = ([-7,-8,-4...2,1,-1...6,-1,1,3,6], Rock * 8) * |/2, 13|2, r|19, 6 rocks -4, [7,6] beats 2, 6, Swell * 4
+Octaves = [5|5,5,6,4,6|2,7|2,8|7,8|2,8,7,6,7|4], 7 chime [7,14], Third * 7, 8 beats 2, 8 chime [6,13], Third * 6, 7 beats 2
+Passing = 8 chime [5,12], Third * 8, 6 beats 2, 7 chime [4,11], Third * 7, [10|8,9|8], r, Dip * 8, r, [11,8,10,9|4], r|25
+Close = Dip, -2, Dip * -2, [-3|5,-6|/2,-5|/2,-4|3,-3,-5|2]
+Bell, Fast, Motion, Octaves, Passing, Close * 11, 7, Close * 14, Pulses * 10, [12|5,11...13,14|5,15,13,14,12|5,12...10,13|4,14|8]
+!720
+Held = Dip, -1, Dip * -1, -3|8
+7|4, r|29, Held * 7, 4|4, r, Held * 10, (<x|6,o|2>:3) . 7, 10|5, (Arch, -2) * 9 . <x,x,x,x|2,x|2,x,x,x,x,x|4,x|4>, r, [12...10,9|8]
+!840
+7|8
+!840
+11|8
+!144
+Bass = -7|225, (Rock,4) * -7, Reach * -5, [-3,0,-3,2,-4,9,-3,-10|8], r, Opening * -3, [-5,-3,-7,-2,-5,-4,-8]
+Answer = Cross * -5, [2,-1,0,-3,-2|17,-3,-2,-4,-1|24,0|21,-1,0,-3,-2|31], r, [-1|13,-1,-4,-1]
+Lift = [-3,-2] beats 4, [-2,-3] beats 2, r, -4 rocks -4, -5|4, r|12, -5|4, r|5, -6 rocks -4, -7|9
+Ground = Dip, [-3,2], Third * -3
+Fours = Ground, -2 beats 2, (Ground, [-2,-9]) * [-1,-2] . <r|5,x,x,x,x,x,x,x,x|2,x|2>, r|5, (Ground, -2 beats 2) * -3
+ReturnBass = [-5...-7] beats 4, -8 beats 2, [-7,0,-1,0,-3,2,-3,0], Hook * -5, [-5,0,-5,-3], Hook * -7, [-7,-3,-7,-5,-10|23], r, -7|20
+settle = r, Dip * _, $ * |2
+Bass, Answer, Lift, Fours, ReturnBass, (-4 settle [-7,0]):2, -2 settle [-4,0], 0 settle [-4,0], -2 settle [-2,3], r, [1,-1,1,-7|15], r

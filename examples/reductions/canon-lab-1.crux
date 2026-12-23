@@ -1,0 +1,31 @@
+// Canon scaffold 1: a theme from one mot, against itself (minor, 35 bars)
+// Found by apps/fugue-lab/self_similar/find_themes.js v1 (seed 1, theme 6b4d2d). Tag: bot.
+// #pitchRegime Minor
+// #tonic 7
+// #keyLane 1 i~
+// #meter 4/4
+// #quanta 8n
+// #bpm 72
+// #core core
+// #theme S
+core = [0|2,-2,-3,-2|4]
+Fast = core ^ -1 * 4|/2
+S = core * 4, Fast, Fast rev * -2
+Inversion = S ^ -1
+after = r|$.duration, _
+within = _, r|($.duration - _.duration)
+Round = r|48
+Duo = r|32
+Tutti = r|40
+Crab = r|24
+echo = _ * -7 after |4
+First = S:2 within Round, S within Duo, S * 2 after |2 within Duo
+First, S within Duo, S * 7 after |12 within Tutti, Inversion * 13 within Duo, S * 4 after |12 within Tutti, S within Crab
+!
+Second = S:2 echo within Round, S echo within Duo, S within Duo
+Second, S * -7 after |2 within Duo, S within Tutti, S after |4 within Duo, S after |2 within Tutti, Inversion rev * 4 within Crab
+!
+Deep = S * -14 after |4
+Round, Duo:2, Deep within Duo, S * -7 after |8 within Tutti, Duo, S * -5|2 within Tutti, Crab
+!
+Round, Duo:3, Deep within Tutti, Duo, Tutti, Crab

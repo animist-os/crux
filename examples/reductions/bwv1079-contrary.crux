@@ -1,0 +1,23 @@
+// J. S. Bach · The Musical Offering · BWV 1079 · Canon a 2 per motum contrarium
+// Crux reduction of Jürgen Knuth’s score · WIMA / IMSLP 221151 · CC BY-NC-SA 3.0
+// #useDefaults
+// #tonic 0
+// #tonicMidi 60
+// #pitchRegime Minor
+// #meter 4/4
+// #quanta 4n
+// #bpm 60
+// #keyLane 1 i~, 2:3 b5, 2:3 #6, 2:3:2 #6, 2:4:4 n6, 3 #3, 3 n7, 3:1:2 n7, 3:4 b2, 4 #7, 4:1:3 #6, 4:2:3 #3, 4:2:3 n7, 4:3 #3, 6:3 b5, 6:3 #6, 6:3:2 #6, 6:4:4 n6, 7 #3, 7 n7, 7:1:2 n7, 7:4 b2, 8 #7, 8:1:3 #6, 8:2:3 #3, 8:2:3 n7, 8:3 #3, 10:3 b5, 10:3 #6, 10:3:2 #6, 10:4:4 n6, 11 #3, 11 n7, 11:1:2 n7, 11:4 b2, 12 #7, 12:1:3 #6, 12:2:3 #3, 12:2:3 n7, 12:3 #3, 14:3 b5, 14:3 #6, 14:3:2 #6, 14:4:4 n6, 15 #3, 15 n7, 15:1:2 n7, 15:4 b2, 16 I, 16:2 n3
+// #core Royal Leader / Crown Chain Turn
+Crown = [0,2,4,5,-1]
+Chain = [4...-3] . <r|/2,x|/2,o,x,x,o|3/2,x|/2,o|/2,x|/2,x|/2,x|/4,x|/4>
+Royal = (Crown, Chain, [0,3]/, [2,1] . <x|/2,o|/2,x>) * 7
+Turn = [4...-1...1] * |/4
+Head = [7...5] * |/4, Turn, [2,0]/, r|/2, [4|/2,7|/4,8|/4], [7...5,-2]/, [-3...-1] . <x|/4,x|/4,x|/2>
+Tail = [4|3/4], Turn ^ -1 * 1 @ [@-1 * |2], [1,2,-2] * |/2, [-3,1...-1]/, [3...1] . <r,x,x,x>/, [0|3/2,-1|/2,2|/4]
+Leader = Head, Tail
+Royal : |62, 9
+!1/4
+Leader : |247/4, 0
+!9/4
+(Leader ^ -1 * 4) : |237/4, [-1|/2,0]

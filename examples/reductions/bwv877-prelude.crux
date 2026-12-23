@@ -1,0 +1,49 @@
+// Bach, WTC II, Prelude No. 8 in D-sharp minor
+// #minVel 51
+// #maxVel 71
+// #pitchRegime Minor
+// #tonic 3
+// #meter 4/4
+// #quanta 16n
+// #bpm 60
+// #loop 36m
+// #preset LOA_Piano
+// #octave -1
+// #voice 2 Sampler LOA_Piano octave -1
+// #keyLane 1:3 i+, 2:2:4 n6, 3:2 III, 5 i~, 5:3 v, 5:4 VI, 6 III, 11 v, 11:3:4 #3, 12:3 v+, 13 v~, 14:3 ii, 14:3:3 #4, 14:4 v~, 17 i~, 17:4 i+, 19 III, 20:2 VI, 20:4:4 #3, 21 vii~, 21:3 iv~, 23:3:4 #7, 25 iv+, 26 i+, 26:4:3 n6, 28:2:4 n6, 29:2:4 n6, 30 III, 30:3 i~, 31:1:3 #3, 31:3 i+, 32:3 iv~, 33:2 iv+, 33:3 v~, 34:2 V, 34:3 i~
+// Walter Hewlett, wtc2p08.krn. © 1994, 2000 CCARH. Rights to all derivative editions reserved.
+// #core Subject ShortLeap / Bounce Echo Sequence Counter / Spark Cadence Bridge Turn
+Stair = [0,2] * [-3...0], 1
+Subject = Stair, [4...-2]
+ShortLeap = Stair, [3...-3]  // At bar 17 the same ascent leads to a shorter leap and a scale starting one step lower.
+Wave = [1,0,2...-3]
+Quick = <x|/2>:4
+Turn = [2...-1,0] . (<x>, Quick)
+Sigh = [0|2,2|2,5|5]  // The bass shortens the last note to four units in bar 5 and two in Counter.
+Echo = Sigh, [3,4,2,3,5,1,0]
+Bounce = 2, Wave \1 * 3, Echo   // At bar 3 the bass follows by half a bar. At bar 21 it leads.
+Reply = Bounce, Sigh * -1, [3,2,1,2,4]
+Rill = Turn.pips * -1, (1:6 z ([-5...-3] z -1:2))
+Sequence = Rill * [1...-1]   // Both lines at bars 6–8 come back two steps lower at bars 25–27.
+Counter = (Sigh.pips * -1, [0,1,6,4,2]) * |2
+Thirds = [2,0,-2,-4]
+Spark = (Thirds, [-2,0,1,0,-1], Thirds ^ -1, [0,-1...2]) . <x,<x,x>/,x|3,Quick,x>
+Bridge = Thirds ^ -1 * [-1,1], [4|/2,3|/2,2,3|2]
+Cadence = [3|/2,2|/2,1], Turn, ([1,-3,0...-6,-5,-4...-6], Thirds ^ -1 * -5, [-1,0]) . (<x>, Quick, <x>:3, Quick, <x>:5, <x|2,x|2>)
+Open = Subject * -2, [-3,-6,-5,2] * |2, [1,0,-1|2], r|2, 1|2, Reply, [-2,4...0,1,3,-3,3], Sequence, [-1,-3,-4,2] * [0,2], [3,2,1|2], r|4
+Trade = Subject * [0,2], [1,-2,-1,4] * |2, [-2|/2,-3|/2,-4,2|2], r, [-2...0,-4], Wave \1, 1, Wave * -2, Wave \1
+Close = [4,1,-2,-1,5|3,4|/2,5|/2,6,5|/2,4|/2,3...1,6,0,5,6,-1], Cadence * -1
+Cross = Spark * 3, Rill * 3, ShortLeap * 4, [4,0,-1,-2,-1], [3|2,2,1] * [0,1], [4,7,4,5], Wave \1 * 2, 3, Bounce \-1 * -3, Sigh * -4
+Middle = [-4,-5,-6,-5|2,-1|2], Turn, [1,0,5,-1,4,5,3,2,1,2,-2,-3,1], Sequence * -2, Bridge, r|4
+Last = Subject * -2, -3, (Wave * [-2,-4]) \1, -5, (Wave * [-3,-5]) \1, [-8|2,-1|2,-2,-3,-4,-3], ShortLeap * -2, Spark, ShortLeap * 4, [2,3|/2,4|/2], Cadence * 2
+(Open, Trade, Close, Cross, Middle, Last) * 5
+!
+BassClose = [-6...-9,-2...0,-7] . <x|2,x|2,x|2,x|2,x,x,x|2,x|2>
+Ground = Counter * [1...-1], Subject
+Entry = [-1|4,-8|4], r|8, Subject * 2, [1,-2,-1,1] * |2, Bounce, Sigh.pips * [-1,-2] . <x|2,x|2,x|4>, Ground * -3
+First = (Sigh.pips * -4, [2...5,-2,1,-1,0,-3...0,-7]) * |2, Subject * -1, -2, (Wave * [-1,-3,-5]) \1, [-8|2,-1|2], r, [1...-3,-2,-1...1,-1,0,1|2], BassClose, -4|8
+Return = ShortLeap * -1, Counter, Spark * 2, Rill * 2, Reply * -2, [-2,-3,-4,2,1,0,1,3,-1,-2], [-3,0,-2,-1,-5,-4,-3,-4] * |2, Ground * -5
+Skip = [0,1,3...0,2]
+Pursuit = Bridge * -3, r|2, 3|2, ([-1...-4] z [4,3,2,3]) * |2, 4, Skip * 2, 3, Skip, [1,-2,-1,1,3|2,-4|2]
+Final = Spark * 3, ShortLeap * 3, Spark \12, [3|3,2|/2,0|/2,-2,4], Turn * 1, [2,1|2], BassClose * 3, -8|8
+(Entry, First, Return, Pursuit, Final) * -6

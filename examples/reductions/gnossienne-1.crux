@@ -1,0 +1,65 @@
+// Satie, Gnossienne No. 1
+// Tonal Piano Corpus. See ../survey/satie/README.md for source notes.
+// #minVel 51
+// #maxVel 71
+// #pitchRegime Minor
+// #tonic 5
+// #meter 4/4
+// #quanta 4n
+// #keyLane 1 v, 17 i~, 27:4 #4, 30:3 #4, 33:4 #4, 36:3 #4, 45 v, 54 i~, 63:4 #4, 66:3 #4, 69:4 #4, 72:3 #4
+// #preset LOA_Piano
+// #octave -1
+// #bpm 60
+// #loop 81m
+// #voice 2 Sampler LOA_Piano octave -1
+// #voice 3 Sampler LOA_Piano octave -1
+// #voice 4 Sampler LOA_Piano octave -1
+// #voice 5 Sampler LOA_Piano octave -1
+// #voice 6 Sampler LOA_Piano octave -1
+// #voice 7 Sampler LOA_Piano octave -1
+// #voice 8 Sampler LOA_Piano octave -1
+// #core Plan Calls Verse Return / Ask Flight Top Swing Quiet Start
+Pulse = <r,x|2,o>
+Last = <r,x|3>
+Open = [0:6,1,0,0]
+rock = (_:2, $:2):2
+Rock = 2 rock 0
+Plan = Open:2, Rock, 0:12, Rock, 0:8, Rock, 0:12, Rock \ 2
+Bass = [-14,-10,-18] p Plan
+Inner = [-5,-8,-7] p Plan
+(Bass, -14) * |4
+!
+Inner . Pulse, -5 . Last
+!
+Ask = [4,6,5,4] . <r,x|/2,x|/2,x,x>
+Calls = Ask, 3 . <x|2,o|2>, Ask, 7 . <x|2,o|2>
+Held = Calls.pips . <r,x|/2,x|/2,x,x,x|4>
+Swing = [3,1] * |2
+Breath = [0|7]
+Verse = Calls, Ask, Swing, 1 . <x,o|5/2,r|/2,o>, Breath
+Refrain = Breath, Swing:2, 1, Breath
+Return = Refrain <Breath> Refrain
+Flight = r|/2, [4...8,10,8] * |/2, 7 . <x,o|3>
+Top = [7,6] * |2
+over = Breath, Flight, _, Top * -3, 1
+High = Top over
+Low = (0 . <r,x|2>, -3) over
+Verse:2 <Breath> Return <Breath> High, Low, Return, Held:2, Swing:2, 1, Refrain <Breath> High, High, Refrain, Swing:2, 1, 0
+!
+Gap = 0 . <r|5,x|2,o>
+Start = (0:6 . Pulse, Gap, 0 . Pulse):2
+Sway = -2 rock -3 . Pulse
+Bridge = -3:8 . Pulse, Top, -3:3 . Pulse
+Start * -3, Sway, Bridge, Sway, -3:8 . Pulse, Sway, -3:12 . Pulse, Sway \ 6, -3 . Last
+!
+Tap = 0 . <x|2,o>, 0 . Pulse
+Quiet = (r|9, Tap):2
+after = r|(9 + _.duration), Tap, r|9, Tap
+Start, Quiet, 0:8 . Pulse, Gap, 0:2 . Pulse, Quiet, 0:8 . Pulse, Quiet, 0:12 . Pulse, r|9, Tap, 0 . <r|9,x|3>
+!
+Change = -6 . <r|25,x|2,o,r|33,o|2,o>
+Change, (Quiet, (High, Low) after, Held:2 after, High:2 after) * -4
+!
+Change * 3
+!139
+0

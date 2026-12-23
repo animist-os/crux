@@ -1,0 +1,75 @@
+// Scarlatti, Sonata in B major, K. 244 (L. 348)
+// #minVel 51
+// #maxVel 71
+// Source: Craig Sapp's encoding of the Longo edition, CC BY-NC-SA 4.0.
+// #pitchRegime Major
+// #tonic 11
+// #meter 3/8
+// #quanta 8n
+// #bpm 96
+// #loop 49m
+// #preset LOA_Piano
+// #octave -1
+// #voice 2-9 Sampler LOA_Piano octave -1
+// #keyLane 9 #4, 13:3 V, 19 vii, 23 iii, 29 V, 30 IV, 33 iv~, 35 v~, 47 V, 49:1:2 b7, 69 bii~, 72 biv~, 73 bv-, 80 bii~, 84 biii, 89 iv~, 91 i~, 91:3 n3, 92 iv~, 96 i~, 114 I
+// #core Subject Calls Answer / Climb Pedal Flight Scale / Pair Knock Flick Walk
+Thirds = [2,0,-2]
+Subject = -2, Thirds, [-3,-2,0,1], Thirds \-1, 3, Thirds  // A bar later, an octave below.
+Pair = [0,-1]  // Fast pairs in the treble at bar 35. Three attacks per note in the bass at bar 93.
+Bar = <x,o,o>
+four = _, r|(4 * 3 - _.duration)
+echo = _ four, _
+reprise = _, r|(67 * 3 - _.duration), $   // At the return, 67 bars separate corresponding entrances.
+Curl = [-1,-3...0]
+Spring = <r|/2>, <x|/2>:5, <x>:3
+Leap = Curl * 2, [1,5,3]
+Calls = ((Curl, [-1,3,-1]):2, (Curl, [-1,4,-1]):2, Leap:3, (Curl,[-1,1,-1]) * [4,5,4]) . Spring
+Answer = (Leap * 1, Curl * 3, [1,5,3], [1,-2...1,0,5,0], Curl * 1, [-1,5,-1], Curl, [-2,5,-2]) . Spring
+Climb = [-4...2,1,2,3,1,-1] . (<x|/2>, <x>:8, <<x,x>/,x>)
+Flick = [0,1] . <x|/2,o|5/2,x|/2,o|2>
+Flight = [5,2,3,1...-3] * |/2
+duet = (Climb * _ four):2, (Flick * $, r|2, Flight * $) echo  // Both hands bring back the climb four steps lower at bar 107.
+Arch = [-2...1,0...-3]
+Octave = [0,7]
+Out = ((Octave * -5, Pair * [4,3,1...-3], Arch * -3) * |/2):2, -5|3
+Home = (Octave * -2, Pair * [5...-7], Arch * -7) * |/2, -9|3
+Opening = r, Subject, [4,5,2...0,3,-3,-2,0,-6,-5,-6,-7,-5], [1|3/2,0|/2,2|/2,1|/2] * [-3,0], 3|3/2, [2...-2] * |/2, [-3|3/2,-4|/2,-5]
+First = r|/2, ([2,2,-1], Pair * [4...-4], [-6,-5]) * |/2, [-5,-6|/2], r|2, 0 duet -3, Out
+Rise = (([-1...1]:2) * [-2,1,3,5,0,2]) . <r,x|3/2,x|/2,Bar>, r, [1...5] . <x|3/2,x|/2,x,x,x>, [4...0,1] * |/2, 0|3
+Last = r|/2, ([2,2,5], Pair * [5...0], [-1,0]) * |/2, [-2,-3|/2], r|2, -4 duet 0, Home
+(Opening, Calls, First, Rise, Answer, Last) * 2
+!
+Pedal = (([2...6],[7,8]:2) ., 0) * |/2, 7
+Scale = [9...-3] * |/2, [-4,-1,0,-7]
+partner = (Pedal * _ four):2, _ * 3|3/2, Scale * $, $ * 10|3/2, Scale * $  // The runs return three steps higher. The first lead-in follows the pedal.
+Turn = [0|3/2,0|/2,1|/2,-1|/2]
+Drop = ([6,-1,0] . Bar) \1
+Walk = [-1...3,-4]
+Counter = r|4, Subject * 2, [-1,0,3|2,2,0|2], [-1,-3,0,2,0,-3]:2 \1, [3|2,3,4,-3], r
+Anchor = (Pair * 4:4, 0:2 * [3,2,1,1,1,0,-1]) . Bar, [0,0,-6,-5,-3,0,-6|3/2], [1,2,0] * |/2
+Descent = (Pair * [4,4,4,3,2,2,0,0,-1,-1,-3,-5], [-7,-7,-8]) . Bar, [-7,0,-7]
+Return = (Pair * [7...3]) . Bar, (Drop \-3) * -4, [-3,-2,0,3], Turn * -3
+(Counter, Anchor, 1 partner -6, Walk:4 * -2, -3|3, Descent, Return, -3 partner -3, Walk:3 * -6, -7|3) * -7
+!
+Knock = 0 . <Bar,r|3,o,o,o>
+Hitch = <x,r>, <o>:5, <r>, <o>:4
+Above = r|45, Knock, 1 . Hitch, (0:8, 0:2 * [-1,-2,-4]) . Bar, [-3,-3,-4], r|3, -4|3/2
+Below = r|159/2, Knock, (1:4, -1:4, [-3,-2,-3], -4:4, Pair * -5, -7:2, -9:4) . Bar, r|6
+(Above, Below, [3,3,2] . Bar, 2 . Hitch, 1, r, 1, Drop * -7, r|4, -1|3/2, r|51/2, 2|3/2) * -2
+!
+Middle = r|66, (0:2 * [1,1,0,1...-2]) . Bar
+Inner = r|96, (1:5, [0,1,0,-3,0,-3,-1], Pair * -2:2) . Bar, -3, -4:3, -5:2, -6:3, -8:12, r|33, -6:5
+(Middle, Inner) * -1
+!
+pick = Turn * _ four, [0|3/2,6|/2,5|/2,4|/2] * _
+(r|111, (-6|3, r|12, 0 pick) reprise (-3|3, r|12, -4 pick)) * -6
+!
+(r|283/2, Flick * -1 echo reprise (Flick * 2 echo)) * 2
+!
+Stroke = <<x,x>/,x,x>
+r|147, [0,0,0,-1] . Stroke echo reprise ([3,1,1,2] . Stroke echo)
+!
+Lean = [-1,0] . <<x,x>/,o>
+(r|147, Lean echo reprise (Lean * 3 echo)) * 3
+!
+(r|228, Knock) * -2

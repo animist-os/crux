@@ -1,0 +1,35 @@
+// Josquin, Missa Malheur me bat, Agnus dei: Agnus dei II (JRP Jos0901e, section B)
+// #minVel 51
+// #maxVel 71
+// #pitchRegime Minor
+// #tonic 9
+// #meter 2/1
+// #quanta 2n
+// #bpm 220
+// #loop 118m
+// #preset LOA_Piano
+// #octave -1
+// #voice 2 Sampler LOA_Piano octave -1
+// #keyLane 13 VI, 21 III
+// Adapted from Josquin Research Project scores, CC BY-NC 4.0.
+// #core Rung Chain Rise / Leap Step Response / Before After
+Rung = [-3,0,-1]
+Pair = [0,-1] * |2
+Dot = Pair.pips . <x|3/2,x|/2>
+Leap = [-1,1,0]
+Turn = (-2, Leap, [-1,-3,1,0,-2,-1]) . (<x>:3, Dot.acts, <x>:4, <x|2>)
+Chain = [0...-3] z [1...-1]
+Climb = (Rung * [-1...3]) . <r,x,x|2,x|2>, r, Rung * 4 . <x,x|2,x>
+Fall = (Chain \3 * [0...-2]) . <r,x,x,x,x|2>
+Start = Rung . <x|2,x|2,x>, -3, Pair * [-2,0], -2|2, r, Turn * -1, -3, Turn * 3, 1|2, r, Chain, ([0,-2,-1,1], Pair) * -2
+Before = Start, Climb, Chain * 1, -3, Chain * 4, 0|2, r, Chain * 3, 1|2, Fall
+Rise = Dot ^ -1, 2  // At JRP 114–115 the Tenor fits Rise into two half-note beats. The Altus takes three.
+Step = Rise * -1, 2, 0|2
+Response = [0,1,-1,0] . <x|2,x|3/2,x|/2,o,x>
+Arch = Step * [-2,0,2] <> Response * [2,0,-2]  // The last Step and the first Response share a whole note.
+Return = Leap, Dot * 2, -1|2
+Close = Return, [-2,2], Return * [-4,0], [-2,2|2,1,-1,1]
+After = Rise, [3|2,1,2,0|2,-4|2], Arch, [-4,0], Step * 2, [0,1], Dot * [3,0], -3|2, Close * 2
+(Before, Rise * -3|2/3, After, [2,0,2,1|3]) * -8  // After keeps the canon half a bar apart in JRP’s new 3/1. Golden keeps 2/1.
+!
+(r|2, Before, Rise * -3, After, 2|3) * -7

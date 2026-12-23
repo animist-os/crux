@@ -1,0 +1,45 @@
+// Bach, Invention No. 8 in F major, BWV 779
+// #pitchRegime Major
+// #useDefaults
+// #tonic 5
+// #bpm 100
+// #quanta 4n
+// #loop 25m
+// #minVel 50
+// #maxVel 63
+// #preset LOA_Piano
+// #octave -2
+// #voice 2 Sampler LOA_Piano octave -2
+// #meter 3/4
+// #keyLane 1 I, 7 V, 9:-1 I, 9 V, 15 ii, 16 IV, 19 vi, 21 I, 22 vi+, 24 I, 26:-1 IV, 29 I, 31:-1 IV, 31 I
+// #core Opening Right Left / Subject Chord Trill / Triad Turn Ladder
+Triad = [0,2,4] * |/2
+Head = (Triad ., [0|/2]) \ -1
+Turn = [0,1,0,-1] * |/4
+Run = [6...4] * |/4 <> Turn * 4
+Answer = [7|/2], Run <2> Run * -2
+Chord = Triad, [2,7,4] * |/2
+Trill = (([0,1] ., 2) : 3) * [9,7,5] * |/4
+Theme = Head, Answer
+Subject = Theme, Chord
+Cadence = Chord, Trill
+Opening = Theme, Cadence
+Thirds = Triad z Triad * -2
+Steps = Turn * [8,6,4], [2|/2], (Answer \ -1) * -1, Turn * -1
+Right = Trill, Thirds * 3, Steps, [-3|/2], [4,3] * |/4, [4,-1,0,4,-1,4,-2,3] * |/2
+Left = Cadence, [3,1,4,1,6,4] * |/2, Steps * -1, Turn rev ^ -1, [1,-6] * |/2
+Pedal = [0,-1], ([0,0,-1,0,-2] ., 5)
+Drone = [0,-6]:3 * |/2
+Broken = (Chord ^ -1) @ [@4 * 1]
+Ladder = [-4...-2,-4]
+R1 = r|/2, Opening <Trill> Right, 4, r|5/2, (Theme, Pedal * |/4) * 4, [3|/2], Subject * 1
+R19 = Drone * 10, Thirds * 5 @ [@1 * -1], ([0,-1,0,2], Ladder ., 2) * [8...6] * |/4, Broken @ [@-1 * 4] * [7,6]
+(R1, R19, Right * -4, -5) * 7
+!7/2
+L2 = Opening <Cadence> Left, r|/2, Subject * -3, Drone * 6, Answer * -6, [-6|/2], Theme * 1
+L19 = Pedal * [1,0] * |/4, Broken * [3...1], (([-7,-1], Ladder) ., 0) * [-2,-3] * |/4
+L2, L19, Left * -4, -7
+!99
+4
+!99
+7

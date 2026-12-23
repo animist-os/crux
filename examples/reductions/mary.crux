@@ -1,0 +1,11 @@
+// Mary Had a Little Lamb
+// #pitchRegime Pentatonic
+// #tonic 0
+// #core Arc / Third
+Third = [2...0]
+Arc = Third <> Third rev
+Reach = Third rev * 1
+Rock = Third \ 1 . <x,o,o,x,o>
+First = (Arc, Reach) . <x,x,x,x,x,o,o|2,x,o,o|2,x,x,o|2>
+Second = Arc, Rock, Third . <x,x,x|2>
+First, Second

@@ -1,0 +1,42 @@
+// Attributed to Josquin, Sit nomen domini (JRP Jos1810, section A)
+// #minVel 51
+// #maxVel 71
+// #pitchRegime Major
+// #tonic 0
+// #meter 2/1
+// #quanta 4n
+// #bpm 220
+// #loop 40m
+// #preset LOA_Piano
+// #octave -1
+// #voice 2-10 Sampler LOA_Piano octave -1
+// #keyLane 1 I
+// Adapted from Josquin Research Project scores, CC BY-NC 4.0. Attribution uncertain.
+// #core Round / Call Fall Leap
+Call = 1 . <x|4,o|2,o|2>
+Fall = [0...-3] . <x|3,x>
+Opening = Call, Fall, -4|2, Call \1 * 2, Fall * 2
+Rise = [-2...2] . <x|3,x,x,x,x|2>
+Leap = [-2,5,-2,0] . <r|2,x|4,x|2>
+Round = Opening, [-2...-5,-6|4], Rise, Leap, [3|2,-4|4], -2 . <x|2,o|2,o|2>, 2|4  // The edition leaves the intended ending open.
+entry = (Round:2 > (_ ^ Call.duration)):|(2 * Round.duration)  // Each Call lasts one bar. All voices stop at the end of bar 20.
+mirror = ((_.pips ^ -1 * [3 - $]) . _.acts) * $  // The upper voices answer with 3 minus each step. The last shift preserves the rest values.
+0 entry
+!
+1 entry mirror 4
+!
+2 entry
+!
+3 entry mirror 4
+!
+4 entry
+!
+5 entry mirror 3
+!
+6 entry
+!
+7 entry mirror 3
+!
+8 entry
+!
+9 entry mirror 2

@@ -1,0 +1,32 @@
+// Fugue scaffold 2: a theme from one mot, against itself (major, 46 bars)
+// Found by apps/fugue-lab/self_similar/find_themes.js v1 (seed 1, theme 9b6adc). Tag: bot.
+// #pitchRegime Major
+// #tonic 2
+// #meter 4/4
+// #quanta 8n
+// #bpm 72
+// #core core
+// #theme S
+core = [0|4,-1|2,0,3]
+Close = (core.pips ^ -2) \ 1 . <x|2,x,x>
+S = core, core ~ 2 * 2, Close
+Inversion = S ^ -1
+after = r|$.duration, _
+within = _, r|($.duration - _.duration)
+Answer = Inversion rev
+Expo = r|88
+Wide = r|40
+Short = r|32
+Tutti = r|48
+Top = (S, Answer * 6) within Expo
+Pairs = S * 7 after |8 within Wide, S * 4 after |2 within Short
+Top, Pairs, S within Wide, S within Tutti, S within Wide, S * 4 after |18 within Tutti, Answer * 9 within Short
+!
+Alto = (S * -3 after |20, Answer * 2) within Expo
+Stretto = S * -10 after |10 within Wide, S * -3 after |10 within Tutti
+Alto, S within Wide, S within Short, Stretto, Inversion after |8 within Wide, S * 2|2 within Tutti, S within Short
+!
+Tenor = (S * -7 after |40, Answer * -1) within Expo
+Tenor, Wide, Short, S * -14 after |8 within Wide, S * -7 after |16 within Tutti, Wide, S after |16 within Tutti, Short
+!
+S * -10 after |60 within Expo, Wide, Short, Wide, S * -14 after |8 within Tutti, Wide, Tutti, Short

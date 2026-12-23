@@ -1,0 +1,8 @@
+// Greensleeves · first strain
+// #pitchRegime 12Tone
+// #tonic 0
+// #core Turn / Lift
+Lift = [12,14,16,17]
+Turn = <x,x|2,x,x|3/2,x|/2>
+Strain = 9, Lift, [16,14,11], Lift * -5, [9,9,8]
+Strain . Turn, [9,11,8,4] . <x,x|2>

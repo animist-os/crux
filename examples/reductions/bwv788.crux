@@ -1,0 +1,57 @@
+// J. S. Bach, BWV 788 | Sinfonia No. 2 in C minor
+// #minVel 51
+// #maxVel 71
+// #pitchRegime Minor
+// #tonic 0
+// #meter 12/8
+// #quanta 16n
+// #bpm 72
+// #loop 48m
+// #preset LOA_Piano
+// #octave -1
+// #voice 2 Sampler LOA_Piano octave -1
+// #voice 3 Sampler LOA_Piano octave -1
+// #keyLane 1 i+, 2 i~, 5 III, 8:11 v+, 9:4:2 n3, 10:3 v, 14 VII, 17:11 V, 18 v~, 19:3 iv, 19:8 iv+, 20:3 iv~, 21 III, 23:2 i+, 24 i~, 26:4 I, 26:6 i~, 28 III, 30 i~, 32:7 #3
+// #core Subject Extended Volley Arch Torrent / Head Answer Ladder Curl
+Ladder = [0...5]
+Fall = Ladder ^ -1
+Arch = Ladder, 6, Fall \ 2 * 5
+Torrent = (Fall \ 1) * [0,-3]
+head = (0,_,2,0,$) . <x|2,x|2,x|2,o|2,x|2,x|2>
+Head = -3 head 4
+Answer = -2 head 5
+Subject = Head, [4,-3] * |6, (Ladder, -1, Fall \ 1 * 5) * |2
+Curl = [2,3,2,1,2,0] * |2
+Extended = Subject, [2|6,0|8], Ladder \ 1 * -1|2, Curl
+Volley = Head, Answer * -1, Ladder * -2|2
+short = Head * _, (_ * -2) . $
+crest = 2|4 * _, r|9, Arch * _
+Plunge = Torrent, -8|2, Torrent * 1
+Triples = Fall \ 3 * [2|2,6|2]
+Dance = [4|2,0|4,2|2]
+pause = Dance * _, _ * -4|4, $
+Ground = [-4,3] * |6, Triples, [5,3,1,-1,0,1,2,0] . <x|4,x|2>, 3|4, r|44
+BassCalls = 3 short (<x|6,r|6>), 2 short (<x|6,r|6>), Volley * 1, [-2,5,4,-1] * |6
+BassEntry = Extended, Fall * 4|2, 0|4, 0 pause r|12, -1 pause r|8, [-5|30,-6|8]
+BassFlood = Plunge * -3, -10|6, r|3, [-7...-4,-5...-2,-4...-2...-6,-7|4], r|10, Torrent * 2, [-6,-1], Torrent * -2, -8|4, r|24
+BassArches = [7,6|2,5,4|2,8,7|2,6] * |2, 5, Arch, (1|13, Arch * -1) * [0,-1], [-1|18,-2|7,0], Torrent * -1
+BassReturn = [-9...-6] * |6, [-5,-7,-4,-6,-8,-7] * |2, Head * [-4,-1], 2|4, r|20, Volley * -1, -2|13
+(Ground, BassCalls, BassEntry, BassFlood, BassArches, BassReturn, Fall \ 1, [0|4,-7|2,-11|12]) * -3
+!
+Treble = Extended * -1, 3|16, -1 pause r|12, -2 pause r|8, [1|28,2|2,0|8], Plunge * 3, [-2|12,-3|6,2|6,3|6], r|18
+arches = Subject * _, _ crest, (_ * -1) crest
+TrebleArches = -4 arches, -4|4, r|6, -4|2, [-5,-4,-6,-5] . <x|4,r|6,x|2>, [-7|4,0|2,-2|10,1|2,-1|12,-2|8,-3|2,-4|2,-5|6]
+TrebleCalls = Head * -4, 0|14, (-1 head 4) \ -1 * -1, 4|19, [5...0,1,0,-1,-2...6...1...4,6...4]
+Suspensions = ([3,1,6] * [0,-1]) . <x|16,o|2,o|2,x|2,x|2>, 1|14
+TrebleReturn = Torrent * 4, [-2|6,-1|6,2|16,1|4,0|2,2|2,-2|6,-1|6,0|4,-1|4,-2|4,-1|4]
+Cadence = Dance * -1, -3|4, r|12, Dance * -2, -4, Arch * -2, -1|30, Ladder \ 3 * -2|2, -4|13, Ladder \ 1 * -2, [3|2,-1|2,-2|2,-1|12]
+(Treble, TrebleArches, TrebleCalls, Suspensions, TrebleReturn, Cadence) * 8
+!
+Middle = r|48, -3 arches, -3|4, r|6, [4|2,3|10,4|2,2|10,3|2,1|4], r|26
+Echo = 1|6, Triples * -2, Curl * 1, Fall * 5|2, [1,-2,2,0] . <x|4,r|2>, 1|4, r|20
+Calls = 1 short (<x|4,r|8>), 0 short (<x|4,r|8>), Volley * -1, -4|4, r|6, [1|2,-1|10,2|2,0|2]
+Flood = Torrent * 5, [-1|8,-5|2,-3|2,-4|4], r|12, [3|2,1|4,3|2,-1|4], r|9, 7, Torrent * 6
+Answers = (-2 head 4) * -2, 2|14, [0,5,5,3,5] * |2, [6|14,4|8,6|2,5|14,3|8,5|2,4|16], r|10
+MiddleReturn = Torrent * 1, [-5|4,2|4,0|2,3|4,1|2,4|2,2|8], Fall \ 1 * 1|2, [0|4,-1|2,-2|6], -3 crest
+Close = -2|2, (Head * [-4,-1]) \ -1, 2|6, r|4, [2|2,1|10,2|2,0|13], Ladder * -6, [-2,-3...0,1|4], r|4, [-1|2,-2|2,-1|12]
+(Middle, Echo, Calls, Flood, Answers, MiddleReturn, Close) * 3

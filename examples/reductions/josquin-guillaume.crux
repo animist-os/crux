@@ -1,0 +1,28 @@
+// Attributed to Josquin, Guillaume se va chaufer (JRP Jos2817, section A)
+// Crux reduction of Josquin Research Project scores · CC BY-NC 4.0 · https://github.com/josquin-research-project/jrp-scores
+// #minVel 51
+// #maxVel 71
+// #pitchRegime Major
+// #tonic 5
+// #meter 2/1
+// #quanta 1n
+// #bpm 220
+// #loop 52m
+// #preset LOA_Piano
+// #octave -1
+// #voice 2-4 Sampler LOA_Piano octave -1
+// #keyLane 1 I
+// #core Round / Verse Call Fall
+// Voice 4 enters in unison two bars after 3. At 26 it holds the crest while 3 resolves to the bass, two octaves up.
+Drone = [-2|52]
+([-4,0]:25, [-4|2]) * (Drone.pips * -7)
+!
+Drone
+!
+Fall = [1...-2] . <x,x|/2,o|/2,x|/2,o|/2,x>
+Call = 0, Fall
+Verse = Call, r, Call, -1, <r|/2>, [0|/2], Fall, r, Call
+Round = Verse, -1, <r|2>, Verse
+(r, Round, [-1|2]) * 2
+!
+((Round \ Fall.count, Fall :|1 * |2) > Call.duration) * 2

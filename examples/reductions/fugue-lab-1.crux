@@ -1,0 +1,34 @@
+// Fugue scaffold 1 with soda_nug episodes in G minor, 54 bars
+// Found by apps/fugue-lab/self_similar/find_themes.js v1 (seed 1, theme eae7d5). Tag: bot.
+// #pitchRegime Minor
+// #tonic 7
+// #keyLane 1 i~
+// #meter 4/4
+// #quanta 8n
+// #bpm 90
+// #core core
+// #loop 64m
+core = [0,2,3|2,2|4]
+Turn = (core ^ -1) rev
+S = core * [0,1], (Turn \ 1) * 4 @ [@-1 * |2]
+soda_nug = S rev * |/2, core * 1, r:2
+Inversion = S ^ -1
+after = r|$.duration, _
+within = _, r|($.duration - _.duration)
+Answer = Inversion rev
+Expo = r|104
+Duo = r|40
+Tutti = r|48
+Pair = r|32
+Double = r|56
+Top = (S, Answer * 6, soda_nug * [8,5]) within Expo
+Pairs = S within Duo, S * 4 after |4 within Duo, S within Duo
+Top, Pairs, S * 7 after |6 within Duo, S within Tutti, Inversion * 11 within Pair, S after |10 within Double, S within Pair
+!
+Alto = S * -3 after |24, Answer * -5, [1...4], soda_nug * 1, r:6
+Replies = S * -7 after |6 within Duo, S within Duo, S * -3 after |4 within Duo
+Alto, Replies, S * 4 after |4 within Duo, S * -3 after |10 within Tutti, S within Pair, S * -4 after |24 within Double, Answer * 2 within Pair
+!
+(S * -7 after |48, Answer * -8) within Expo, Duo:3, S within Duo, S * -7 after |6 within Tutti, Pair, S * -9|2 within Double, Pair
+!
+S * -10 after |72 within Expo, Duo:4, S * -10 after |4 within Tutti, Pair, Double, Pair

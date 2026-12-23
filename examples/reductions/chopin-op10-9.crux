@@ -1,0 +1,53 @@
+// Chopin, Étude in F minor, Op. 10 No. 9
+// First edition, Fryderyk Chopin Institute encoding, CC BY 4.0.
+// #minVel 51
+// #maxVel 71
+// #pitchRegime Minor
+// #tonic 5
+// #meter 6/8
+// #quanta 16n
+// #keyLane 8 iii+, 9 i~, 16 VII, 18 VI, 21 vii~, 22 vii-, 24:4 iii~, 25 bi+, 25:4 bv~, 26 V, 26:2 I, 27 iii, 27:4 vi~, 27:5 ii, 27:6 b1, 28 i~, 44 iii+, 45 i~, 49 iv~, 51 v, 51:3 V, 51:6 #5, 52 i+, 53 i~, 54 III, 55 i~, 56 iv, 56:2 i~, 59:2 #ii~, 59:2 n4, 59:2:2 n6, 59:3 i~, 60:2 #i~, 60:2 n4, 60:2:2 n6, 60:3 i~
+// #preset LOA_Piano
+// #octave -1
+// #bpm 144
+// #loop 50m
+// #voice 2-3 Sampler LOA_Piano octave -1
+// #core Opening First Ladder Crest / Ask Ripple Turn Sigh Chime
+// In bars 57–64 Ripple returns four steps lower. Call climbs an octave in Chime at 33. Ring adds attacks four steps lower at 61.
+rock = (-4:_.count z _ z $) ., 0
+swing = (_:$.count z $ * 5 z $ * 7) ., (0:3 * $)
+Ask = [5,7,7] rock [6,8,6]
+Verse = Ask, [5,5,5,4,6] rock [6,6,7,5,4], Ask, [5,6,6] rock [7,4,4]
+Opening = Verse, [5,5] rock [8,8], Verse, -4 swing [0,0]
+Dip = [-5,4,7] ., 0
+Descent = [-4,5,6] ., 1, ([-3,6,7,-4,5,7] ., 0) * [-1,-2], -6 swing -2, Dip:2 * -2, -7 swing -3:2
+Rise = [-7,1,5] ., -2, Dip:3 * -3, -9 swing -4:3, -8 swing [-2,-3], -7 swing -3
+Ripple = 0 swing [5,4]
+Bridge = [-4,6,-3,8,-1,10,1,11,2,13:3] ., [1,1,3,3,4,4,6,6,8:4], (Ripple:2, 0 swing [3,4]:2):2
+Return = Opening :|(13*12), [-4,9,10,-4,11,11] ., 4, [-4,5,5,-4,6,7,-4,8,9,-4,10,10] ., 1, -4 swing 1:8, Ripple:8 * -4
+(Opening, Descent, Rise, Bridge, Return, -4 . <x|2,r|2>, [22:4,20:6] ., 17, [10|2]) * -10
+!
+lift = ([0,1] * _) . <x|2,x|2,r|2>
+Turn = [0,1,0] * |2
+Fall = Turn, [-2|2,-4|2]
+Head = [-4,-2] lift, Turn, [5...3] * |2, Fall
+Next = [-4,-2] lift, Turn, [7,5,4] * |2, Turn, [-3,-7] * |2
+First = <r|2>, Head, [-7|12], <r|2>, Next, [-4,-3,-2|8], <r|4>, Head
+Strain = Turn ^ -1 * -1, [0|6]
+Middle = [-2|6,-2|2,-3|3,-2,-1|6,0|6,1|2], Fall * -2, [-9,-5,2] . <x|4,r|6,x|2,x|6>, Strain * 3, [4|8]
+Ladder = [-6,-4,-3] lift, [0,1] * [-1,1,3,4] * |2, [-1,0,1|4], <r|6>
+Call = [1,0] . <x|2,o|2,o|2,o|4,x|2>
+Chime = (8, Call.pips) . (<x|6/5>, <o|6/5>:3, <x|6/5>, Call.acts \-3)
+Sigh = ([-1,0], Strain.pips) . (<x|6/5>:5, <x|6>)
+Steps = Fall * 1, [-6|2], Turn * 1, [-2,-4,-6] * |2, Ladder, Call:2, Turn ^ -1 * 6, [0|6], Strain, Chime:2, Sigh:2
+Top = [0|2,1|2,2|6]
+Reach = <r|2>, [-4,-2] lift, Top, <r|2>, [-1,1] lift
+Crest = <r|2>, [-5|2,-4|2], Turn ^ -1 * [-2,0,2,3,5], [5,6,8|8,-5|2], Call * -4
+Ring = (Chime.pips * -4) . (<x|4/5>, <o|4/5>:4, <o,r|/2,x|/2>, Call.acts \-3)
+Run = [-5...-1,-2,-4|6]
+Home = First, [0|12], Reach, Top * 10, Crest, Call * -4, [2|2,1|2,-5|2,3|6], Strain * -4, Ring:2, Run:2
+(First, [-7|12], <r|2>, Next, [-4|12], Middle, Steps, Home, ([6,5]:3 ., 0) * [7,5], [17|2]) * 4
+!
+up = (_.pips * 1) . _.acts
+Shadow = <r|290>, Ladder up, Call up, <r|12>, Turn ^ -1 * -7, [1|6], <r|12>, Chime up, <r|12>, Sigh up
+(Shadow, <r|110>, Head up, [-13|12], Reach up, Top * -3, Crest up, <r|12>, [-11|2,-12|2,-4|2,-10|6], <r|12>, Ring up, <r|12>, Run up) * 10

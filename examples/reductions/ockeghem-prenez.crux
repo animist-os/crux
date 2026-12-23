@@ -1,0 +1,41 @@
+// Johannes Ockeghem, Prenez sur moy (JRP Oke3015, section A)
+// Crux reduction of Josquin Research Project scores · CC BY-NC 4.0 · https://github.com/josquin-research-project/jrp-scores
+// #minVel 51
+// #maxVel 71
+// #pitchRegime Major
+// #tonic 0
+// #meter 3/1
+// #quanta 2n
+// #bpm 220
+// #loop 104m
+// #preset LOA_Piano
+// #octave -1
+// #voice 2 Sampler LOA_Piano octave -1
+// #voice 3 Sampler LOA_Piano octave -1
+// #keyLane 34:2 V
+// #core Opening Arc Cadence Division / Rise Fall Turn
+Rise = [0...2]
+Fall = Rise ^ -1
+Turn = [0,1,0]
+Call = <x|3,x,x|2>
+Arc = Turn, Fall * -1
+Opening = Rise . Call, (Turn ^ -1 * 3 . Call) <> Arc * 3 . <x|2,x|3,x|/2,x|/2,x|2,x|2>
+Cadence = Turn . <x,x|2,x|2>
+Division = Arc . <x,x|/2,x|/2,x|/2,x|/2,x|2>
+Reply = [0|2,1,-1|2], Cadence * -3, [4,4|2,3,2,0|2], Fall * 3, [3|2,1], Cadence * -1
+Sigh = [-1,-2], Fall . <x|3/2,x|/2,x>, Cadence * -4
+Calls = [3,2,4|2,3,4|2], r, [3,4,2|2], Cadence, r, [1,2], Division, [-4|2,-1,-3,-2|2]
+Stairs = [-3...0,-2,-1,-3,-4] . <x|2,x,x|2,x|2,x,x|2,x,x|2>
+Arch = [0...3] . <x|2,x|2,x,x>, [1|2,0], Rise * 2 . <x,x,x|3/2>, [2|/2,2]
+Echo = [3,1,0,3|2,-1|2,0,1|2,-1,0|2,-2], Division * -1, [-1,-2,-4|2]
+Turns = Turn * 3, [1|2,0], Rise * 2 . <x|3/2,x|/2,x|2>, [2,3,0,1], Turn * 2 . <x|/2,x,x|/2>, [0,1|2,0,-1,1|2,0], Cadence * -3
+Close = [4|2,3,2|3/2,1|/2,2,3,2|3/2,0|/2,1,0|2], Arc * -1 . <x,x|2,x,x,x|2,x>, [-2|2,-1,-4|2]
+Line = Opening, r|2, Reply, r|2, Sigh, r, Calls, r, Stairs, r|2, Arch, r, Echo, r, Turns, r, Close
+Final = 3|4
+sustain = _, (Line p [_.count]).pips . Final.acts
+follow = (_, (Line : |(Line.duration - _.duration)) sustain) * $
+(Line, Final) * -2
+!
+r|6 follow 1
+!
+r|12 follow 4

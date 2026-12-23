@@ -1,0 +1,17 @@
+// Bach · Cello Suite in G, BWV 1007 · opening study
+// #preset Flute
+// #octave -4
+// #reverb 0.4
+// #bpm 120
+// #quanta 8n
+// #tonic 55
+// #loop 10m
+// #pitchRegime Major
+// #notationTranposition -12
+// #core Bowing / Upper Inner
+// #eval New('AnnotationImage', {uploadedURL: '/media/scores/BachCelloSuite_BWV1007.png'})
+Nug = [0,1,0]
+Upper = Nug * 9 . <x,o,x,o,o,o,x,o>
+Inner = [4...7] . <x,o>
+Bowing = 0:9 z Inner z Upper z Inner z Upper z Inner
+Bowing . [0,0,(Nug ^ -1),0,0,0]

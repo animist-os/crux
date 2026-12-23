@@ -1,0 +1,53 @@
+// Bach, WTC I, Fugue No. 21 in B-flat major
+// #minVel 51
+// #maxVel 71
+// #pitchRegime Major
+// #tonic 10
+// #meter 3/4
+// #quanta 16n
+// #bpm 112
+// #loop 36m
+// #preset LOA_Piano
+// #octave -1
+// #voice 2-3 Sampler LOA_Piano octave -1
+// #keyLane 5 V, 9 I, 13 V, 17:2 vi, 19 I, 21:3 VI, 21:3 n4, 22:2 I, 23 vi+, 26 IV, 27 ii+, 30 I, 32 vi, 33 iii, 34 ii, 35 ii+, 35:2 IV, 41 I
+// #core Subject Answer Cascade Counter / Pair Pulses / Turn Leap Fall Rise Curl
+hold = _ @ [@-1 <x|$>]
+Turn = [0,1,0]
+Wide = Turn ^ 2
+Leap = [0,-5,-6] * |2
+Fall = [0,-1,1...-2]
+Hinge = Fall, Leap * 2
+Rise = [0...2]
+Curl = Rise <> Rise rev, [2,1]
+Sweep = Rise <> Curl * 2
+Spill = Sweep <4> Fall * 3
+Pair = Spill, 2, Sweep
+Stair = Spill, 0
+Cascade = Pair <Sweep> (Stair * [0...-2])
+entry = _ * |2, (Leap, Hinge * -1, [0,1], Pair * -1) * $
+Subject = Turn entry 3
+Answer = Wide entry 4
+Call = Rise . <x,x,x|2,o|2,o|2,o|2>
+Pulses = Call, Rise rev <> Call
+Counter = [0|4], Turn ^ -1 * -4|2, [-1|2,1|4], Pulses * -5
+Twins = (r|4, Curl hold 2) : 2
+jumps = r|7, Wide ^ _, $ * |2
+Skip = (-1 jumps 1) * [0,1]
+walk = (Turn ^ -1, -2, [0,1] * _) * |2
+Opening = Subject * -3 hold 3, [1...-1...2] hold 2, Counter * 4
+S1 = r|2, Opening, [1|4], r|5, (Skip \ -1) * 2, Twins * -1 @ [@7...8 d]
+S13 = Answer, [7...5], Cascade * 4, Stair * 1, [0,-1...2] hold 2, Counter * 5, [2|2], Skip * 3, Twins
+S30 = 3 walk * [3...1] hold 1, [4...2], Stair * 1, Sweep, [1...-3,-2,1,3|6], Turn ^ -1 * -1|2, [2|2,4|4]
+S1, S13, S30, Opening * 3, [4|2], Twins * -1, [5|2,2|4,1|4,0|12]
+!50
+A5 = Answer * -7 hold 3, [-2...-5,-4,-3|2], Counter, [-3|4], r|5, (Skip \ -1) * -8, Twins * -11 hold 1, -8, Pulses * -7, [-5|2], r|36
+A22 = Subject * -5, 1, Turn * 2, [1...-2] hold 2, Counter * 1, [-2|2], (r|8, [3,4] * |2) * [0...-2], 1 walk * [-7,-8]
+Aside = Wide * -6|2, Leap * -2, Hinge * -5 hold 1, [-7,-6], Turn * -5, [-4,-3,-2|2], Counter * -4, [-7|2]
+A5, A22, Aside, Answer * -4 hold 2, [-10,-9], Pair * -8 hold 2, 0 . <x|2,o|4>, [-1|2,-4|2,-5|12]
+!98
+Stride = (0, Turn ^ -1 * -3, [-7,-2]) * |2
+B9 = Subject * -10 hold 2, [-12...-15...-12] hold 2, Counter * -10, [-17|2], Twins * -10 <> Stride * [-9...-11], [-12|2], -1 jumps -4 * [-9,-8], Twins * -17
+B26 = ((Wide entry 3) * -2 <Pair> Cascade) * -7, Sweep * -10 hold 2, (Turn ^ -1 * |2, [-2|4,-3|2]) * [-9,-10]
+B35 = 1 jumps 3 * [-13,-14], 1 jumps 4 * -11, 1 jumps 3 * -7, Twins * -12, 1 jumps 1 * -11, 1 jumps 3 * -10, Twins * -8 hold 1
+B9, B26, B35, -10, Pulses * -12, [-10...-12,-11,-10|2,-11|2,-10|2,-17|2,-14|12]

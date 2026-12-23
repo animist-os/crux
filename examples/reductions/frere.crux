@@ -1,0 +1,10 @@
+// Frère Jacques
+// #pitchRegime Major
+// #tonic 0
+// #core Rise Bells / Call
+Rise = [7...9]
+Call = Rise, 7
+Morning = Rise * 2 . <x,x,x|2>
+Ringing = ((Rise \ 1) * 4, Rise rev * 2, 7) . <x|/2,x|/2,x|/2,x|/2,x,x>
+Bells = [7,4,7] . Morning.acts
+Call:2, Morning:2, Ringing:2, Bells:2

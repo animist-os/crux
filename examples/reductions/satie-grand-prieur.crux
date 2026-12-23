@@ -1,0 +1,63 @@
+// Satie, Sonneries de la Rose+Croix: Air du Grand Prieur
+// Tonal Piano Corpus. No licence stated. See ../survey/satie/README.md.
+// #minVel 51
+// #maxVel 71
+// #pitchRegime Major
+// #tonic 0
+// #meter 4/4
+// #quanta 4n
+// #preset LOA_Piano
+// #octave -1
+// #bpm 56
+// #loop 44m
+// #voice 2-9 Sampler LOA_Piano octave -1
+// #core Ground Tenor Shadow Hymn Cantus Discant Soprano / Turn Call Reply Close
+// A 34-beat chorale and a 34-beat hymn sound alone, then together at 18 with three beats added.
+// Beats counts from zero. Each opening attack of Shadow doubles Soprano an octave below.
+// At 39 the same semitone fall in voices 2, 4 and 5 changes F♯–D♯–F♯ to F–D–F.
+lift = (_.pips * $) . _.acts
+lower = _ @ [@13 * -0.5]
+hinge = _ @ [@27 $]
+Foot = [-1,-5,-5]
+verse = [-3,0,-3,-1,-5:3,1,4,0,-1], _, $, [0,-4,-4,4,1,3,-1,0,1:3,0,-1], _, Foot
+Ground = (Foot * 3) verse 1
+high = (_ \3, Foot:2 * 0.5) * 7
+Turn = [0,-1,0] * |/3
+Rise = [0...2] * |/3, Turn * 2
+hold = _ . <x|3/2,r|/2>
+split = _ . <x,o|/2,r|/2>
+Close = 3, Turn ^ 2 * [4,0], 1 hold
+Call = Rise, 0, Turn ^ 2 * -1, [0|7/3,0|/3,2|/3], Rise * 4, Close
+Reply = Turn ^ 2 * -1, Turn
+Bend = Turn * 6, 4, Turn ^ 2.5 * 3, [4,3]
+Answer = Turn ^ 1.5 * 1, Close
+Leave = Turn ^ -3, -1 hold
+Hymn = Call, Reply, -1 hold, Bend, 1 hold, Answer, Leave
+(Ground * -2, Hymn lift 2, Ground high * -2, Ground:2 * -2) * -4
+!
+Seal = [0,1.5,1.5]
+Tenor = (Seal ^ -1) verse -1
+(Tenor, <r|34>, Tenor high, Tenor, Tenor lower) * -2
+!
+cadence = [4,0], _:2, [-1,0]
+Soprano = [0,2,0,-1,0:3,4,6,3], 1 cadence, [-1,-1,6,4,3,4,3,1:3,3], 1 cadence, 0
+Beats = 0, r, 2, r, [4...7], r, [9,10], r, [12,13], <r|2>, [16,17], r, 19, r, [21,22], <r|3>, [26,27], r, [29,30], r, [32,33]
+Shadow = (Soprano * -1) p Beats
+(Shadow, <r|34>, Shadow \2 lift 7, [6.5,6.5], r, [4.5,4.5], Shadow:2) * -1
+!
+Cantus = [0:7,4,4,3,4], Seal, [-1,1,-1,-1,4:4,3,2:3,3,4.5], Seal, 0:3
+Crest = (Call, Reply, -1 hold, Bend) lift 7, 6 split, Answer lift 7, Turn ^ 2.5 * 6.5, [7.5|2], Leave lift 6.5
+Return = Call, Reply, -1 split, Bend, 1 hold, Turn ^ 1.5 * 1, 3, [-1,2,4] * |/3, Turn ^ 2, 1 hold, Turn ^ 2 * -1, [0|1,0|/2], <r|3/2>
+(Cantus * -5, Hymn, Crest, Return, (Cantus lower hinge 4) \-1 * -5) * 5
+!
+Discant = ([-1,0.5,-1,-1,0:3,3,4.5,2], 0.5 cadence, [-2,-2,4.5,3,2.5,4,2,1,1,1.5,2], 0.5 cadence, 0) * -1
+(Discant, <r|57>, [9|3/2], <r|79/2>, [3|/3], <r|23/3>, Discant lower \-1) * 4
+!
+(Soprano, <r|98>, [4|/3], <r|23/3>, (Soprano hinge r) \-1) * 5
+!
+part = (_ hinge r) @ [@17 $]
+(<r|68>, (Cantus hinge 4) :|31, [0.5:4,-1.5,-1.5], Cantus * -7 part -6, -7) * 7
+!
+(<r|68>, Discant :|23 * 2, <r|2>, Discant \-25 \3 * 2, Seal, Seal ^ -1, Discant * -5 part r, -7) * 9
+!139
+5

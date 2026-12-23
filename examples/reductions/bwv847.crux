@@ -1,0 +1,81 @@
+// J. S. Bach, BWV 847 | The Well-Tempered Clavier I, Fugue 2 in C minor
+// From examples/chorales/bach-wtc1-fugue2-full.analysis.crux
+// #pitchRegime Major
+// #tonic 3
+// #tonicMidi 63
+// #lens diatonic
+// #keyFifths -3
+// #meter 4/4
+// #quanta 4n
+// #core Subject Answer MajorEntry Counter BassRun / Turn Wide Tail Leading
+Turn = [0,-1/2,0]
+Wide = Turn ^ 2
+Tap = <x|/4,x|/4,x|/2>
+Call = <Tap,x|/2,x|/2>
+Head = (Turn, [-3,-2]) . Call
+Plain = (Wide, [-3,-2]) . Call
+Tail = [-4...-2,-3,-4] . <x|/4,x|/4,x,x|/4,x|/4>
+finish = (_, $,-3, _, $) . <Call,Tap,x|/2>, Tail
+Subject = Head, Turn finish 1
+Answer = (Turn, [-4,-2]) . Call, Turn finish 3/2, -5|/2
+MajorEntry = Plain, Wide finish 1
+Sweep = [-1/2,-3/2,-3...-6] * |/4
+Entry = Subject, [-5,0] * |/4, Sweep
+Leading = [-1/2,0] * |/2
+Lean = Leading.pips . <x|/2,x>
+Third = [1...-1] * |/2
+Bend = Third, 0|/2
+Reply = Bend, Wide * -1 . Tap
+against = ([3...1], _, 1, $) * |/2
+Counter = Wide against [-5/2,-2,-1]
+SharpCounter = Turn against [-5/2,-2,-1/2]
+PlainCounter = Wide against [-3,-2,-1]
+rise = (_, [-5,-4], (Wide, [-9/2,-4]) * [1,2]) . <Call,Call,Tap,x|/2,x|$>
+Held = Head.pips . <Tap,x|/2,x>
+Echo = Leading, Held
+chase = Held * _, r|/2, Echo * $, r|/2
+BassRun = (Wide ^ -1 <> [0...-5], [5...-2]) * |/4
+Seventh = 0:6, 1/2, 0
+Mirror = BassRun ^ -1 . Seventh * 1
+Crest = (BassRun : |2) ^ -1 . (0:5, 1/2, 1/2, 0|2) * 2
+BassScale = [-4,-5/2,-3/2,-1,0,1,2]
+AltoScale = (BassScale \ 3, [1/2,1,2]) * 2
+Dotted = <x|/4,x|/4,x|/4,x|/4,x|/4,x|3/4>
+climb = (_ \ 1, $) . Dotted
+sequence = _ climb (Leading.pips * $, _ \ -3), (_ \ -2 \ 1) . <x|/4,x|/4,x|/4,x|/2>
+cadence = ([-2,-1], _, -2) * |/4
+Fragment = Wide, Wide ^ 3/2 * 3/2, Wide * 5/2
+Broken = Fragment * [1,-3] . <Tap,r>
+Falling = (Wide, [-5,-6]) . Call
+SopranoEntry = r|17/2, Answer * 4, Wide rise 1/2 * 2, [1|/4,2|/4,3|3/2], [2...-3] * |/4, -4|/2, Counter * 2, Leading
+Inversion = 4 chase 3, [1,2] * |/2, MajorEntry * 2, [-3,-5...2] * |/4, Mirror, Crest, Sweep * 7, 0|/2, SharpCounter * -1, Leading * -3
+Reprise = Broken, Subject, -5|/2, 0 chase -1, -3, Turn cadence, -4|5/2, (Falling * [1...3]) : |23/4
+Retrograde = BassScale rev * 1|/4, 0|/2, Third * 2, r|/2, Reply * -3, [-6,-2,-3] * |/2
+LastEntry = r|/2, -3/2|/2, Leading, [-4...-7] * |/4, -7|/2, Subject, -9/2|2
+(SopranoEntry, Inversion, Reprise, Retrograde, LastEntry) * 5
+!235/2
+9/2|/2
+!
+AltoEntry = r|/2, Entry * 4, -3|/2, SharpCounter * 3, Lean * 1, r|/4
+Ascent = [-3...3] climb [-2...1,5/2,3], [-1...2,1...-1] * |/4, -2|/2, Turn * 4 . <x|/4,x|/4,x>
+Dialogue = r|3/2, Third * 6, r|/2, Reply * 1, [-2|/2,1], r|/2, Leading * 4, 4 chase 3
+Duet = [1,2] * |/2, Third * 1, r|/2, Third ^ -1 * -4, r|/2, Wide * -5 . Tap, [-7,-4] * |/2
+Exchange = Bend * [-4,-7], Leading ^ -1 * -3, [-4,-3] * |/2, Bend * -6, Answer * 1
+Ladder = r|3/4, AltoScale sequence 0, (Wide rise 1/2) \ 1 * -1, [-3,0...-6] * |/4, -7|/2, Counter * -1, Lean * -3
+Imitation = r|/2, Echo, r|/2, [-2,-1] * |/2, Plain.pips * -1 . <Tap,x|/2,x|5/2>, Wide cadence
+Break = -7/2|/2, r, Leading * -3, r, [-1,-2] * |/2, r, 0, r, [0,-1] * |/2, Counter * -1, -7/2|/2, Leading * -3
+Suspension = r|/2, [-3|/2,0|/4,-2|/4,-1|/4,-3|3/4,-7/2|/2,-3], r|/2, Lean
+AltoClose = r|/2, [2,0] * |/2, Wide * -1 . Tap, [2,-2,-3] . <x|/2,x|/2,r|/2,o|/2,r|/2,x|2>
+(AltoEntry, Ascent, Dialogue, Duet, Exchange, Ladder, Imitation, Break, Suspension, AltoClose) * 1
+!235/2
+[1,-5/2,-5] . <x|/2,r|3/2,o|/2,x|/2,r|/2,o|/2,r|/2,x|2>
+!
+BassEntry = r|49/2, Entry * 6, -1|/4, BassRun, BassRun \ 4 * -1, [-1/2,-1,-2] * |/4, -3|/2, PlainCounter * 3
+Crossing = [0,1] * |/2, Bend * [3,0,4,1], r|2, [-1,-2,-5/2] * |/2, r|/2, Reply, [0,-4] * |/2
+Answering = Turn rise 1 * 5, r|/4, BassScale sequence -2, r, Leading * 2, Third * -6, r|/2, Reply * -4, -4|/2
+Spiral = -1|/4, BassRun * [0,-1], BassRun \ 3 * -2, [-3/2,-5/2] * |/4
+Pedal = -9|10
+Finale = -4, r|5/4, BassScale * |/4, [3,2,4...-1] * |/4, -3/2|/2, Subject * -1, -6, r|/2, Third, [3,-4] * |/2
+(BassEntry, Crossing, Answering, Spiral, Finale) * -8, Pedal
+!114
+Pedal * -7

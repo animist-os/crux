@@ -1,0 +1,52 @@
+// Attributed to Josquin, Ave virgo sanctissima (JRP Jos2312, section A)
+// Crux reduction of Josquin Research Project scores · CC BY-NC 4.0 · https://github.com/josquin-research-project/jrp-scores
+// #minVel 51
+// #maxVel 71
+// #pitchRegime Major
+// #tonic 0
+// #meter 3/1
+// #quanta 2n
+// #bpm 220
+// #loop 159m
+// #preset LOA_Piano
+// #octave -1
+// #voice 2 Sampler LOA_Piano octave -1
+// #voice 3 Sampler LOA_Piano octave -1
+// #voice 4 Sampler LOA_Piano octave -1
+// #voice 5 Sampler LOA_Piano octave -1
+// #keyLane 1 I
+// #core Opening Descent Arch Refrain / Turn Rise Sigh
+Step = [0,-1]
+Rise = [0...2]
+Turn = Step, 0
+Sigh = Step . <x|3/2,x|/2>
+Cadence = Turn . <x|2,x,x|4>
+Opening = Turn ^ -1 * -3 . <x|6,x|4,o|2,x|2>, [1,-1|3/2,0|/2,1,0], Sigh * 2, Cadence * 4
+Reply = Rise * 5 . <x|2,o|2,x|4,o|2,x|4>, [0|2,1|2,-1], Sigh * 1, [-1,-2|2,0|4,-1|2,-3|2]
+Descent = Sigh, Step * -2|/2, Step * -2|2
+Echo = Turn, 1|2
+Calls = Descent, r, Echo * 4, r, Echo * 3, r|4, Turn ^ -1 * 2, Cadence * 6, 6|2, r|2, [2,0] * |2, r, Descent * 1
+Reach = [1|2,0,-2|3/2]
+Arch = Reach, Rise * -1|/2
+Refrain = Turn . <x|2,x,x|3>, Step * -1|/2
+Flight = Arch * -1, Step * 1|2, r|2, Arch * 1, [3,4,5|3], Step * 4|/2, [2|2,3,4|2,5|2,4,7|3], Refrain * 6, [3,1,2|2,-2|4]
+Fall = [1...-2] . <x|2,x,x|2,x|4>
+Suspensions = Rise * 4 . <x|2,x|2,o|2,o|2,x|2,o,o,o|2>, Sigh * 7, 5, Refrain * 4, Reach, Rise * -3|/2
+Answer = [0|2,1,2|2], Step * 1|/2, [-1|2,-2,2|2,1,0|2,-1|2,-3|4]
+Climb = [0...-3] . <x|2,x,x|2,x>, Sigh ^ -1 * -3, Rise * [-1|/2,2|/2], 5|2
+Turns = Turn ^ -1 * -1 . <x|2,x|3/2,x|/2>, Turn ^ -1 . <x,x|2,x>, Sigh * 1, Fall.pips * |/2, Sigh * -3
+Close = 4|3, Rise . <x,x|2,x|2>, Rise * -2 . <x,x,x|2>, 1|2, Rise * -3 . <x,x,x|2>, -2|2, r, [1,0|2]
+First = Opening, r|4, Reply, r|3, Calls, r|2, Flight, r, Fall, r|9, Fall * 1, r|3, Descent, r|2
+Line = First, Suspensions, Answer, r, Climb, r|2, Turns * 6, Close
+Final = -1|6
+sustain = _, (Line p [_.count]).pips . Final.acts
+follow = (_, (Line : |(Line.duration - _.duration)) sustain) * -4
+(Line, Final) * -4
+!
+r|12 follow
+!
+r|24 follow
+!
+r|36 follow
+!
+r|48 follow

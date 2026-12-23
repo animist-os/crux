@@ -1,0 +1,48 @@
+// Chopin, Étude in C major, Op. 10 No. 1
+// First edition, Fryderyk Chopin Institute encoding, CC BY 4.0.
+// #minVel 51
+// #maxVel 71
+// #pitchRegime Major
+// #tonic 0
+// #meter 4/4
+// #quanta 16n
+// #keyLane 4 V, 7 i~, 8 I, 8:4 #2, 12 V, 17 vi~, 22 III, 25 ii, 26 V, 27 I, 29 IV, 30 bvii~, 32 biii~, 34 ii, 34:1:2 #5, 34:2:2 #5, 34:3:2 #5, 34:4:2 #5, 37 V, 38 I, 46 III, 48:4 I, 52 V, 55 i~, 56 I, 56:4 #2, 60 V, 60:3 i~, 60:3:3 #4, 60:4:3 #4, 61 V, 64 v~, 64:3 III, 67 I, 69 IV, 70 v, 70:3 vi, 71 I, 72 v~, 72:3 i~, 73 iv~, 74 v~, 74 b2, 74:2 b2, 74:3 b2, 75 i~, 76 I
+// #preset LOA_Piano
+// #octave -1
+// #bpm 152
+// #loop 79m
+// #voice 2-4 Sampler LOA_Piano octave -1
+// #core Statement Centre Break / Home Fifth Deep Wide Walk Theme
+// At 42 the fall inverts at its lowest note. Each return starts one step lower.
+Theme = [-1,0...-3,0,3] . <x|16,o|16,x|8,x|4,x|4,x|16,x|32,x|32>
+Walk = ([-5,2], [1,-3] * [0...-2], -2) . <x,x,x|2,x,x,x,x,x,x|/2> * |16
+lead = [3|32], Theme, [1,0,3] * |32, [0|16,1|8,0|8] * [1,0], [-1|32,-2|32,1|16], _, [0|32], [3,0,-1,3] * |16, $, Walk.pips \-2 \2 * |8, [2|12]
+back = _, [-2|28,-3|4], [-4,3] * |16, Theme, [1|28,1|4,0|32,-1|16,-1|16,-2|16,5|16], $, [0,-4] . <x|16,o|32,o|32,x|32,o|16>
+((4 . <x|12,r|4>) lead Walk, [-5|4,2|12,-5|4] back ([-3,0,-4,3,-4] * |16)) * -10
+!
+(<r|16> lead ([2...-2] . (Walk.acts . <r,x,x,r,x,r,x,r,x>)), (2 . <r|4,x|12,r|4>) back ([0,3] . <r,x,r,x,r> * |16)) * -17
+!
+rise = _ * [0,7,14,21]
+arc = <r>, (_ rise) \1, ((_ . $) rise) rev
+Home = [-7,-3,0,2]
+Fifth = Home . [0,1]
+Deep = [-8,-5,-3,1]
+Wide = Deep . [0,1,1,0]
+Bend = [0,0,0,-1]
+Start = Home arc 0, (Fifth arc Bend) @ [@-4 1], (Fifth . Bend * -1 arc [1,-1,-1,0]) @ [@15 19], [-7,-4,-2,1] arc [-1,0]
+Statement = Start, Home arc 0, [-7,-4,0,3] arc Bend, Home . Bend arc [-1,0]
+step = (Fifth . Bend . Bend * _) arc [-1,-1,-1,0]
+Sequence = Home . [1,0] arc [-1,0], 2 step, 1 step, Fifth . Bend arc [-1,0,-1,-1], [-8,-2,-1,2] arc (Bend ~ 2)
+fold = <r>, (_ * [0,7,14]) <> ((_ * 14) rev)
+Bridge = Deep * 3 fold, Deep rev * [17,10,3], [3,0,-2,-6], [-6,-3,0,3] arc (Bend ~ 1)
+Centre = Sequence, Bridge, (Wide * 1 arc (Bend ~ 2 ^ 2)) @ [@15 21], [-7,-5,-2,2] arc 0, Wide arc [0,-1,-1,0], Home arc 0 * -2
+Lower = (Deep * -1 arc (Bend rev)) @ [@-4 -1]
+Drop = Wide rev * [14,7,0]
+Loop = Drop \4 <> (Drop \3 ^ -1 * 14)
+Break = <r>, (Deep * -3 rise) \1, (Loop * [3...1]) @ [@-2 15], Drop, <r|4>, Drop @ [@-1 -6], <r|5>, (Deep . (Bend ^ -1) arc 0) \-1 \4, Deep rev * 2
+Close = <r>, (Fifth . Bend . Bend rise) \1, ([-8,-2,-1,1] * [0,7], (Fifth . Bend) * [14,21]) rev, Fifth * -1 arc 0, Wide * 2 arc [0,-1,-1,0]
+Sway = <r>, Home * [0,7], [7,13,14,18,14,13,9], (Deep . Bend) rev * [17,10], Deep rev * [9,2], Home fold, Deep rev * [15,8], Wide rev * [7,0]
+Wane = <r>, Deep rise <> ([8,3,2,-2] * [14,7,0]), [7,3,2,-2], Deep * 6 fold, (Wide * -2 rise) rev, Fifth arc 0 * -3
+Statement, Centre, Lower @ [@-3 -3], Lower * -1, Break, Statement, Close, Sway, Wane
+!400
+[-13|16]

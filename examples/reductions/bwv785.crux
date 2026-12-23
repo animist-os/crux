@@ -1,0 +1,46 @@
+// Bach, Invention No. 14 in B-flat major, BWV 785
+// #pitchRegime Major
+// #useDefaults
+// #tonic 10
+// #preset LOA_Piano
+// #octave -2
+// #reverb 0.25
+// #voice 2 Sampler LOA_Piano octave -2 reverb 0.25
+// #bpm 60
+// #loop 20m
+// #minVel 50
+// #maxVel 73
+// #quanta 4n
+// #keyLane 1 I, 1:4 IV, 3 I, 8 V, 9:3 vi, 10:3 IV, 11 ii, 12 I, 13 IV, 14 I, 15:-1 IV, 15 I, 17 IV, 18:3 I
+// #eval New('AnnotationImage', {uploadedURL: '/media/scores/Bach_Invention14_BWV785.png', goalWidth:700})
+// #core Subject Ascent Descent / Pair Thirds Echo / Theme Turn Triad
+Turn = [0...2...0] . <x,x,x,x,x|2> * |/8
+Dip = Turn ^ -1
+Triad = (Turn \ 2) ^ 2 * |2
+Theme = Turn, [4,2,7,4,2] * |/4
+Reply = (Theme \ 2) ^ -1, (Turn \ -3).pips * -6|/4
+Pair = Theme, Reply * 4
+Thirds = Turn, (Triad * 5 z Triad * 3) \ 1
+Echo = Dip, (Thirds \ -5) ^ -1 * 1
+Subject = Pair, Theme * -4, Echo, Thirds * -6, (Theme \ 1) * -3
+Up = Theme @ [@-1 * 7]
+Arc = [0,2,0,-2] * |/2
+Chord = (Triad, [7|/4]).pips
+Pedal = ([0], (Chord * -7 . <x,x,x,x|2>), r|2, r, Chord ^ -1 rev . <x,x,x,x|2>, r|2) * |/2
+pace = _ . <r,x,x,x,x|2,r|2> * |/2
+Vault = Turn, [7|3/4,6|/4,5|/4]
+Ascent = Vault * [-6,-3,0]
+Lift = Turn, [3|/4]
+Wave = [0|/4], Lift * 2, Dip
+Descent = ([0|/4], Dip * 2) * [3,1], Wave * [-1...-4]
+R1 = r|/4, Subject, ([0|/2], r|3/4, Dip * 3) * [2...0], [-1|/4], Dip * 1, [-3|/2], r|/2
+R6 = Pedal * 4, [-2,0,1,3] pace, r|/4, Up * -3, (Echo \ 1) * 3, Arc, [-1,4,-1,-3] * |/2
+R11 = [-2|/4], (Theme \ 1) * -6, [2|/4], Dip * -1, [-5,-3,-7,-2] * |/4, [-4|/2], r|3/4, Ascent, Dip * 7, Descent
+R16 = -5, r|/4, Theme, Dip * 4, [0,3,0,3,-2] * |/4, Theme * -4, Dip, [-4|/2,3|3/4], Dip * 3
+(R1, R6, R11, R16, [-3|/2,3|3/4], Lift * 1, Dip * 2, [-3,0,1,-1] * |/4, [0|4]) * 7
+!
+Octave = [-3,-10] * |/2
+L1 = Pedal, [-7,-6,-4,-1] pace, (r|/4, Turn, [3|/2], r|/2) * [0,-1], r|/4, Lift * -2, Turn * -6, Octave, r|/4, Triad ^ -1 * 1
+L6 = r|/4, Subject * -3, Arc * [-1,-3], [-2|/4], Up * -9, (Echo \ 1) * -1, Arc * [-4,-7]
+L12 = [-6|/4], Vault * -13, Ascent * -4 <> Descent * -2
+L1, L6, L12, [-7|/4], Pair * [0,-4], Theme @ [@7 * -1] * -10, Reply * -6, Turn * -7, Octave, [-7|4]

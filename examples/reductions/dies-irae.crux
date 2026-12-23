@@ -1,0 +1,15 @@
+// Dies irae · Opening study
+// #quanta 2n
+// #tonic 2
+// #pitchRegime Dorian
+// #useDefaults
+// #bpm 100
+// #core Answer / Third Turn
+Third = [0,-2]
+Fall = Third ...
+Turn = Fall \ 1 <> (Fall \ 1) rev
+Call = Turn <> (Third * Fall) \ 1
+Answer = Turn ^ -1 <> Fall, -3
+Irae = Call . <x,x,x,x,x,x,x|2>
+Solvet = (Answer, (Answer \ 2) * -1) . <x,o,x,x,x,x,x,x,x,x,x|2>
+(Irae, Solvet) * 2

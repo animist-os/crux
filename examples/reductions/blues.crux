@@ -1,0 +1,20 @@
+// Study 11 · Twelve-bar blues
+// #useDefaults
+// #pitchRegime 12Tone
+// #bpm 126
+// #loop 12m
+// #notationTransposition 12
+// #core Call / Lick Tail Boogie
+Swing = <x|4/3,x|2/3>
+Boogie = [0,4,7,9,10,9,7,4] . Swing
+Form = [0:4,5:2,0:2,7,5,0,7]
+Boogie * Form * -24
+!
+Lick = [7,10,12,10,7...5] . (<r,x,x,x,x,x,x,x> . Swing)
+Tail = [3,0] . (<x,x,o,o,r,r,r,r> . Swing)
+Echo = Tail ~ -2 * -12
+Call = Lick, Tail, Echo:2
+Turnback = [10...7] . (<r,r,r,r,x,x,x,x> . Swing)
+Call:2, Lick * [7,5], Tail, Turnback
+!
+_ t

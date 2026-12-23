@@ -1,0 +1,109 @@
+// J. S. Bach · The Musical Offering · BWV 1079 · Sonata IV Allegro
+// Crux reduction of Jürgen Knuth’s MIDI · WIMA / IMSLP 221474 · CC BY-NC-SA 3.0
+// #useDefaults
+// #tonic 0
+// #tonicMidi 60
+// #pitchRegime 12Tone
+// #meter 6/8
+// #quanta 4n
+// #bpm 120
+// #core Subject Sequence Relay Cascade / Crown Chain Minor Major Ladder
+Crown = [0,3,7,8,-1]
+Minor = ((Crown \ 1 . [[0,2],[0,2],0,0]) unpack).pips
+Major = [0,2,4,5,7,9]
+Dorian = Minor \ 1, 9
+Ladder = Major, 11, Major \ 3 * 12
+Dip = [0,-1,0]
+Turn = Dip ^ 2
+trill = (0, ((Dip \ -1 ^ -1 ^ $) * |/2):5) * _
+lilt = _ . <x|4,x|2>
+Chain = [19...11] . <r|4,x|2,o|4,x|2,r|4,x|2,o|4,x|2,x|8,x|2,x|4,x|2,x|4>
+head = (_ * 12, [17,14]) * |2, [12,11] lilt
+Royal = Minor head, Chain, [9|2,7|2,12|4,17|2]
+Subject = Royal, 15|2, (Minor rev) \ 1 * 12|2
+Leap = [22|4,19|2,16|2,9,10,12|2,21|4,18|2,19|2,7|2,19|2,17|2]
+Shake = 16 trill 1, 15 trill 2, [14|8,16|2,18|2,19|4,10|2,9|4,18|2]
+Counter = ([12,15], Major \ 1 ^ -1 * 14, [18,19]) * |2, r|4, [15|3,14,12,10,9,7,6,4,2|2], Leap, Shake, 19|6
+Descent = r|2, [22|2,19|2,16|2,12|2,10|4,8|2,7|2,5|4,12|2,20|10], [24,17,27,26] * |2, [27|8,15,14,12,11,12|8]
+Pickup = [8,5,2,12,11] * |2, [12|8,14|2,15|2,17|7]
+Hook = Minor \ 2, 2
+Climb = [15,17,19,20,17,11], Hook * 9, 12|8, [14,12,11,9], [11|2,19|2,10|4,9|2,7|2,5|2,17|2,16|2,17|8]
+Exchange = Climb, Major \ 2 ^ -1 * 19, [15,12,14,7,15,12,8,7,5] * |2
+Stride = 0, Turn ^ -1 * 2
+Sweep = (Stride * 3, [17,14,15,18]) * |2, [19|4,18,16,14,12], Stride * 10|2, Dorian ^ -1 * 24 . <x|6,x,x,x,x,x|2>, 20|6
+sigh = _ . <x,x,x,x,x|8>
+FluteCadence = Ladder rev * 3 sigh, [8,5,7|3,8], (5 trill 2) : |3, [3,3|10]
+Answer = Major \ 1 ^ -1 * 24|2, [16,17,19,20,22|4]
+Fan = [17,15,14,12,11,12] * |2, Answer
+FluteFan = r|4, Fan, 20|2, r|4, Fan * -2, 19|2, r|12
+Run = Major ^ -1 * 24 . <x|3,x,x,x,x,x>, [14,12,10|2]
+Return = [19|4,15|2,12|2,5,7], Leap \ -5 * -4
+FluteReturn = Run, Return, 12 trill 2, 11 trill 1, [10|8,12|2,14|2,15|4,7|2,5|4,14|2,15|4], r|16
+MajorTail = Royal \ -10, 16|2, (Major rev) \ 1 * 12|2
+FluteMajor = (Major head, Chain : |6) * -2, r|4, MajorTail \ -3 * -2, 10|4, r|6
+Broken = [10|3,5,2,5,10,12,14,10,5,10,14,15,17|2,14|2,10|2]
+Peak = [13|14,15,13,12,10]
+Wing = Major * 3, Peak
+Loop = [20,19,17], Dip * 15, [17,15,14,12,10]
+Rise = Broken, Wing, 12|8, [10,8,7,5,10|7], Loop \ 5 * -7, Major \ 1 ^ -1 * 12, 13|4, (12, Dip * 12) * |2
+Relay = [19,17,16,17,19|7], Hook * 17, 20|2, Leap \ -1 \ 4 * -2, [12,5,17,15] * |2, Shake * -2
+Arpeggio = [17,12,8], Dorian * 5
+FluteRelay = [12|14,14|2,16|2,17|2], Relay, Arpeggio . <x|2,x|2,x|2,x,x,x,x,x,x>, Peak * 2, [14,22] * |2, Broken, 3|4, r|2, 20|14
+Ripple = (11 trill 1) : |4, [12,7,12,14,15|2,5|8,10,12,13|2,3|4], r|3
+Wheel = [17,12,16,17,19,20,24,22,20,19,17]
+RunUp = [19,20,22], Loop \ 5 * 5, Wheel, 19
+FluteWheel = [14,16,17], RunUp, [15,12,14,15,17,19,22,20,19,17,15,17|7], Loop \ 6, 15|2
+Curl = Turn, [2,3,2,3,6,5,3]
+Sequence = Loop, Curl * 9, [11,9], Curl * 7, [8,7], Dip * 5, [7,8,7,8,10,8,7,5,3,2|4], r|4
+Link = [19|4,18|2,21|4,24|2,23|2,24|2,23,21,19,17,15|2,17|2,14|2]
+Turns = Dip * 12, [14,15,12], Turn * 14, [15,17,14], (Subject \ -27).pips, 12|2
+FluteLink = (8 trill 2) : |4, [7,17,15,14,20] * |2, Link, Turns, [14|2,11|2,12|4], r|6, 14|2
+Close = [15|2,17|2,19|4], Minor \ 2 ^ -1 * 17, [11,12,14|2,15|4,14,12,11,9,7|8], [0...3] ^ 3 * 5|2, 17|4, Dip * 15, [12,20|2]
+Twirl = [11|2,12|3,14], (11 trill 1) : |3, 12
+Flute = Counter, Descent, Pickup, Exchange, Sweep, FluteCadence, FluteFan, FluteReturn, FluteMajor, Rise, FluteRelay, Ripple, FluteWheel
+(r|8, Subject, Flute, Subject : |82, 17|7, Sequence, FluteLink, Close, Twirl, 12|10) * |/4
+!
+ViolinHead = [7|4,2|2,10|10], [13,7,17,16] * |2, 17|6, r|2, (Descent \ -1) : |12 * -2, [7|2,5|2,7|4,10|2,19|8,15|2,12|2,17|8]
+ViolinRelay = [19,17,15,14,15,14,15,17,19,15,12|8], Relay * -5
+March = [12|2,14|2,15|4,14,12,10,8,7|2]
+ViolinMarch = March, [9,10,9,21,18] * |2, March * 7, Ladder rev * 3 . <x|6,x,x,x,x,x|8,x,x,x,x>, [2|2,5|2,10|4,7|2,3|2,0|2], Twirl * -9, 3|8
+ViolinFan = Answer * -5, 16|2, r|4, Fan * -7, 14|2, r|4, Fan \ 10 * 3
+ViolinMajor = (Major head, MajorTail) * -9, [3,15,13,12,10,8] * |2, 7|2, Major \ 1 ^ -1 * 19|2, [10,21,22] * |2, r|4
+ViolinReturn = Run * -5, Return * 7, Shake \ 3 * 3, [14|2,12|4,21|2,22|2,17|2,14|2], Wing * 7, [19,10] * |2, Broken * -7, [-4|4,20|2]
+ViolinRise = [19|4,17|4,15,13,12,10,16|2,17|2,19|2,12|8,10|2,8|4,7|2,5|2], (Dip * 5, [7,8,10]) * |2, 12|6, r|4
+ViolinExchange = 10|3, Exchange * -7, [-2,-4] * |2, r|6, (Broken, Wing) * -5
+ViolinWheel = [7,19,17,15,14,12,11,7,2,7,11,12,14,11,5,11], RunUp * -5, Wheel * -7, 12|37
+ViolinLoop = [15,14,12,11,9], [11,12,14] * |2, [7,17,15,14,12,11,12|7,22,20,19,17,15,14], Sequence
+ViolinEnd = 12|2, (Close \ -9) : |10, Major ^ -1 * 7, [-4|2,20|6], Major \ 1 ^ -1 * 19 . <x,x,x,x,x|2>, [14,15,17|4]
+ViolinClose = (Minor, 10, Minor \ 3 * 12) rev sigh, [5,2], (Twirl \ 1 \ -1) * -9, [0,0|10]
+Violin = ViolinHead, ViolinRelay, ViolinMarch, ViolinFan, ViolinMajor, ViolinReturn, ViolinRise, ViolinExchange, ViolinWheel
+(r|104, Subject * -5, Violin, ViolinLoop, Subject, Turns, 11|2, Link, ViolinEnd, ViolinClose) * |/4
+!
+BassHead = Arpeggio \ 1 * -17 . <x|2,x|2,x|2,x|8,x|2,x|2,x|8,x|2>, [-7,-9,-10,-12] * |2
+Ground = ([-10,-3,0,-1,-3,-5] * [0,-2]) * |2, [-14,-9,-16,-4,-10,-7,-9,-10,-12,-9,-7,-5,-12,-9,-7,-18] lilt
+Shakes = -8 trill 1, -6 trill 1
+BassTrills = Minor \ 3 * -17|2, -12 trill 2, [-10,-22] lilt, -10 trill 1, Shakes, [-5,-7,-9,-10,-12,-24] lilt, -12|10
+AnswerBass = [-10,-5,-10,-14] * |2, [-17|4,-14|2,-12|6], r|4
+BassReplies = [0|2,-2|4,-3|2,-5|4,-2|2,2|4], AnswerBass * [0,-2], [-14,-9,-14,-17] * |2, [-21,-17] lilt
+BassRoyal = Royal * -24, [-9,-4,-7,-5] lilt
+BassMarch = (Stride ^ -1 * -12, -9, Turn * -10, Stride ^ -1 * -5) lilt
+Cascade = [-14,-15,-17,-19,-21,-22], (Ladder p ([5...0] * [0...4])) * -21
+punctuate = [-6,-5,-17,-12,-1,0,-12] * _ . <x|2,x|4,x|2,x|4,r|6,x|2,x|4,x|2>
+BassFan = [-4,-7,0,-4,-2,-14,-9] * |2, [-14,-16,-17,-19,-21|4], r|6, 0 punctuate, -7|4, r|6, -2 punctuate, -9|8
+BassScale = [-7|2,-5|2,-4|8,-7|2,-2|3,-4,-5,-7,-9,-10]
+BassFall = [-9,-11,-12,-14] lilt, [-15,-3,-5] * |2
+BassMajor = BassScale, -12 trill 2, -10 trill 1, BassFall, [-4|10,-16|2], [-17,-19,-21,-17,-16,-14,-12,-17,-16,-14,-21,-19,-17,-15] lilt
+Harp = [-14,-10,-7,-10,-7,-2,-14,-10] * |2
+BassRelay = -14|2, BassScale * -5, Shakes * -9, BassFall * -5, -9|8, [-14,-15,-10,-9,-7,-5,-3,-2] * |2, [-9|4,-7|2,-14|6], r|8
+BassWings = Harp, -9|6, r|2, Harp * 5, [-4,-2,0,-10,-8,-7,-5,-4,-2,-12,-10,-8,-7,-5,-4] * |2, [-14|4,-12|2,-11|6,-12|4], r|4
+BassWheel = BassRoyal * -7, -19|6, r|8, Harp * -5, -14|4, r|4, Harp, [-9|2,-4,-5,-7,-9]
+Cross = Dip ^ -3 * [-10,-13] * |2, [-17,-5] lilt, (Dip ^ -3 * -12, Dip ^ 3 * -16, Dip ^ -4 * -14, Dip ^ 4 * -17, [-16,-17,-19], Dip ^ 4 * -20) * |2
+BassRise = -19|4, r|4, [-7|2,-4|2,0|4], r|4, (-7, Dorian * -12, -1) * |2, [0|7,2,0,-2,-4,-5], -7 trill 2
+bassTurn = ([-12,-2,-3], _, _ \ 2 * -2, [-10,-9]) * |2, [-16|4,-20|2,-19|4], $ * |2, $ * 5, Loop \ 1 * -24, -13
+BassLoop = [-5,-17,-5] * |2, [2,-10,-3,-10,-4,-5] bassTurn -22, Dip * -12, [-10,-9,-10,-9], Hook * -12, [-5,-17] lilt
+BassClose = [-10,2,-3,-10,-4,-5] bassTurn -10, -12|6, [-12,0,-2] * |2
+Cadence = [-3,3,0,-6,-10,-5] * |2, [-12|3,-10,-9,-7]
+Spill = (Cascade \ -6 \ 18 * -5, [-13,-16,-17,-19,-21,-22], Major ^ -1 * -12, Dorian ^ -1 * -10, (Cascade : |6) * 5) . [0,12,12,12,12,12]
+BassEnd = Cadence, [-5,-17] lilt, Cadence * -12, [-17,-19,-17] * |2, [-16|4,-15|2,-14|2,-13|2,-17|2], [-12,-20,-19,-18] lilt
+Bass = BassHead, Ground, BassTrills, BassReplies, [-16,-22,-17] . <x|4,r|2>, -24|2, BassRoyal, BassMarch, Cascade, BassFan, BassMajor, BassRelay
+(Bass, BassWings, BassWheel, Cross, BassRise, BassLoop, BassClose, BassEnd, Spill, [-7,-4,-5,-7,-9,-10,-12,-7,-5|2,-17|2,-24|10]) * |/4

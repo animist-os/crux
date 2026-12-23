@@ -1,0 +1,13 @@
+// Sequence with bass · Two speeds
+// #useDefaults
+// #bpm 100
+// #loop 8m
+// #notationTransposition 12
+// #core Model Ladder / Cell
+Cell = [0...2,0]
+Model = Cell * [0,2]
+Ladder = [0...-3]
+Cell * Ladder * 4, Model * Ladder * 2, Cell * (Ladder \ 2 * 2), [0|8]
+!
+below = Ladder * _ * |($.duration)
+-5 below Cell, -7 below Model, [-7,-10] * |(Cell.duration), -7 * |(Model.duration)

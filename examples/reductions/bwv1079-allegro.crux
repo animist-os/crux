@@ -1,0 +1,157 @@
+// J. S. Bach · The Musical Offering · BWV 1079 · Sonata II Allegro
+// Crux reduction of Jürgen Knuth’s MIDI · WIMA / IMSLP 221472 · CC BY-NC-SA 3.0
+// #useDefaults
+// #tonic 0
+// #tonicMidi 60
+// #pitchRegime 12Tone
+// #meter 2/4
+// #quanta 4n
+// #bpm 80
+// #core Subject Dance Weave Cascade Royal / Call Crown Chain Dip Turn Lift
+
+Dip = [0,-1,0]
+Turn = Dip ^ 2
+Lift = Dip ^ -1
+trill = (0|/2, ((Lift \ -1 ^ $) * |/4):15) * _
+shake = (_ trill $) : |3
+mordent = (_ trill $) : |2
+span = _, $ \ 2, $, _ \ 2
+Sixth = Dip span (Turn * 9)
+Narrow = Turn span (Dip * 8)
+Wide = Turn span (Turn * 9)
+Soft = Dip span (Dip * 9)
+Near = Dip span (Dip * 8)
+Dance = Sixth * 13, Narrow * 12, Wide * 10
+Step = [0,2,3,0]
+Peak = [0,2,4,0]
+Skip = [0,1,3,0]
+Dot = <x|3,x|/2,x|/2>
+Call = (Step \ 1, Skip \ 1 * 2) . Dot
+Bright = (Peak \ 1, Step \ 1 * 2) . Dot
+CloseCall = (Skip \ 1, Step \ 1 * 1) . Dot
+Cascade = 19 shake 1, [17,15] * |/2, 17 shake 2, [15,14] * |/2
+Subject = Call * 12, [15,14,12,11,12,19,15,12], [11,7,11,14,12,11,12,15], [14,12,11,9,7,14,15,11]
+Answer = Near \ 1 * 12, 10, Dip * 10, [19,19]
+Tail = [19,8], Soft * 8, [8,7,7] . <x|2,x|2,r|2,x|2>, Cascade, Peak * 15, Step * 12
+entry = (Subject, Answer, _, Tail) * $
+
+Exchange = Dip * 20, 12, Dip * 10, 20, [19,20,22,19], Peak * 15, Turn * 17, 8, Dip * 7, 17, Peak * 15, 12|2
+Suspend = [22,20,22,12,15,20,19,17,19,8,12] . <x,x,x|6>
+hold = _ . <x|4,x|2,r|2>
+echoTurn = ((Dip,_):2 . <x|3,x,x,x,x,x,x,x>, 0 mordent 2, -1|2) * $
+Spring = [0,4,11,9]
+Spark = Spring, 0 shake 2, [-1,-3] * |/2
+Rise = [0,3,10,9]
+Flight = Spark * 15, [14,17,24,22], 14 shake 1, [12,10] * |/2, Rise * 12, 12 shake 2, [10,9] * |/2, Spark * 10, 19|25
+Crown = [0,3,7,8,-1]
+Bridge = [15,14,12], [10,14,18,19], Crown \ 1 * 9, Crown * 7, [15,14,12,10,19,15,12], 10 mordent 2, [9,7]
+solo = Flight, [18,21,19], _, Bridge
+Counter = [26|4,25|2,26|2,21|2,22|6,21|2], r|2, [20,19] hold, [19|4,18|2], r, [14,15,19,24,21,18,24,22,19,21,18,19,14,19|4,18|2]
+Steal = Wide . <x|3,x,x,x,x,x,x,x>
+Replies = [7,5] hold, Steal * 10, 8|4, r|2, Steal * 17, Soft * 15, Dance, [10|2,8|2], r|2, [17,15,15,14] hold
+Riff = [0,5,10,9]
+flash = r|4, _ * $
+Flashes = Riff flash 17, Spring flash 15, Rise flash 14
+Pass = Step \ 1 * 12, Rise * [5,7], Step * [17,12], [9,12,15,14,12,15,19,18], 19|2
+Cross = [27,17,26,15,24] . <x,x|3>
+FluteLead = 17 entry 7, Exchange, 24|4, Suspend, [17|6,15,14,15|6,20,17,15|2,14|4,12|2], r|2, 9 echoTurn 15, r|2, 14|2
+FluteSolo = 18 solo, [7,2,7,9,10,7,10,12,14|9,12,10,9,7|2], r|4, Counter, 19|4, r|2, Replies
+FluteClose = 7|2, (17 entry 0) \ 4, 12|4, Flashes, r|5, Pass, 20|2, r|2, 26|3, Cross, 14|2, r|2, [23,24,12,7,11] * |2, 12|4
+FluteRefrain = FluteLead, FluteSolo, FluteClose
+
+WholeFall = 22 shake 2, [20,19] * |/2, 20 shake 2, [19,17] * |/2
+TwinFall = 24 shake 2, [22,20] * |/2, WholeFall : |4
+arch = (_ \ 2, _ \ -5, (_ \ 3) rev).pips
+FluteTurns = r|10, 10|2, WholeFall, [19|2,10|4,12|2], Call arch ^ -1 * 10, 12|4, r|2, 12|2, TwinFall, [20|2,12|4,13|2], Bright arch ^ -1 * 12
+Weave = Wide * 12, Soft * 10, Wide * 9
+Lace = [12|3,15,22,21,9,12,15,14], Spring * 10, [7,10,14,12], Rise * 9, [6,9,12,10], Crown \ 1 * 7
+Sequence = Dance, [8,7,5|2], r|2, [9,10], Weave, 7|4, r|2, [15,14,14,12] hold, Lace, Rise * 9, [10,14,18,19], Rise * 12
+Catch = [17,12,7,8]
+FluteCalls = [21|9,18,19|2], r|2, 26|2, Call * 14, Catch, r|2, 24|2, Call * 12, [15,12,15,19,17,12,17,20,19|4]
+Fall = r|6, [19|4,17|3,15,14,12,11,9,7|2], r|2, [15,14] hold, [13|4,12|2], r|4, [20|5,17,24,23], r, [19,11,12], r|6, 7|2
+echo = _, (_ \ 3).pips rev . (Dot rev)
+Mirror = Call ^ -1 * 27, [24,20,14,15,22,19,12,13]
+FluteMirror = (Bright ^ -1 * 12) echo, r|2, 12|2, (Call ^ -1 * 17) echo, r|2, 17|2, (Call ^ -1 * 22) echo, r|2, 22|2, Mirror
+Climb = Weave * 3, Dip * 10, [12,13,15,17,19]
+Toss = Dip * 20, 17, Turn * 14, 20, Turn * 19, 15, Dip * 12, 19, Turn * 17, 14, Turn * 11, 17
+FluteCross = [12,17,20|4,19|2], CloseCall ^ -1 * 20, Catch, [17|5,13,9,10,15|5,14], Climb \ -2, Toss
+Pivot = [15,14,15,5,27,26,24,26,3,26,24,23,24,2,24] . <x,x,x|2,x|2,x|2>
+Cantus = 20 trill 2, 19|8
+Dive = [19,15,11,12], Rise * 14
+Sweep = Dive, 15, Catch \ -1, Rise * 10, Dive * -7
+Finish = WholeFall \ -13, 17 shake 2, [15,13] * |/2
+FluteTrills = Pivot, 23 trill 1, 24 trill 2, Cantus, Sweep, Finish, [13,20,16,17,8,17,12,13,5|5,17,14,15,5|4], (3 trill 2) : |4, 2|4
+Chain = [19...11] . <r|2,x|2,x|4,x|4,x|4,x|6,x|2,x|2,x|2,x|2>
+Royal = Crown * 12|4, Chain, [9,7,12|2,17|2]
+RoyalClose = Royal, (15 trill 2) : |4, (14 trill 1) : |4, 12|4
+FluteEpisode = FluteTurns, Sequence, FluteCalls, Fall, FluteMirror, FluteCross, FluteTrills, r|12, RoyalClose, r|18, 14|2
+(r|86, 12|2, FluteRefrain, FluteEpisode, FluteRefrain) * |/4
+
+!
+ViolinEntry = r|6, 7|2, 18 entry 0, 14|2
+Double = [7|4,6|2,7|2,2|2,14|6,2|2,14|6,21|2,18|2,14|4,7|2,12,10,12|4,5|2,10,9,10|4,7|2,3|2,8|2]
+Stride = [6,2,6,9,12,18,21,12,10,14,19|4,18|2,19|2,7|2,19|6], Suspend * -5, Step * 12, Exchange * -7
+ViolinLead = Double, Stride, [20|2,19|6,12|2,17|5,15,14,17], Peak * 15, 12|2, 3 echoTurn 12, r|8
+ViolinPass = Riff, Spring flash -2, (Riff flash 14) * -17, -5|4, r, Pass * -5, [24|4,14|3], Cross * -5, [9|4,18|2]
+ViolinAnswers = [19|3,21], 18 shake 1, [19,19|4], r|2, 2|2, 18 entry -5, Sixth * 8, 7|4, r|2, Near * 12 . <x|3,x,x,x,x,x,x,x>
+Steps = [12|2,11|2], r|2, [14,12,12,10] hold, [15|4,16|2,17|2], [8,7] hold, [12|3,10,12,17], Dip * 17, 8, Dance \ -8 * -5
+ViolinSolo = [3,7,12|4,11|2,12|4], r|6, Counter * -7, [12|5,10,8,7], (17 solo) * -7, 0|4
+ViolinRefrain = ViolinLead, ViolinPass, ViolinAnswers, Steps, ViolinSolo
+ViolinCalls = r|2, 15|2, Bright * 3, [7|2,15|4,14|2], Bright arch * 15, 14|4, r|2, 17|2, Call * 5
+ViolinDance = [8|2,17|4,16|2], Call arch * 17, 16|4, r|2, [7,8], Climb * -5, Dance * 2
+octaves = (0, (Lift ^ $) * 12) * _ * |2
+Octaves = 10 octaves 2, 9 octaves 1, 7 octaves 2
+ViolinTrills = Octaves, 18 trill 1, 19 trill 1, Cantus * -5, [14,19,24,22], r|2, [15|3,12,7,6,12,9,3,2]
+ViolinTurns = Cascade * -5, [10,14,6,7], r|2, 0|2, TwinFall * -12, Spring * 8, r|2, [11,12,0] * |2, r|4, RoyalClose * -12
+ViolinMirror = r|2, 4|2, (Call * 5) echo, r|2, 8|2, (Bright * 10) echo, r|2, 14|2, (Bright * 15) echo, r|10, 3|2, Mirror * -12
+High = [0|5,5,10,8,-2|5,3,6,5], Dance \ 8 * -7, Sixth * 3, [1,0,-2|2], r|2, [14,15]
+octave = _, $, _ * -12, _ \ 2
+Low = (Turn * 17) octave 14, (Dip * 15) octave 12, (Turn * 14) octave 11
+ViolinCross = High, Low, 12|4, r|2, [8,7,19,17] hold, Lace * -7, [2,7,12,11]
+ViolinSweep = [12,3,8,2] * |2, [0,5,-2,-4,1,-5] . <r|2,x|2,x|2,x|2>, r, [17,11,12,8,13,7,8], Finish * -12, [1,13,7,8,1,8,-1,0]
+FinalEntry = 0 trill 2, -1|4, r|2, 7|2, 17 entry 0, Turn * 14, 24, Dip * 22, 14, Turn * 12, 22, Turn * 21, [12,10,9]
+ViolinEpisode = ViolinCalls, ViolinDance, ViolinTrills, ViolinTurns, ViolinMirror, ViolinCross, ViolinSweep, FinalEntry
+(ViolinEntry, ViolinRefrain, ViolinEpisode, ViolinRefrain) * |/4
+
+!
+quavers = _ * |2
+Drop = [0,-2,-3,-7]
+pedal = (0,-12,0) * _ . <x|2,x|2,r|2,x|2>
+bassHead = (Step * -12, [-5,-7,-9,-12]) * _ quavers, (-5 * _) pedal
+BassEntry = r|10, [-12,-13,-17] quavers, 0 bassHead, ([-4,-5,-7,-10], Drop * -5, [-7,-9,-10,-12]) quavers
+Fifths = [-9,-4,-10,-5]
+Preparation = [-13,-17,-13,-10,-5,-9,-7,-10], (Fifths, Step \ 1 * -12, [-15,-14]) quavers
+kick = _ . <x,x,x|2,r|2>, $ * |2
+BassKicks = (Dip * -9) kick -15, (Turn * -10) kick -17, (Dip * -12) kick 0
+BassCall = Call * -12, [-9,-10,-12,-14] quavers, Call * -15
+Lower = [-5,-7,-9,-10]
+BassReplies = [0,-3,-6,-10,-5,-14,-15,-10] quavers, Lower quavers, BassCall, [-12|2,0,-2,-4|2,-5|2], BassCall * 5
+Rounds = Step * -7, Skip * [-10,-13], Step * -12, Skip * -10, Peak * -5, Step, Peak * -4
+BassSolo = Drop quavers, [-2|2,-3|2,-5|2,-6,-5], (Drop * -3, Lower, [-9,-12,-7,-10,-9,-5,-9,-10,-11,-10,-8,-15,-10]) quavers
+BassCadence = [-6,-5,-9,-7,-10,-9,-12,-15,-22,-21,-12,-10,-22] quavers
+BassBridge = Rounds, [-6,-18,-18,-18,-17] quavers, [-5,-3,-1|2,-5|2], BassSolo, -22|2, r|2, BassCadence, -17|4
+Pending = (Fifths, Step * -12, [-7,-2,-5,-9,-4,0,-3,-7,-2,1,-2,-5]) quavers
+BassRoyal = r|6, [-5,-6,-10] quavers, Royal * -29, Pending * -5, (Peak * -5, Lower * 5) quavers, BassCall * 5
+LastCall = CloseCall, Call * -2
+Break = [-7,-9,-10,-12] quavers, LastCall * -13, [-12,-16,-19,-17] quavers
+ShortChain = Chain.pips * -24 . <r|2,x|2,x|4,x|4,x|4,x|4,r|2,x|2,x|2,x|2,x|2>
+BassReturn = Crown * -12|4, ShortChain, Royal \ -15 * -24, Pending \ 12
+BassClose = BassSolo * -7, -7|2, r|2, BassCadence * 5, -24|4
+BassRefrain = [-9,-12,-10] quavers, -5 bassHead, BassKicks, BassReplies, BassBridge, BassRoyal, Break, BassReturn, BassClose
+BassTurn = r|6, [-12,-10,-14,-9,-5,-7,-2,-9] quavers, [3,2,3|2,-4|3,-7,-2|2,-14|2,-16,-17]
+BassAnswer = [-16,-4,-2,0,-7,-16,-17,-12,-19] quavers, [-7,-9,-7|2,-2|3,-5,0|2], [-2,-4,-5,-7]
+Pulses = [-8,-7,-12] . <x|2,o|2,o|2,o|2>
+Tread = Pulses, [-7,-5,-4,-2,0,2,3|2], Pulses * 2
+BassDance = Near * -5, Wide * -7, Sixth * -9, -10 pedal, -9 pedal
+BassFifths = [-18,-15,-12,-15,-14,-17,-12,-15,-10,-14,-9,-12,-6,-3,-10,-6] quavers
+BassChase = (Fifths \ 1 * -5, [-6,-5,-17,-12,-14,-16,-11,-17,-8,-7,-4,-13,-5]) quavers, (17 entry -24) : |48, Sixth * -16, [-17,-7,-9,-10] quavers
+BassCross = [-7,-5,0,-7,-8,-7|3,2,-9|3,0,-10|3,-14,-12,-7]
+BassMirror = [-12,-5,0|3,-4,-2|3,-5,-4|3], BassCross, [-14,-7,-2|3,-5,-4|3,-7,-5|3], BassCross * -2
+BassLead = [-16,-9,-4|4,-5|2], [-7,-4,-2,-9] quavers, [-16,-12,-7|3,-8,-2|2], [-4,-2,-4,-7,-11,-2,-6,-9] quavers
+OctaveReply = [-17,-5,-5,-16,-4,-4] . <x|2,x|2,r|2,x|2>
+BassWeave = Tread * -7, Near * -12, Sixth * [-14,-16], OctaveReply, BassFifths \ 8 * 5
+BassSweep = [-9,-4,-7,-5,-12,-7,-11,-9,-16,-11,-14,-12] quavers, -19 . <x|4,r|4,o|4,r|6,o|2,o|2,o|2>, -18|8
+BassTail = [-17|2,-5,-4,-5,-7,-9,-10], [-9,-12,-13,-17,-12,-24] quavers, r|6, [-5|4,-7|4,-5,-7,-9|2,-12|2]
+BassLift = [-15|2,-10|3,-8,-7,-10] * [0,-2], [-19|2,-7|2], r|2, [-7|3,-10,-9,-7,-9,-10,-12,-13,-12,-5,0|4,-1|2], Lower * 5|2, LastCall * -6, -5|2
+BassEpisode = BassTurn, BassAnswer, Tread, BassDance, BassFifths, BassChase, BassMirror, BassLead, BassWeave, BassSweep, BassTail, BassLift
+(BassEntry, Preparation, BassRefrain, BassEpisode, BassRefrain) * |/4

@@ -1,0 +1,25 @@
+// J. S. Bach · The Musical Offering · BWV 1079 · Canon a 2 cancrizans
+// Crux reduction of Jürgen Knuth’s score · WIMA / IMSLP 221151 · CC BY-NC-SA 3.0
+// #useDefaults
+// #tonic 0
+// #tonicMidi 60
+// #pitchRegime Minor
+// #meter 4/4
+// #quanta 4n
+// #loop 128m
+// #bpm 160
+// #keyLane 1 i~, 3 i+, 4:2 b5, 5 VI, 5:2 #3, 6:2 n2, 7 i~, 8:3 #7, 8:3:3 #6, 13:2 b2, 13:2:3 n6, 14 iv, 15 i~, 15:2 b5
+// #core Line / Royal Exchange / Triad Wave
+Triad = [0,2,4]
+Crown = Triad, 5, -1
+Chain = [4...-1] . <x|2,o|2,x|2,x|2,o|2,x,o,x,x>
+Royal = Crown * |2, r, Chain, [-3,0,3], ([2,1], Triad \ 1) * |2
+Wave = [0,1...-2...2]
+Climb = Wave \ -2, 3
+Exchange = Wave * 3 <> Wave * 5 <7> Climb * [5...7]
+Lead = [4,3,4,7,4,2,1,2], [3...7,2...5,1,2]
+Passage = Lead, Exchange, 8, 4, Wave ^ -1 * 8
+Line = Royal, Passage * |/2, (Triad, 7) rev
+Line
+!
+Line rev

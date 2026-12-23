@@ -1,0 +1,139 @@
+// J. S. Bach, BWV 543 in A minor | Fugue · https://tobis-notenarchiv.de/bach/09-Orgelwerke/02-Praeludien_Fugen/BWV_0543.mid
+// #pitchRegime Minor
+// #tonic 9
+// #tonicMidi 57
+// #meter 6/8
+// #quanta 16n
+// #bpm 90
+// Manual lines inferred from one track. Releases rounded. Zero is A3. The key lane marks accidentals.
+// #keyLane 1 i-, 5:2:2 #7, 5:6:2 v+, 7:4 v-, 9:4:2 v+, 11 i+, 11:1:2 n7, 11:6:2 #4, 13:3 n7, 13:6:2 n7, 14 n6, 15:3:2 n6, 16:4 i-, 18:6 i, 19:6 v, 20:4 n4, 21:3 iv+, 22:6 i, 23:4 #6, 25:2 v, 27:2:2 #3, 27:3:2 v-, 30:3:2 v, 31:3 iv+, 32:3 i-, 33:3:2 #7, 34:4 i+, 35 i-, 37:1:2 i, 40 #6, 40:3 #6, 46 n7, 46:2 n7, 46:3:2 n7, 48:3:2 v, 51:6:2 b2, 53:5:2 n4, 53:6:2 n4, 54 n4, 55:3:2 #3, 55:6 v-, 58:3 v, 59:6 i-, 60:1:2 #7, 60:4:2 #3, 61:1:2 #6, 67 v-, 72:3:2 n6, 77:3:2 iv+, 79:6:2 iv, 81:6:2 n2, 83 iv-, 84:5:2 #4, 84:6:2 #4, 85:3:2 v-, 85:4 #7, 86:5 i+, 87:3:2 i-, 92:3 iv, 93 i+, 94:2 n7, 94:3 n6, 97:2:2 i-, 100:5 i+, 104:1:2 n6, 104:3:2 i-, 106:6 #6, 106:6:2 i, 107:4 v, 109:6:2 v-, 111:5 n6, 111:5:2 v+, 112:2:2 n3, 115:6:2 v-, 118:4 v+, 119:6:2 n4, 120:3:2 i-, 122:2 #6, 123 i+, 123:5 n7, 124:1:2 i, 127:3 i+, 129:2:2 n6, 131:3 i-, 131:5 #7, 133:4 iv-, 133:6:2 n2, 134:6 i+, 136:6:2 #4, 137:2 n6, 138:6:2 i, 140:1:2 #6, 140:2:2 #6, 141:3:2 #4, 141:6:2 #4, 142:3:2 #4, 142:4:2 #4, 143:1:2 #4, 143:4:2 #4, 145:3 #4, 145:5:2 v, 146:2:2 #7, 146:5:2 #7, 146:6:2 #7, 147:2:2 #7, 147:5:2 #7, 148:3 i, 150:4:2 #4, 150:5:2 #4, 150:6:2 #4
+// #core Subject Flower PedalSong Sixths / Wheel Sweep Call / Third Dip
+Third = [0,2]
+Rise = Third ...
+Rock = Third, 0
+Dip = [0,-1,0]
+Hook = Third <> Dip * 2
+Up = [0,1]
+Fall = Rise ^ -1
+Stack = Fall ^ 2
+Down = Fall, -3
+Turn = [0,-1,1]
+Call = (Hook, Up) . <x|2,x,x,x,x,x|2>
+Wheel = (5:6) z (Fall * 4, Stack * 3)
+Descent = Wheel * Fall
+Subject = Call, [-3,1,4,1], Turn ^ 2 * 2|2, Descent
+Statement = Subject, Third ^ -1 * 2, Third * 2, Third ^ -1 * 7
+Flower = Rise * -1, Subject \ -1
+Crown = (Rise <> Call \ -1).pips, Stack ^ -1 * -3
+Sweep = Turn, Rise * Up, Turn ^ -1 * 1
+Sixths = Sweep * [0,-1], Rise * [-2,-2,-1], Up * -1
+PedalSong = (Third, ((Rock, Rock ^ -1 * -2) * [3,2]) \ 1) * |2
+Return = Third ^ -1 * |2, PedalSong * -4, -4|2
+Plunge = Fall * [0,-3], Rise * -4
+Dwell = <x|7,o,x,x,x,x,x|7> . Plunge
+Curl = Fall, -1
+Spur = Dip, -2
+coil = Dip, Turn ^ _ * $
+Splice = (-1 coil 1) * [0,3]
+leap = Dip * -3 * _ . <x,x,x|4,r>, ([0,-3,-5], ([-7,-11], Fall * -4, -13) * |2) * _
+Shake = (Dip ^ -1 <> Dip) . <x|/2,x|/2,x|2,x|/2,x|/2>
+Lift = Down ^ -1 . <x|2,x|2,x|2,x|4>
+Chirp = (0:3) z (Rise * 2)
+flutter = (Rise ., $, Chirp * 3) * _
+Fan = 0, (Up:2,-1) * -2, 0, (Up:2,-2) * -4
+Needle = 0, Down * 1, Rise * -3, Down * -2
+ShortRun = Fall, Down
+Chase = (Spur,0) * 2, -3, (Spur,0) * 1, -3
+Breath = <x|4,r|2>
+Pulse = <x|4,o|2>
+Close = <x|2,x|2,x|4>
+Opening = Statement * 7, [13|2,11|5], Up * [10,9], (0, Down * 3) * [12...10] . <x,x|8,x,x,x>
+Replying = [11,12|8,11,12,13|3], Curl * 13, r, [11|2,14|5], Curl * 14, r, Dwell * 16, Plunge * 11, [10,8...11,10...12,10|7,10,11|6]
+Suspension = Down * 10, Down * 14 . <x|2,x,x,x>, r, Down * 13 . <x|8,x,x,x,r>, 12|8, Curl * 11, [11|6], r, 11, Down * 14
+Held = 10|6, r|2, [11,12,13|9,9,10|2,11|2,12|6,11|6,10|6,9|7], Curl * 9, [10,6|2,7|4,7], Fall * 7, [6,4,4,4,3|4]
+Lifting = [4|2,4|11/6], r|37/6, [3|4,4|2], Down ^ -1 * 3|2, 7 . Breath, Lift * 3, r|2, 4|2, Down * 3, 3|8
+Retreat = Down * 4 . <x|4,o|2,o|2,o|2,x|6,o|2,o|2,o|2,x|6,o|6,x|12>, r|199
+Spiral = (Up * Stack * -2) \ 1, Stack rev * -2, Stack * 2, (Subject > -12) * -3, (-1 coil 1) * -1, (Splice \ 3, Rock * -4) * Down
+Reprise = Splice * -4, Call * 2, r, [3,6,5], (-1 coil 1) * 4, Descent * 2, 7 leap, r, 7, (9 leap) \ 6
+Stride = (4, Shake.pips ^ -1) * [-2|2,-5|2], Rise * -4 . <x|2,x|6,x|6>, Stack * [-1...-3] . <x|8,x|2,x|2>, -4|44, r|118
+Echo = Lift * 1, r|2, Lift * 2, r|2, Chirp * 3, -1 flutter 7, (Down ^ -1, 2) * 7|2, 10|4, Down * 9, [11,7,8] * |2
+Trill = Up * 9, Shake * 10, [11|48,10|12,9|12,8|8,7|2,6|2], (1 coil 2) * 7, Spur * 9
+Exchange = Fan * 10, [8,4,9,8,9,4,10,4], Needle \ 2 * 11, [9,7,7,8...4,3|6,3|7,2,3...7,5...1,2|6,1|6,1|6]
+Falling = ([4,2,7|2], Stack * 5, [8,7,6|2,5,4|2,3]) * |2, (-1 coil -2) * 2, 0|5, Down * 7, [1,3,0,-1|4], r|20
+Thirds = Crown * -3, [1,-2], ((Rock ^ -1,-1,-2) * [-1...-3] . <x|2,x|2,x|4,x|2,x|2>) \ 1, [-3,-4,-6,-4,-3,-1,1] * |2
+Turnback = [0,-3,0|2,-2,0,-1,-4,-1|2,2,-5,-2|4,1,-6] * |2, [-3|7,-2...2,-2|4], r|4, Rise * 6 . Close, r|2, [4,7,5] * |2
+Runs = r, [4,3,5], ShortRun * 4, 0, ShortRun * -2, [-3...-8,-6,-3...7,6,7], (Curl,-2,-3) * 5, (Curl,-2) * 4, [1...-3,3...0]
+Last = Flower, Chase, Spur, [0,-4,-1,-2,-1,-3,-2,-1,0,-1,0], -3, (Curl ^ -1, 2) * -1, -3, Curl ^ -1, 2
+Ending = [-3,1,2], (3 . Breath):4, 4|4, r|96, 5|2, (3 . Pulse):2, r|8, Dip ^ -1 . Close
+Opening, Replying, Suspension, Held, Lifting, Retreat, Spiral, Reprise, Stride, Echo, Trill, Exchange, Falling, Thirds, Turnback, Runs, Last, Ending
+!60
+Delay = (Down,-4) . <x|5,o|3,x,x,x,x>
+Mordent = 0, Shake \ 2 * -2
+Arch = [0|2,4|2,7|4,6,5,6|2]
+Answer = Subject * 4, 6, (Up,[3,6,4,5]) * [5,6] . <x,x,x,x,x,x|5,o|2>, Curl * 10, 7, Dwell * 10
+Holding = 4, Down ^ -1 * 3, 7|7, Up * [6,5], [8,4|2], Down * 9, 7|5, r, (Delay * [10,9]) \ 1, [7,8|8], (Rise,0) * 7, 9|7, Curl * 9 . <x,x,x,x|2>
+Sequence = r, [8|3,8|2,7,9], Down * 11, Rise * 7|2, [9,7...10,7,6,4,7...9,7,5|2,6|3,8,8], Curl * 8, [4,5|6,4|4,5|2,3|2,4|3]
+Lower = r, Down * 9 . <x|3,o,x,x,x|4>, [4|4,3,2,12|2], Down * [15...13] . <x|8,x,x,x,r>, [12|8,11,12], [13,13,6,6,7|3,6,5,5,6|2,9,5|7] * |2, 4|5
+SixthsLow = Sixths * 3, 1|6, (Down ^ -1, 4, 2), Down * 5 . Pulse, (Up * [0,-1]) * [1...4] . <x|3,x,x,x>, ShortRun * 5, Mordent * 3, 2
+Drone = Dip . <x|10,x|2,x|10,o|2>, -1|10, r|2, [-2|4,2|4], Curl * 1, [1|8,0|2,2|4,1|2,4|2,3,5,8,3,4|3], Mordent * 7, [4,4|4], r|3
+Fanfare = Up * [3,1,0] . <x,x,x,x,x,x|4>, 11|4, Rise * 10 . <x,x,x|3>, [10...12,13|3], (Up * [13...11] . <x,x|2,o|2,o|2,o|2,o|3>) \ 1, 12|4
+Downward = ([11,10], Fall * 8, [5|4,3,6]) * |2, 4|7, Down * 6, [4,3|6,4|4], r|21, [3,1|2,0|2,-1|2,-1|4,2|6]
+Answering = (0, Down * 1, -3, [-4,3,-4] * |2) * [-2...-4], (6 leap) \ -8, r, 6, 8 leap
+Steps = r, (Curl,-2) * [8,5] . <x,x,x,x|4,o,o|2,o,x>, 2, [1,-1,2,2,1,0] * |2, r|2, Up * |2, (Fall * [2...0] . <x|8,x|2,x|2>) \ 2
+MirrorBloom = (Dip * [0,-1], -2) ^ [1,-1] . (-1:7,-2:7) * |2, (-1 coil 1) * 1 . <x|2,x|2,x|2,x|3,x,x>, Flower * 3
+Stacked = Rock ^ -1 * 5|2, Stack ^ -1 * -1, [5,6,5], Rock ^ -1 * 4|2, Stack ^ -1 * -2, [3,5,3,3|8], Dip * Fall * 2 . <x,x,x|4>
+Birds = [-1,-2], Down ^ -1 * -1|2, [3|4,5,9], [3,4] flutter 7, 12|4, r|14, -2 flutter 7, -1 flutter 5, 0, Spur * 7, 7, Chirp * [4,2]
+Fade = Third * 2, Dip * 7, [4,3], Curl * 7, [8,4|6,8|8,7|12,6|10,6|2,5|12,4|8], Fan * 3, [-1,-3], Dip, [-3,1,-3], Spur * 2, [3,-1], 1 coil 2
+Crowned = -1|2, r|107, Crown \ -1 * 4, [8,5,6|2,1|2,4|2,4|2,3,2,3|2], Arch * 4, r, Stack ^ -1 * 4, r, 8, Descent * 4
+PedalEcho = (Rock ^ -1 * [6,4], [5,3]) * |2, Return * 5, 2|5, r, 3|4, r|4, [3,2] * |2, 1 . Breath, [2|4,3|2], [1,0] . Breath, -1|4, r|146
+Finale = (1 . Breath):3, 2|4, r|104, 1 . Pulse, ([0,2,5,4,9,6] * -1|/3):3, r|2, Dip ^ -1 * 2 . Close
+Answer, Holding, Sequence, Lower, SixthsLow, Drone, Fanfare, Downward, Answering, Steps, MirrorBloom, Stacked, Birds, Fade, Crowned, PedalEcho, Finale
+!168
+Tenor = Subject, Dip * 2, -1, Stack ^ -1, [1,2,4,7,5,6|3], r, [6,5,6|3], Up * Stack * 3, 2, (Fall,0) * 4, Down * 7
+Inflection = Curl, [-3,-2|2]
+Middle = [3|8,2|5], Inflection * 2, [2|2,0|2,3|7], Inflection * 3, [2|2,-1|2,0|2,1|5,1], r, 3, r, [6,7,6,7|6,6,5,6,8]
+Lifted = Delay * [11...9], [8|6,7|2], (Third,Dip * 3,4,5) * [7,6] . <x|2,x|2,x,x,x,x,x|2,o|2,x|2,x|2,x,x,x,x,x|3>, [8...11,9,12,13], Plunge * 12
+SixthsHigh = [8,9], Sixths * 8, (Down ^ -1, 4, 2) * 6, [11|8,10|6,9|6,8|6,7|4,7], (Up * 6 . <x,x|5>):4, [6,7|2,8|2,4,7,6|/2,7|/2,6|2,7]
+Again = Statement * 7, Dip * 13, [15,16,14,15|3,14,15,12,11], Mordent * 12, [11,11], Up * [8,7], [5,6|4], r|2, Rock * 6|2
+Rings = [5|6,8|5,10], (Up:2, -1,-4) * [11,10] . <x|3,x|2,x,r,x|2,x|2,x>, 9|2, r, [10|2,9], r, [10|2,8|2,5,8|6,9|8,7|2,10|2,8|8]
+Entwined = Down * 11, [7|7,9...5], Splice * 6, 12|12, Down * 11, 9|4, Shake * 8, [9,8...10,11|8,10|12,9|12]
+Crowning = [0,-2,1,0] * [8...10] . <x|9,x,x,x>, 11|9, Down * 11, r, 8|7, Down * 8, r, 5|4, Crown * 6, [10,9,8,6,8,10,13,12], Descent * 6
+Pursuit = Chase * 6, (Spur,0,-5) * 8, Rise * 9 . <x,o,o> z (Stack * 7, [8,6,3], Fall * 9), (Down, Third * -2) * [12...14]
+Rebound = Stack, Turn * -5
+Weave = ((Up, Dip * 2,3) * [10,9] . <x|2,x|2,<x,x>/,x,x|6>) \ 1, 12|8, Curl * 11, Stack ^ -1 * 11, Stack * 13, (Third, Rebound * 4, 3, Stack) * [10,9]
+Cascade = Third * 8, (Rebound * [12...9]) \ 1, (8:3) z [3,3,2], (7:3) z (Rise * 3), [7,5,8], r|32, Lift * 8, r|56
+Solo = Subject, Spur * 2, r|38, 4, Curl * 5, [2,12,13...8,9,8,7,8,6], Needle * [13,9], [3,5,8|5,4,11|5,7], Down * 14
+ReplyHigh = 10|8, Down * [11,8] . <x|2,x|4,x|2,x|2,x|2,x|2,x|4,x|2>, [4|2,3,5,7,9,8|3,7,6|2,5|2], Arch * 4, Crown * 11, [14,12,13|4,15|2,14|2,12|4]
+ReturnHigh = [11|4,11|8,10|6,10|6,9|12,8|8], [6,11,9,7,9,10,7] * |2, Return * 10, 7|7, [8...12], Rise * [6,9], ShortRun * 12, Down * 11, 7
+Hover = Dip * [6,7] . <x|/2,x|/2,x|5>, [8,8|5,9|/2,8|/2,9|5,10|12,9|12,8|6,8|8,7,6,7|2,10|2,8|6,4|2,7|8,6|12,5|12,4|6,4|4,5|2]
+Chord = (Up, [3,2], Rock) * |2
+Wave = Rise, Curl * 1
+Ripples = [6,7] . Pulse, Chord \ -1 * 7, [6,5] . Pulse, [5,4,6,6] . Breath, 7|4, r|197/2, (Wave * 8, r, Rise * 8, r) :|23 * |/2, r|8, Fall * -5 . Close
+Tenor, Middle, Lifted, SixthsHigh, Again, Rings, Entwined, Crowning, Pursuit, Weave, Cascade, Solo, ReplyHigh, ReturnHigh, Hover, Ripples
+!3025/2
+Soprano = 7|/2, r|5, 7 . Breath, Curl * 8 . <x|18,x|8,x|2,x|2>, r|2, (Dip ^ -1 * 9, [10...12...10]) * |2
+SixthsDown = [0,5,0] * [9...7] . <x|8,x|2,x|2,x|6,o|2,x|2,x|2,x|8,x|2,x|2>
+Shorter = (Rise * 6 z 11:3 z Rise * 6, [9,12]) * |2, Chord * 9, Rock * [8,7] * |2, [6,8,8,8] . Breath
+Soprano, SixthsDown, Shorter, 9|4, r|193/2, Rise * 8|/2, (5 . Pulse):2, r|8, 4:3 . Close
+!1668
+Flick = Rise, -3
+Spray = Wave * 14, 12, Rise * 14, 10
+Flourish = Spray, Wave * 14, 10, Flick * 12, Wave * 14, 9, Flick * 10, Spray, Flick * [12,10], Down * 9, Wave * 8, 6, Flick * 8, Wave * 8
+[10,12] . Breath, 11|4, r|113/2, Flourish * |/2, 6|2, (6 . Pulse):2, r|8, Dip * 7 . Close
+!1802
+-3:3 . Close
+!1804
+-4|2, r|4
+!306
+PedalEntry = (Call, -3|2, Subject > -10) * -3, (Dip, Up * [-3,-5,-5], [-6,-2,-4]) * [-1...-3], (Spur, Third ^ -1 * 2) * [-4,-1]
+Octaves = [0,-7] * |2, r|4, [-4,-2,-1,-8] * |2, r|4, PedalSong * -5, [0|2,0], (-1 coil -2) * [2,1], Spur, [-1,0,-3], Dip * -2, -5
+Procession = [-4...-2,-5] . Breath, [-4|2,-8,-7,-3,-10,-7|3,-3|3,-7] * |2, Spur * -5, [-4|4,-7|2], (Rock ^ -1, 1) * [-6...-8] . <x|2,x|2,x|2,x|4,r|2>
+Interlude = -3 . Breath, [1|4,-1|3,0,1|2,-6|2], -3 . Breath, -10|4, r|530, PedalEntry :|16 * -4, 0|4
+HookReturn = [-1|4,0], Hook * -7, [-7,-4|4]
+Scales = (Spur,1) * [-6...-8] . <r|4,x,x,x,x,x|4>, (r|8,-7|4):2, r|8, ((Down ^ -1,-4,3) * [-3,-4]) \ 1 * |2, [-1,0,1|2,0|2,-1|2,2|2,-5|2,-3|2,0|15]
+Arches = [-1,0,-2,-1|3,-2,-1,-3,2|3], (Up * [1,0,0,-1,-2,-2]) * [0,-4], [-7,-6,-8,-7|4], (Down * -8, [-10,-6|2]) * |2
+FourWheels = [-10,-6,-3,1,-3,-6,-10,-7,-11,-8,-12,-9] . Breath, -6|6, Descent * -6, Wheel * -9
+Rocks = (-5 . Breath):2, [-6,1,0] * |2, -1 . Breath, Stack * |2, [-3|4], r|8, -10|4, r|10, (Rise, [1,0]) * [-10,-7,-3] . <x|2,x|2,x|2,x|2,x|2,r|2>
+Ground = 0|8, HookReturn, r|2, Lift * -8, r|2, Rise * [-9,-6] * |2, (-10|4,r|8):3, -10|4, r|9, -6, Spur * -4, [-1,-3], Spur * -2
+Race = (0, Up:2 * -3, -4) * [1,3], 2, (Up * [-1,-3,-4]):3, (Up * Stack * -4):3, -5, [-5,-3,-3,0]:2, [0,2], Up * [-1,-3,-4], Up * Stack * -6
+PedalEntry, Octaves, Procession, Interlude, HookReturn, Scales, Arches, FourWheels, Rocks \ 1, Ground, Race, [-11,-10] . <x|4,r|26>, -10 . Pulse, -7|4

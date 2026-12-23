@@ -1,0 +1,59 @@
+// Chopin, Prelude in D minor, Op. 28 No. 24 · First edition, Fryderyk Chopin Institute encoding, CC BY 4.0.
+// #minVel 51
+// #maxVel 71
+// #pitchRegime Minor
+// #tonic 2
+// #meter 6/8
+// #quanta 16n
+// #preset LOA_Piano
+// #octave -1
+// #bpm 114
+// #loop 58m
+// #voice 2-9 Sampler LOA_Piano octave -1
+// #core First Second Opening Answer Chain / Home Rise Octaves Turn Rain Shake
+Home = [0,4,9,0,11] . <x,x,x,x,x|2>
+roll = Home . (0, _ :|1, $, 0, (_ rev) :|1) // A pair lets the second note and its octave move independently.
+question = Home:3, -1 roll 0, ((1 roll 1):2, 0 roll 1, (0,_) roll 1, ([2,0] roll 1):2, ([2,0] roll $):2) * -1
+First = Home:16, 1 question 0, (Home:2, [1.5,-0.5] roll 0, -0.5 roll 0) * 2, ((1 roll 1):2, ([2,0.5] roll 0.5):2) * 1
+Second = (Home:15, [0,-2] roll 0, 0 question 0.5) * -3, (Home:2, (-0.5 roll 0):2) * -1, ((0.5 roll 0.5):2, ([1.5,0] roll 0):2) * -1.5
+Move = (0.5 roll 0):2 * 1, 1 roll 0.5 * 0.5, [1.5,-1] roll 0, ((0 roll -0.5):4, (0.5 roll -0.5):2, (0.5 roll 1.5):2) * -1
+Wait = ((0 roll 0.5):8, (0.5 roll 0.5):8) * -0.5, Home:4, (([1,-1] roll 0):2, ([1.5,0] roll 0):6) * -2
+Return = ((1 roll 1):8, ([2,0] roll 1):7, [2,0] roll -2) * -3, (Second \-140 :|24 * 1):|84, ([-0.5,-1] roll 0):2 // Repeat 33–34 one step up at 65.
+Land = <x|4,r|2,x|6>
+(First, Second, Move, Wait, Return, [9,23] . Land, -7 . <r|12,x|8,r|4,o|8,r|4,o|8>) * -14
+! // Sustain the second note of Home four times as long.
+(0 . (<r,x|4>, <r|2,o|4>:9, <r|26,o|4>, <r|2,o|4>:3)) * (Home \-1 :|1 * -14)
+!
+call = [0|4,$|2,-4|12,$|2,0|3,3,2|11] * _
+Rise = [-2|2,0|2,3|3,5,4|4,3|2]
+Opening = 0 call -2, [0:4,-2,-3,-4] . <x,x|6,r|5,x,x|4,r,x,x|2,x|2,r|6>, Rise \2, [4|11,3,0|4,1.5|8,2|6,1|4,0|2,-1|6,0|4], r, [-2,-5|12]
+Answer = (Opening.pips * -3 @ [@7 * 1,@12 * 0.5,@18 * 0.5]) . Opening.acts
+fly = ([0,1,0,-0.5], (_ * [0,7,14,21]) \4) * $, [24+$|4]
+fall = ([1.5,2,0,$-7,12] * _) . <r|8,x|6,x|4,r,x,x|4,x|32/13>, [$,2,0,-2] * [7,0,-7] * _ * |6/13
+FirstRun = [0...6] fly (-5|3/7), 0 fall 4, [-10|4], [0,1.5,2.5,3,4.5,5,6] fly (-10|2/7), <r|20>
+NextRun = [0,1,2.5,3...6] fly (-8|3/7), -3 fall 4.5, [-12.5|120/19,-12|6/19], [-3.5,-1.5,0,2] * [-7,0,7,14] * |6/19, [16.5|6/19,18|4]
+Cantus = <r|2>, [-1|10,-1|2,-0.5|4], r, -1, (-1 call -2.5) \1, [1|4,-0.5|2,-3.5|8,-0.5|3,-0.5,-0.5|6,-0.5|4,-2|2,-4.5|10]
+Replies = Rise . [0,-0.5,0,0,-0.5,-0.5], [-0.5|6], r|4, Rise . [0,-0.5,-0.5], [0,-2] . <x|8,o|2,o|2,o|2,x|2>, r, [-1,0|14]
+Octaves = [0,1,0] . <x|2,o|2,o|2,x|3,x>, [0|4,-2|2,-4|10], Rise, [-1|2], Rise \-2, [-0.5,3,5] * |2
+slide = (([10,8...2,0...-3] ^ 0.5 * [14,7,0] ~ _) :|28, $) * |2/3 // Voice 5 starts three attacks ahead at 55.
+Turn = [3|8,2|3,1], [0,1,0,-1,0,1] * |6/7
+Sweep = [-1,0,2,1] * |2
+Chain = [-8,-1] . <x|2,r|2,x|2>, Turn * 3, r|3/7, [2|3/7,7|2], Sweep * 4, [0|2,2|2], Sweep * -1, r, [-4,-2|2], Sweep * -6, [-9|2,-7|6,-12.5|6,-12|4], r|8
+Duet = Octaves * 7, 0 slide ([2,1.5,1,0,-0.5] . <x,o,x,x,x,x,o,o>), [-7|4], r, 0, Turn * -3, [-4|6/7], (Chain.pips * 8) . Chain.acts
+Rain = [19|48/11,18|4/11], [5,3.5,1,0,-1] * [12,5,-2,-9] * |4/11, [-11|8], r|4
+Shake = [0.5,0] . <x,o,o,o,o,o,x,o,o,o> * |6/5
+echo = (_, Shake.pips * ($ :|1) * |6, $ \-1 * |4, r|8):|72 // The octave pair in 68 returns at 72 in parts 3 and 6.
+Finish = Rain echo [1,0], Shake * 1, [0,17] . Land, ([15,14,12], [3,1,0,-2] * [7,0,-7,-14,-21], -24) * |/2
+(<r|24>, Opening, FirstRun, Answer, NextRun, Cantus, Replies, Duet, Finish) * 4
+!498
+[3.5,2,2.5,0.5,2.5,-3.5,2] . <x,x,x,x,x,x,r|300,x|12>
+! // At 50 the new voice takes Octaves one octave down.
+(r|590, Octaves * -1, 3 slide ([1...-4,-6,-8] ^ 0.5) * -1, r|24, Chain, (11|4, r|20) echo [-7,-3], Shake.acts . -3, [-3,9] . Land) * 5
+!
+(<r|816>, [-1|4], <r|32>, Shake, [-1|4]) * -2
+!864
+[-10,7] . Land
+!864
+[-14,4] . Land
+!870
+[2|6]

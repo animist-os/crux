@@ -1,0 +1,52 @@
+// J. S. Bach, BWV 801 | Sinfonia No. 15 in B minor
+// #minVel 51
+// #maxVel 71
+// #pitchRegime Minor
+// #tonic 11
+// #meter 9/16
+// #quanta 32n
+// #bpm 60
+// #loop 22m
+// #preset LOA_Piano
+// #octave -1
+// #voice 2 Sampler LOA_Piano octave -1
+// #voice 3 Sampler LOA_Piano octave -1
+// #keyLane 1 i~, 8 VII, 9 III, 14 VII, 19:3 iv, 21 III, 24 VII, 24:7 i~, 26 III, 28 i~, 31:4 b2, 35 v, 36 i~
+// #core Subject Arch Counter Descent / Pedal Third Fourth
+Third = [0,2,0]
+Fourth = [0,3,0]
+rail = (_ z 0:3) . <x|2,x|2,o|2>
+Pedal = (Third ^ -1 * 3) rail
+Head = Pedal, (Fourth ^ -1 * 4) rail
+Pair = Third * [0,-2]
+Descent = Pair * 5, Fourth, Third * -2
+Launch = Third ^ -1 * 5, Fourth * 7
+Subject = Head, Launch, Descent
+Arch = [0...2...0] * |2
+Counter = [0|8,1|2,2|2,1|2,2|2,0|2]
+reply = _ * |6, r|2, Arch * $
+mirror = _ * |6, r|2, Arch ^ -1 * $
+BassEntry = -4 reply 3, Counter * 2, 3|6, r|12, Subject
+Answers = -4 reply 3, 6 reply -1, 2 reply -5, -2 reply -9
+Chain = -6|6, Pair * [1,-3]
+BassChain = Chain * [0,-1,-2], -9 reply -9, -10 reply -5, Counter * -2, [-3,-1] . <x|6,r|12>, [-5|6,0|12]
+BassMirror = 1 reply -1, 2 reply -5, -2 reply -2, 1 mirror 1, -3 mirror -3, -7 mirror 0
+Climb = Pair ^ -1 * -2, Third ^ -1 * 3, Fourth ^ -1 * 6, 9|6
+BassClimb = -4|2, r|4, Climb, Climb \ 1 * -1, Third * 8, Fourth * 5, Pair * [3,-1], [-5|8,-4|2,-3|2,-7|2,-4|2,-5|2]
+BassClose = -4 . <x|6,r|6,o|6>, [-1|36,-2|4], r|14, (Launch, Descent) * -2, -8|6, r|12, -7 reply -1, [-2,-1,0,-1,0,-7] . <x|4,x|2>, -4|24
+(BassEntry, Answers, BassChain, BassMirror, BassClimb, BassClose) * -10
+!
+Echo = Pedal \ -1
+Held = 2|20, Echo
+TrebleEntry = Subject * -3, -7|2, r|6, Arch, Counter * -1, Fourth ^ -1, Third * [2,0], Fourth * -3, Pair * -5
+TrebleChain = Held * [0,-1], Pair, Chain * [2,1], Pair * -6, [-1,-3,-2] * |2, -3|6, r|48
+TrebleReturn = (Head, Launch) * -4, Descent * -3, -4|6, r|6, -2|8, Echo * -4, Held * [-5,-6]
+Inversion = Descent ^ -1, 5|6
+TrebleClimb = Inversion, Inversion * -1, Descent ^ -1 * -2, 3|8, ([3,1,6] rail) \ -1 * -3, 2|20, ([3,1,5] rail) \ -1
+TrebleClose = [-1|6,4|13], (Launch \ -1, Descent) * -3, 2|20, ([0,4,1] rail) \ -1 * 1, [3,1,1,6] * |2, Arch * 1, [4|2,5|2,3|2,2|6,1|4,0|2,0|24]
+TrebleEntry, TrebleChain, TrebleReturn, TrebleClimb, TrebleClose
+!
+InnerEntry = r|108, (Pedal, 1|18) * [4,3], 5|2, r|52, (Head, Launch \ 1) * -1, 7, Descent
+InnerEcho = -4 reply -1, Counter * [-2,-1], Pedal, Held * [-1,-2], [-1|18,0|2], r|70
+InnerClose = (Third ^ -1 * 4) rail, [5|18,4|6,6|12], r|18, 7|36, 6 reply 6, [7|12,6|6,7|24]
+(InnerEntry, InnerEcho, InnerClose) * -7

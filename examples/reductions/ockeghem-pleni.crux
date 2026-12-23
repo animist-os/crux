@@ -1,0 +1,33 @@
+// Johannes Ockeghem, Missa Prolationum, Sanctus · Pleni sunt celi (JRP Oke1011d, section B)
+// Crux reduction of Josquin Research Project scores · CC BY-NC 4.0 · https://github.com/josquin-research-project/jrp-scores
+// #minVel 51
+// #maxVel 71
+// #pitchRegime Major
+// #tonic 0
+// #meter 3/1
+// #quanta 2n
+// #bpm 220
+// #loop 54m
+// #preset LOA_Piano
+// #octave -1
+// #voice 2 Sampler LOA_Piano octave -1
+// #keyLane 1 IV, 8:2 n7, 17:2 I
+// #core Opening Arch Turn / Third Fall Rise
+Third = [0,-2]
+Fall = Third ...
+Rise = Fall ^ -1
+Turn = [1,0], Rise * -2
+Arch = (Rise <> Fall * 2) . <x,x,x|2,x,x>
+Call = Third * [3,2] . <x|3,x,x,x>, [-1|3,0|2,1,2|2,0,-1]
+Opening = Call, Turn . <x,x|2,x,x,x|2>, -1, Turn . <x|2,x,x,x,x|3/2>, Fall * -1|/2, -4|2
+Reply = [1,0,2|2,0], Fall * 1 . <x|3/2,x|/2,x>, -2|2
+Waves = Arch * -4, Arch \ 1 * -1, 1, Turn * 1 . <x,x|3/2,x|/2,x,x|2>, 0|2
+Refrain = [0,3,2,1,-1,-2] . <x|2,x|2,x|2,x,o|2,x,x|2>
+Division = [-1,0,2,1,3|2,2], Fall * 3 . <x|3/2,x|/4,x|/4>, [0,-1|/2], Fall * 2 . <x,x|/2,o|/2,x|/2>
+Line = Opening, r|2, Reply * -3, r|2, Waves, r|2, Refrain, r, Division, [2|3/2,0|/2,-1,-2,-3|2]
+Final = -4|6
+sustain = _, (Line p [_.count]).pips . Final.acts
+follow = (_, (Line : |(Line.duration - _.duration)) sustain) * $
+(Line, Final) * 4
+!
+r|6 follow -2

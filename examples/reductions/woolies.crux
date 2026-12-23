@@ -1,0 +1,23 @@
+// Woolies · windows through the rests
+// #useDefaults
+// #quanta 8n
+// #loop 220m
+// #preset LOA_Piano
+// #octave 1
+// #volume 2
+// #delay 0.09
+// #voice 2 Sampler LOA_Piano octave -1 volume 2 delay 0.09
+// #voice 3 Sampler LOA_Piano octave -2 volume 1.4 delay 0.09
+// #minVel 30
+// #maxVel 45
+// #core Path / Cell
+window = _ p ([0...$ - 1] * [0..._.count - $])
+pulse = _.pips . (_.acts . <x,x|/2>)
+Cell = [2,-1,0] . <x,x,x,r>
+Path = Cell * [0,1] * [0...-2] * [0...2]
+Ribbon = Path window 3 pulse
+Ribbon
+!
+Ribbon * 7 ^ 2 > 1
+!
+Path window 4 pulse * -4 ^ -2

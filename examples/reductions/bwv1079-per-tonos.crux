@@ -1,0 +1,26 @@
+// J. S. Bach · The Musical Offering · BWV 1079 · Canon a 2 per tonos
+// Crux reduction of Jürgen Knuth’s score · WIMA / IMSLP 221151 · CC BY-NC-SA 3.0
+// #useDefaults
+// #tonic 0
+// #tonicMidi 60
+// #pitchRegime 12Tone
+// #meter 4/4
+// #quanta 4n
+// #bpm 66
+// #loop 64m
+// #core Royal Spiral / Ladder Arch
+Dot = <x|5/4,x|/4,x|/4,x|/4>
+Ladder = [2...8]
+Head = [0|3/2], Ladder . (<x|/2>:5, <x|2,x|5/4>), [5,1,0] * |/4, -1
+Royal = Head, r|2, Ladder ^ -1 * 9 . (<x|2>:5, <x|3/2,x|/2>), [-2,-3]/, 2, r|2, [7|2,5,4|2]
+Arch = [-3,-5,-6,-5,-3,-2]
+Lead = [-12,-9,-5] * |/4, [0|2], [-2,-3]/, [-2,-8,-10,-8] . Dot, [-7,-12,-7,-5] * |/4, -4 . <x|3/2,o|/2>, [-5,-7]/, [-9,-7,-9,-10] . Dot
+Step = [-12...-10] . <x|/2,x|/2,x>, r|/2, [-9,-10,-12,-13] * |/2, [-12,-13,-12,-10]/, [-12,-14,-15,-17]/, [-15,-14,-12]:2 * |/4
+Tail = [-10|/2,0], [-2,-3,-2] . <x|/4,x|/4,x|/2>, [-5,-8]/, Arch . <x|/4,x|/4,x|/2>, [-11|/2,-10], r|3/2, [-10|3/4,-7|/4]
+Tones = [0...5] ^ 2
+Spiral = (Lead, Step, Tail, Arch * -5|/4, [-5|/4], [-2,-3,-5,-7]/) * Tones
+Royal * Tones, [12|4]
+!17/4
+(Spiral * 7) : |747/4, r, [0|4]
+!1/4
+Spiral : |767/4, [4|4]

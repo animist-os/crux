@@ -1,0 +1,19 @@
+// Beethoven, Symphony No. 5 · Opening study
+// #useDefaults
+// #pitchRegime Minor
+// #tonic 0
+// #quanta 8n
+// #core Opening Chain / Pair Drop Knock
+Third = -2
+Step = -1  // Try [Third / 2] for the coupled reading.
+Drop = 0, Third
+Pair = Drop * 4
+Knock = <x,o,o,x>
+Opening = Pair . (<r>, Knock \ 1, <x|8>) * (0, Step)
+Call = Pair . Knock
+Reply = Call ^ 1/2 * 3
+B = Call, Reply, Call * 5
+C = Call ^ 3/2 * Third, Reply, Call * 6
+Chain = (Pair z (Pair * Step)) . (Knock \ 2, <x,x|4,x>) * 7
+Rise = Drop ^ -2 . <x|4,x> * 7  // The third acts as an interval here. Its multiplier can stay fixed.
+Opening, r, B, r:4, C, r:4, Chain:2, Chain \ 1, Rise

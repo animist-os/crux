@@ -1,0 +1,49 @@
+// Bach, WTC I, Prelude No. 3 in C-sharp major
+// #minVel 51
+// #maxVel 71
+// #pitchRegime Major
+// #tonic 1
+// #meter 3/8
+// #quanta 16n
+// #bpm 144
+// #loop 39m
+// #preset LOA_Piano
+// #octave -1
+// #voice 2-7 Sampler LOA_Piano octave -1
+// #keyLane 7 V, 16 ii, 23 vi, 32 iii+, 33:3 ii+, 36 vi+, 37:2 V, 39 ii+, 41:2 I, 43 v+, 45:2 IV, 53 I, 71 v~, 73 I, 76 ii, 80 i~, 87 I, 95 v~, 97 i, 98 v, 99 I, 102 v, 103 I
+// Walter Hewlett, wtc1p03.krn. © 1994, 2000 CCARH. Rights to all derivative editions reserved.
+// #core Wheel Stride / Swap Hook / Arc Turn Flick Chimes Bells
+Arc = [2...4,3]   // In bars 2–5 the same rise and fall drives both hands. Listen for its inversion in Thirds at bar 63.
+Turn = [0,-1,-2,-1,0,-2]
+Wheel = (([1,-4,1], 0:3 * Arc) ., -1), Turn * [2,1], [0,1...-3]
+Step = ((1, Arc, 2, 1) * -7 z (1:5,0,1)) . <x|4,x|2>
+Stride = Step \1, 1|4, [0,-1,-2,-1]   // The final Step keeps its short last note at bar 61.
+Swap = Turn * [0,1], [2,1...3,2,1], Turn
+Hook = [1,-6,1,0,-1] . <x|2,x|2,x|4,x|2,x|2>   // Swap and Hook change hands at bars 35, 39 and 43.
+Chimes = 0:2 * [-2,-1,2,1,2] z (-4:8,-3:2)
+Strike = <x,x,r,o,r,o>
+Flick = [2,3...-2,-1...1,3...1,2,-2]
+Offbeat = <x,r>
+Cascade = [3,-1], r, [-4,-1,1,3] . Offbeat, Flick * 2, r, [-5,-3,0,2] . Offbeat, Flick * 1, r, ([1,-1,-3,-5,0,-4,-6,-1,-3,-5,-7] . Offbeat) \1
+roll = [0,2], _, [2,0,-2]
+Close = r|6, [-8,-6,-5,-3,-1,1], 4 roll * -2, (4 roll) rev ^ -1 * -7, 5 roll * -6, r|8, [-1|2,-2|2,-1|6]
+Upper = Wheel, Stride * 2, Wheel * 1, Stride \4 * 3, [3,2] * |2, Hook * 2, Swap * 2, Hook * [2,1], Swap * 1, Stride * 1, Wheel
+(Upper, (Chimes, [3,-2]:2) . Strike, Cascade, Chimes * -7 . Strike, Close) * 8
+!
+Lower = Stride, Wheel * -1, Stride * 1, Wheel \12, Swap * 1, Hook * [1,0], Swap, Hook * [0,-1], Wheel * -2, Step, [-3,-4,-5] * |2
+Thirds = 0:2 * (Arc ^ -1 * 6, 3)
+Bells = -2:10 z Thirds z Thirds * -2
+Edge = [-3,-5...-7,-5,-2,0,2,4,3,1]
+Echo = [-2,2,0,-3,2,0,-4,3,1], Edge * 1, -1, Edge, -1, [-3,2,0] * [0,-1], [-3,-5,-7]
+(Lower, (Bells, Echo, Bells * -7) * |2, [-9,-7,-5,-3,-1,0], r|6, -9|2, r|10, -2|2, r|4, [-1,-3,-4,-6,-4,-3], [-9,-6] * |6) * -1
+!
+Chord = <r|614,x|2,x|2,x|6>
+4:3 . Chord
+!
+[2...0] . Chord
+!
+-3:3 . Chord
+!
+[-5,-4,-5] . Chord
+!
+[-7,-6] . Chord

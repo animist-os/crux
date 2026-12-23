@@ -1,0 +1,29 @@
+// J. S. Bach · The Musical Offering · BWV 1079 · Canon a 2 in unisono
+// Crux reduction of Jürgen Knuth’s score · WIMA / IMSLP 221151 · CC BY-NC-SA 3.0
+// #useDefaults
+// #tonic 0
+// #tonicMidi 60
+// #pitchRegime Minor
+// #meter 4/4
+// #quanta 4n
+// #bpm 100
+// #loop auto
+// #notationTransposition 0
+// #voice 1 Sampler-1 LOA_Piano octave -1 volume 1.3 reverb 0.13 delay 0 delay2 0 filterVerb 0
+// #voice 2 Sampler-2 LOA_Piano octave -1 volume 1.3 reverb 0.13 delay 0 delay2 0 filterVerb 0
+// #keyLane 1 i, 2:1:4 #6, 3:1:4 #6, 4 b5, 5 #3, 6:3 b2, 10:1:4 #6, 11:1:4 #6, 12 b5, 13 #3, 14:3 b2, 18:1:4 #6, 19:1:4 #6, 20 b5, 21 #3, 22:3 b2, 26:1:4 #6, 27:1:4 #6, 28 b5, 29 #3, 30:3 b2
+// #core Royal Violins / Descent Crown Chain
+Crown = [0,2,4,5,-1] * |2
+Descent = [9...1]
+Chain = Descent \ 3 . <r,x,o|2,x|2,x|2,o|3,x,o,x,x> * -5
+Royal = (Crown, Chain, [-3,0,3|2,2|2,1]) * -7
+Head = [11,7|3/2,8|/4], Descent . <x,x,x,x,x,x|2,x|2,x|2,x|2> * |/4, [0|3/4,-1|/8,0|/8,1|5/2]
+Pairs = [3...1] . <x,x,x,o> * |/2 * [0,5]
+Tail = [11,12,10] * |/2, [11|3/2,6|/2], [7,14,8,13,14,0,2,4] * |/2, 7, r|2
+Leader = Head, Pairs, [12...10] * |/2, [11|5/2], [6,7,5,4,9,10,8,9] * |/2, Tail
+Violins = Leader:4 \ 1
+r, Violins, r|4
+!5
+Violins
+!
+Royal:4, [-7|3]

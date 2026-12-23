@@ -1,0 +1,28 @@
+// J. S. Bach · The Musical Offering · BWV 1079 · Canon perpetuus super Thema Regium
+// Crux reduction of Jürgen Knuth’s score · WIMA / IMSLP 221151 · CC BY-NC-SA 3.0
+// #useDefaults
+// #tonic 0
+// #tonicMidi 60
+// #pitchRegime Minor
+// #meter 4/4
+// #quanta 4n
+// #bpm 72
+// #loop auto
+// #notationTransposition 0
+// #voice 1 Sampler-1 LOA_Piano octave -1 volume 1.3 reverb 0.13 delay 0 delay2 0 filterVerb 0
+// #voice 2 Sampler-2 LOA_Piano octave -1 volume 1.3 reverb 0.13 delay 0 delay2 0 filterVerb 0
+// #keyLane 1 i~, 3 #6, 3 b5, 3:3 #3, 4 I, 4:2 b2, 4:2:3 b5, 5:2 i~, 5:2:3 b5, 8 #6, 8 b5, 8:3 #3, 9 I, 9:2 b2, 9:2:3 b5, 10:2 i~, 10:2:3 b5, 13 #6, 13 b5, 13:3 #3, 14 I, 14:2 b2, 14:2:3 b5, 15:2 i~, 15:2:3 b5, 18 #6, 18 b5, 18:3 #3, 19 I, 19:2 b2, 19:2:3 b5
+// #core Royal Counter / Crown Chain Ladder
+Crown = [0,2,4,5,-1]
+Chain = [4...-3] . <r|2,x,o,x,x,o|3/2,x|/2,o|/2,x|/2,x|/8,x|/8,x>
+Royal = Crown, Chain, [-1,0,3] * |/4, [2,1,0,1] . <x,o|13/8,x|/8,x|/8,x|/8,o>
+Ladder = [12...6]
+Down = Ladder . (<x|/4,x|3/4>:3, <x|/8>)
+Up = Ladder ^ -1 * 16 . <x|/2,x|/4,x|/4,x|3/2,x|/4,x|/4,x|/2>
+Counter1 = Down, [7|/8], [8,9...6,4...7,6...8] * |/4, [9,7...9]/, [5,8] . <x,r|/2,x|/2>
+Counter = Counter1, Up, [11...14,13,10] . <x|/2,o|3/2,x|/4,x|/4,x|5/2,x|/2,r|/2,x|5/4>
+r|3/4, Counter : |301/4, [14|2]
+!
+Royal : |76, [2|2]
+!19/4
+(Counter : |281/4) * -14, [-7|3]

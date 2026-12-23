@@ -1,0 +1,36 @@
+// Clave All the Way Down · gate study
+// #useDefaults
+// #pitchRegime Dorian
+// #tonic 4
+// #quanta 16n
+// #bpm 104
+// #loop 32m
+// #notationTransposition 12
+// #voice 1 Sampler VC_pizz_f octave 0 volume 1.4 reverb 0.1
+// #voice 2 Sampler Marimba octave 0 volume 1 reverb 0.15
+// #voice 3 Sampler DB_Pluck octave 0 volume 0.6 reverb 0.2 delay 0.15
+// #voice 4 Sampler Harmonium octave 0 volume 0.4 reverb 0.3
+// #voice 5 Sampler Mellotron_Flute octave -1 volume 0.9 reverb 0.3
+// #core Bar / Grid Roots
+gate = <x>, $ : (_.duration - 1)
+clave = (|3 gate _):2, |4 gate _, |2 gate _, |4 gate _
+Roots = [0,-1,3,2,0]
+Grid = Roots . (<o> clave)
+Clave = (Grid t).acts
+Chords = Grid . [[0:8]]
+Bar = [0,4,7,4,6] . (<r> clave)
+Bass = (Bar ~ 6):8 . Chords * -14
+Bass:4
+!
+Bell = Bar:8 . Chords
+Bell:4
+!128
+Web = ([0,4,2] . <x,r,x,x,r>):|128 . Chords
+Web:3
+!128
+Pad = ([0&4&9] * Roots) . (Clave * |8) * -7
+Pad:3
+!256
+answer = _ . Clave, $ . (Clave rev)
+Song = [7,9,10,9,7] answer [6,7,6,4,3], [7,9,11,10,9] answer [7,6,4,6,7]
+Song * |2 : 2
